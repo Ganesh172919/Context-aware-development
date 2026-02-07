@@ -43,7 +43,7 @@
     "format:check": "prettier . --check"
   },
   "dependencies": {
-    "commander": "^13.1.0",
+    "commander": "^14.0.3",
     "yaml": "^2.8.1",
     "zod": "^4.0.0"
   },
