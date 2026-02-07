@@ -1,0 +1,61 @@
+{
+  "name": "contextos-vscode",
+  "displayName": "ContextOS",
+  "description": "Context-aware development workflows powered by the cad CLI (ContextOS).",
+  "version": "0.1.0",
+  "publisher": "contextos",
+  "engines": {
+    "vscode": "^1.109.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "workspaceContains:Context/index.md",
+    "onCommand:contextos.runInvariantCheck",
+    "onCommand:contextos.contextSearch",
+    "onCommand:contextos.contextPackage",
+    "onCommand:contextos.openContextIndex",
+    "onCommand:contextos.showMetrics",
+    "onCommand:contextos.contextPackageForActiveFile"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "contextos.runInvariantCheck",
+        "title": "ContextOS: Run Invariant Check"
+      },
+      {
+        "command": "contextos.contextSearch",
+        "title": "ContextOS: Search Context Units"
+      },
+      {
+        "command": "contextos.showMetrics",
+        "title": "ContextOS: Show Metrics"
+      },
+      {
+        "command": "contextos.contextPackageForActiveFile",
+        "title": "ContextOS: Build Context Package for Active File"
+      },
+      {
+        "command": "contextos.contextPackage",
+        "title": "ContextOS: Build Context Package"
+      },
+      {
+        "command": "contextos.openContextIndex",
+        "title": "ContextOS: Open Context Index"
+      }
+    ],
+    "configuration": {
+      "title": "ContextOS",
+      "properties": {
+        "contextos.cadCommand": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to the cad CLI executable. If empty, ContextOS will try dist/cli.js or node_modules/.bin/cad in the workspace."
+        }
+      }
+    }
+  }
+}

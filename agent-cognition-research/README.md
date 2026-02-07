@@ -30,6 +30,7 @@ agent-cognition-research/
 |-- registries/
 |   |-- component_registry.md
 |   |-- invariants_registry.md
+|   |-- goals_registry.md
 |   `-- decision_history.md
 |-- research/
 |   |-- research_agenda.md
@@ -49,13 +50,15 @@ agent-cognition-research/
 ## Usage for AI Agents
 
 ### Before Acting
+
 1. Load relevant context segments from `core-concepts/`
-2. Identify active goals from `registries/`
+2. Identify active goals from `registries/goals_registry.md`
 3. Check invariants and constraints
 4. Verify change alignment with long-term direction
 5. Load context units from `Context/` when applicable
 
 ### After Acting
+
 1. Update context only if intent or constraints changed
 2. Preserve signal density
 3. Avoid bloating memory
@@ -66,7 +69,14 @@ agent-cognition-research/
 
 > Agents should never rebuild understanding. They should only refine it.
 
+## Engineering docs (this repo)
+
+If you want engineering-focused documentation (architecture, CLI reference, schemas, reproducibility), start at:
+
+- `docs/README.md`
+
 This folder enables agents to:
+
 - Think less (compressed knowledge reduces computation)
 - Recall faster (structured memory enables rapid retrieval)
 - Act more accurately (context-aware decisions reduce errors)
@@ -75,6 +85,7 @@ This folder enables agents to:
 ## Research Context
 
 This folder is part of an experimental framework studying:
+
 - Long-horizon agent reasoning
 - Memory-augmented development
 - Reduction of hallucinated changes

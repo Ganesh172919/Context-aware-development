@@ -21,7 +21,7 @@ GRANULARITY_LEVELS:
     |                                                    |
     v                                                    v
   [System] → [Domain] → [Module] → [Component] → [Detail]
-    
+
   Coarse: "The system handles user authentication"
   Fine: "The validateToken function in auth.js checks JWT expiry"
 ```
@@ -32,31 +32,31 @@ GRANULARITY_LEVELS:
 SYSTEM_LEVEL:
   scope: Entire system
   use_case: Understanding overall purpose
-  example: "This is a research framework for agent cognition"
+  example: 'This is a research framework for agent cognition'
   load_when: Always
-  
+
 DOMAIN_LEVEL:
   scope: Major functional area
   use_case: Understanding a domain's purpose and boundaries
-  example: "The context subsystem manages decision-shaping knowledge"
+  example: 'The context subsystem manages decision-shaping knowledge'
   load_when: Working in that domain
-  
+
 MODULE_LEVEL:
   scope: Discrete unit of functionality
   use_case: Understanding module responsibilities
-  example: "The goal_system module tracks objectives and priorities"
+  example: 'The goal_system module tracks objectives and priorities'
   load_when: Modifying that module
-  
+
 COMPONENT_LEVEL:
   scope: Single component or class
   use_case: Understanding specific implementation
-  example: "The GoalHierarchy class maintains parent-child goal relationships"
+  example: 'The GoalHierarchy class maintains parent-child goal relationships'
   load_when: Modifying that component
-  
+
 DETAIL_LEVEL:
   scope: Function, method, or data structure
   use_case: Understanding specific behavior
-  example: "The prioritize() method sorts goals by urgency then importance"
+  example: 'The prioritize() method sorts goals by urgency then importance'
   load_when: Modifying that detail
 ```
 
@@ -77,22 +77,24 @@ ATOMIC_UNIT_PROPERTIES:
 ```
 
 **Good Example**:
+
 ```yaml
 context_unit:
   id: CTX-001
   scope: authentication
-  statement: "All API endpoints require JWT authentication except /health"
+  statement: 'All API endpoints require JWT authentication except /health'
   type: constraint
 ```
 
 **Bad Example**:
+
 ```yaml
 context_unit:
-  statement: "The system uses JWT authentication which was chosen because 
-              it's stateless and we had experience with it from the previous
-              project. All endpoints require it except health checks which
-              are used by the load balancer. We considered session-based
-              auth but rejected it due to scaling concerns."
+  statement: "The system uses JWT authentication which was chosen because
+    it's stateless and we had experience with it from the previous
+    project. All endpoints require it except health checks which
+    are used by the load balancer. We considered session-based
+    auth but rejected it due to scaling concerns."
   # This combines: constraint, rationale, decision, and tradeoff
 ```
 
@@ -108,19 +110,21 @@ SCOPE_REQUIREMENTS:
 ```
 
 **Good Example**:
+
 ```yaml
 context_unit:
   scope:
     component: payment_processing
     temporal: always
     applies_to: [charge, refund, void]
-  statement: "All monetary amounts must be in cents (integer)"
+  statement: 'All monetary amounts must be in cents (integer)'
 ```
 
 **Bad Example**:
+
 ```yaml
 context_unit:
-  statement: "Use integers for money"
+  statement: 'Use integers for money'
   # Missing: where, when, for what operations
 ```
 
@@ -137,6 +141,7 @@ REDUNDANCY_RULES:
 ```
 
 **Enforcement**:
+
 ```
 BEFORE storing new context:
   existing = search_context(new_context.topic)
@@ -160,6 +165,7 @@ RETRIEVAL_REQUIREMENTS:
 ```
 
 **Structure Template**:
+
 ```yaml
 context_unit:
   id: <unique identifier>
@@ -262,18 +268,19 @@ CONSTRAINT_FORMAT:
 ```
 
 **Examples**:
+
 ```yaml
 - type: constraint
-  statement: "Response time must be under 200ms for P95"
+  statement: 'Response time must be under 200ms for P95'
   scope: user-facing_endpoints
   hard_soft: soft
-  rationale: "User experience requirement"
+  rationale: 'User experience requirement'
 
 - type: constraint
-  statement: "No direct database access from API handlers"
+  statement: 'No direct database access from API handlers'
   scope: api_layer
   hard_soft: hard
-  rationale: "Enforce service layer abstraction"
+  rationale: 'Enforce service layer abstraction'
 ```
 
 ### 2. Invariants
@@ -290,18 +297,19 @@ INVARIANT_FORMAT:
 ```
 
 **Examples**:
+
 ```yaml
 - type: invariant
-  statement: "User ID is always a positive integer"
+  statement: 'User ID is always a positive integer'
   scope: user_model
-  verification: "Check type and sign on user creation/update"
-  violation_consequence: "Foreign key errors, data corruption"
+  verification: 'Check type and sign on user creation/update'
+  violation_consequence: 'Foreign key errors, data corruption'
 
 - type: invariant
-  statement: "Total items in cart equals sum of line item quantities"
+  statement: 'Total items in cart equals sum of line item quantities'
   scope: cart_model
-  verification: "Assert on cart modification"
-  violation_consequence: "Incorrect pricing, order errors"
+  verification: 'Assert on cart modification'
+  violation_consequence: 'Incorrect pricing, order errors'
 ```
 
 ### 3. Decision Summaries
@@ -318,17 +326,18 @@ DECISION_FORMAT:
 ```
 
 **Examples**:
+
 ```yaml
 - type: decision
-  decision: "Use PostgreSQL for primary data store"
-  rationale: "ACID compliance, JSON support, team familiarity"
-  alternatives: ["MongoDB", "MySQL"]
+  decision: 'Use PostgreSQL for primary data store'
+  rationale: 'ACID compliance, JSON support, team familiarity'
+  alternatives: ['MongoDB', 'MySQL']
   reversibility: difficult
 
 - type: decision
-  decision: "Implement event sourcing for order processing"
-  rationale: "Audit trail, replay capability, eventual consistency"
-  alternatives: ["Traditional CRUD"]
+  decision: 'Implement event sourcing for order processing'
+  rationale: 'Audit trail, replay capability, eventual consistency'
+  alternatives: ['Traditional CRUD']
   reversibility: moderate
 ```
 
@@ -345,20 +354,21 @@ CAUSE_EFFECT_FORMAT:
 ```
 
 **Examples**:
+
 ```yaml
 - type: cause_effect
-  cause: "User deleted"
-  effect: "All user sessions invalidated, personal data queued for removal"
+  cause: 'User deleted'
+  effect: 'All user sessions invalidated, personal data queued for removal'
   scope: user_lifecycle
 
 - type: cause_effect
-  cause: "Payment fails 3 times"
-  effect: "Order canceled, user notified, inventory released"
+  cause: 'Payment fails 3 times'
+  effect: 'Order canceled, user notified, inventory released'
   scope: payment_processing
 
 - type: cause_effect
-  cause: "API rate limit exceeded"
-  effect: "429 response, request queued for retry after cooldown"
+  cause: 'API rate limit exceeded'
+  effect: '429 response, request queued for retry after cooldown'
   scope: api_layer
 ```
 
@@ -374,11 +384,11 @@ USE_COARSE_WHEN:
   - Setting broad constraints
   - Defining non-goals
   - Establishing primary objectives
-  
+
 COARSE_GRANULARITY_EXAMPLES:
-  - "This system manages customer orders"
-  - "We do not handle payment processing"
-  - "Primary goal: sub-second response times"
+  - 'This system manages customer orders'
+  - 'We do not handle payment processing'
+  - 'Primary goal: sub-second response times'
 ```
 
 ### When to Use Fine Granularity
@@ -389,28 +399,28 @@ USE_FINE_WHEN:
   - Specifying data formats
   - Documenting edge cases
   - Capturing implementation constraints
-  
+
 FINE_GRANULARITY_EXAMPLES:
-  - "Order IDs are UUIDs v4"
-  - "Null customer_name causes validation error"
-  - "Retry uses exponential backoff: base=1s, max=30s"
+  - 'Order IDs are UUIDs v4'
+  - 'Null customer_name causes validation error'
+  - 'Retry uses exponential backoff: base=1s, max=30s'
 ```
 
 ### Granularity Decision Tree
 
 ```
 DECIDING_GRANULARITY:
-  
+
   Q: How many components does this affect?
     > 5 components → Consider coarse granularity
     1-5 components → Consider module granularity
     1 component → Consider fine granularity
-    
+
   Q: How often will this be retrieved?
     Very often → Make easily findable (good tags, clear scope)
     Occasionally → Normal structure
     Rarely → Consider if needed at all
-    
+
   Q: How stable is this context?
     Very stable → Can be coarser (fewer updates needed)
     Frequently changing → Should be finer (localize changes)
@@ -434,22 +444,21 @@ COMPRESSION_TRIGGERS:
 
 ```yaml
 COMPRESSION_TECHNIQUES:
-  
   merge:
-    when: "Multiple units express parts of same concept"
-    how: "Combine into single comprehensive unit"
-    
+    when: 'Multiple units express parts of same concept'
+    how: 'Combine into single comprehensive unit'
+
   abstract:
-    when: "Details no longer needed"
-    how: "Replace details with summary"
-    
+    when: 'Details no longer needed'
+    how: 'Replace details with summary'
+
   reference:
-    when: "Same information in multiple places"
-    how: "Single source with references"
-    
+    when: 'Same information in multiple places'
+    how: 'Single source with references'
+
   prune:
-    when: "Context no longer relevant"
-    how: "Archive or delete"
+    when: 'Context no longer relevant'
+    how: 'Archive or delete'
 ```
 
 ### Compression Verification
@@ -516,4 +525,4 @@ TARGET: 1.0 (no redundancy)
 
 ---
 
-*The goal is not to store everything. The goal is to store the right things in the right way.*
+_The goal is not to store everything. The goal is to store the right things in the right way._

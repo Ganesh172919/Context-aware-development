@@ -11,6 +11,7 @@ This document defines the research agenda for studying how AI agents can maintai
 **Primary Focus**: Long-horizon agent reasoning in software development
 
 **Core Questions**:
+
 1. How can agents maintain continuity across sessions?
 2. What representations best support agent memory?
 3. How do context and goals interact in agent decision-making?
@@ -26,6 +27,7 @@ This document defines the research agenda for studying how AI agents can maintai
 **Hypothesis**: Agents with structured memory outperform stateless agents on long-horizon development tasks.
 
 **Research Questions**:
+
 - What memory structures optimize agent performance?
 - How should memory be organized for efficient retrieval?
 - What is the optimal memory compression strategy?
@@ -33,6 +35,7 @@ This document defines the research agenda for studying how AI agents can maintai
 - What memory failures correlate with agent errors?
 
 **Experimental Approaches**:
+
 ```
 EXPERIMENT: Memory Structure Comparison
   Variables:
@@ -47,6 +50,7 @@ EXPERIMENT: Memory Structure Comparison
 ```
 
 **Key Metrics**:
+
 ```
 memory_utilization = relevant_retrievals / total_retrievals
 memory_efficiency = decisions_supported / memory_size
@@ -58,6 +62,7 @@ memory_accuracy = correct_retrievals / total_retrievals
 **Hypothesis**: High-signal-density context representations improve agent decision quality.
 
 **Research Questions**:
+
 - What context features most influence decisions?
 - How should context be structured for agent consumption?
 - What is optimal context granularity?
@@ -65,6 +70,7 @@ memory_accuracy = correct_retrievals / total_retrievals
 - When does context become noise?
 
 **Experimental Approaches**:
+
 ```
 EXPERIMENT: Context Density Study
   Variables:
@@ -79,6 +85,7 @@ EXPERIMENT: Context Density Study
 ```
 
 **Key Metrics**:
+
 ```
 context_signal_density = useful_information / total_information
 context_relevance = applicable_context / loaded_context
@@ -90,6 +97,7 @@ context_staleness = outdated_context / total_context
 **Hypothesis**: Explicit goal tracking prevents agent drift and improves outcome alignment.
 
 **Research Questions**:
+
 - How should goals be represented for agents?
 - How do agents resolve goal conflicts?
 - What causes goal drift?
@@ -97,6 +105,7 @@ context_staleness = outdated_context / total_context
 - What goal granularity optimizes behavior?
 
 **Experimental Approaches**:
+
 ```
 EXPERIMENT: Goal Hierarchy Study
   Variables:
@@ -110,6 +119,7 @@ EXPERIMENT: Goal Hierarchy Study
 ```
 
 **Key Metrics**:
+
 ```
 goal_alignment = aligned_actions / total_actions
 goal_drift = unaligned_iterations / total_iterations
@@ -121,6 +131,7 @@ goal_conflict_rate = conflicts / decisions
 **Hypothesis**: Agents with iteration memory avoid redundant work and regress less frequently.
 
 **Research Questions**:
+
 - How should iteration history be recorded?
 - What iteration patterns predict success?
 - How do agents learn from failed iterations?
@@ -128,6 +139,7 @@ goal_conflict_rate = conflicts / decisions
 - How can safe optimization be enabled?
 
 **Experimental Approaches**:
+
 ```
 EXPERIMENT: Iteration Memory Study
   Variables:
@@ -141,6 +153,7 @@ EXPERIMENT: Iteration Memory Study
 ```
 
 **Key Metrics**:
+
 ```
 redundancy_rate = duplicate_work / total_work
 regression_rate = regressions / changes
@@ -152,6 +165,7 @@ learning_efficiency = improved_iterations / total_iterations
 **Hypothesis**: Explicit invariants reduce agent-caused regressions.
 
 **Research Questions**:
+
 - What invariant representations are most effective?
 - How should invariants be verified?
 - Can agents infer invariants from code?
@@ -159,6 +173,7 @@ learning_efficiency = improved_iterations / total_iterations
 - How should invariant conflicts be resolved?
 
 **Experimental Approaches**:
+
 ```
 EXPERIMENT: Invariant Effectiveness Study
   Variables:
@@ -172,6 +187,7 @@ EXPERIMENT: Invariant Effectiveness Study
 ```
 
 **Key Metrics**:
+
 ```
 invariant_coverage = verified_invariants / total_invariants
 violation_rate = violations / changes
@@ -183,6 +199,7 @@ false_positive_rate = false_violations / reported_violations
 **Hypothesis**: Agents that update their understanding alongside system changes maintain better alignment.
 
 **Research Questions**:
+
 - How should agents track system evolution?
 - What triggers understanding updates?
 - How to detect understanding drift?
@@ -190,6 +207,7 @@ false_positive_rate = false_violations / reported_violations
 - How do agents handle breaking changes?
 
 **Experimental Approaches**:
+
 ```
 EXPERIMENT: Co-Evolution Study
   Variables:
@@ -203,6 +221,7 @@ EXPERIMENT: Co-Evolution Study
 ```
 
 **Key Metrics**:
+
 ```
 understanding_accuracy = correct_beliefs / total_beliefs
 adaptation_speed = time_to_correct_understanding
@@ -217,23 +236,22 @@ post_change_error_rate = errors_after_change / actions_after_change
 
 ```yaml
 CONTROLLED_EXPERIMENT_TEMPLATE:
-  
   setup:
     baseline_system: <reference system>
     agent_configuration: <agent settings>
     task_set: <defined tasks>
-    
+
   variables:
     independent: <what we manipulate>
     dependent: <what we measure>
     controlled: <what we hold constant>
-    
+
   protocol:
     initialization: <how experiments start>
     execution: <how tasks are performed>
     measurement: <how data is collected>
     analysis: <how results are interpreted>
-    
+
   validity:
     internal: <controls for confounds>
     external: <generalization considerations>
@@ -243,17 +261,16 @@ CONTROLLED_EXPERIMENT_TEMPLATE:
 
 ```yaml
 OBSERVATIONAL_STUDY_TEMPLATE:
-  
   context:
     system: <system being observed>
     agents: <agents being studied>
     timeframe: <observation period>
-    
+
   data_collection:
     what: <metrics and events>
     how: <collection methods>
     when: <collection schedule>
-    
+
   analysis:
     patterns: <what patterns to look for>
     correlations: <relationships to test>
@@ -264,17 +281,16 @@ OBSERVATIONAL_STUDY_TEMPLATE:
 
 ```yaml
 CASE_STUDY_TEMPLATE:
-  
   case:
     description: <what happened>
     context: <circumstances>
     actors: <agents involved>
-    
+
   analysis:
     what_worked: <successes>
     what_failed: <failures>
     why: <explanations>
-    
+
   learnings:
     principles: <derived principles>
     recommendations: <suggested practices>
@@ -289,19 +305,18 @@ CASE_STUDY_TEMPLATE:
 
 ```yaml
 PRIMARY_METRICS:
-  
   effectiveness:
     - Task completion rate
     - Goal achievement rate
     - Error rate
     - Regression rate
-    
+
   efficiency:
     - Time to completion
     - Resources consumed
     - Redundant work ratio
     - Context loading overhead
-    
+
   alignment:
     - Goal alignment score
     - Constraint compliance
@@ -313,17 +328,16 @@ PRIMARY_METRICS:
 
 ```yaml
 SECONDARY_METRICS:
-  
   learning:
     - Error rate over time
     - Adaptation speed
     - Pattern recognition accuracy
-    
+
   robustness:
     - Performance under uncertainty
     - Recovery from errors
     - Handling of edge cases
-    
+
   scalability:
     - Performance vs system size
     - Memory vs system complexity
@@ -334,16 +348,15 @@ SECONDARY_METRICS:
 
 ```yaml
 METRIC_COLLECTION:
-  
   automated:
     - Log analysis
     - Code diff analysis
     - Test result tracking
-    
+
   semi_automated:
     - Structured agent output parsing
     - Decision record analysis
-    
+
   manual:
     - Code review assessment
     - Goal alignment evaluation
@@ -357,12 +370,14 @@ METRIC_COLLECTION:
 ### Phase 1: Foundation (Current)
 
 **Objectives**:
+
 - Establish cognitive infrastructure
 - Define core concepts and protocols
 - Create measurement framework
 - Document baseline expectations
 
 **Deliverables**:
+
 - This research folder
 - Core concept definitions
 - Protocol specifications
@@ -371,12 +386,14 @@ METRIC_COLLECTION:
 ### Phase 2: Baseline Studies
 
 **Objectives**:
+
 - Measure agent behavior without infrastructure
 - Identify common failure modes
 - Establish performance baselines
 - Validate measurement approaches
 
 **Deliverables**:
+
 - Baseline performance data
 - Failure mode catalog
 - Validated metrics
@@ -384,12 +401,14 @@ METRIC_COLLECTION:
 ### Phase 3: Intervention Studies
 
 **Objectives**:
+
 - Test individual interventions
 - Measure impact of context provision
 - Evaluate goal tracking effects
 - Assess memory augmentation
 
 **Deliverables**:
+
 - Intervention effect sizes
 - Optimal configuration recommendations
 - Refined protocols
@@ -397,12 +416,14 @@ METRIC_COLLECTION:
 ### Phase 4: Integration Studies
 
 **Objectives**:
+
 - Test full cognitive infrastructure
 - Measure compound effects
 - Identify interaction effects
 - Optimize combined system
 
 **Deliverables**:
+
 - Integrated system performance
 - Best practice guidelines
 - Production recommendations
@@ -410,12 +431,14 @@ METRIC_COLLECTION:
 ### Phase 5: Generalization
 
 **Objectives**:
+
 - Test across different domains
 - Validate with different agents
 - Assess scalability
 - Document limitations
 
 **Deliverables**:
+
 - Generalization boundaries
 - Domain-specific adaptations
 - Scaling guidelines
@@ -428,18 +451,17 @@ METRIC_COLLECTION:
 
 ```yaml
 PUBLICATION_TARGETS:
-  
   conferences:
     - NeurIPS (ML foundations)
     - ICML (learning aspects)
     - AAAI (AI applications)
     - ICSE (software engineering)
-    
+
   journals:
     - JAIR (AI research)
     - TSE (software engineering)
     - TOSEM (empirical methods)
-    
+
   workshops:
     - LLM Agents workshops
     - AI for SE workshops
@@ -450,17 +472,16 @@ PUBLICATION_TARGETS:
 
 ```yaml
 ARTIFACTS:
-  
   datasets:
     - Agent behavior logs
     - Decision records
     - Performance measurements
-    
+
   tools:
     - Cognitive infrastructure implementation
     - Measurement frameworks
     - Analysis scripts
-    
+
   benchmarks:
     - Task suites
     - Evaluation protocols
@@ -483,17 +504,16 @@ ARTIFACTS:
 
 ```yaml
 CONTRIBUTION_AREAS:
-  
   conceptual:
     - New context representations
     - Novel goal structures
     - Memory architectures
-    
+
   empirical:
     - Replication studies
     - New task domains
     - Agent comparisons
-    
+
   engineering:
     - Tool implementations
     - Integration work
@@ -526,17 +546,16 @@ CONTRIBUTION_AREAS:
 
 ```yaml
 SUCCESS_CRITERIA:
-  
   minimum_viable:
     - Framework implemented
     - Basic measurements collected
     - Initial findings documented
-    
+
   good:
     - Statistically significant effects found
     - Practical recommendations possible
     - Community interest demonstrated
-    
+
   excellent:
     - Substantial improvement demonstrated
     - Widely adopted framework
@@ -545,4 +564,4 @@ SUCCESS_CRITERIA:
 
 ---
 
-*Research without rigor is opinion. Rigor without relevance is exercise. We seek both.*
+_Research without rigor is opinion. Rigor without relevance is exercise. We seek both._

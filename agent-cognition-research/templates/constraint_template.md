@@ -14,7 +14,7 @@ For general limitations on system behavior.
 ```yaml
 # Constraint Definition
 
-id: CON-XXX  # Assign unique ID
+id: CON-XXX # Assign unique ID
 name: <Short descriptive name>
 type: constraint
 category: <technical|business|safety|performance|process>
@@ -24,7 +24,7 @@ category: <technical|business|safety|performance|process>
 statement:
   formal: |
     <Precise, unambiguous statement>
-    
+
   informal: |
     <Human-readable explanation>
 
@@ -38,23 +38,23 @@ scope:
     - <Affected operation 1>
     - <Affected operation 2>
   temporal: <always|conditional|temporary>
-  
+
 ## Classification
 
 classification:
-  hard_soft: <hard|soft>  # hard = never violate, soft = prefer not to
+  hard_soft: <hard|soft> # hard = never violate, soft = prefer not to
   enforcement: <automatic|manual|advisory>
-  priority: <1-10>  # Higher = more important
+  priority: <1-10> # Higher = more important
 
 ## Rationale
 
 rationale:
   why: |
     <Why this constraint exists>
-    
+
   origin: |
     <Where this requirement came from>
-    
+
   consequence_of_violation: |
     <What happens if violated>
 
@@ -63,7 +63,7 @@ rationale:
 verification:
   method: |
     <How to check compliance>
-    
+
   automated: <true|false>
   frequency: <continuous|on_change|periodic|manual>
   tool: <Verification tool if any>
@@ -93,7 +93,7 @@ For conditions that must always be true.
 ```yaml
 # Invariant Definition
 
-id: INV-XXX  # Assign unique ID
+id: INV-XXX # Assign unique ID
 name: <Short descriptive name>
 type: invariant
 category: <functional|safety|data|architectural>
@@ -104,7 +104,7 @@ statement:
   formal: |
     <Mathematical or logical expression>
     Example: ∀ user ∈ Users: user.age ≥ 0
-    
+
   informal: |
     <Human-readable explanation>
     Example: User age must never be negative
@@ -123,7 +123,7 @@ verification:
   assertion: |
     <Code-like assertion>
     Example: assert user.age >= 0
-    
+
   check_points:
     - <When to verify: creation, modification, etc.>
   automated: <true|false>
@@ -133,13 +133,13 @@ verification:
 violation:
   detection: |
     <How violations are detected>
-    
+
   severity: <critical|high|medium|low>
-  
+
   response:
     immediate: |
       <What happens immediately on violation>
-      
+
     recovery: |
       <How to recover from violation>
 
@@ -161,7 +161,7 @@ For defining what's in and out of scope.
 ```yaml
 # Boundary Definition
 
-id: BND-XXX  # Assign unique ID
+id: BND-XXX # Assign unique ID
 name: <Short descriptive name>
 type: boundary
 category: <scope|responsibility|interface|domain>
@@ -172,11 +172,11 @@ boundary:
   in_scope:
     - <Explicit inclusion 1>
     - <Explicit inclusion 2>
-    
+
   out_of_scope:
     - <Explicit exclusion 1>
     - <Explicit exclusion 2>
-    
+
   gray_areas:
     - item: <Ambiguous area>
       resolution: <How to handle>
@@ -186,7 +186,7 @@ boundary:
 rationale:
   why_these_boundaries: |
     <Why boundaries are drawn here>
-    
+
   what_would_change_them: |
     <Conditions that might shift boundaries>
 
@@ -204,7 +204,7 @@ interfaces:
 enforcement:
   how: |
     <How boundary is enforced>
-    
+
   violations:
     - pattern: <Common violation pattern>
       prevention: <How to prevent>
@@ -219,7 +219,7 @@ For documenting explicit tradeoffs.
 ```yaml
 # Tradeoff Definition
 
-id: TRD-XXX  # Assign unique ID
+id: TRD-XXX # Assign unique ID
 name: <Short descriptive name>
 type: tradeoff
 
@@ -228,14 +228,14 @@ type: tradeoff
 tradeoff:
   chose: |
     <What was chosen>
-    
+
   over: |
     <What was sacrificed>
-    
+
   gained:
     - <Benefit 1>
     - <Benefit 2>
-    
+
   sacrificed:
     - <Cost 1>
     - <Cost 2>
@@ -245,7 +245,7 @@ tradeoff:
 context:
   situation: |
     <When this tradeoff was made>
-    
+
   constraints: |
     <What forced the choice>
 
@@ -253,10 +253,10 @@ context:
 
 reversibility:
   level: <easy|moderate|difficult|irreversible>
-  
+
   reversal_cost: |
     <What it would take to reverse>
-    
+
   reconsideration_trigger: |
     <When this should be reconsidered>
 
@@ -283,8 +283,8 @@ type: constraint
 category: technical
 
 statement:
-  formal: "∀ response ∈ APIResponses: size(response) ≤ 10MB"
-  informal: "API responses must not exceed 10MB"
+  formal: '∀ response ∈ APIResponses: size(response) ≤ 10MB'
+  informal: 'API responses must not exceed 10MB'
 
 scope:
   components: [api_gateway, all_endpoints]
@@ -297,12 +297,12 @@ classification:
   priority: 8
 
 rationale:
-  why: "Prevent memory issues, ensure reasonable client handling"
-  origin: "Platform limitations, client compatibility"
-  consequence_of_violation: "Request rejection, client failures"
+  why: 'Prevent memory issues, ensure reasonable client handling'
+  origin: 'Platform limitations, client compatibility'
+  consequence_of_violation: 'Request rejection, client failures'
 
 verification:
-  method: "Check response Content-Length header"
+  method: 'Check response Content-Length header'
   automated: true
   frequency: continuous
   tool: api_gateway_middleware
@@ -317,8 +317,8 @@ type: invariant
 category: data
 
 statement:
-  formal: "∀ order: order.total = Σ(item.price × item.quantity) for item in order.items"
-  informal: "Order total must equal sum of line item totals"
+  formal: '∀ order: order.total = Σ(item.price × item.quantity) for item in order.items'
+  informal: 'Order total must equal sum of line item totals'
 
 scope:
   components: [order_service]
@@ -336,11 +336,11 @@ verification:
   automated: true
 
 violation:
-  detection: "Assertion failure in order validation"
+  detection: 'Assertion failure in order validation'
   severity: high
   response:
-    immediate: "Block order submission"
-    recovery: "Recalculate total from line items"
+    immediate: 'Block order submission'
+    recovery: 'Recalculate total from line items'
 ```
 
 ### Scope Boundary
@@ -357,20 +357,20 @@ boundary:
     - Payment status tracking
     - Refund processing
     - Transaction logging
-    
+
   out_of_scope:
     - Payment credential storage
     - PCI compliance (handled by gateway)
     - Currency conversion
     - Subscription management
-    
+
   gray_areas:
     - item: Failed payment retry logic
       resolution: In scope for policy, out of scope for execution
 
 rationale:
-  why_these_boundaries: "Minimize PCI scope while maintaining control"
-  what_would_change_them: "Bringing payment processing in-house"
+  why_these_boundaries: 'Minimize PCI scope while maintaining control'
+  what_would_change_them: 'Bringing payment processing in-house'
 
 interfaces:
   - with: payment_gateway
@@ -392,4 +392,4 @@ interfaces:
 
 ---
 
-*Constraints without documentation are easily forgotten. Constraints with documentation are system architecture.*
+_Constraints without documentation are easily forgotten. Constraints with documentation are system architecture._

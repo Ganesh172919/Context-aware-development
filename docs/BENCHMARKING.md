@@ -1,0 +1,61 @@
+# Benchmarking (ContextOS)
+
+This repository does not currently include a dedicated benchmarking harness.
+This document provides **repeatable, transparent benchmarking procedures** for the existing commands.
+
+## What to benchmark
+
+Candidate benchmarks aligned with current functionality:
+
+1. **Context listing and parsing**
+   - `cad ctx list --json`
+2. **Budgeted retrieval**
+   - `cad ctx package --task "..." --layer N --budget B --max-units M`
+3. **Hashed semantic search**
+   - `cad ctx semsearch "..." --dims D --limit K`
+4. **Metrics computation**
+   - `cad metrics --json --today YYYY-MM-DD`
+
+## PowerShell timing (Windows)
+
+Single run timing:
+
+```powershell
+Measure-Command { node dist/cli.js ctx package --task "Add invariant checks" --format summary } | Select-Object TotalMilliseconds
+```
+
+Repeated runs:
+
+```powershell
+1..20 | ForEach-Object {
+  (Measure-Command { node dist/cli.js ctx semsearch "goal alignment" --dims 2048 --limit 10 }).TotalMilliseconds
+} | Measure-Object -Average -Minimum -Maximum
+```
+
+## Linux/macOS timing (optional)
+
+If you have `hyperfine` installed:
+
+```bash
+hyperfine 'node dist/cli.js ctx package --task "Add invariant checks" --format summary'
+```
+
+## Methodology recommendations
+
+To keep benchmarks comparable:
+
+- pin the git commit,
+- report Node version and OS,
+- fix `--today` for metrics,
+- avoid mixing runs after changing store contents (or explicitly record changes),
+- run at least 10–30 iterations and report min/median/p95.
+
+## Interpreting results
+
+If performance degrades as stores grow, likely causes (current architecture):
+
+- repeated parsing of Markdown/YAML across commands,
+- full-directory scans per invocation,
+- no persistent index beyond generated markdown tables.
+
+See `docs/ROADMAP.md` for feasible scaling improvements (derived indexes, caching, optional DB).

@@ -1,0 +1,61 @@
+# Example Decision draft (for `cad dec add --from <file>`)
+#
+# This file must contain exactly ONE YAML document.
+# The `id` may be omitted or set to DEC-XXX; `cad` will assign the next DEC-###.
+
+id: DEC-XXX
+title: Add fixture-based CLI integration tests
+type: process
+status: proposed
+
+decision:
+  statement: Add CLI integration tests that run `dist/cli.js` against fixture registries and stores.
+  rationale: Unit tests cover store functions, but CLI-level behavior and registry heading/fence expectations need regression protection.
+
+context:
+  situation: "The system relies on Markdown/YAML registry structure; small formatting changes can break parsing."
+  constraints:
+    - Tests must run offline (no external dependencies).
+    - Keep fixture repos small and focused.
+  goals_active:
+    - GOAL-001
+  system_state: "Unit tests exist for stores and retrieval logic; no CLI integration tests exist."
+
+alternatives:
+  - option: Keep only unit tests
+    pros:
+      - Simpler test suite
+      - Fast execution
+    cons:
+      - CLI regressions can slip through
+      - Registry parsing assumptions are untested at the CLI boundary
+    rejection_reason: "A thin set of CLI integration tests provides high value for stability."
+
+consequences:
+  expected:
+    - "Detect breaking changes to CLI behavior early."
+    - "Protect registry headings and code-fence parsing behavior."
+  actual: []
+
+relationships:
+  components_affected:
+    - COMP-003
+    - COMP-011
+  supersedes: null
+  superseded_by: null
+  related_decisions: []
+
+timeline:
+  proposed: 2026-02-07
+  decided: 2026-02-07
+  implemented: 2026-02-07
+  reviewed: null
+
+metadata:
+  decision_maker: project
+  confidence: medium
+  reversibility: easy
+  tags:
+    - testing
+    - reliability
+

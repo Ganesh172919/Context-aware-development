@@ -1,0 +1,133 @@
+/**
+ * Deterministic “semantic-ish” search using feature hashing.
+ *
+ * This module intentionally avoids external dependencies and network calls.
+ * It approximates embedding-based similarity by:
+ * - tokenizing text,
+ * - hashing tokens into a fixed-size vector (`dims`) using FNV-1a,
+ * - applying signed counts (a simple form of signed hashing),
+ * - L2-normalizing vectors,
+ * - computing similarity via dot product.
+ *
+ * Properties:
+ * - deterministic (same inputs -> same results),
+ * - collision-prone by design (especially for small `dims`),
+ * - fast and local-first.
+ *
+ * References:
+ * - CLI surface: `cad ctx semsearch` (see `src/cli/contextCommands.ts`)
+ * - Edge cases: `docs/EDGE_CASES.md` (collisions, short queries, dims tradeoffs)
+ */
+import type { ParsedContextUnit } from './io.js';
+
+export type SemanticSearchResult = {
+  unit: ParsedContextUnit;
+  score: number;
+  summary: string;
+};
+
+function collapseWhitespace(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim();
+}
+
+function summarize(text: string, maxLen: number): string {
+  const line = collapseWhitespace(text);
+  if (line.length <= maxLen) return line;
+  return `${line.slice(0, Math.max(0, maxLen - 3)).trimEnd()}...`;
+}
+
+function tokenize(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9_-]+/g)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3);
+}
+
+// FNV-1a 32-bit (deterministic, fast, dependency-free).
+function fnv1a32(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    // hash *= 16777619 (with uint32 overflow)
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+function embedHashed(tokens: string[], dims: number): Float32Array {
+  const v = new Float32Array(dims);
+  for (const token of tokens) {
+    const h = fnv1a32(token);
+    const idx = h % dims;
+    const sign = ((h >>> 8) & 1) === 0 ? 1 : -1;
+    v[idx] = (v[idx] ?? 0) + sign;
+  }
+
+  let norm = 0;
+  for (let i = 0; i < v.length; i++) {
+    const val = v[i] ?? 0;
+    norm += val * val;
+  }
+  norm = Math.sqrt(norm);
+  if (norm === 0) return v;
+  for (let i = 0; i < v.length; i++) {
+    const val = v[i] ?? 0;
+    v[i] = val / norm;
+  }
+  return v;
+}
+
+function dot(a: Float32Array, b: Float32Array): number {
+  const n = Math.min(a.length, b.length);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += (a[i] ?? 0) * (b[i] ?? 0);
+  return sum;
+}
+
+function unitToText(unit: ParsedContextUnit): string {
+  return [
+    unit.id,
+    unit.type,
+    unit.scope.level,
+    ...unit.scope.components,
+    ...unit.scope.applies_to,
+    unit.statement,
+    unit.rationale,
+    ...unit.tags,
+    ...unit.related
+  ].join('\n');
+}
+
+export function semanticSearchContextUnits(
+  units: ParsedContextUnit[],
+  query: string,
+  options?: { limit?: number; includeDeprecated?: boolean; dims?: number }
+): SemanticSearchResult[] {
+  const q = query.trim();
+  if (!q) return [];
+
+  const limit = options?.limit ?? 10;
+  if (!Number.isFinite(limit) || limit <= 0) throw new Error(`Invalid limit ${limit}`);
+
+  const dims = options?.dims ?? 512;
+  if (!Number.isFinite(dims) || dims <= 0) throw new Error(`Invalid dims ${dims}`);
+
+  const includeDeprecated = options?.includeDeprecated ?? false;
+  const eligible = includeDeprecated
+    ? units
+    : units.filter((u) => u.validity.state !== 'deprecated');
+
+  const qTokens = tokenize(q);
+  const qVec = embedHashed(qTokens, dims);
+
+  const scored: SemanticSearchResult[] = eligible.map((unit) => {
+    const tokens = tokenize(unitToText(unit));
+    const vec = embedHashed(tokens, dims);
+    const score = dot(qVec, vec);
+    return { unit, score, summary: summarize(unit.statement, 140) };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.unit.id.localeCompare(b.unit.id));
+  return scored.slice(0, limit);
+}

@@ -3,6 +3,33 @@
 This file contains initial, explicitly sourced context units.
 Only statements already present in the repository are included.
 
+## How this file is parsed (important)
+
+ContextOS treats `Context/seed_context.md` as a **multi-document YAML store**:
+- everything before the first `---` is a human-readable Markdown preamble,
+- each YAML document begins after a `---` marker,
+- documents are separated by additional `---` markers.
+
+Safe editing rules:
+- You may freely edit this preamble section.
+- Do **not** insert Markdown prose after the first `---` marker (it will be parsed as YAML and will break validation).
+- Avoid using a line that is exactly `---` inside YAML text blocks, because it will be interpreted as a document boundary.
+
+Validation workflow:
+
+```powershell
+node dist/cli.js ctx validate
+node dist/cli.js ctx index
+node dist/cli.js check
+```
+
+## Why seed context exists
+
+Seed context is the “bootstrapping layer” for a repo:
+- It captures **explicitly sourced** context derived from repository documents.
+- It prevents early agent work from floating without a shared definition of purpose, principles, and constraints.
+- It anchors new context units (`Context/units/CTX-###.md`) to an initial, reviewed baseline.
+
 ---
 
 id: CTX-001

@@ -10,13 +10,13 @@ Both must be evaluated before any major decision
 
 ## Interaction Matrix
 
-| Scenario | Context State | Goal State | Agent Action |
-|----------|---------------|------------|--------------|
-| Aligned | Clear | Clear | Proceed confidently |
-| Context gap | Missing | Clear | Gather context before acting |
-| Goal gap | Clear | Missing | Request goal clarification |
-| Both gaps | Missing | Missing | Full assessment needed |
-| Conflict | Contradicts goal | Clear | Goals set direction, context constrains execution |
+| Scenario    | Context State    | Goal State | Agent Action                                      |
+| ----------- | ---------------- | ---------- | ------------------------------------------------- |
+| Aligned     | Clear            | Clear      | Proceed confidently                               |
+| Context gap | Missing          | Clear      | Gather context before acting                      |
+| Goal gap    | Clear            | Missing    | Request goal clarification                        |
+| Both gaps   | Missing          | Missing    | Full assessment needed                            |
+| Conflict    | Contradicts goal | Clear      | Goals set direction, context constrains execution |
 
 ---
 
@@ -75,12 +75,12 @@ EXAMPLE_1:
   Goal: "Maximize performance"
   Context: "System must maintain backward compatibility"
   Resolution: Optimize within compatibility constraints
-  
+
 EXAMPLE_2:
   Goal: "Add feature X"
   Context: "Module Y is frozen for refactor"
   Resolution: Implement feature without modifying Y
-  
+
 EXAMPLE_3:
   Goal: "Reduce latency by 50%"
   Context: "Cannot add dependencies"
@@ -254,21 +254,25 @@ TARGET: 1.0
 ## Anti-Patterns
 
 ### 1. Context Blindness
+
 **Symptom**: Agent ignores context, acts only on goals
 **Result**: Constraint violations, regressions
 **Fix**: Enforce context loading before decisions
 
 ### 2. Goal Blindness
+
 **Symptom**: Agent follows context without goal alignment
 **Result**: Aimless actions, no progress
 **Fix**: Require goal justification for actions
 
 ### 3. Perpetual Conflict
+
 **Symptom**: Constant context-goal conflicts
 **Result**: Decision paralysis, inconsistency
 **Fix**: Review and realign goal hierarchy
 
 ### 4. Stale Integration
+
 **Symptom**: Context and goals out of sync
 **Result**: Misaligned decisions
 **Fix**: Implement regular sync checks
@@ -329,4 +333,81 @@ PROCESS:
 
 ---
 
-*Goals are the compass. Context is the terrain. Effective agents navigate both.*
+_Goals are the compass. Context is the terrain. Effective agents navigate both._
+
+---
+
+## ContextOS Mapping (This Repository)
+
+This repository operationalizes the goal↔context interaction loop as:
+
+- a **validated goals registry** (control signals), and
+- a **validated context store** (decision-shaping constraints and intent),
+  connected by explicit links (`related_context`).
+
+### Where goals and context live
+
+- Goals: `agent-cognition-research/registries/goals_registry.md`
+  - field: `related_context: [CTX-###, ...]` links goals to context units
+- Context units: `Context/` (YAML documents)
+
+### How “goal-driven context retrieval” is implemented
+
+`cad ctx package` is the practical implementation of “Goal-Driven Context Retrieval”:
+
+```powershell
+# Use active goals by default (recommended)
+node dist/cli.js ctx package --task "Implement a new CLI command" --format summary
+
+# Or explicitly anchor retrieval to one or more goals
+node dist/cli.js ctx package --goal GOAL-001 --task "Ship MVP improvements" --format yaml
+```
+
+Important behaviors:
+
+- If no `--goal` is provided, the tool selects **active** goals from the registry.
+- The retrieval package includes `missing_context_ids` when a goal references context that isn’t present locally.
+  - Treat this as a “broken link” signal: update the goal or add the missing context.
+
+### Drift detection becomes a metric
+
+The repo’s “sync check” can be approximated mechanically via:
+
+```powershell
+node dist/cli.js metrics
+```
+
+One explicit warning signal is:
+
+- active goals missing `related_context` links (reported as `active_missing_related_context` in JSON metrics).
+
+### Conflict resolution: make it auditable
+
+When a goal suggests action that conflicts with a constraint or invariant:
+
+1. Prefer invariants/constraints for **safety** (don’t violate them).
+2. Preserve the goal as the **direction** (don’t lose intent).
+3. Record the resolution in decision history so the reasoning compounds.
+
+Relevant stores:
+
+- Decisions: `agent-cognition-research/registries/decision_history.md`
+- Invariants: `agent-cognition-research/registries/invariants_registry.md`
+
+### Exercises (recommended)
+
+1. Pick one active goal and list its linked context:
+
+```powershell
+node dist/cli.js goal get GOAL-001 --json
+node dist/cli.js ctx get CTX-007
+```
+
+2. Run a package build anchored to that goal and compare formats:
+
+```powershell
+node dist/cli.js ctx package --goal GOAL-001 --task "Explain the architecture" --format summary
+node dist/cli.js ctx package --goal GOAL-001 --task "Explain the architecture" --format yaml
+```
+
+3. If you find a mismatch (goal claims X; context says Y), write a decision record describing the resolution.

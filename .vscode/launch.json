@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run ContextOS VS Code Extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "runtimeExecutable": "${execPath}",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/context-ide/vscode"],
+      "outFiles": ["${workspaceFolder}/context-ide/vscode/out/**/*.js"],
+      "preLaunchTask": "ContextOS: build VS Code extension"
+    }
+  ]
+}

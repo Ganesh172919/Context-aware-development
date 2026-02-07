@@ -1,0 +1,170 @@
+# Edge Cases & Failure Modes (ContextOS / cad)
+
+This document is a practical complement to `docs/ARCHITECTURE.md` and `docs/SCHEMA_REFERENCE.md`.
+It focuses on **real edge cases** that arise because this repo treats Markdown/YAML as a machine-parsed datastore.
+
+---
+
+## 1) Markdown registry parsing is heading-sensitive
+
+Registries under `agent-cognition-research/registries/` are parsed by:
+
+- locating an **exact heading line**, then
+- locating the **first** triple-backtick code fence with the expected language (usually `yaml`) after that heading.
+
+Practical implications:
+
+- **Do not rename** anchor headings like `## Current Goals` or `## Current Decision History`.
+- You _may_ add explanatory prose after the heading, as long as the first matching YAML fence still belongs to the registry.
+- Avoid inserting any additional code fence whose opening line is exactly ```yaml before the real registry fence.
+
+If parsing fails, you’ll see errors such as:
+
+- “Heading not found: …”
+- “Code fence not found after heading …”
+- “Unclosed code fence …”
+
+See `docs/TROUBLESHOOTING.md` for quick fixes.
+
+---
+
+## 2) YAML document splitting uses `---` markers (trimmed lines)
+
+Context parsing for `Context/` treats any line that trims to `---` as a document boundary.
+
+### `Context/seed_context.md`
+
+This file intentionally supports a Markdown preamble **before** the first `---`.
+After the first `---`, everything must be YAML documents separated by `---`.
+
+Edge case: adding a `---` inside YAML content (as a literal line) will be interpreted as a doc delimiter.
+
+### `Context/units/CTX-###.md`
+
+These are expected to be YAML-only (single document).
+If you add Markdown prose, parsing will fail.
+
+If you need annotations:
+
+- use YAML comments (`#`), or
+- link to explanatory docs elsewhere.
+
+---
+
+## 3) Line endings (CRLF vs LF) affect round-trips
+
+Some helpers preserve the detected EOL (`\n` vs `\r\n`) when rewriting code-fenced YAML sections.
+
+Practical implications:
+
+- running tools on Windows vs Linux may change EOL in touched files,
+- diffs may appear “noisy” if tooling rewrites sections.
+
+If you care about consistent diffs:
+
+- normalize line endings at the git level (e.g., `.gitattributes`), or
+- keep generated rewrites confined to indexes (`Context/index.md`, `Iterations/index.md`).
+
+---
+
+## 4) Index drift is intentional and enforced
+
+Two index files are designed to be **regeneratable** and therefore drift-prone if edited manually:
+
+- `Context/index.md`
+- `Iterations/index.md`
+
+`cad check` validates they match the current stores.
+If they drift:
+
+- regenerate via `cad ctx index` and/or `cad iter index`.
+
+---
+
+## 5) Retrieval is budgeted by _character count_, not tokens
+
+`cad ctx package` enforces a **character budget** (applies to YAML size) and a max unit count.
+
+Edge cases:
+
+- character budget is not the same as LLM prompt token budget (tokenization differs),
+- a small number of verbose units can dominate the budget,
+- summaries may omit key detail that is present in YAML format.
+
+Practical mitigations:
+
+- tune `--budget`, `--max-units`, and `--layer`,
+- keep context units concise and structured,
+- use the `related:` field to allow targeted expansion rather than duplicating content.
+
+---
+
+## 6) Deterministic semantic-ish search has collisions
+
+`cad ctx semsearch` uses deterministic feature hashing:
+
+- there is no embedding model,
+- collisions are expected by design (multiple tokens map to the same dimension).
+
+Edge cases:
+
+- very short queries can be unstable (few tokens -> sparse vectors),
+- domain-specific terms may collide, causing surprising matches,
+- stemming/lemmatization is not performed (token forms matter).
+
+Mitigations:
+
+- increase `--dims` for lower collision rates,
+- include multiple terms in the query,
+- combine with full-text `cad ctx search`.
+
+---
+
+## 7) Bundle import conflicts are content-based, not timestamp-based
+
+Bundle import is designed to be non-destructive:
+
+- it adds missing IDs,
+- it detects conflicts when an ID exists locally but content differs after stable normalization.
+
+Edge cases:
+
+- whitespace or key ordering differences should not conflict if normalization is stable,
+- semantic differences (real field changes) will conflict.
+
+Recommended workflow:
+
+1. `cad bundle import --dry-run`
+2. inspect conflicts
+3. manually reconcile (decide which entry is authoritative)
+4. re-run import without `--dry-run`
+
+---
+
+## 8) Iteration invariants constrain how you record work
+
+Iteration records enforce:
+
+- “at most one `in_progress` record”.
+
+Edge case:
+
+- starting an iteration while one is already `in_progress` will fail validation.
+
+Mitigation:
+
+- close the previous iteration (`cad iter end ...`) before starting another.
+
+---
+
+## 9) Windows / sandbox execution may block spawned processes
+
+In some restricted environments (including certain sandboxes), Node’s process spawning (`child_process.spawn`) is blocked.
+That can break tools that rely on helper processes (Vite/esbuild, `tsx`, `vitest`).
+
+Workaround for correctness checks:
+
+- rely on `tsc` build and `node dist/cli.js check` for validation,
+- run tests in CI or a normal local environment.
+
+See `docs/REPRODUCIBILITY.md` and `docs/TROUBLESHOOTING.md`.

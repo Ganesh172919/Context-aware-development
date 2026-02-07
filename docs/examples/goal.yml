@@ -1,0 +1,37 @@
+# Example Goal draft (for `cad goal add --from <file>`)
+#
+# This file must contain exactly ONE YAML document.
+# The `id` may be omitted or set to GOAL-XXX; `cad` will assign the next GOAL-###.
+
+id: GOAL-XXX
+
+statement: Add fixture-based CLI integration tests for registry parsing and bundle import/export.
+level: secondary
+parent_goal: GOAL-001
+status: proposed
+priority: 6
+
+success_criteria:
+  - "Add a fixture repo and run `node dist/cli.js ...` commands against it in tests."
+  - "Add bundle export/import roundtrip tests including conflict detection."
+
+failure_modes:
+  - "Registry format changes break parsing without test coverage."
+  - "Bundle import behavior regresses silently."
+
+non_goals:
+  - exclusion: End-to-end tests that require network access
+    rationale: Core promise is local-first; tests should run offline.
+    reconsideration_trigger: If a cloud tier is introduced.
+
+related_context:
+  - CTX-016
+
+metadata:
+  created: 2026-02-07
+  updated: 2026-02-07
+  owner: project
+  tags:
+    - testing
+    - reliability
+

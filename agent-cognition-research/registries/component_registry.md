@@ -158,6 +158,9 @@ STABILITY_LEVELS:
 
 ### Active Components
 
+> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
+> Do not rename this heading and do not insert another ```yaml fence above the active component list.
+
 ```yaml
 # Example entry - replace with actual components
 
@@ -198,9 +201,475 @@ STABILITY_LEVELS:
     tags: [research, cognition, infrastructure]
     owner: project
     notes: Initial creation
+
+- id: COMP-002
+  name: Context Engine (Local Store)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/context-engine/
+    module: tooling
+    
+  purpose:
+    description: File-backed context unit store with strict schema validation
+    intent: Provide persistent, queryable memory for agents via Context/
+    
+  interfaces:
+    provides:
+      - ContextUnit schema validation
+      - ContextStore CRUD operations
+      - Index generation for Context/index.md
+      - Budgeted context package retrieval (`cad ctx package`)
+    requires:
+      - Node.js filesystem
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-004
+    last_modified: 2026-02-06
+    modification_count: 2
+    
+  metadata:
+    tags: [tooling, context, storage, validation]
+    owner: project
+    notes: MVP local context store (schema + CRUD + indexing)
+
+- id: COMP-003
+  name: CAD CLI
+  type: infrastructure/utility
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/cli.ts
+    module: tooling
+    
+  purpose:
+    description: CLI for managing context, goals, and decision registries
+    intent: Make registry CRUD + validation + indexing fast and repeatable
+    
+  interfaces:
+    provides:
+      - "`cad ctx` commands (list/get/search/semsearch/add/update/deprecate/validate/index/package)"
+      - "`cad goal` commands (list/get/add/update/validate)"
+      - "`cad decision` commands (list/get/add/validate)"
+      - "`cad inv` commands (list/get/validate/check)"
+      - "`cad comp` commands (list/get/search/add/update/validate)"
+      - "`cad iter` commands (list/get/start/end/add/validate/index)"
+      - "`cad metrics` command (local analytics / health summary)"
+      - "`cad bundle` commands (export/import portable registry bundle)"
+    requires:
+      - COMP-002
+      - COMP-004
+      - COMP-005
+      - COMP-006
+      - COMP-007
+      - COMP-008
+      - COMP-010
+      - COMP-011
+      
+  relationships:
+    dependencies:
+      - COMP-002
+      - COMP-004
+      - COMP-005
+      - COMP-006
+      - COMP-007
+      - COMP-008
+      - COMP-010
+      - COMP-011
+    dependents:
+      - COMP-009
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-004
+    last_modified: 2026-02-06
+    modification_count: 4
+    
+  metadata:
+    tags: [tooling, cli, contextos]
+    owner: project
+    notes: MVP CLI backed by Context Engine
+
+- id: COMP-004
+  name: Goal Tracker (Local Registry)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/goal-tracker/
+    module: tooling
+    
+  purpose:
+    description: File-backed goal registry with schema + hierarchy validation
+    intent: Make goal hierarchy explicit and enforce INV-002 (goal alignment to primary)
+    
+  interfaces:
+    provides:
+      - Goal schema validation
+      - GoalStore CRUD operations on goals_registry.md
+    requires:
+      - Node.js filesystem
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-005
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, goals, validation]
+    owner: project
+    notes: Goal registry tooling for ContextOS MVP
+
+- id: COMP-005
+  name: Decision Recorder (Local Registry)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/decision-recorder/
+    module: tooling
+    
+  purpose:
+    description: File-backed decision history with schema validation and append-only recording
+    intent: Preserve decision archaeology and prevent re-debate via structured decision capture
+    
+  interfaces:
+    provides:
+      - Decision schema validation
+      - DecisionHistoryStore append + query operations on decision_history.md
+    requires:
+      - Node.js filesystem
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-005
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, decisions, validation]
+    owner: project
+    notes: Decision history tooling for ContextOS MVP
+
+- id: COMP-006
+  name: Invariant Guardian (Local Checks)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/invariant-guardian/
+    module: tooling
+    
+  purpose:
+    description: Invariants registry parsing + automated local checks
+    intent: Make invariants executable and CI-friendly (e.g., validate registries and detect index drift)
+    
+  interfaces:
+    provides:
+      - Invariant schema validation
+      - InvariantStore query operations on invariants_registry.md
+      - Automated check suite (`cad inv check`)
+    requires:
+      - Node.js filesystem
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-006
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, invariants, checks]
+    owner: project
+    notes: Minimal invariant guardian for ContextOS MVP
+
+- id: COMP-007
+  name: Component Registry (Local Registry)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/component-registry/
+    module: tooling
+    
+  purpose:
+    description: File-backed component registry with schema and dependency consistency checks
+    intent: Prevent duplicate components and enable dependency-aware changes through a queryable registry
+    
+  interfaces:
+    provides:
+      - Component schema validation
+      - ComponentStore CRUD operations on component_registry.md
+    requires:
+      - Node.js filesystem
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-007
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, components, registry, validation]
+    owner: project
+    notes: Component registry tooling for ContextOS MVP
+
+- id: COMP-008
+  name: Iteration Memory (Local Records)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/iteration-memory/
+    module: tooling
+    
+  purpose:
+    description: File-backed iteration record store with index generation
+    intent: Preserve long-horizon continuity via explicit iteration start/end records linked to goals/decisions/context
+    
+  interfaces:
+    provides:
+      - Iteration schema validation
+      - IterationStore CRUD operations on Iterations/
+      - Index generation for Iterations/index.md
+    requires:
+      - Node.js filesystem
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-008
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, iteration, memory, index]
+    owner: project
+    notes: Iteration memory tooling for ContextOS MVP
+
+- id: COMP-009
+  name: Context IDE (VS Code Extension)
+  type: infrastructure/adapter
+  status: in_development
+  stability: alpha
+  
+  location:
+    path: /context-ide/vscode/
+    module: tooling
+    
+  purpose:
+    description: VS Code extension scaffold that shells out to the cad CLI
+    intent: Provide IDE UX for invariant checks and context retrieval workflows
+    
+  interfaces:
+    provides:
+      - "Commands: Run invariant check, search context units, show metrics, build context package, build package for active file, open Context/index.md"
+      - "Status bar: show active goals"
+    requires:
+      - COMP-003
+      
+  relationships:
+    dependencies:
+      - COMP-003
+    dependents: []
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-010
+    last_modified: 2026-02-06
+    modification_count: 2
+    
+  metadata:
+    tags: [ide, vscode, extension, tooling]
+    owner: project
+    notes: Minimal scaffold; uses local cad CLI in the workspace
+
+- id: COMP-010
+  name: Analytics (Local Metrics)
+  type: infrastructure/utility
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/analytics/
+    module: tooling
+    
+  purpose:
+    description: Compute local metrics over context and registries
+    intent: Provide observability for ContextOS workflows via CLI and SDK
+    
+  interfaces:
+    provides:
+      - computeMetricsSummary (library)
+      - "`cad metrics` command output"
+    requires: []
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-011
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, analytics, metrics, observability]
+    owner: project
+    notes: Local-only metrics to detect drift and overdue reviews
+
+- id: COMP-011
+  name: Bundle Sharing (CAD Bundle)
+  type: infrastructure/utility
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/bundle/
+    module: tooling
+    
+  purpose:
+    description: JSON bundle export/import for portable registry sharing
+    intent: Enable multi-agent sharing without requiring a server
+    
+  interfaces:
+    provides:
+      - CadBundleSchema validation (zod)
+      - "`cad bundle export/import` commands"
+    requires: []
+      
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+      - COMP-012
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-011
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, sharing, bundle, import, export]
+    owner: project
+    notes: Portable bundles for handoff and offline sharing
+
+- id: COMP-012
+  name: CAD SDK (Agent Integration)
+  type: structural/library
+  status: active
+  stability: alpha
+  
+  location:
+    path: /src/cad-sdk/
+    module: tooling
+    
+  purpose:
+    description: Programmatic API for ContextOS workflows (no CLI shell-out required)
+    intent: Enable agent frameworks to integrate ContextOS via direct function calls
+    
+  interfaces:
+    provides:
+      - ContextProvider (context package builder)
+      - Re-exports of core stores + helpers
+    requires:
+      - COMP-002
+      - COMP-004
+      - COMP-005
+      - COMP-006
+      - COMP-007
+      - COMP-008
+      - COMP-010
+      - COMP-011
+      
+  relationships:
+    dependencies:
+      - COMP-002
+      - COMP-004
+      - COMP-005
+      - COMP-006
+      - COMP-007
+      - COMP-008
+      - COMP-010
+      - COMP-011
+    dependents: []
+    related: []
+    
+  history:
+    created: 2026-02-06
+    created_by: DEC-011
+    last_modified: 2026-02-06
+    modification_count: 1
+    
+  metadata:
+    tags: [tooling, sdk, agent, integration]
+    owner: project
+    notes: Minimal SDK focused on context package retrieval and store access
 ```
 
 ### Proposed Components
+
+> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
+> Do not rename this heading and do not insert another ```yaml fence above the proposed component list.
 
 ```yaml
 # Components that are planned but not yet built
@@ -208,6 +677,9 @@ STABILITY_LEVELS:
 ```
 
 ### Deprecated Components
+
+> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
+> Do not rename this heading and do not insert another ```yaml fence above the deprecated component list.
 
 ```yaml
 # Components scheduled for removal

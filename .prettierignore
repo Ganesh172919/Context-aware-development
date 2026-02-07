@@ -1,0 +1,17 @@
+node_modules/
+dist/
+context-ide/vscode/out/
+coverage/
+*.tgz
+
+# Machine-parsed stores (format-sensitive; YAML-in-Markdown / generated indexes)
+Context/
+Iterations/
+agent-cognition-research/registries/
+
+# Reproducibility artifacts / examples should remain verbatim
+docs/examples/
+docs/experiment-logs/
+
+# Lockfile is huge; keep npm as the source of truth
+package-lock.json

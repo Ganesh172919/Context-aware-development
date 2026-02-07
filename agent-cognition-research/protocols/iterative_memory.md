@@ -3,6 +3,7 @@
 ## Core Problem
 
 Agents lack continuity across iterations. Each session risks:
+
 - Forgetting what was done
 - Repeating solved problems
 - Breaking working solutions
@@ -12,6 +13,7 @@ Agents lack continuity across iterations. Each session risks:
 ## Solution: Iterative Memory
 
 Encode mechanisms for:
+
 - Remembering previous iterations
 - Understanding why changes were made
 - Preserving intent across refactors
@@ -37,19 +39,19 @@ ITERATION_DEFINITION:
 
 ```
 ITERATION_LIFECYCLE:
-  
+
   PLANNING:
     - Define iteration objective
     - Load relevant context
     - Identify affected components
     - Set success criteria
-  
+
   EXECUTION:
     - Make changes incrementally
     - Validate at each step
     - Record significant decisions
     - Handle unexpected issues
-  
+
   COMPLETION:
     - Verify success criteria met
     - Update all registries
@@ -122,16 +124,16 @@ INTENT_PRESERVATION:
 
 ```
 REMEMBER_ITERATIONS:
-  
+
   Query by component:
     get_iterations_affecting(component_id) → [Iteration]
-  
+
   Query by time:
     get_iterations_since(timestamp) → [Iteration]
-  
+
   Query by objective:
     search_iterations(objective_keywords) → [Iteration]
-  
+
   Query recent:
     get_recent_iterations(n) → [Iteration]
 ```
@@ -140,13 +142,13 @@ REMEMBER_ITERATIONS:
 
 ```
 UNDERSTAND_CHANGES:
-  
+
   For a specific change:
     get_change_rationale(component, version) → Rationale
-  
+
   For a component's evolution:
     get_change_history(component) → ChangeChain
-  
+
   For an iteration:
     get_iteration_decisions(iteration_id) → [Decision]
 ```
@@ -155,17 +157,17 @@ UNDERSTAND_CHANGES:
 
 ```
 PRESERVE_INTENT:
-  
+
   Before refactoring:
     original_intent = get_intent(component)
     must_preserve = original_intent.must_preserve
-  
+
   During refactoring:
     FOR each change:
       VERIFY change respects must_preserve
       IF intent_changed:
         DOCUMENT intent_change with rationale
-  
+
   After refactoring:
     VERIFY final_state.intent aligns with original OR
            final_state.intent_change is documented
@@ -175,14 +177,14 @@ PRESERVE_INTENT:
 
 ```
 PREVENT_REWRITES:
-  
+
   Detection:
     proposed_change = get_proposed_change()
     existing_solution = find_similar_component(proposed_change)
     IF existing_solution.exists:
       ALERT: "Similar component already exists: {existing_solution.id}"
       REQUIRE: Explicit acknowledgment to proceed
-  
+
   Prevention:
     IF proposed_change.would_remove(working_functionality):
       BLOCK: "This would remove working functionality"
@@ -193,17 +195,17 @@ PREVENT_REWRITES:
 
 ```
 SAFE_OPTIMIZATION:
-  
+
   Before optimizing:
     original_behavior = capture_behavior(component)
     original_performance = capture_performance(component)
     invariants = get_invariants(component)
-  
+
   During optimizing:
     make_optimization_change()
     VERIFY behavior_unchanged(original_behavior, current_behavior)
     VERIFY invariants_maintained(invariants)
-  
+
   After optimizing:
     new_performance = capture_performance(component)
     IF new_performance < original_performance:
@@ -219,20 +221,20 @@ SAFE_OPTIMIZATION:
 The folder should allow an agent to reconstruct:
 
 > "This is what the system looked like before,
->  this is why it changed,
->  and this is what must remain true."
+> this is why it changed,
+> and this is what must remain true."
 
 ### State Reconstruction
 
 ```
 RECONSTRUCT_STATE:
-  
+
   At a point in time:
     get_system_state(timestamp) → SystemState
-    
+
   Before an iteration:
     get_state_before_iteration(iteration_id) → SystemState
-    
+
   Component at version:
     get_component_version(component_id, version) → ComponentState
 ```
@@ -241,13 +243,13 @@ RECONSTRUCT_STATE:
 
 ```
 RECONSTRUCT_RATIONALE:
-  
+
   Why does X exist?
     get_creation_rationale(component_id) → Rationale
-    
+
   Why did X change to Y?
     get_change_rationale(component_id, from_version, to_version) → Rationale
-    
+
   Why was approach A chosen over B?
     get_decision(decision_id) → Decision with alternatives
 ```
@@ -256,13 +258,13 @@ RECONSTRUCT_RATIONALE:
 
 ```
 RECONSTRUCT_INVARIANTS:
-  
+
   What must remain true for X?
     get_invariants(component_id) → [Invariant]
-    
+
   What was true before that still matters?
     get_persistent_invariants(component_id) → [Invariant]
-    
+
   What invariants were created by iteration Y?
     get_iteration_invariants(iteration_id) → [Invariant]
 ```
@@ -336,23 +338,23 @@ HISTORY_INTEGRITY:
 
 ```
 MEMORY_PRIORITIES:
-  
+
   ALWAYS remember:
     - Why components exist (intent)
     - Why significant changes were made (rationale)
     - What must remain true (invariants)
     - What was explicitly decided (decisions)
-  
+
   USUALLY remember:
     - Component state at major milestones
     - Alternative approaches not taken
     - Problems encountered and solved
-  
+
   SOMETIMES remember:
     - Intermediate states during iteration
     - Minor refactoring details
     - Performance observations
-  
+
   RARELY remember:
     - Every code change
     - Debugging steps
@@ -363,15 +365,15 @@ MEMORY_PRIORITIES:
 
 ```
 COMPRESSION_STRATEGIES:
-  
+
   State compression:
     Store deltas, not full states
     Checkpoint periodically
-  
+
   Rationale compression:
     Keep decisions, summarize deliberation
     Reference rather than duplicate
-  
+
   Time-based compression:
     Recent history: Full detail
     Older history: Summarized
@@ -435,4 +437,43 @@ REFACTORING_INTEGRATION:
 
 ---
 
-*The best prediction of future success is understanding past success.*
+_The best prediction of future success is understanding past success._
+
+---
+
+## ContextOS Implementation Notes (This Repository)
+
+This repository includes a concrete “Iteration Memory” store and CLI:
+
+- Store root: `Iterations/`
+- Records: `Iterations/units/ITER-###.md` (one YAML document per iteration)
+- Index: `Iterations/index.md` (generated; do not hand-edit)
+
+### Recommended workflow
+
+```powershell
+# Start an iteration (creates a new record)
+node dist/cli.js iter start --objective "Iteration: improve documentation and rigor"
+
+# Work...
+
+# End the iteration (finalize outcome)
+node dist/cli.js iter end ITER-001 --success true --notes "Docs expanded; checks passing"
+
+# Regenerate index and run full repo health gate
+node dist/cli.js iter index
+node dist/cli.js check
+```
+
+### Mechanical invariant enforced
+
+The iteration store enforces:
+
+- at most one `in_progress` iteration exists at a time.
+
+This is intentional: it prevents ambiguous “current state” and makes long-horizon continuity reviewable.
+
+### Reproducibility hooks
+
+The iteration CLI can capture lightweight git metadata (HEAD + `git status --porcelain`) when available.
+If subprocess execution is blocked or git is not installed, the store still works; git fields are simply omitted.

@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ContextOS: build VS Code extension",
+      "type": "shell",
+      "command": "npm run vscode:build",
+      "problemMatcher": "$tsc"
+    }
+  ]
+}

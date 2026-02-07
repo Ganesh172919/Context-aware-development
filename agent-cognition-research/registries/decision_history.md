@@ -112,6 +112,9 @@ DECISION_ENTRY:
 
 ## Current Decision History
 
+> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
+> Do not rename this heading and do not insert another ```yaml fence above the decision sections.
+
 ### Foundational Decisions
 
 ```yaml
@@ -283,6 +286,493 @@ DECISION_ENTRY:
     confidence: high
     reversibility: easy
     tags: [organization, structure]
+
+- id: DEC-004
+  title: Build MVP Context Store + CLI (cad)
+  type: architectural
+  status: decided
+  
+  decision:
+    statement: "Implement a local, file-backed Context Store with strict schema validation and a CLI (cad) for Context/ CRUD + indexing"
+    rationale: "Context units must be easy to create, validate, and retrieve; manual-only workflows are too error-prone for long-horizon agent work"
+    
+  context:
+    situation: "The repository has a Context/ store and templates, but no enforcement or tooling to prevent invalid/missing context"
+    constraints:
+      - Must remain Markdown-file based and git-friendly
+      - Must follow the context unit template fields strictly
+      - Must support incremental adoption (start with Context/)
+      - Must be testable and runnable locally
+    goals_active:
+      - GOAL-001
+      - GOAL-002
+    system_state: "Research corpus present; Context/ seeded; no CLI/runtime"
+    
+  alternatives:
+    - option: "Manual editing only"
+      pros: [Zero code, immediate]
+      cons: [Inconsistent formatting, validation errors, index drift]
+      rejection_reason: "Does not scale and increases context noise/fragility"
+      
+    - option: "Database-backed context system"
+      pros: [Queryable, structured]
+      cons: [Operational overhead, less transparent, premature complexity]
+      rejection_reason: "Overkill for MVP; git-native workflow preferred first"
+      
+    - option: "Adopt a generic memory store (e.g., conversation memory)"
+      pros: [Fast start, existing tools]
+      cons: [Not aligned with templates/protocols, weaker decision traceability]
+      rejection_reason: "Needs to be decision-shaping and repository-native"
+      
+  consequences:
+    expected:
+      - Context units become reliably parseable and validated
+      - Context index stays consistent and regeneratable
+      - Faster, safer agent actions due to reduced ambiguity
+      - Foundation for goal/decision/invariant tooling layers
+    actual: []
+    
+  relationships:
+    components_affected: [Context, COMP-002, COMP-003]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-001, DEC-002, DEC-003]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: moderate
+    tags: [tooling, context, cli, mvp]
+
+- id: DEC-005
+  title: Add Goal Tracker + Decision Recorder to CAD CLI
+  type: architectural
+  status: decided
+  
+  decision:
+    statement: "Extend cad with schema-validated goal and decision registry tooling (`cad goal`, `cad decision`)"
+    rationale: "Goals and decisions must be easy to record and validate; manual-only edits increase drift and formatting errors"
+    
+  context:
+    situation: "Context Store tooling exists; goals and decisions need first-class registry management"
+    constraints:
+      - Must preserve existing registry Markdown structure (YAML code blocks)
+      - Must be git-friendly and local-first
+      - Must validate schema and goal hierarchy invariants
+    goals_active:
+      - GOAL-001
+    system_state: "goals_registry.md and decision_history.md exist but require manual edits"
+    
+  alternatives:
+    - option: "Manual edits only"
+      pros: [No additional tooling]
+      cons: [High drift risk, hard to validate, inconsistent formatting]
+      rejection_reason: "Increases error rate and undermines retrieval reliability"
+      
+    - option: "Separate database-backed registries"
+      pros: [Queryable, structured]
+      cons: [Operational overhead, less transparent]
+      rejection_reason: "Premature for MVP; keep Markdown + git"
+      
+  consequences:
+    expected:
+      - Goals become queryable and hierarchy-validated (INV-002)
+      - Decisions can be appended and validated without reformatting history
+      - Reduced drift and re-litigation during long-horizon work
+    actual: []
+    
+  relationships:
+    components_affected: [COMP-003, COMP-004, COMP-005]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-001, DEC-004]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: easy
+    tags: [tooling, goals, decisions, cli]
+
+- id: DEC-006
+  title: Add Invariant Guardian Checks (cad inv)
+  type: architectural
+  status: decided
+  
+  decision:
+    statement: "Implement an Invariant Guardian that parses invariants_registry.md and provides `cad inv check` for automated local health checks"
+    rationale: "Invariants must be executable guardrails; automated checks reduce regressions and catch index/registry drift early"
+    
+  context:
+    situation: "Context/goals/decisions registries are now tool-managed; invariants need an execution path"
+    constraints:
+      - Must remain local-first and git-friendly
+      - Must validate existing registries without requiring reformatting them
+      - Must return non-zero on failure for CI/pre-commit usage
+    goals_active:
+      - GOAL-001
+    system_state: "cad CLI validates Context/, goals, and decision history"
+    
+  alternatives:
+    - option: "Manual invariant checks only"
+      pros: [No additional tooling]
+      cons: [Easy to forget, not CI-friendly]
+      rejection_reason: "Misses regressions and increases drift risk"
+      
+    - option: "Full CI integration first"
+      pros: [Immediate enforcement]
+      cons: [Harder to iterate locally]
+      rejection_reason: "Start with local checks, then add CI hooks"
+      
+  consequences:
+    expected:
+      - Invariants registry becomes machine-parseable and queryable
+      - Automated checks catch invalid registries and Context/index.md drift
+      - Foundation for CI/pre-commit enforcement
+    actual: []
+    
+  relationships:
+    components_affected: [COMP-003, COMP-006]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-001, DEC-004, DEC-005]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: easy
+    tags: [tooling, invariants, checks, cli]
+
+- id: DEC-007
+  title: Add Component Registry Tooling (cad comp)
+  type: architectural
+  status: decided
+  
+  decision:
+    statement: "Implement a file-backed component registry store and `cad comp` CLI for list/get/search/add/update/validate"
+    rationale: "Agents must consult a single authoritative component list before building; tooling reduces duplication and enables dependency-aware changes"
+    
+  context:
+    situation: "Component registry exists as a document but lacks validation and workflows"
+    constraints:
+      - Must preserve existing Markdown registry format (YAML code blocks)
+      - Must support dependency consistency checks (dependencies ↔ dependents)
+      - Must integrate into invariant checks for fast feedback
+    goals_active:
+      - GOAL-001
+      - GOAL-005
+    system_state: "cad manages context/goals/decisions/invariants; components still manual"
+    
+  alternatives:
+    - option: "Manual component registration only"
+      pros: [No tooling]
+      cons: [Easy to drift, hard to validate dependencies]
+      rejection_reason: "Fails INV-003/blank-slate prevention in practice"
+      
+    - option: "Auto-discover components from code only"
+      pros: [Less manual work]
+      cons: [Loses intent fields; hard to capture rationale]
+      rejection_reason: "Registry must include purpose/intent, not just code locations"
+      
+  consequences:
+    expected:
+      - Components become queryable and validated
+      - Dependency inconsistencies detected early
+      - Reduced duplicate component creation
+    actual: []
+    
+  relationships:
+    components_affected: [COMP-003, COMP-007]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-001, DEC-004, DEC-006]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: easy
+    tags: [tooling, components, registry, cli]
+
+- id: DEC-008
+  title: Add Iteration Memory Tooling (cad iter)
+  type: architectural
+  status: decided
+  
+  decision:
+    statement: "Implement Iteration Memory records in Iterations/ with `cad iter` commands and an index"
+    rationale: "Iteration records preserve continuity across sessions and prevent rework by making objectives, outcomes, and links explicit"
+    
+  context:
+    situation: "Context/goals/decisions/invariants/components are tool-managed; iteration continuity needs first-class records"
+    constraints:
+      - Must be Markdown + YAML and git-friendly
+      - Must support an iteration index for quick navigation
+      - Must capture start/end state cheaply (git snapshots when available)
+    goals_active:
+      - GOAL-001
+      - GOAL-006
+    system_state: "CLI exists for registries; no iteration record store"
+    
+  alternatives:
+    - option: "Use git history only"
+      pros: [Already available]
+      cons: [No objective/outcome fields, hard to link to goals/context]
+      rejection_reason: "Insufficient for iteration continuity and archaeology"
+      
+    - option: "Single monolithic iteration log"
+      pros: [Simple file]
+      cons: [Hard to index and query, becomes bloated]
+      rejection_reason: "Prefer one-file-per-iteration + index"
+      
+  consequences:
+    expected:
+      - Iterations become queryable and linkable
+      - Reduced rework and better handoffs via explicit objectives/outcomes
+      - Foundation for session init/end protocols and analytics
+    actual: []
+    
+  relationships:
+    components_affected: [Iterations, COMP-003, COMP-008]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-001, DEC-004, DEC-006]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: easy
+    tags: [tooling, iteration, memory, cli]
+
+- id: DEC-009
+  title: Add Context Package Retrieval (cad ctx package)
+  type: design
+  status: decided
+  
+  decision:
+    statement: "Add `cad ctx package` to assemble a minimal, budgeted set of context units for a task, anchored by goals/components"
+    rationale: "Agents need protocol-aware pre-action loading without overload; packaging reduces manual search and enforces a context budget"
+    
+  context:
+    situation: "Context units exist and are searchable, but there is no single command that returns a minimal context package for a task/goal"
+    constraints:
+      - Must remain git-friendly (Markdown + YAML)
+      - Must work without embeddings/remote services in MVP
+      - Must support a simple character budget to prevent overload
+      - Must prefer goal-linked context when available
+    goals_active:
+      - GOAL-001
+    system_state: "cad supports ctx list/get/search/validate/index; retrieval requires manual assembly"
+    
+  alternatives:
+    - option: "Manual `cad ctx search` + `cad ctx get`"
+      pros: [No new code, flexible]
+      cons: [Slow, easy to miss core context, no budget enforcement]
+      rejection_reason: "Too much friction for pre-action protocols; encourages ad-hoc retrieval"
+      
+    - option: "Semantic retrieval with embeddings"
+      pros: [Better recall, natural language queries]
+      cons: [Adds ML dependencies/storage, higher complexity for MVP]
+      rejection_reason: "Out of scope for MVP; start with deterministic heuristic retrieval"
+      
+    - option: "LLM-only retrieval prompt"
+      pros: [Potentially higher quality selection]
+      cons: [Requires LLM calls, non-deterministic, harder to test]
+      rejection_reason: "Need local, testable retrieval first; prompts remain available as guidance"
+      
+  consequences:
+    expected:
+      - "Single command produces a minimal context unit set for a task"
+      - "Budget limits reduce context overload risk"
+      - "Outputs are deterministic and testable"
+    actual: []
+    
+  relationships:
+    components_affected: [COMP-002, COMP-003]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-004, DEC-006]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: easy
+    tags: [tooling, context, retrieval, package, cli]
+
+- id: DEC-010
+  title: Add VS Code Extension Scaffold (context-ide)
+  type: design
+  status: decided
+  
+  decision:
+    statement: "Create a minimal VS Code extension scaffold that shells out to `cad` for invariant checks and context retrieval"
+    rationale: "IDE integration should reuse the CLI as the single source of truth, avoiding duplicated parsing/validation logic while enabling faster workflows"
+    
+  context:
+    situation: "cad exists as a CLI, but there is no IDE surface for running checks or retrieving context packages"
+    constraints:
+      - Must remain local-first for MVP (no cloud services)
+      - Must reuse cad CLI rather than re-implement stores in the extension
+      - Must work with a workspace that contains Context/ and registries
+    goals_active:
+      - GOAL-001
+    system_state: "Validated registries exist; workflows require terminal usage"
+    
+  alternatives:
+    - option: "Parse registries directly inside the extension"
+      pros: [No external process, potentially faster UI]
+      cons: [Duplicates logic, risk of drift from cad behavior, more maintenance]
+      rejection_reason: "Keep cad as the authoritative implementation; extension remains a thin UX layer"
+      
+    - option: "Build a web dashboard first"
+      pros: [Rich UI, sharable]
+      cons: [More infrastructure, slower iteration, out of scope for MVP]
+      rejection_reason: "Start with IDE scaffold; dashboard can follow after adoption"
+      
+    - option: "Use editor tasks only (no extension code)"
+      pros: [Very small footprint]
+      cons: [No discoverable commands, weak UX, no structured output handling]
+      rejection_reason: "Need a minimal command surface + output integration for usability"
+      
+  consequences:
+    expected:
+      - "Invariant checks runnable from VS Code command palette"
+      - "Context search and package commands available in-editor"
+      - "Foundation for a future context panel and richer IDE integrations"
+    actual: []
+    
+  relationships:
+    components_affected: [COMP-003, COMP-009]
+    supersedes: null
+    superseded_by: null
+    related_decisions: [DEC-004, DEC-009]
+    
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+    
+  metadata:
+    decision_maker: project_agent
+    confidence: medium
+    reversibility: easy
+    tags: [tooling, ide, vscode, extension]
+
+- id: DEC-011
+  title: Implement analytics, semantic search, bundle sharing, and cad-sdk (local-first)
+  type: architectural
+  status: decided
+  decision:
+    statement: |
+      Extend the ContextOS MVP with local analytics (`cad metrics`), semantic-ish
+      vector search over context units (`cad ctx semsearch`), a portable bundle
+      export/import mechanism (`cad bundle`), and a minimal programmatic SDK
+      (`src/cad-sdk/`), while keeping the system local-first and git-friendly.
+    rationale: |
+      These additions complete the remaining core roadmap items without adding
+      external infrastructure. They improve discoverability (IDE + CLI), retrieval
+      quality (vector similarity), operability (metrics), portability (bundle),
+      and integration into agent frameworks (SDK).
+  context:
+    situation: |
+      The MVP CLI and registries exist, and a VS Code extension scaffold is in
+      place. Remaining roadmap items included analytics/observability, semantic
+      search/embeddings, multi-agent sharing, and an agent SDK.
+    constraints:
+      - Must be local-first and work without network access
+      - Must remain Markdown/YAML + git friendly for human review
+      - Must avoid duplicating logic across tools (CLI remains source of truth)
+      - Must keep schema validation strict and testable
+    goals_active:
+      - GOAL-001
+    system_state: |
+      `cad` supports registry CRUD/validation and budgeted `ctx package`; IDE
+      integration exists as a thin CLI wrapper. No metrics, semantic search, or
+      portable sharing mechanism existed yet.
+  alternatives:
+    - option: Defer analytics/search/sharing until cloud tier
+      pros:
+        - Less MVP surface area
+      cons:
+        - Slower iteration and weaker local workflows
+      rejection_reason: These are local workflows and should exist in the open-source MVP.
+    - option: Use hosted embeddings by default
+      pros:
+        - Potentially higher semantic quality
+      cons:
+        - Requires API keys and network access; reduces reproducibility
+      rejection_reason: Local-first default is required; remote providers can be optional later.
+  consequences:
+    expected:
+      - Developers can quickly assess repo health via `cad metrics`.
+      - Agents can find relevant context via vector similarity (`cad ctx semsearch`).
+      - Teams can exchange portable context bundles (`cad bundle export/import`).
+      - Agent frameworks can integrate via `src/cad-sdk/` without shelling out.
+    actual: []
+  relationships:
+    components_affected:
+      - COMP-002
+      - COMP-003
+      - COMP-009
+      - COMP-010
+      - COMP-011
+      - COMP-012
+    supersedes: null
+    superseded_by: null
+    related_decisions:
+      - DEC-009
+      - DEC-010
+  timeline:
+    proposed: 2026-02-06
+    decided: 2026-02-06
+    implemented: 2026-02-06
+    reviewed: null
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: moderate
+    tags:
+      - tooling
+      - analytics
+      - embeddings
+      - sharing
+      - sdk
+      - ide
 ```
 
 ---
@@ -466,3 +956,4 @@ QUALITY_INDICATORS:
 ---
 
 *A decision without rationale is a mystery. A rationale without context is a judgment. Both together are wisdom.*
+

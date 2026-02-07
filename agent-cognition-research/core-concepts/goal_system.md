@@ -9,6 +9,7 @@ Goals answer: "What should the agent optimize for right now?"
 ## Goal Hierarchy
 
 ### Primary Goal
+
 The singular long-term objective that all other goals serve.
 
 ```
@@ -20,6 +21,7 @@ PRIMARY_GOAL_TEMPLATE:
 ```
 
 ### Secondary Goals
+
 Supporting objectives that enable the primary goal.
 
 ```
@@ -32,6 +34,7 @@ SECONDARY_GOAL_TEMPLATE:
 ```
 
 ### Operational Goals
+
 Immediate, actionable targets.
 
 ```
@@ -68,6 +71,7 @@ NON_GOAL_TEMPLATE:
 ## Success Criteria Framework
 
 ### Quantitative Criteria
+
 ```
 QUANTITATIVE_CRITERION:
   metric: <what to measure>
@@ -78,6 +82,7 @@ QUANTITATIVE_CRITERION:
 ```
 
 ### Qualitative Criteria
+
 ```
 QUALITATIVE_CRITERION:
   dimension: <quality aspect>
@@ -88,6 +93,7 @@ QUALITATIVE_CRITERION:
 ```
 
 ### Progress Indicators
+
 ```
 PROGRESS_INDICATOR:
   leading: <early signals of success>
@@ -100,6 +106,7 @@ PROGRESS_INDICATOR:
 ## Failure Modes
 
 ### Definition
+
 Failure modes are specific ways progress can regress or stall.
 
 ```
@@ -159,6 +166,7 @@ WHEN goals_conflict:
 Agents must be able to answer these questions at any time:
 
 ### Alignment Questions
+
 ```
 Q: What am I optimizing for right now?
 A: Reference operational goals
@@ -171,6 +179,7 @@ A: Evaluate against success criteria
 ```
 
 ### Constraint Questions
+
 ```
 Q: What must I not break?
 A: Reference failure modes
@@ -187,12 +196,14 @@ A: Reference priority hierarchy
 ## Goal Evolution
 
 ### Goal States
+
 ```
 GOAL_LIFECYCLE:
   proposed → active → achieved/abandoned/modified
 ```
 
 ### Evolution Triggers
+
 ```
 MODIFICATION_TRIGGERS:
   - Primary goal change
@@ -203,6 +214,7 @@ MODIFICATION_TRIGGERS:
 ```
 
 ### Evolution Protocol
+
 ```
 GOAL_MODIFICATION:
   1. Document current goal state
@@ -218,19 +230,25 @@ GOAL_MODIFICATION:
 ## Goal Decomposition Strategies
 
 ### Vertical Decomposition
+
 Break down by specificity:
+
 ```
 Abstract Goal → Concrete Goal → Actionable Task
 ```
 
 ### Horizontal Decomposition
+
 Break down by domain:
+
 ```
 System Goal → Component Goals → Feature Goals
 ```
 
 ### Temporal Decomposition
+
 Break down by timeline:
+
 ```
 Long-term Goal → Medium-term Milestones → Short-term Sprints
 ```
@@ -264,12 +282,14 @@ goal_tracking = (measurements_taken / measurements_planned)
 ## Integration with Context
 
 ### Goal-Context Relationship
+
 ```
 Context → Shapes how goals are pursued
 Goals → Determine which context is relevant
 ```
 
 ### Loading Order
+
 ```
 1. Load primary goal (always)
 2. Load active secondary goals
@@ -278,6 +298,7 @@ Goals → Determine which context is relevant
 ```
 
 ### Consistency Checks
+
 ```
 CHECK: Does current action align with active goals?
 CHECK: Does goal interpretation match loaded context?
@@ -306,4 +327,78 @@ CHECK: Are goal conflicts properly resolved?
 
 ---
 
-*A goal without measurement is a wish. A goal without priority is a distraction.*
+_A goal without measurement is a wish. A goal without priority is a distraction._
+
+---
+
+## ContextOS Mapping (This Repository)
+
+This repository implements goals as a **machine-validated hierarchy** stored in a registry that is both human-readable and tool-enforced.
+
+### Storage format
+
+Goals live in:
+
+- `agent-cognition-research/registries/goals_registry.md`
+
+The “current goals” list is a YAML code fence under the heading:
+
+- `## Current Goals`
+
+Because it is machine-parsed, that heading and the code fence language marker (` ```yaml `) are format-sensitive.
+See `docs/EDGE_CASES.md` for pitfalls.
+
+### Mechanical validation (invariants)
+
+The CLI enforces several hierarchy invariants to make the goal system reliable:
+
+- at least one `primary` goal exists,
+- at most one `primary` goal may be `active`,
+- `primary` goals must have `parent_goal: null`,
+- non-primary goals must have a parent,
+- cycles are rejected,
+- secondary goals must reach a primary goal through the parent chain (INV-002 alignment rule).
+
+Validate goals with:
+
+```powershell
+node dist/cli.js goal validate
+```
+
+### Goal↔context coupling in the MVP
+
+This repo encodes explicit coupling via:
+
+- `related_context: [CTX-###, ...]` on goals
+
+That relationship is used directly by retrieval:
+
+```powershell
+node dist/cli.js ctx package --goal GOAL-001 --task "Work on goal alignment" --format summary
+```
+
+### Practical editing workflow
+
+If you edit goals manually:
+
+1. edit only within the YAML list under `## Current Goals`,
+2. keep the YAML valid,
+3. re-run validation and repo checks:
+
+```powershell
+node dist/cli.js goal validate
+node dist/cli.js check
+```
+
+If you prefer a safer workflow, use draft YAML files and the CLI add/update commands (see `docs/examples/goal.yml`).
+
+### Exercises (recommended)
+
+1. Identify the active primary goal and its immediate children:
+
+```powershell
+node dist/cli.js goal list
+```
+
+2. For any goal you care about, make sure it has at least one `related_context` entry and that the CTX id exists locally.
+3. If you change a goal’s priority or definition, record a corresponding decision explaining why (so the system remains auditable over time).

@@ -1,0 +1,139 @@
+/**
+ * `cad-sdk` — programmatic ContextOS retrieval.
+ *
+ * `ContextProvider` mirrors the core behavior of `cad ctx package`:
+ * - loads context units from a project-local Context Store,
+ * - selects goals (explicit goal ids, or active goals by default),
+ * - calls `buildContextPackage()` to produce a budgeted selection,
+ * - optionally formats the result as summary/ids/yaml text.
+ *
+ * This is intended for integrating ContextOS into agent runtimes without
+ * shelling out to the CLI (while still reusing the same underlying logic).
+ *
+ * References:
+ * - Retrieval algorithm: `src/context-engine/retrieval.ts`
+ * - CLI surface: `src/cli/contextCommands.ts` (`cad ctx package`)
+ * - SDK exports: `src/cad-sdk/index.ts`
+ */
+import path from 'node:path';
+import process from 'node:process';
+import { ContextStore } from '../context-engine/contextStore.js';
+import {
+  buildContextPackage,
+  type ContextPackage,
+  type ContextPackageGoal
+} from '../context-engine/retrieval.js';
+import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
+import { GoalStore } from '../goal-tracker/goalStore.js';
+
+export type ContextProviderOptions = {
+  projectRoot?: string;
+  contextRootDir?: string;
+  goalsRegistryPath?: string;
+};
+
+export type BuildPackageOptions = {
+  task?: string;
+  goalIds?: string[];
+  components?: string[];
+  layer?: number;
+  budgetChars?: number;
+  maxUnits?: number;
+  includeDeprecated?: boolean;
+};
+
+export type BuildPackageTextOptions = BuildPackageOptions & {
+  format?: 'summary' | 'ids' | 'yaml';
+};
+
+function resolveFromRoot(projectRoot: string, p: string): string {
+  return path.isAbsolute(p) ? p : path.resolve(projectRoot, p);
+}
+
+export class ContextProvider {
+  private readonly projectRoot: string;
+  private readonly contextRootDir: string;
+  private readonly goalsRegistryPath: string;
+
+  constructor(options?: ContextProviderOptions) {
+    this.projectRoot = options?.projectRoot ? path.resolve(options.projectRoot) : process.cwd();
+    this.contextRootDir = resolveFromRoot(this.projectRoot, options?.contextRootDir ?? 'Context');
+    this.goalsRegistryPath = resolveFromRoot(
+      this.projectRoot,
+      options?.goalsRegistryPath ?? 'agent-cognition-research/registries/goals_registry.md'
+    );
+  }
+
+  async buildPackage(options?: BuildPackageOptions): Promise<ContextPackage> {
+    const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
+    const units = await ctxStore.list();
+
+    const goalStore = new GoalStore({ registryPath: this.goalsRegistryPath });
+    const goalIds = options?.goalIds?.map((g) => g.trim()).filter(Boolean) ?? [];
+
+    let selectedGoals: ContextPackageGoal[] = [];
+    if (goalIds.length > 0) {
+      for (const goalId of goalIds) {
+        const goal = await goalStore.get(goalId);
+        if (!goal) throw new Error(`Goal not found: ${goalId}`);
+        selectedGoals.push({
+          id: goal.id,
+          statement: goal.statement,
+          related_context: goal.related_context
+        });
+      }
+    } else {
+      const all = await goalStore.list();
+      selectedGoals = all
+        .filter((g) => g.status === 'active')
+        .map((g) => ({ id: g.id, statement: g.statement, related_context: g.related_context }));
+    }
+
+    const task = options?.task?.trim();
+    const components = options?.components?.map((c) => c.trim()).filter(Boolean) ?? [];
+
+    const packageOptions: Parameters<typeof buildContextPackage>[0] = {
+      units,
+      goals: selectedGoals,
+      components
+    };
+    if (task && task.length > 0) packageOptions.task = task;
+    if (options?.layer !== undefined) packageOptions.layer = options.layer;
+    if (options?.budgetChars !== undefined) packageOptions.budgetChars = options.budgetChars;
+    if (options?.maxUnits !== undefined) packageOptions.maxUnits = options.maxUnits;
+    if (options?.includeDeprecated !== undefined)
+      packageOptions.includeDeprecated = options.includeDeprecated;
+
+    return buildContextPackage(packageOptions);
+  }
+
+  async buildPackageText(options?: BuildPackageTextOptions): Promise<string> {
+    const format = options?.format ?? 'summary';
+    const pkg = await this.buildPackage(options);
+
+    if (format === 'ids') {
+      return `${pkg.units.map((u) => u.unit.id).join('\n')}\n`;
+    }
+
+    if (format === 'yaml') {
+      const docs = pkg.units.map((u) => `---\n${formatContextUnitAsYaml(u.unit)}\n`).join('');
+      return docs.length > 0 ? docs : '';
+    }
+
+    if (format !== 'summary') throw new Error(`Invalid format: ${String(format)}`);
+
+    const lines: string[] = [];
+    if (pkg.task) lines.push(`Task: ${pkg.task}`);
+    if (pkg.goals.length > 0) lines.push(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}`);
+    if (pkg.components.length > 0) lines.push(`Components: ${pkg.components.join(', ')}`);
+    lines.push(
+      `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}`
+    );
+    lines.push('Return:');
+    for (const entry of pkg.units) {
+      const why = entry.why.length > 0 ? entry.why.join('; ') : 'matched';
+      lines.push(`- ${entry.unit.id}: ${entry.summary} (${entry.unit.type}) - ${why}`);
+    }
+    return `${lines.join('\n')}\n`;
+  }
+}

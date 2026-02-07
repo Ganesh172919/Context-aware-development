@@ -1,0 +1,41 @@
+# Example Iteration draft (for `cad iter add --from <file>`)
+#
+# This file must contain exactly ONE YAML document.
+# The `id` may be omitted or set to ITER-XXX; `cad` will assign the next ITER-###.
+
+id: ITER-XXX
+objective: Add documentation set for ContextOS repository
+status: completed
+
+goals_served:
+  - GOAL-001
+decisions_created: []
+components_touched:
+  - COMP-003
+context_updated: []
+
+start_state:
+  git:
+    head: unknown
+    status_porcelain: []
+
+changes:
+  files:
+    - README.md
+    - docs/README.md
+
+end_state: {}
+outcome:
+  success: true
+  unexpected_results: []
+
+timestamps:
+  started: 2026-02-07
+  completed: 2026-02-07
+
+duration_minutes: 60
+notes: Example iteration record template.
+tags:
+  - docs
+  - example
+

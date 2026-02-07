@@ -11,6 +11,7 @@ agent protocols and enforces context quality.
 ## Triggers (When to Capture)
 
 Capture context when any of the following occur:
+
 - A significant decision is made
 - A constraint, invariant, or boundary changes
 - A component is created, renamed, or deprecated
@@ -18,6 +19,7 @@ Capture context when any of the following occur:
 - Drift is detected between actions and goals
 
 Do not capture context when:
+
 - The information is transient debugging state
 - The information is easily derivable from code
 - The information does not affect decisions
@@ -27,6 +29,7 @@ Do not capture context when:
 ## Storage Location
 
 Store atomic context units in `Context/` using the context unit template:
+
 - Template: `agent-cognition-research/templates/context_unit_template.md`
 - Index: `Context/index.md`
 
@@ -81,18 +84,22 @@ CONTEXT_CAPTURE_PROTOCOL:
 ## Mandatory Quality Checks
 
 ### 1) Signal Density
+
 - Ensure the unit enables at least one concrete decision
 - Remove explanatory fluff or narrative
 
 ### 2) Scope Clarity
+
 - Scope level and component list must be explicit
 - Temporal scope must be stated
 
 ### 3) Non-Redundancy
+
 - No duplicate facts in other context units
 - Prefer links instead of copies
 
 ### 4) Source Attribution
+
 - Every unit must cite its origin
 - Use repository paths when sourced from repo
 
@@ -101,16 +108,19 @@ CONTEXT_CAPTURE_PROTOCOL:
 ## Update and Pruning Rules
 
 ### Update When
+
 - The statement is no longer correct
 - A decision is superseded
 - A constraint changes
 
 ### Prune When
+
 - The unit no longer influences decisions
 - The unit is fully superseded by another unit
 - The unit is outside current system boundaries
 
 ### Superseding Protocol
+
 - Mark old unit as deprecated
 - Create new unit with updated statement
 - Link old -> new in `related` field
@@ -128,6 +138,7 @@ CONTEXT_CAPTURE_PROTOCOL:
 ## Minimal Compliance Checklist
 
 Before storing a unit, verify:
+
 - It changes a decision
 - It is atomic and scoped
 - It is non-duplicative
@@ -136,4 +147,61 @@ Before storing a unit, verify:
 
 ---
 
-*If context does not shape decisions, it is not context.*
+_If context does not shape decisions, it is not context._
+
+---
+
+## ContextOS Implementation Notes (This Repository)
+
+This repo provides tooling that operationalizes the protocol steps above.
+
+### “Store” step (use the CLI; avoid manual index edits)
+
+In the protocol’s “Store” step, prefer:
+
+```powershell
+# Add a new context unit from a YAML draft file
+node dist/cli.js ctx add --from docs/examples/context-unit.yml
+
+# Regenerate the authoritative index
+node dist/cli.js ctx index
+```
+
+Avoid manually editing `Context/index.md`:
+
+- it is a generated artifact,
+- `cad check` verifies it is up to date and will fail on drift.
+
+### “Check for duplication” step (practical implementation)
+
+Use store search before adding:
+
+```powershell
+node dist/cli.js ctx search "your topic"
+node dist/cli.js ctx semsearch "your topic" --limit 10
+```
+
+If something already exists, prefer:
+
+- adding a `related:` link, or
+- updating an existing unit (if it is truly the same claim), rather than duplicating.
+
+### “Superseding protocol” step (deprecate + replace)
+
+This repo supports explicit deprecation:
+
+```powershell
+node dist/cli.js ctx deprecate CTX-123 --reason "Superseded by CTX-124" --reviewed 2026-02-07 --last-reviewed 2026-02-07
+```
+
+Then add the replacement unit and link the old/new via `related`.
+
+### “Review” step (maintenance becomes measurable)
+
+Use metrics to detect overdue review intervals:
+
+```powershell
+node dist/cli.js metrics
+```
+
+Treat “overdue context” like “failing tests”: it is a signal that the cognitive infrastructure needs maintenance.

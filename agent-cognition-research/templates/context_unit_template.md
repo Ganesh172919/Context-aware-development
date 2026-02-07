@@ -15,7 +15,7 @@ Each unit must be decision-shaping, scoped, and traceable.
 id: CTX-XXX
 
 type: <purpose|constraint|invariant|decision|tradeoff|boundary|
-       assumption|architecture_intent|process|definition|principle>
+  assumption|architecture_intent|process|definition|principle>
 
 scope:
   level: <system|domain|module|component|detail>
@@ -114,6 +114,7 @@ statement: |
 ```
 
 Problems:
+
 - Missing scope, type, and rationale
 - Non-atomic and vague
 - No source attribution
@@ -129,4 +130,4 @@ Problems:
 
 ---
 
-*Atomic, scoped, and sourced context enables accurate retrieval and reliable decisions.*
+_Atomic, scoped, and sourced context enables accurate retrieval and reliable decisions._

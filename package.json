@@ -1,0 +1,64 @@
+{
+  "name": "context-aware-development",
+  "version": "0.1.0",
+  "description": "Local-first cognitive infrastructure + tooling (ContextOS) for persistent, validated, context-aware software development with AI agents.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ganesh172919/Context-aware-development-.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ganesh172919/Context-aware-development-/issues"
+  },
+  "homepage": "https://github.com/Ganesh172919/Context-aware-development-#readme",
+  "bin": {
+    "cad": "dist/cli.js"
+  },
+  "types": "./dist/cad-sdk/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/cad-sdk/index.d.ts",
+      "default": "./dist/cad-sdk/index.js"
+    }
+  },
+  "files": [
+    "dist/**",
+    "schemas/**"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "prepack": "npm run build",
+    "pack:verify": "node scripts/verify-pack.mjs",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "cad": "tsx src/cli.ts",
+    "vscode:build": "tsc -p context-ide/vscode/tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check"
+  },
+  "dependencies": {
+    "commander": "^13.1.0",
+    "yaml": "^2.8.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@types/vscode": "^1.109.0",
+    "@eslint/js": "^9.39.2",
+    "@vitest/coverage-v8": "^3.2.4",
+    "eslint": "^9.39.2",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.3.0",
+    "prettier": "^3.8.1",
+    "tsx": "^4.20.5",
+    "typescript-eslint": "^8.54.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

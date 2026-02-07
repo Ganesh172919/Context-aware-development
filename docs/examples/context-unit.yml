@@ -1,0 +1,50 @@
+# Example Context Unit draft (for `cad ctx add --from <file>`)
+#
+# This file must contain exactly ONE YAML document.
+# The `id` may be omitted or set to CTX-XXX; `cad` will assign the next CTX-###.
+
+id: CTX-XXX
+
+type: decision
+
+scope:
+  level: system
+  components:
+    - COMP-003
+  applies_to:
+    - context_capture
+  temporal: always
+
+statement: |
+  Use `cad ctx add/update/deprecate` to mutate context units instead of manual edits.
+
+rationale: |
+  CLI workflows enforce schema validity and reduce drift in the Context store.
+
+source:
+  origin: repository
+  references:
+    - src/context-engine/contextStore.ts
+    - src/cli/contextCommands.ts
+
+evidence:
+  kind: paraphrase
+  details: |
+    ContextStore validates context units with Zod and writes YAML docs to Context/units/.
+
+validity:
+  state: confirmed
+  reviewed: 2026-02-07
+  review_interval_days: 180
+
+confidence: high
+
+tags:
+  - tooling
+  - context
+  - validation
+
+related: []
+
+last_reviewed: 2026-02-07
+

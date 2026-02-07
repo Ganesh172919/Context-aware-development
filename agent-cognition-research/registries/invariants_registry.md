@@ -145,6 +145,9 @@ INVARIANT_ENTRY:
 
 ## Current Invariants
 
+> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
+> Do not rename this heading and do not insert another ```yaml fence above the invariant sections.
+
 ### Core Research Infrastructure Invariants
 
 ```yaml

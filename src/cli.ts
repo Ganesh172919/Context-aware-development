@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+/**
+ * ContextOS CLI entrypoint.
+ *
+ * This file defines the root `cad` command and composes the CLI from
+ * subcommand modules under `src/cli/*Commands.ts`.
+ *
+ * Design goals:
+ * - Keep “logic” in store/modules (not in the CLI layer).
+ * - Make correctness verifiable via `cad check` (schemas + invariants + index drift).
+ * - Keep the CLI surface stable enough to be called from IDE integrations.
+ *
+ * Production notes:
+ * - This file is published as an npm `bin` entry and should remain compatible
+ *   with Node >= 20.
+ * - Version is read from the repository's `package.json` at runtime to avoid
+ *   manual sync errors.
+ *
+ * Debugging:
+ * - Set `CAD_DEBUG=1` to print stack traces for uncaught failures.
+ *
+ * References:
+ * - CLI usage: `docs/CLI_REFERENCE.md`
+ * - System architecture: `docs/ARCHITECTURE.md`
+ */
+import { Command } from 'commander';
+import fs from 'node:fs/promises';
+import process from 'node:process';
+import { createContextCommands } from './cli/contextCommands.js';
+import { createDecisionCommands } from './cli/decisionCommands.js';
+import { createGoalCommands } from './cli/goalCommands.js';
+import { createInvariantCommands, runInvariantCheck } from './cli/invariantCommands.js';
+import { createComponentCommands } from './cli/componentCommands.js';
+import { createIterationCommands } from './cli/iterationCommands.js';
+import { createMetricsCommands } from './cli/metricsCommands.js';
+import { createBundleCommands } from './cli/bundleCommands.js';
+
+async function readPackageVersion(): Promise<string> {
+  try {
+    const raw = await fs.readFile(new URL('../package.json', import.meta.url), 'utf8');
+    const json = JSON.parse(raw) as { version?: unknown };
+    if (typeof json.version === 'string' && json.version.trim().length > 0)
+      return json.version.trim();
+  } catch {
+    // Fall through.
+  }
+  return '0.0.0';
+}
+
+export function createProgram(options: { version: string }): Command {
+  const program = new Command();
+
+  program
+    .name('cad')
+    .description('Context-Aware Development CLI (ContextOS)')
+    .version(options.version);
+
+  program.addCommand(createContextCommands());
+  program.addCommand(createGoalCommands());
+  program.addCommand(createDecisionCommands());
+  program.addCommand(createInvariantCommands());
+  program.addCommand(createComponentCommands());
+  program.addCommand(createIterationCommands());
+  program.addCommand(createMetricsCommands());
+  program.addCommand(createBundleCommands());
+
+  program
+    .command('check')
+    .description('Shortcut for `cad inv check`')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { json?: boolean }) => {
+      await runInvariantCheck(options);
+    });
+
+  return program;
+}
+
+async function main(argv: string[]): Promise<void> {
+  const version = await readPackageVersion();
+  const program = createProgram({ version });
+  await program.parseAsync(argv);
+}
+
+main(process.argv).catch((err) => {
+  const message = err instanceof Error ? err.message : String(err);
+  process.stderr.write(`${message}\n`);
+  if (process.env.CAD_DEBUG) {
+    const stack = err instanceof Error ? err.stack : undefined;
+    if (stack) process.stderr.write(`${stack}\n`);
+  }
+  process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
+});

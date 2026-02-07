@@ -12,7 +12,7 @@ Copy and fill in all relevant fields.
 ```yaml
 # Component Entry
 
-id: COMP-XXX  # Assign unique ID
+id: COMP-XXX # Assign unique ID
 name: <Human-readable name>
 type: <structural|data|behavioral|infrastructure>/<subtype>
 status: <proposed|in_development|testing|active|deprecated|archived>
@@ -30,10 +30,10 @@ location:
 purpose:
   description: |
     <What this component does>
-    
+
   intent: |
     <Why this component exists>
-    
+
   non_goals:
     - <What this component does NOT do>
 
@@ -44,7 +44,7 @@ interfaces:
     - name: <What this exposes>
       type: <function|class|endpoint|event|etc>
       description: <Brief description>
-      
+
   requires:
     - name: <What this depends on>
       component: <Providing component>
@@ -56,11 +56,11 @@ relationships:
   dependencies:
     - component: <Component ID>
       reason: <Why this dependency>
-      
+
   dependents:
     - component: <Component ID>
       reason: <Why they depend on this>
-      
+
   related:
     - component: <Component ID>
       relationship: <How they're related>
@@ -98,30 +98,30 @@ metadata:
 
 ### Required Fields
 
-| Field | Description |
-|-------|-------------|
-| id | Unique identifier (COMP-XXX format) |
-| name | Human-readable name |
-| type | Category of component |
-| status | Current lifecycle status |
-| location.path | Where to find this component |
-| purpose.description | What it does |
+| Field               | Description                         |
+| ------------------- | ----------------------------------- |
+| id                  | Unique identifier (COMP-XXX format) |
+| name                | Human-readable name                 |
+| type                | Category of component               |
+| status              | Current lifecycle status            |
+| location.path       | Where to find this component        |
+| purpose.description | What it does                        |
 
 ### Recommended Fields
 
-| Field | Description |
-|-------|-------------|
-| stability | How stable the interface is |
-| purpose.intent | Why it exists |
-| interfaces | What it provides/requires |
-| relationships | How it connects to others |
+| Field          | Description                 |
+| -------------- | --------------------------- |
+| stability      | How stable the interface is |
+| purpose.intent | Why it exists               |
+| interfaces     | What it provides/requires   |
+| relationships  | How it connects to others   |
 
 ### Optional Fields
 
-| Field | Description |
-|-------|-------------|
-| quality | Quality metrics |
-| metadata.notes | Additional context |
+| Field           | Description              |
+| --------------- | ------------------------ |
+| quality         | Quality metrics          |
+| metadata.notes  | Additional context       |
 | history.version | For versioned components |
 
 ---
@@ -207,11 +207,11 @@ purpose:
   description: |
     Processes payment transactions including charges,
     refunds, and voids
-    
+
   intent: |
     Centralize payment logic to ensure consistent
     handling across all payment flows
-    
+
   non_goals:
     - Does NOT store payment credentials
     - Does NOT handle subscription billing
@@ -224,7 +224,7 @@ interfaces:
     - name: refundPayment
       type: function
       description: Refund a previous payment
-      
+
   requires:
     - name: PaymentGateway
       component: COMP-050
@@ -236,11 +236,11 @@ relationships:
       reason: External payment processing
     - component: COMP-030
       reason: Transaction logging
-      
+
   dependents:
     - component: COMP-200
       reason: Order completion requires payment
-      
+
   related:
     - component: COMP-103
       relationship: Sibling payment components
@@ -280,7 +280,7 @@ VALID_TRANSITIONS:
   testing → in_development (issues found)
   active → deprecated
   deprecated → archived
-  
+
 INVALID_TRANSITIONS:
   proposed → active (must go through development)
   archived → active (must re-create)
@@ -298,4 +298,4 @@ INVALID_TRANSITIONS:
 
 ---
 
-*A component not registered might as well not exist for agents trying to understand the system.*
+_A component not registered might as well not exist for agents trying to understand the system._

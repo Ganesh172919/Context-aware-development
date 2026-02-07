@@ -34,12 +34,15 @@ Return only YAML context units.
 **Example**
 
 Observations:
+
 - The repository requires Markdown for all documentation.
 
 Sources:
+
 - agent-cognition-research/registries/decision_history.md (DEC-002)
 
 Output:
+
 ```yaml
 id: CTX-021
 
@@ -120,6 +123,7 @@ Goals: Enable agent continuity
 Components: protocols
 
 Return:
+
 - CTX-004: Use Markdown for all docs (format constraint)
 - CTX-005: Separate core concepts, protocols, registries (structure intent)
 
@@ -198,4 +202,4 @@ Return a list of issues with unit IDs.
 
 ---
 
-*Use these prompts to keep context high-signal, scoped, and trustworthy.*
+_Use these prompts to keep context high-signal, scoped, and trustworthy._

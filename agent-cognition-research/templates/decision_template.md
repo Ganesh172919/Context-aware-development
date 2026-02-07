@@ -12,7 +12,7 @@ Copy this template and fill in all relevant fields.
 ```yaml
 # Decision Record
 
-id: DEC-XXX  # Assign unique ID
+id: DEC-XXX # Assign unique ID
 title: <Short descriptive title>
 type: <architectural|design|priority|scope|process>
 status: <proposed|decided|superseded|reversed>
@@ -53,7 +53,7 @@ alternatives:
       - <Disadvantage 1>
       - <Disadvantage 2>
     rejection_reason: <Why not chosen>
-    
+
   - option: <Alternative 2>
     pros:
       - <Advantage 1>
@@ -90,7 +90,7 @@ related_decisions:
 decision_maker: <Who/what made this decision>
 confidence: <high|medium|low>
 reversibility: <easy|moderate|difficult|irreversible>
-review_date: YYYY-MM-DD  # When to revisit this decision
+review_date: YYYY-MM-DD # When to revisit this decision
 tags:
   - <tag1>
   - <tag2>
@@ -102,29 +102,29 @@ tags:
 
 ### Required Fields
 
-| Field | Description |
-|-------|-------------|
-| id | Unique identifier (DEC-XXX format) |
-| title | Short, descriptive name |
-| type | Category of decision |
-| statement | What was decided |
-| rationale | Why it was decided |
+| Field     | Description                        |
+| --------- | ---------------------------------- |
+| id        | Unique identifier (DEC-XXX format) |
+| title     | Short, descriptive name            |
+| type      | Category of decision               |
+| statement | What was decided                   |
+| rationale | Why it was decided                 |
 
 ### Recommended Fields
 
-| Field | Description |
-|-------|-------------|
-| alternatives | Options that were considered |
-| expected consequences | What should happen |
-| components_affected | What this impacts |
+| Field                 | Description                  |
+| --------------------- | ---------------------------- |
+| alternatives          | Options that were considered |
+| expected consequences | What should happen           |
+| components_affected   | What this impacts            |
 
 ### Optional Fields
 
-| Field | Description |
-|-------|-------------|
-| risks | Potential negative outcomes |
-| mitigation | How risks are addressed |
-| review_date | When to revisit |
+| Field       | Description                 |
+| ----------- | --------------------------- |
+| risks       | Potential negative outcomes |
+| mitigation  | How risks are addressed     |
+| review_date | When to revisit             |
 
 ---
 
@@ -139,8 +139,8 @@ type: design
 status: decided
 date: 2024-03-15
 
-statement: "All API endpoints must use HTTPS"
-rationale: "Security requirement, industry standard"
+statement: 'All API endpoints must use HTTPS'
+rationale: 'Security requirement, industry standard'
 
 components_affected: [api_gateway, all_endpoints]
 ```
@@ -178,7 +178,7 @@ alternatives:
     pros: [Simple, no code changes]
     cons: [Expensive, has limits]
     rejection_reason: Cost prohibitive
-    
+
   - option: Database read replicas
     pros: [Distributed load]
     cons: [Replication lag, complexity]
@@ -187,7 +187,7 @@ alternatives:
 expected:
   - P95 drops to under 200ms
   - Database load reduced by 70%
-  
+
 risks:
   - Cache invalidation bugs
   - Memory pressure
@@ -202,7 +202,7 @@ components_affected:
   - infrastructure
 
 related_decisions:
-  - DEC-012  # Original architecture
+  - DEC-012 # Original architecture
 
 decision_maker: architecture_team
 confidence: high
@@ -223,4 +223,4 @@ tags: [performance, infrastructure, caching]
 
 ---
 
-*A decision without documentation will be re-debated. A decision with documentation enables progress.*
+_A decision without documentation will be re-debated. A decision with documentation enables progress._

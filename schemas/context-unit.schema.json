@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ContextUnit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "scope",
+    "statement",
+    "rationale",
+    "source",
+    "evidence",
+    "validity",
+    "confidence",
+    "tags",
+    "related",
+    "last_reviewed"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^CTX-\\d{3}$"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "purpose",
+        "constraint",
+        "invariant",
+        "decision",
+        "tradeoff",
+        "boundary",
+        "assumption",
+        "architecture_intent",
+        "process",
+        "definition",
+        "principle"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "components", "applies_to", "temporal"],
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["system", "domain", "module", "component", "detail"]
+        },
+        "components": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "applies_to": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "temporal": {
+          "type": "string",
+          "enum": ["always", "conditional", "temporary"]
+        }
+      }
+    },
+    "statement": { "type": "string", "minLength": 1 },
+    "rationale": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "references"],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": ["repository", "empirical", "external"]
+        },
+        "references": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "details"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["paraphrase", "quote", "experiment", "test"]
+        },
+        "details": { "type": "string", "minLength": 1 }
+      }
+    },
+    "validity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reviewed", "review_interval_days"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["confirmed", "needs_confirmation", "deprecated"]
+        },
+        "reviewed": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "review_interval_days": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "related": { "type": "array", "items": { "type": "string" } },
+    "last_reviewed": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  }
+}

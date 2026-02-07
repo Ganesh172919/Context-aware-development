@@ -1,0 +1,44 @@
+# Example Component draft (for `cad comp add --from <file>`)
+#
+# This file must contain exactly ONE YAML document.
+# The `id` may be omitted or set to COMP-XXX; `cad` will assign the next COMP-###.
+
+id: COMP-XXX
+name: CLI Integration Test Harness
+type: infrastructure/utility
+status: proposed
+stability: experimental
+
+location:
+  path: /test/fixtures/
+  module: tooling
+
+purpose:
+  description: Fixture repositories and helper utilities for testing CLI behavior end-to-end.
+  intent: Prevent regressions in parsing, validation, and bundle behavior across releases.
+
+interfaces:
+  provides:
+    - fixture repositories (minimal stores)
+    - test helpers for invoking dist/cli.js
+  requires: []
+
+relationships:
+  dependencies: []
+  dependents: []
+  related:
+    - COMP-003
+
+history:
+  created: 2026-02-07
+  created_by: DEC-XXX
+  last_modified: 2026-02-07
+  modification_count: 0
+
+metadata:
+  tags:
+    - testing
+    - cli
+  owner: project
+  notes: Proposed component; not implemented yet.
+
