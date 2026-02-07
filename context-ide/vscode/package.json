@@ -17,7 +17,9 @@
     "onCommand:contextos.contextPackage",
     "onCommand:contextos.openContextIndex",
     "onCommand:contextos.showMetrics",
-    "onCommand:contextos.contextPackageForActiveFile"
+    "onCommand:contextos.contextPackageForActiveFile",
+    "onCommand:contextos.showComponentRegistryStatus",
+    "onCommand:contextos.showComponentGraph"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -33,6 +35,14 @@
       {
         "command": "contextos.showMetrics",
         "title": "ContextOS: Show Metrics"
+      },
+      {
+        "command": "contextos.showComponentRegistryStatus",
+        "title": "ContextOS: Show Component Registry Status"
+      },
+      {
+        "command": "contextos.showComponentGraph",
+        "title": "ContextOS: Show Component Dependency Graph"
       },
       {
         "command": "contextos.contextPackageForActiveFile",

@@ -45,6 +45,13 @@ type ComponentEntry = {
   location: { path: string };
 };
 
+type ComponentAuditReport = {
+  ok: boolean;
+  unregistered_modules: string[];
+  missing_locations: string[];
+  duplicate_locations: string[];
+};
+
 function getWorkspaceRoot(): string | undefined {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 }
@@ -322,6 +329,81 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       vscode.window.showInformationMessage('ContextOS: metrics shown.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.showComponentRegistryStatus', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad comp audit --json');
+
+      const res = await runCad(root, ['comp', 'audit', '--json']);
+      if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+      if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+
+      if (res.exitCode !== 0) {
+        vscode.window.showWarningMessage(
+          'ContextOS: component registry coverage issues found. See output for details.'
+        );
+      }
+
+      let report: ComponentAuditReport;
+      try {
+        report = JSON.parse(res.stdout) as ComponentAuditReport;
+      } catch {
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse component audit output. See output for details.'
+        );
+        return;
+      }
+
+      if (report.ok) {
+        vscode.window.showInformationMessage('ContextOS: component registry coverage OK.');
+        return;
+      }
+
+      const issueCount =
+        report.unregistered_modules.length +
+        report.missing_locations.length +
+        report.duplicate_locations.length;
+      vscode.window.showWarningMessage(
+        `ContextOS: component registry coverage has ${issueCount} issue(s).`
+      );
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.showComponentGraph', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad comp graph --format mermaid');
+
+      const res = await runCad(root, ['comp', 'graph', '--format', 'mermaid']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to generate component graph. See output for details.'
+        );
+        return;
+      }
+
+      const content = `# Component Dependency Graph\n\n\`\`\`mermaid\n${res.stdout.trimEnd()}\n\`\`\`\n`;
+      const doc = await vscode.workspace.openTextDocument({ language: 'markdown', content });
+      await vscode.window.showTextDocument(doc, { preview: true });
     })
   );
 

@@ -1,4 +1,4 @@
-# `cad` CLI Reference (ContextOS)
+﻿# `cad` CLI Reference (ContextOS)
 
 This document is a **verifiable reference** based on `cad --help` output and current CLI implementation.
 
@@ -13,15 +13,15 @@ cad [command]
 
 Commands:
 
-- `ctx` — manage context units in `Context/`
-- `goal` — manage goals registry
-- `dec` / `decision` — manage decision history
-- `inv` — invariants validation + checks
-- `comp` / `component` — manage component registry
-- `iter` / `iteration` — iteration memory records + index
-- `metrics` / `stats` — local analytics summary
-- `bundle` / `share` — export/import portable JSON bundle
-- `check` — shortcut for `cad inv check`
+- `ctx` â€” manage context units in `Context/`
+- `goal` â€” manage goals registry
+- `dec` / `decision` â€” manage decision history
+- `inv` â€” invariants validation + checks
+- `comp` / `component` â€” manage component registry
+- `iter` / `iteration` â€” iteration memory records + index
+- `metrics` / `stats` â€” local analytics summary
+- `bundle` / `share` â€” export/import portable JSON bundle
+- `check` â€” shortcut for `cad inv check`
 
 ## `cad ctx`
 
@@ -35,8 +35,8 @@ List all context units.
 
 Options:
 
-- `--root <path>` — context store root (default: `./Context`)
-- `--json` — JSON output
+- `--root <path>` â€” context store root (default: `./Context`)
+- `--json` â€” JSON output
 
 ### `cad ctx get <id>`
 
@@ -66,7 +66,7 @@ Options:
 
 ### `cad ctx semsearch <query>`
 
-“Semantic-ish” vector search using deterministic hashed embeddings.
+â€œSemantic-ishâ€ vector search using deterministic hashed embeddings.
 
 Options:
 
@@ -128,7 +128,7 @@ Options:
 - `--goal <id...>` goal IDs to anchor retrieval (default: active goals)
 - `--goal-file <path>` goals registry file path
 - `--component <id...>` component IDs to anchor retrieval
-- `--layer <n>` retrieval depth 1–4 (default: `3`)
+- `--layer <n>` retrieval depth 1â€“4 (default: `3`)
 - `--budget <chars>` character budget, applied to YAML size (default: `4000`)
 - `--max-units <n>` (default: `20`)
 - `--include-deprecated`
@@ -142,11 +142,11 @@ Goals live in `agent-cognition-research/registries/goals_registry.md` inside a Y
 
 Subcommands:
 
-- `list` — options: `--file <path>`, `--json`
-- `get <id>` — options: `--file <path>`, `--json`
-- `validate` — options: `--file <path>`
-- `add` — options: `--from <file>`, `--file <path>`, `--id <id>`
-- `update <id>` — options: `--from <file>`, `--file <path>`
+- `list` â€” options: `--file <path>`, `--json`
+- `get <id>` â€” options: `--file <path>`, `--json`
+- `validate` â€” options: `--file <path>`
+- `add` â€” options: `--from <file>`, `--file <path>`, `--id <id>`
+- `update <id>` â€” options: `--from <file>`, `--file <path>`
 
 ## `cad dec` / `cad decision`
 
@@ -154,10 +154,10 @@ Decision history lives in `agent-cognition-research/registries/decision_history.
 
 Subcommands:
 
-- `list` — options: `--file <path>`, `--json`
-- `get <id>` — options: `--file <path>`, `--json`
-- `validate` — options: `--file <path>`
-- `add` — options: `--from <file>`, `--file <path>`, `--id <id>`
+- `list` â€” options: `--file <path>`, `--json`
+- `get <id>` â€” options: `--file <path>`, `--json`
+- `validate` â€” options: `--file <path>`
+- `add` â€” options: `--from <file>`, `--file <path>`, `--id <id>`
 
 ## `cad inv`
 
@@ -165,14 +165,22 @@ Invariants live in `agent-cognition-research/registries/invariants_registry.md` 
 
 Subcommands:
 
-- `list` — options: `--file <path>`, `--json`
-- `get <id>` — options: `--file <path>`, `--json`
-- `validate` — options: `--file <path>`
-- `check` — options: `--json`
+- `list` â€” options: `--file <path>`, `--json`
+- `get <id>` â€” options: `--file <path>`, `--json`
+- `validate` â€” options: `--file <path>`
+- `check` â€” options: `--json`
 
 ## `cad check`
 
 Shortcut for `cad inv check`. Useful for CI and PR gating.
+
+Checks include:
+
+- registry parseability and schema validation,
+- generated index drift (`Context/index.md`, `Iterations/index.md`),
+- iteration link integrity (goal/decision/component/context IDs),
+- component registry coverage audit (INV-003),
+- architectural module-boundary checks for core stores.
 
 Options:
 
@@ -188,12 +196,14 @@ Component registry lives in `agent-cognition-research/registries/component_regis
 
 Subcommands:
 
-- `list` — options: `--file <path>`, `--json`
-- `get <id>` — options: `--file <path>`, `--json`
-- `search <query>` — options: `--file <path>`, `--json`
-- `validate` — options: `--file <path>`
-- `add` — options: `--from <file>`, `--file <path>`, `--id <id>`
-- `update <id>` — options: `--from <file>`, `--file <path>`
+- `list` â€” options: `--file <path>`, `--json`
+- `get <id>` â€” options: `--file <path>`, `--json`
+- `search <query>` â€” options: `--file <path>`, `--json`
+- `validate` â€” options: `--file <path>`
+- `audit` — options: `--file <path>`, `--repo-root <path>`, `--json`
+- `graph` — options: `--file <path>`, `--format <mermaid|json>`, `--out <file>`
+- `add` â€” options: `--from <file>`, `--file <path>`, `--id <id>`
+- `update <id>` â€” options: `--from <file>`, `--file <path>`
 
 ## `cad iter`
 
@@ -230,15 +240,15 @@ Options:
 
 ### Other iteration commands
 
-- `list` — options: `--root <path>`, `--json`
-- `get <id>` — options: `--root <path>`, `--json`
-- `validate` — options: `--root <path>`
-- `index` — options: `--root <path>`
-- `add` — options: `--from <file>`, `--root <path>`, `--id <id>`, `--no-index`
+- `list` â€” options: `--root <path>`, `--json`
+- `get <id>` â€” options: `--root <path>`, `--json`
+- `validate` â€” options: `--root <path>`
+- `index` â€” options: `--root <path>`
+- `add` â€” options: `--from <file>`, `--root <path>`, `--id <id>`, `--no-index`
 
 ## `cad metrics` / `cad stats`
 
-Computes a local “health” snapshot from all stores.
+Computes a local â€œhealthâ€ snapshot from all stores.
 
 Options:
 
@@ -267,7 +277,7 @@ Options:
 
 ## Troubleshooting
 
-### “Not found” IDs
+### â€œNot foundâ€ IDs
 
 - ensure the store files are present and parseable,
 - run `cad check` to surface schema/index failures.

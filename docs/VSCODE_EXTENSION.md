@@ -14,6 +14,8 @@ The extension contributes commands like:
 - “ContextOS: Run Invariant Check”
 - “ContextOS: Search Context Units”
 - “ContextOS: Show Metrics”
+- “ContextOS: Show Component Registry Status”
+- “ContextOS: Show Component Dependency Graph”
 - “ContextOS: Build Context Package”
 - “ContextOS: Build Context Package for Active File”
 - “ContextOS: Open Context Index”

@@ -133,6 +133,8 @@ cad goal validate
 cad dec validate
 cad inv check
 cad comp validate
+cad comp audit
+cad comp graph --format mermaid --out docs/component-graph.mmd
 
 # analytics
 cad metrics

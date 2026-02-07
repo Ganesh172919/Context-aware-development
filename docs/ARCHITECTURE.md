@@ -1,14 +1,14 @@
-# Architecture (ContextOS / cad)
+﻿# Architecture (ContextOS / cad)
 
 ## Executive Summary
 
 ContextOS is a **local-first cognitive infrastructure** for agentic software development.
-It stores and validates “decision-shaping memory” (context units, goals, decisions, invariants, components, iterations)
+It stores and validates â€œdecision-shaping memoryâ€ (context units, goals, decisions, invariants, components, iterations)
 as plain text (Markdown + YAML), and provides a CLI (`cad`) and SDK (`cad-sdk`) for:
 
 - validation,
 - indexing,
-- retrieval (budgeted “context packages”),
+- retrieval (budgeted â€œcontext packagesâ€),
 - search (full-text and deterministic hashed-vector similarity),
 - observability (metrics),
 - portable sharing (bundle export/import).
@@ -21,7 +21,7 @@ This repository contains research framing under `agent-cognition-research/` and 
 
 - File-backed structured stores (Markdown/YAML) with strict schema validation.
 - CLI workflows for CRUD, validation, indexing, retrieval, export/import.
-- Deterministic “semantic-ish” search using hashed embeddings (feature hashing).
+- Deterministic â€œsemantic-ishâ€ search using hashed embeddings (feature hashing).
 - A thin VS Code extension scaffold that shells out to `cad`.
 
 **Out of scope (current repo):**
@@ -34,58 +34,58 @@ This repository contains research framing under `agent-cognition-research/` and 
 ## High-Level Diagram
 
 ```text
-                 ┌────────────────────────────────────────┐
-                 │  agent-cognition-research/ (theory)     │
-                 │  core-concepts / protocols / research   │
-                 │  registries (goals/decisions/etc)       │
-                 └────────────────────────────────────────┘
-                                   │
-                                   │ (Markdown + YAML)
+                 â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+                 â”‚  agent-cognition-research/ (theory)     â”‚
+                 â”‚  core-concepts / protocols / research   â”‚
+                 â”‚  registries (goals/decisions/etc)       â”‚
+                 â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                                   â”‚
+                                   â”‚ (Markdown + YAML)
                                    v
-┌─────────────────────────┐   ┌─────────────────────────────┐
-│ Context/ (ContextStore) │   │ agent-cognition-research/     │
-│ - seed_context.md       │   │ registries/*.md (YAML fences) │
-│ - units/CTX-*.md        │   └─────────────────────────────┘
-└─────────────────────────┘                 │
-               │                             │
-               │                             │
-               ├───────────────┐             │
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ Context/ (ContextStore) â”‚   â”‚ agent-cognition-research/     â”‚
+â”‚ - seed_context.md       â”‚   â”‚ registries/*.md (YAML fences) â”‚
+â”‚ - units/CTX-*.md        â”‚   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜                 â”‚
+               â”‚                             â”‚
+               â”‚                             â”‚
+               â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”             â”‚
                v               v             v
-     ┌────────────────┐  ┌──────────────┐  ┌──────────────────┐
-     │ Retrieval       │  │ Search       │  │ Validation        │
-     │ buildContext... │  │ semsearch    │  │ (zod schemas)     │
-     └────────────────┘  └──────────────┘  └──────────────────┘
-               │               │             │
-               └──────┬────────┴──────┬──────┘
+     â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+     â”‚ Retrieval       â”‚  â”‚ Search       â”‚  â”‚ Validation        â”‚
+     â”‚ buildContext... â”‚  â”‚ semsearch    â”‚  â”‚ (zod schemas)     â”‚
+     â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+               â”‚               â”‚             â”‚
+               â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”˜
                       v               v
-                ┌──────────────────────────┐
-                │ CLI (cad) + SDK (cad-sdk)│
-                │ - commands (commander)   │
-                │ - stores + helpers       │
-                └──────────────────────────┘
-                      │
-                      │ (shell out)
+                â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+                â”‚ CLI (cad) + SDK (cad-sdk)â”‚
+                â”‚ - commands (commander)   â”‚
+                â”‚ - stores + helpers       â”‚
+                â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                      â”‚
+                      â”‚ (shell out)
                       v
-            ┌──────────────────────────┐
-            │ context-ide/vscode/       │
-            │ (VS Code extension)       │
-            └──────────────────────────┘
+            â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+            â”‚ context-ide/vscode/       â”‚
+            â”‚ (VS Code extension)       â”‚
+            â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ## Runtime Components (Code-Level)
 
 ### CLI entrypoint
 
-- `src/cli.ts` — defines the `cad` command and registers subcommands.
+- `src/cli.ts` â€” defines the `cad` command and registers subcommands.
   - uses `commander` for argument parsing and help output.
 
 ### Stores (file-backed, schema-validated)
 
 **Context**
 
-- `src/context-engine/contextStore.ts` — reads/writes context units under `Context/`.
-- `src/context-engine/contextUnitSchema.ts` — Zod schema for context units.
-- `schemas/context-unit.schema.json` — JSON Schema artifact (useful for editor validation).
+- `src/context-engine/contextStore.ts` â€” reads/writes context units under `Context/`.
+- `src/context-engine/contextUnitSchema.ts` â€” Zod schema for context units.
+- `schemas/context-unit.schema.json` â€” JSON Schema artifact (useful for editor validation).
 
 **Goals**
 
@@ -109,6 +109,7 @@ This repository contains research framing under `agent-cognition-research/` and 
 **Components**
 
 - `src/component-registry/componentStore.ts` and `src/component-registry/componentSchema.ts`
+- `src/component-registry/componentIntelligence.ts`
 - storage: `agent-cognition-research/registries/component_registry.md`
   - three YAML-list sections:
     - `### Active Components`
@@ -117,7 +118,10 @@ This repository contains research framing under `agent-cognition-research/` and 
   - invariants:
     - ID uniqueness,
     - bidirectional dependency/dependent consistency,
-    - “stable depends on stable/frozen”.
+    - stable components depend only on stable/frozen components,
+    - registry coverage against detected repo modules (`cad comp audit` / `cad check`).
+  - dependency graph rendering:
+    - `cad comp graph --format mermaid` (or `--format json`).
 
 **Iterations**
 
@@ -131,7 +135,7 @@ This repository contains research framing under `agent-cognition-research/` and 
 **Budgeted context packaging**
 
 - `src/context-engine/retrieval.ts` exports `buildContextPackage()`.
-- It selects relevant context units across “layers”:
+- It selects relevant context units across â€œlayersâ€:
   1. core types + broad applies_to,
   2. goal-related and component-anchored units,
   3. task token match,
@@ -156,7 +160,7 @@ This repository contains research framing under `agent-cognition-research/` and 
   - active goals missing related_context,
   - status distributions.
 
-### Portable sharing (“Bundles”)
+### Portable sharing (â€œBundlesâ€)
 
 - `src/bundle/bundleSchema.ts` defines `CadBundleSchema` and `stableStringify()`.
 - `cad bundle export/import` (`src/cli/bundleCommands.ts`) supports:
@@ -185,7 +189,10 @@ This repository contains research framing under `agent-cognition-research/` and 
 3. Run store-specific invariant checks:
    - goal hierarchy consistency,
    - component dependency consistency,
-   - iteration “single in_progress” rule,
+   - iteration single in_progress rule,
+   - iteration cross-store link integrity (goal/decision/component/context IDs),
+   - component registry coverage (INV-003),
+   - core module boundary checks for architectural separation,
    - index drift checks (Context/index.md and Iterations/index.md).
 
 ### 2) Index generation flow
@@ -210,7 +217,7 @@ Inputs:
 
 Output:
 
-- a “context package” with chosen units, selection reasons, and budget use.
+- a â€œcontext packageâ€ with chosen units, selection reasons, and budget use.
 
 ## Deployment Surfaces (Current and Intended)
 

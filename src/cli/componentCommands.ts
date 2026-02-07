@@ -18,6 +18,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { ComponentDraftSchema } from '../component-registry/componentSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
+import {
+  auditComponentCoverage,
+  buildComponentDependencyGraph,
+  renderComponentDependencyMermaid
+} from '../component-registry/componentIntelligence.js';
+import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
 
 export function createComponentCommands(): Command {
@@ -105,6 +111,92 @@ export function createComponentCommands(): Command {
       process.stderr.write(`Validation failed (${errors.length} issues)\n`);
       for (const err of errors) process.stderr.write(`- ${err}\n`);
       process.exitCode = 1;
+    });
+
+  cmd
+    .command('audit')
+    .description('Audit component registry coverage against repo modules (INV-003)')
+    .option(
+      '--file <path>',
+      'Component registry path (default: agent-cognition-research/registries/component_registry.md)'
+    )
+    .option('--repo-root <path>', 'Repository root to scan (default: .)', '.')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { file?: string; repoRoot?: string; json?: boolean }) => {
+      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const components = await store.list();
+      const report = await auditComponentCoverage(
+        components,
+        options.repoRoot ? { repoRoot: options.repoRoot } : undefined
+      );
+
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+        if (!report.ok) process.exitCode = 1;
+        return;
+      }
+
+      process.stdout.write(`Detected modules: ${report.detected_modules.length}\n`);
+      process.stdout.write(`Registered locations: ${report.registered_locations.length}\n`);
+      if (report.unregistered_modules.length > 0) {
+        process.stdout.write(`Unregistered modules (${report.unregistered_modules.length}):\n`);
+        for (const p of report.unregistered_modules) process.stdout.write(`- ${p}\n`);
+      } else {
+        process.stdout.write('Unregistered modules: 0\n');
+      }
+
+      if (report.missing_locations.length > 0) {
+        process.stdout.write(`Missing registry locations (${report.missing_locations.length}):\n`);
+        for (const p of report.missing_locations) process.stdout.write(`- ${p}\n`);
+      } else {
+        process.stdout.write('Missing registry locations: 0\n');
+      }
+
+      if (report.duplicate_locations.length > 0) {
+        process.stdout.write(
+          `Duplicate registry locations (${report.duplicate_locations.length}):\n`
+        );
+        for (const p of report.duplicate_locations) process.stdout.write(`- ${p}\n`);
+      } else {
+        process.stdout.write('Duplicate registry locations: 0\n');
+      }
+
+      if (!report.ok) process.exitCode = 1;
+    });
+
+  cmd
+    .command('graph')
+    .description('Render component dependency graph')
+    .option(
+      '--file <path>',
+      'Component registry path (default: agent-cognition-research/registries/component_registry.md)'
+    )
+    .option('--format <format>', 'Output format: mermaid|json', 'mermaid')
+    .option('--out <file>', 'Write output to file instead of stdout')
+    .action(async (options: { file?: string; format?: string; out?: string }) => {
+      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const components = await store.list();
+      const graph = buildComponentDependencyGraph(components);
+
+      let content: string;
+      if (options.format === 'mermaid') {
+        content = renderComponentDependencyMermaid(graph);
+      } else if (options.format === 'json') {
+        content = `${JSON.stringify(graph, null, 2)}\n`;
+      } else {
+        process.stderr.write('Unsupported format. Use mermaid or json.\n');
+        process.exitCode = 1;
+        return;
+      }
+
+      if (options.out) {
+        const outPath = path.resolve(process.cwd(), options.out);
+        await atomicWriteFile(outPath, content, { encoding: 'utf8' });
+        process.stdout.write(`Wrote graph to ${path.relative(process.cwd(), outPath)}\n`);
+        return;
+      }
+
+      process.stdout.write(content);
     });
 
   cmd

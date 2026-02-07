@@ -7,6 +7,8 @@ It shells out to the local `cad` CLI to:
 - run `cad inv check`
 - search context units
 - show `cad metrics`
+- audit component registry coverage (`cad comp audit --json`)
+- render component dependency graph (`cad comp graph --format mermaid`)
 - build a budgeted context package
 - build a context package for the active file (infers a component from `component_registry.md`)
 

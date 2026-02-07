@@ -276,6 +276,7 @@ STABILITY_LEVELS:
       - COMP-008
       - COMP-010
       - COMP-011
+      - COMP-013
       
   relationships:
     dependencies:
@@ -287,6 +288,7 @@ STABILITY_LEVELS:
       - COMP-008
       - COMP-010
       - COMP-011
+      - COMP-013
     dependents:
       - COMP-009
     related: []
@@ -664,6 +666,43 @@ STABILITY_LEVELS:
     tags: [tooling, sdk, agent, integration]
     owner: project
     notes: Minimal SDK focused on context package retrieval and store access
+
+- id: COMP-013
+  name: Architecture Invariant Checker
+  type: behavioral/validator
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/architecture/
+    module: tooling
+
+  purpose:
+    description: Static module-boundary checks for core store layering and coupling constraints
+    intent: Enforce architectural separation so core stores remain cohesive and loosely coupled
+
+  interfaces:
+    provides:
+      - checkCoreModuleBoundaries (architectural invariant validation)
+    requires: []
+
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+    related:
+      - COMP-006
+
+  history:
+    created: 2026-02-07
+    created_by: DEC-012
+    last_modified: 2026-02-07
+    modification_count: 1
+
+  metadata:
+    tags: [architecture, invariants, layering, validation]
+    owner: project
+    notes: Used by `cad check` to enforce core module boundaries.
 ```
 
 ### Proposed Components

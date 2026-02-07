@@ -3,11 +3,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { checkCoreModuleBoundaries } from '../architecture/moduleBoundaryCheck.js';
 import { ContextStore } from '../context-engine/contextStore.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
+import { auditComponentCoverage } from '../component-registry/componentIntelligence.js';
 import { InvariantStore } from '../invariant-guardian/invariantStore.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { renderIterationIndexMarkdown } from '../iteration-memory/indexRenderer.js';
@@ -81,6 +83,54 @@ async function checkIterationIndex(storeRoot: string): Promise<CheckResult> {
   return { name: 'Iteration index up-to-date', ok: true };
 }
 
+function checkIterationLinkIntegrity(options: {
+  iterations: Array<{
+    id: string;
+    goals_served: string[];
+    decisions_created: string[];
+    components_touched: string[];
+    context_updated: string[];
+  }>;
+  goals: Array<{ id: string }>;
+  decisions: Array<{ id: string }>;
+  components: Array<{ id: string }>;
+  contextUnits: Array<{ id: string }>;
+}): CheckResult {
+  const goalIds = new Set(options.goals.map((g) => g.id));
+  const decisionIds = new Set(options.decisions.map((d) => d.id));
+  const componentIds = new Set(options.components.map((c) => c.id));
+  const contextIds = new Set(options.contextUnits.map((c) => c.id));
+
+  const errors: string[] = [];
+  for (const iter of options.iterations) {
+    for (const id of iter.goals_served) {
+      if (!goalIds.has(id)) errors.push(`${iter.id} references missing goal ${id}`);
+    }
+    for (const id of iter.decisions_created) {
+      if (!decisionIds.has(id)) errors.push(`${iter.id} references missing decision ${id}`);
+    }
+    for (const id of iter.components_touched) {
+      if (!componentIds.has(id)) errors.push(`${iter.id} references missing component ${id}`);
+    }
+    for (const id of iter.context_updated) {
+      if (!contextIds.has(id)) errors.push(`${iter.id} references missing context ${id}`);
+    }
+  }
+
+  const result: CheckResult = {
+    name: 'Iteration link integrity',
+    ok: errors.length === 0
+  };
+  if (errors.length > 0) result.details = summarizeList(errors, 8);
+  return result;
+}
+
+function summarizeList(items: string[], maxItems: number): string {
+  if (items.length <= maxItems) return items.join('; ');
+  const head = items.slice(0, maxItems).join('; ');
+  return `${head}; +${items.length - maxItems} more`;
+}
+
 export async function runInvariantCheck(options: { json?: boolean }): Promise<void> {
   const results: CheckResult[] = [];
 
@@ -123,6 +173,68 @@ export async function runInvariantCheck(options: { json?: boolean }): Promise<vo
   results.push(iterCheck);
 
   results.push(await checkIterationIndex(path.resolve(process.cwd(), 'Iterations')));
+
+  const [contextUnits, goals, decisions, components, iterations] = await Promise.all([
+    ctxStore.list().catch(() => []),
+    goalStore.list().catch(() => []),
+    decisionStore.list().catch(() => []),
+    componentStore.list().catch(() => []),
+    iterStore.list().catch(() => [])
+  ]);
+
+  if (ctxRes.ok && goalRes.ok && decRes.ok && compRes.ok && iterRes.ok) {
+    results.push(
+      checkIterationLinkIntegrity({
+        iterations,
+        goals,
+        decisions,
+        components,
+        contextUnits
+      })
+    );
+  } else {
+    results.push({
+      name: 'Iteration link integrity',
+      ok: false,
+      details: 'Skipped because one or more stores failed validation'
+    });
+  }
+
+  if (compRes.ok) {
+    const coverage = await auditComponentCoverage(components);
+    const coverageErrors: string[] = [];
+    if (coverage.unregistered_modules.length > 0)
+      coverageErrors.push(`unregistered: ${coverage.unregistered_modules.join(', ')}`);
+    if (coverage.missing_locations.length > 0)
+      coverageErrors.push(`missing paths: ${coverage.missing_locations.join(', ')}`);
+    if (coverage.duplicate_locations.length > 0)
+      coverageErrors.push(`duplicate locations: ${coverage.duplicate_locations.join(', ')}`);
+    const coverageCheck: CheckResult = {
+      name: 'Component registry coverage (INV-003)',
+      ok: coverage.ok
+    };
+    if (coverageErrors.length > 0) coverageCheck.details = coverageErrors.join('; ');
+    results.push(coverageCheck);
+  } else {
+    results.push({
+      name: 'Component registry coverage (INV-003)',
+      ok: false,
+      details: 'Skipped because component registry failed validation'
+    });
+  }
+
+  const boundaries = await checkCoreModuleBoundaries();
+  const boundaryCheck: CheckResult = {
+    name: 'Core module boundaries (architectural)',
+    ok: boundaries.ok
+  };
+  if (boundaries.violations.length > 0) {
+    boundaryCheck.details = summarizeList(
+      boundaries.violations.map((v) => `${v.file} imports ${v.specifier} (${v.reason})`),
+      5
+    );
+  }
+  results.push(boundaryCheck);
 
   const ok = results.every((r) => r.ok);
 
