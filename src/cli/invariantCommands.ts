@@ -5,14 +5,21 @@ import path from 'node:path';
 import process from 'node:process';
 import { checkCoreModuleBoundaries } from '../architecture/moduleBoundaryCheck.js';
 import { ContextStore } from '../context-engine/contextStore.js';
+import { ContextUnitSchema } from '../context-engine/contextUnitSchema.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
+import { DecisionEntrySchema } from '../decision-recorder/decisionSchema.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
+import { GoalEntrySchema } from '../goal-tracker/goalSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
+import { ComponentEntrySchema } from '../component-registry/componentSchema.js';
 import { auditComponentCoverage } from '../component-registry/componentIntelligence.js';
 import { InvariantStore } from '../invariant-guardian/invariantStore.js';
+import { InvariantEntrySchema } from '../invariant-guardian/invariantSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { renderIterationIndexMarkdown } from '../iteration-memory/indexRenderer.js';
+import { IterationSchema } from '../iteration-memory/iterationSchema.js';
+import { loadStoreSnapshot, type StoreSnapshotPayload } from '../runtime/storeCache.js';
 import { stringifyYaml } from '../shared/yamlFile.js';
 
 /**
@@ -33,9 +40,10 @@ import { stringifyYaml } from '../shared/yamlFile.js';
 
 type CheckResult = { name: string; ok: boolean; details?: string };
 
-async function checkContextIndex(storeRoot: string): Promise<CheckResult> {
-  const store = new ContextStore({ rootDir: storeRoot });
-  const units = await store.list();
+async function checkContextIndex(
+  storeRoot: string,
+  units: StoreSnapshotPayload['context_units']
+): Promise<CheckResult> {
   const expected = renderContextIndexMarkdown(units, { rootDir: storeRoot }).trimEnd();
   const indexPath = path.join(storeRoot, 'index.md');
   let actual: string;
@@ -58,11 +66,12 @@ async function checkContextIndex(storeRoot: string): Promise<CheckResult> {
   return { name: 'Context index up-to-date', ok: true };
 }
 
-async function checkIterationIndex(storeRoot: string): Promise<CheckResult> {
-  const store = new IterationStore({ rootDir: storeRoot });
-  const records = await store.list();
+async function checkIterationIndex(
+  storeRoot: string,
+  records: StoreSnapshotPayload['iterations']
+): Promise<CheckResult> {
   const expected = renderIterationIndexMarkdown(records, { rootDir: storeRoot }).trimEnd();
-  const indexPath = path.join(store.rootDir, 'index.md');
+  const indexPath = path.join(storeRoot, 'index.md');
   let actual: string;
   try {
     actual = (await fs.readFile(indexPath, 'utf8')).trimEnd();
@@ -131,65 +140,399 @@ function summarizeList(items: string[], maxItems: number): string {
   return `${head}; +${items.length - maxItems} more`;
 }
 
-export async function runInvariantCheck(options: { json?: boolean }): Promise<void> {
-  const results: CheckResult[] = [];
+function errorsToCheckResult(name: string, errors: string[]): CheckResult {
+  return {
+    name,
+    ok: errors.length === 0,
+    ...(errors.length > 0 ? { details: summarizeList(errors, 8) } : {})
+  };
+}
 
-  const invStore = new InvariantStore();
-  const invRes = await invStore.validate();
-  const invCheck: CheckResult = { name: 'Invariants registry parseable', ok: invRes.ok };
-  if (!invRes.ok) invCheck.details = invRes.errors.join('; ');
-  results.push(invCheck);
+function validateInvariants(invariants: unknown[]): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const item of invariants) {
+    const parsed = InvariantEntrySchema.safeParse(item);
+    if (!parsed.success) {
+      errors.push(parsed.error.message);
+      continue;
+    }
+    const id = parsed.data.id;
+    if (ids.has(id)) errors.push(`Duplicate invariant id: ${id}`);
+    ids.add(id);
+  }
+  return errors;
+}
 
-  const ctxStore = new ContextStore({ rootDir: path.resolve(process.cwd(), 'Context') });
-  const ctxRes = await ctxStore.validate();
-  const ctxCheck: CheckResult = { name: 'Context units valid', ok: ctxRes.ok };
-  if (!ctxRes.ok) ctxCheck.details = ctxRes.errors.join('; ');
-  results.push(ctxCheck);
+function validateContextUnits(units: unknown[]): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const item of units) {
+    const parsed = ContextUnitSchema.safeParse(item);
+    if (!parsed.success) {
+      errors.push(parsed.error.message);
+      continue;
+    }
+    const id = parsed.data.id;
+    if (ids.has(id)) errors.push(`Duplicate context id: ${id}`);
+    ids.add(id);
+  }
+  return errors;
+}
 
-  results.push(await checkContextIndex(path.resolve(process.cwd(), 'Context')));
+function validateGoals(goals: unknown[]): string[] {
+  const errors: string[] = [];
+  const parsedGoals = goals
+    .map((item) => GoalEntrySchema.safeParse(item))
+    .filter(
+      (result): result is { success: true; data: ReturnType<typeof GoalEntrySchema.parse> } => {
+        if (!result.success) errors.push(result.error.message);
+        return result.success;
+      }
+    )
+    .map((result) => result.data);
 
+  const ids = new Set<string>();
+  for (const goal of parsedGoals) {
+    if (ids.has(goal.id)) errors.push(`Duplicate goal id: ${goal.id}`);
+    ids.add(goal.id);
+  }
+
+  const primaryGoals = parsedGoals.filter((g) => g.level === 'primary');
+  if (primaryGoals.length === 0) errors.push('No primary goal found.');
+  const activePrimary = parsedGoals.filter((g) => g.level === 'primary' && g.status === 'active');
+  if (activePrimary.length > 1) {
+    errors.push(
+      `Multiple active primary goals found: ${activePrimary.map((g) => g.id).join(', ')}`
+    );
+  }
+
+  const byId = new Map(parsedGoals.map((g) => [g.id, g]));
+  for (const goal of parsedGoals) {
+    if (goal.level === 'primary') continue;
+    if (typeof goal.parent_goal === 'string' && !byId.has(goal.parent_goal)) {
+      errors.push(`${goal.id} parent_goal not found: ${goal.parent_goal}`);
+    }
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const reachesPrimary = (id: string): boolean => {
+    if (visiting.has(id)) {
+      errors.push(`Goal hierarchy cycle detected at ${id}`);
+      return false;
+    }
+    if (visited.has(id)) return true;
+    visiting.add(id);
+    const node = byId.get(id);
+    if (!node) return false;
+    if (node.level === 'primary') {
+      visiting.delete(id);
+      visited.add(id);
+      return true;
+    }
+    const parent = node.parent_goal;
+    if (typeof parent !== 'string') {
+      visiting.delete(id);
+      visited.add(id);
+      return false;
+    }
+    const ok = reachesPrimary(parent);
+    visiting.delete(id);
+    visited.add(id);
+    return ok;
+  };
+
+  for (const goal of parsedGoals) {
+    if (goal.level === 'secondary' && !reachesPrimary(goal.id)) {
+      errors.push(`${goal.id} (secondary) does not serve any primary goal via parent_goal chain.`);
+    }
+  }
+
+  return errors;
+}
+
+function validateDecisions(decisions: unknown[]): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const item of decisions) {
+    const parsed = DecisionEntrySchema.safeParse(item);
+    if (!parsed.success) {
+      errors.push(parsed.error.message);
+      continue;
+    }
+    const id = parsed.data.id;
+    if (ids.has(id)) errors.push(`Duplicate decision id: ${id}`);
+    ids.add(id);
+  }
+  return errors;
+}
+
+function validateComponents(components: unknown[]): string[] {
+  const errors: string[] = [];
+  const parsedComponents = components
+    .map((item) => ComponentEntrySchema.safeParse(item))
+    .filter(
+      (
+        result
+      ): result is { success: true; data: ReturnType<typeof ComponentEntrySchema.parse> } => {
+        if (!result.success) errors.push(result.error.message);
+        return result.success;
+      }
+    )
+    .map((result) => result.data);
+
+  const ids = new Set<string>();
+  for (const c of parsedComponents) {
+    if (ids.has(c.id)) errors.push(`Duplicate component id: ${c.id}`);
+    ids.add(c.id);
+  }
+
+  const sectionOfStatus = (
+    status: (typeof parsedComponents)[number]['status']
+  ): 'active' | 'proposed' | 'deprecated' => {
+    if (status === 'proposed') return 'proposed';
+    if (status === 'deprecated' || status === 'archived') return 'deprecated';
+    return 'active';
+  };
+
+  for (const c of parsedComponents) {
+    const expectedSection = sectionOfStatus(c.status);
+    if (expectedSection === 'active' && ['proposed', 'deprecated', 'archived'].includes(c.status)) {
+      errors.push(`${c.id} status ${c.status} must not be in Active Components section.`);
+    }
+    if (expectedSection === 'proposed' && c.status !== 'proposed') {
+      errors.push(`${c.id} status ${c.status} must be in Proposed Components section.`);
+    }
+    if (expectedSection === 'deprecated' && c.status !== 'deprecated' && c.status !== 'archived') {
+      errors.push(`${c.id} status ${c.status} must be in Deprecated Components section.`);
+    }
+  }
+
+  const byId = new Map(parsedComponents.map((c) => [c.id, c]));
+  for (const c of parsedComponents) {
+    if (c.relationships.dependencies.includes(c.id)) {
+      errors.push(`${c.id} lists itself as a dependency.`);
+    }
+    if (c.relationships.dependents.includes(c.id)) {
+      errors.push(`${c.id} lists itself as a dependent.`);
+    }
+    for (const dep of c.relationships.dependencies) {
+      const target = byId.get(dep);
+      if (!target) {
+        errors.push(`${c.id} depends on missing component: ${dep}`);
+        continue;
+      }
+      if (!target.relationships.dependents.includes(c.id)) {
+        errors.push(`${c.id} depends on ${dep} but ${dep} does not list ${c.id} as a dependent.`);
+      }
+      if (c.stability === 'stable' && !['stable', 'frozen'].includes(target.stability)) {
+        errors.push(`${c.id} is stable but depends on ${dep} (${target.stability}).`);
+      }
+    }
+    for (const dep of c.relationships.dependents) {
+      const target = byId.get(dep);
+      if (!target) {
+        errors.push(`${c.id} has missing dependent: ${dep}`);
+        continue;
+      }
+      if (!target.relationships.dependencies.includes(c.id)) {
+        errors.push(
+          `${c.id} lists ${dep} as a dependent but ${dep} does not list ${c.id} as a dependency.`
+        );
+      }
+    }
+  }
+
+  return errors;
+}
+
+function validateIterations(iterations: unknown[]): string[] {
+  const errors: string[] = [];
+  const parsedIterations = iterations
+    .map((item) => IterationSchema.safeParse(item))
+    .filter(
+      (result): result is { success: true; data: ReturnType<typeof IterationSchema.parse> } => {
+        if (!result.success) errors.push(result.error.message);
+        return result.success;
+      }
+    )
+    .map((result) => result.data);
+  const ids = new Set<string>();
+  for (const iter of parsedIterations) {
+    if (ids.has(iter.id)) errors.push(`Duplicate iteration id: ${iter.id}`);
+    ids.add(iter.id);
+  }
+  const active = parsedIterations.filter((iter) => iter.status === 'in_progress');
+  if (active.length > 1) {
+    errors.push(`Multiple in_progress iterations: ${active.map((iter) => iter.id).join(', ')}`);
+  }
+  return errors;
+}
+
+async function loadStoresDirectly(): Promise<{
+  payload: StoreSnapshotPayload;
+  loadErrors: Partial<Record<keyof StoreSnapshotPayload, string>>;
+}> {
+  const contextStore = new ContextStore({ rootDir: path.resolve(process.cwd(), 'Context') });
   const goalStore = new GoalStore();
-  const goalRes = await goalStore.validate();
-  const goalCheck: CheckResult = { name: 'Goals registry valid (INV-002)', ok: goalRes.ok };
-  if (!goalRes.ok) goalCheck.details = goalRes.errors.join('; ');
-  results.push(goalCheck);
-
   const decisionStore = new DecisionHistoryStore();
-  const decRes = await decisionStore.validate();
-  const decCheck: CheckResult = { name: 'Decision history valid', ok: decRes.ok };
-  if (!decRes.ok) decCheck.details = decRes.errors.join('; ');
-  results.push(decCheck);
-
+  const invariantStore = new InvariantStore();
   const componentStore = new ComponentStore();
-  const compRes = await componentStore.validate();
-  const compCheck: CheckResult = { name: 'Component registry valid', ok: compRes.ok };
-  if (!compRes.ok) compCheck.details = compRes.errors.join('; ');
-  results.push(compCheck);
+  const iterationStore = new IterationStore();
 
-  const iterStore = new IterationStore();
-  const iterRes = await iterStore.validate();
-  const iterCheck: CheckResult = { name: 'Iteration records valid', ok: iterRes.ok };
-  if (!iterRes.ok) iterCheck.details = iterRes.errors.join('; ');
-  results.push(iterCheck);
+  const payload: StoreSnapshotPayload = {
+    context_units: [],
+    goals: [],
+    decisions: [],
+    invariants: [],
+    components: [],
+    iterations: []
+  };
+  const loadErrors: Partial<Record<keyof StoreSnapshotPayload, string>> = {};
 
-  results.push(await checkIterationIndex(path.resolve(process.cwd(), 'Iterations')));
+  const loaders: Array<Promise<void>> = [
+    contextStore
+      .list()
+      .then((value) => {
+        payload.context_units = value;
+      })
+      .catch((err) => {
+        loadErrors.context_units = err instanceof Error ? err.message : String(err);
+      }),
+    goalStore
+      .list()
+      .then((value) => {
+        payload.goals = value;
+      })
+      .catch((err) => {
+        loadErrors.goals = err instanceof Error ? err.message : String(err);
+      }),
+    decisionStore
+      .list()
+      .then((value) => {
+        payload.decisions = value;
+      })
+      .catch((err) => {
+        loadErrors.decisions = err instanceof Error ? err.message : String(err);
+      }),
+    invariantStore
+      .list()
+      .then((value) => {
+        payload.invariants = value;
+      })
+      .catch((err) => {
+        loadErrors.invariants = err instanceof Error ? err.message : String(err);
+      }),
+    componentStore
+      .list()
+      .then((value) => {
+        payload.components = value;
+      })
+      .catch((err) => {
+        loadErrors.components = err instanceof Error ? err.message : String(err);
+      }),
+    iterationStore
+      .list()
+      .then((value) => {
+        payload.iterations = value;
+      })
+      .catch((err) => {
+        loadErrors.iterations = err instanceof Error ? err.message : String(err);
+      })
+  ];
+  await Promise.all(loaders);
+  return { payload, loadErrors };
+}
 
-  const [contextUnits, goals, decisions, components, iterations] = await Promise.all([
-    ctxStore.list().catch(() => []),
-    goalStore.list().catch(() => []),
-    decisionStore.list().catch(() => []),
-    componentStore.list().catch(() => []),
-    iterStore.list().catch(() => [])
-  ]);
+export async function collectInvariantCheckResults(options?: {
+  useCache?: boolean;
+}): Promise<{ ok: boolean; results: CheckResult[]; cache_hit: boolean }> {
+  const results: CheckResult[] = [];
+  const contextRoot = path.resolve(process.cwd(), 'Context');
+  const iterationRoot = path.resolve(process.cwd(), 'Iterations');
 
-  if (ctxRes.ok && goalRes.ok && decRes.ok && compRes.ok && iterRes.ok) {
+  let payload: StoreSnapshotPayload | undefined;
+  let loadErrors: Partial<Record<keyof StoreSnapshotPayload, string>> = {};
+  let cacheHit = false;
+
+  if (options?.useCache !== false) {
+    try {
+      const cached = await loadStoreSnapshot();
+      payload = cached.snapshot.payload;
+      cacheHit = cached.cacheHit;
+    } catch {
+      // Fall back to direct reads.
+    }
+  }
+
+  if (!payload) {
+    const direct = await loadStoresDirectly();
+    payload = direct.payload;
+    loadErrors = direct.loadErrors;
+    cacheHit = false;
+  }
+
+  const invariantErrors = loadErrors.invariants
+    ? [loadErrors.invariants]
+    : validateInvariants(payload.invariants);
+  const contextErrors = loadErrors.context_units
+    ? [loadErrors.context_units]
+    : validateContextUnits(payload.context_units);
+  const goalErrors = loadErrors.goals ? [loadErrors.goals] : validateGoals(payload.goals);
+  const decisionErrors = loadErrors.decisions
+    ? [loadErrors.decisions]
+    : validateDecisions(payload.decisions);
+  const componentErrors = loadErrors.components
+    ? [loadErrors.components]
+    : validateComponents(payload.components);
+  const iterationErrors = loadErrors.iterations
+    ? [loadErrors.iterations]
+    : validateIterations(payload.iterations);
+
+  results.push(errorsToCheckResult('Invariants registry parseable', invariantErrors));
+  results.push(errorsToCheckResult('Context units valid', contextErrors));
+
+  if (!loadErrors.context_units) {
+    results.push(await checkContextIndex(contextRoot, payload.context_units));
+  } else {
+    results.push({
+      name: 'Context index up-to-date',
+      ok: false,
+      details: 'Skipped because context units failed validation'
+    });
+  }
+
+  results.push(errorsToCheckResult('Goals registry valid (INV-002)', goalErrors));
+  results.push(errorsToCheckResult('Decision history valid', decisionErrors));
+  results.push(errorsToCheckResult('Component registry valid', componentErrors));
+  results.push(errorsToCheckResult('Iteration records valid', iterationErrors));
+
+  if (!loadErrors.iterations) {
+    results.push(await checkIterationIndex(iterationRoot, payload.iterations));
+  } else {
+    results.push({
+      name: 'Iteration index up-to-date',
+      ok: false,
+      details: 'Skipped because iteration records failed validation'
+    });
+  }
+
+  if (
+    invariantErrors.length === 0 &&
+    contextErrors.length === 0 &&
+    goalErrors.length === 0 &&
+    decisionErrors.length === 0 &&
+    componentErrors.length === 0 &&
+    iterationErrors.length === 0
+  ) {
     results.push(
       checkIterationLinkIntegrity({
-        iterations,
-        goals,
-        decisions,
-        components,
-        contextUnits
+        iterations: payload.iterations,
+        goals: payload.goals,
+        decisions: payload.decisions,
+        components: payload.components,
+        contextUnits: payload.context_units
       })
     );
   } else {
@@ -200,21 +543,23 @@ export async function runInvariantCheck(options: { json?: boolean }): Promise<vo
     });
   }
 
-  if (compRes.ok) {
-    const coverage = await auditComponentCoverage(components);
+  if (componentErrors.length === 0) {
+    const coverage = await auditComponentCoverage(payload.components);
     const coverageErrors: string[] = [];
-    if (coverage.unregistered_modules.length > 0)
+    if (coverage.unregistered_modules.length > 0) {
       coverageErrors.push(`unregistered: ${coverage.unregistered_modules.join(', ')}`);
-    if (coverage.missing_locations.length > 0)
+    }
+    if (coverage.missing_locations.length > 0) {
       coverageErrors.push(`missing paths: ${coverage.missing_locations.join(', ')}`);
-    if (coverage.duplicate_locations.length > 0)
+    }
+    if (coverage.duplicate_locations.length > 0) {
       coverageErrors.push(`duplicate locations: ${coverage.duplicate_locations.join(', ')}`);
-    const coverageCheck: CheckResult = {
+    }
+    results.push({
       name: 'Component registry coverage (INV-003)',
-      ok: coverage.ok
-    };
-    if (coverageErrors.length > 0) coverageCheck.details = coverageErrors.join('; ');
-    results.push(coverageCheck);
+      ok: coverage.ok,
+      ...(coverageErrors.length > 0 ? { details: coverageErrors.join('; ') } : {})
+    });
   } else {
     results.push({
       name: 'Component registry coverage (INV-003)',
@@ -236,15 +581,22 @@ export async function runInvariantCheck(options: { json?: boolean }): Promise<vo
   }
   results.push(boundaryCheck);
 
-  const ok = results.every((r) => r.ok);
+  return { ok: results.every((result) => result.ok), results, cache_hit: cacheHit };
+}
+
+export async function runInvariantCheck(options: { json?: boolean }): Promise<void> {
+  const summary = await collectInvariantCheckResults();
+  const ok = summary.ok;
 
   if (options.json) {
-    process.stdout.write(`${JSON.stringify({ ok, results }, null, 2)}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok, cache_hit: summary.cache_hit, results: summary.results }, null, 2)}\n`
+    );
     if (!ok) process.exitCode = 1;
     return;
   }
 
-  for (const r of results) {
+  for (const r of summary.results) {
     process.stdout.write(
       `${r.ok ? 'OK' : 'FAIL'}\t${r.name}${r.details ? ` - ${r.details}` : ''}\n`
     );

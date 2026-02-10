@@ -7,7 +7,7 @@
  * - It renders results in VS Code (lists, quick picks, messages, documents).
  *
  * Why shell out instead of importing the SDK?
- * - Keeps one “source of truth” for parsing/validation/invariants (the CLI).
+ * - Keeps one "source of truth" for parsing/validation/invariants (the CLI).
  * - Avoids logic drift between IDE integration and the CLI.
  *
  * Caveat:
@@ -22,6 +22,15 @@ import * as vscode from 'vscode';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import {
+  buildPerfBenchArgs,
+  buildProfiledContextPackageArgs,
+  buildRetrievalEvalArgs,
+  buildRetrievalRegressionArgs,
+  buildRetrievalTuneArgs,
+  formatCadFailureMessage,
+  type ProcessResult
+} from './cliInterop';
 
 type CadInvocation = { command: string; args: string[] };
 
@@ -91,16 +100,20 @@ async function resolveCad(workspaceRoot: string): Promise<CadInvocation> {
   );
 }
 
-async function runCad(
-  workspaceRoot: string,
-  cadArgs: string[]
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+async function runCad(workspaceRoot: string, cadArgs: string[]): Promise<ProcessResult> {
   const cad = await resolveCad(workspaceRoot);
+  return runProcess(cad.command, [...cad.args, ...cadArgs], workspaceRoot);
+}
 
+async function runProcess(command: string, args: string[], cwd: string): Promise<ProcessResult> {
   return await new Promise((resolve) => {
-    const child = spawn(cad.command, [...cad.args, ...cadArgs], {
-      cwd: workspaceRoot,
-      shell: false
+    const child = spawn(command, args, {
+      cwd,
+      shell: false,
+      env: {
+        ...process.env,
+        CAD_ERROR_FORMAT: 'json'
+      }
     });
     let stdout = '';
     let stderr = '';
@@ -120,6 +133,10 @@ async function runCad(
     });
     child.on('close', (code) => resolve({ stdout, stderr, exitCode: code ?? 0 }));
   });
+}
+
+function showCadFailure(prefix: string, result: ProcessResult): void {
+  vscode.window.showErrorMessage(formatCadFailureMessage(prefix, result));
 }
 
 let output: vscode.OutputChannel | undefined;
@@ -145,6 +162,27 @@ function normalizeRegistryPath(p: string): string {
   return normalized.startsWith('/') ? normalized : `/${normalized}`;
 }
 
+function getProfileFileSetting(): string {
+  return (
+    vscode.workspace.getConfiguration('contextos').get<string>('retrievalProfileFile')?.trim() ||
+    'docs/eval/profiles/retrieval-profiles.yml'
+  );
+}
+
+function getDefaultPackageProfileSetting(): string {
+  return (
+    vscode.workspace.getConfiguration('contextos').get<string>('defaultPackageProfile')?.trim() ||
+    'default'
+  );
+}
+
+function getDefaultSemsearchProfileSetting(): string {
+  return (
+    vscode.workspace.getConfiguration('contextos').get<string>('defaultSemsearchProfile')?.trim() ||
+    'default'
+  );
+}
+
 function bestComponentForFile(
   components: ComponentEntry[],
   repoPath: string
@@ -158,7 +196,7 @@ function bestComponentForFile(
 
 export function activate(context: vscode.ExtensionContext): void {
   const goalStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-  goalStatus.text = 'ContextOS: Goals …';
+  goalStatus.text = 'ContextOS: Goals ...';
   goalStatus.tooltip = 'Active goals (from goals_registry.md)';
   goalStatus.show();
   context.subscriptions.push(goalStatus);
@@ -534,6 +572,280 @@ export function activate(context: vscode.ExtensionContext): void {
 
       out.appendLine(res.stdout.trimEnd());
       vscode.window.showInformationMessage('ContextOS: context package built.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.contextPackageProfiled', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const task = await vscode.window.showInputBox({
+        prompt: 'Task description',
+        placeHolder: 'e.g. Add a new invariant check'
+      });
+      if (!task || task.trim().length === 0) return;
+
+      const formatPick = await vscode.window.showQuickPick(
+        [
+          { label: 'Summary', format: 'summary' as const },
+          { label: 'YAML', format: 'yaml' as const }
+        ],
+        { placeHolder: 'Select output format' }
+      );
+      if (!formatPick) return;
+
+      const profileFile = getProfileFileSetting();
+      const packageProfile = getDefaultPackageProfileSetting();
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        `$ cad ctx package --task ${JSON.stringify(task)} --profile ${packageProfile} --profile-file ${profileFile} --format ${formatPick.format}`
+      );
+
+      const args = buildProfiledContextPackageArgs({
+        task,
+        packageProfile,
+        profileFile,
+        format: formatPick.format
+      });
+      const res = await runCad(root, args);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: profile-aware context package failed', res);
+        return;
+      }
+
+      if (formatPick.format === 'yaml') {
+        const doc = await vscode.workspace.openTextDocument({
+          language: 'yaml',
+          content: res.stdout
+        });
+        await vscode.window.showTextDocument(doc, { preview: true });
+        return;
+      }
+
+      out.appendLine(res.stdout.trimEnd());
+      vscode.window.showInformationMessage(
+        `ContextOS: profile-aware context package built (${packageProfile}).`
+      );
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.runRetrievalEval', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const profileFile = getProfileFileSetting();
+      const packageProfile = getDefaultPackageProfileSetting();
+      const semsearchProfile = getDefaultSemsearchProfileSetting();
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        `$ cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --package-profile ${packageProfile} --semsearch-profile ${semsearchProfile} --profile-file ${profileFile} --json --out docs/eval/latest/retrieval-report.profiled.json`
+      );
+
+      const args = buildRetrievalEvalArgs({
+        packageProfile,
+        semsearchProfile,
+        profileFile
+      });
+      const res = await runCad(root, args);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: retrieval eval failed', res);
+        return;
+      }
+
+      let report: {
+        package?: { macro: { precision_at_k: number; recall_at_k: number; mrr_at_k: number } };
+        semsearch?: { macro: { precision_at_k: number; recall_at_k: number; mrr_at_k: number } };
+      };
+      try {
+        report = JSON.parse(res.stdout) as typeof report;
+      } catch {
+        out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse retrieval eval JSON.');
+        return;
+      }
+
+      const lines: string[] = ['# Retrieval Eval (Profile-Aware)', ''];
+      lines.push(`Package profile: \`${packageProfile}\``);
+      lines.push(`Semsearch profile: \`${semsearchProfile}\``);
+      lines.push('');
+      if (report.package) {
+        lines.push(
+          `Package: P@k=${report.package.macro.precision_at_k.toFixed(3)}, R@k=${report.package.macro.recall_at_k.toFixed(3)}, MRR@k=${report.package.macro.mrr_at_k.toFixed(3)}`
+        );
+      }
+      if (report.semsearch) {
+        lines.push(
+          `Semsearch: P@k=${report.semsearch.macro.precision_at_k.toFixed(3)}, R@k=${report.semsearch.macro.recall_at_k.toFixed(3)}, MRR@k=${report.semsearch.macro.mrr_at_k.toFixed(3)}`
+        );
+      }
+      lines.push('');
+      lines.push('Report written to `docs/eval/latest/retrieval-report.profiled.json`.');
+
+      const doc = await vscode.workspace.openTextDocument({
+        language: 'markdown',
+        content: `${lines.join('\n')}\n`
+      });
+      await vscode.window.showTextDocument(doc, { preview: true });
+      vscode.window.showInformationMessage('ContextOS: retrieval eval completed.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.runRetrievalTune', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const profileFile = getProfileFileSetting();
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        `$ cad ctx tune --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --profile-file ${profileFile} --json --out docs/eval/latest/retrieval-tune.json`
+      );
+
+      const args = buildRetrievalTuneArgs({ profileFile });
+      const res = await runCad(root, args);
+
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: retrieval tuning failed', res);
+        return;
+      }
+
+      let report: {
+        mode: string;
+        top_k: number;
+        candidate_count: number;
+        best?: {
+          name: string;
+          score: { precision_at_k: number; recall_at_k: number; mrr_at_k: number };
+        };
+        recommended_profile_yaml?: string;
+      };
+      try {
+        report = JSON.parse(res.stdout) as typeof report;
+      } catch {
+        out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse retrieval tune JSON.');
+        return;
+      }
+
+      const lines: string[] = ['# Retrieval Tune (Deterministic)', ''];
+      lines.push(`Mode: \`${report.mode}\`, top-k: \`${report.top_k}\``);
+      lines.push(`Candidates: \`${report.candidate_count}\``);
+      if (report.best) {
+        lines.push(
+          `Best profile: \`${report.best.name}\` (R@k=${report.best.score.recall_at_k.toFixed(3)}, MRR@k=${report.best.score.mrr_at_k.toFixed(3)}, P@k=${report.best.score.precision_at_k.toFixed(3)})`
+        );
+      }
+      lines.push('');
+      lines.push('Report written to `docs/eval/latest/retrieval-tune.json`.');
+      if (report.recommended_profile_yaml) {
+        lines.push('');
+        lines.push('Recommended profile block:');
+        lines.push('```yaml');
+        lines.push(report.recommended_profile_yaml);
+        lines.push('```');
+      }
+
+      const doc = await vscode.workspace.openTextDocument({
+        language: 'markdown',
+        content: `${lines.join('\n')}\n`
+      });
+      await vscode.window.showTextDocument(doc, { preview: true });
+      vscode.window.showInformationMessage('ContextOS: retrieval tuning completed.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.compareRetrievalReport', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        '$ node scripts/check-retrieval-regression.mjs --baseline docs/eval/baselines/retrieval-baseline.json --report docs/eval/latest/retrieval-report.json --max-drop 0.03'
+      );
+
+      const args = buildRetrievalRegressionArgs();
+      const res = await runProcess('node', args, root);
+
+      if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+      if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+
+      if (res.exitCode !== 0) {
+        vscode.window.showErrorMessage(
+          'ContextOS: retrieval report comparison failed. See output for details.'
+        );
+        return;
+      }
+      vscode.window.showInformationMessage('ContextOS: retrieval report comparison passed.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.runLocalPerfBench', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        '$ cad perf bench --iterations 15 --warmup 5 --assert-p95 300 --json --out docs/eval/latest/perf-bench.json'
+      );
+
+      const args = buildPerfBenchArgs();
+      const res = await runCad(root, args);
+
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: performance bench failed', res);
+        return;
+      }
+
+      let report: {
+        operations: Array<{ name: string; stats: { avg_ms: number; p95_ms: number } }>;
+      };
+      try {
+        report = JSON.parse(res.stdout) as typeof report;
+      } catch {
+        out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse perf bench JSON.');
+        return;
+      }
+
+      const summaryLines = ['ContextOS perf bench summary:'];
+      for (const op of report.operations) {
+        summaryLines.push(
+          `${op.name}: avg=${op.stats.avg_ms.toFixed(2)}ms, p95=${op.stats.p95_ms.toFixed(2)}ms`
+        );
+      }
+      vscode.window.showInformationMessage(summaryLines.join(' | '));
     })
   );
 }

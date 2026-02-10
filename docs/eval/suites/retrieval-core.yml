@@ -1,0 +1,152 @@
+version: 1
+metadata:
+  name: retrieval-core
+  description: Canonical deterministic retrieval benchmark for ContextOS core context units.
+  owner: project
+  created: 2026-02-09
+cases:
+  - id: CASE-001
+    task: "What is the repository's primary purpose for agent work?"
+    semsearch_query: 'repository purpose context-aware development practices AI agents'
+    goal_ids: []
+    expected_ids: [CTX-001]
+
+  - id: CASE-002
+    task: 'What principle says agents should not rebuild understanding?'
+    semsearch_query: 'agents should never rebuild understanding refine it'
+    goal_ids: []
+    expected_ids: [CTX-002]
+
+  - id: CASE-003
+    task: 'Define context as compressed high-signal memory.'
+    semsearch_query: 'compressed high-signal memory definition context retrieval'
+    goal_ids: []
+    expected_ids: [CTX-003]
+
+  - id: CASE-004
+    task: 'Which decision chose Markdown for registries and research documents?'
+    semsearch_query: 'markdown format all context registry research documents decision'
+    goal_ids: []
+    expected_ids: [CTX-004]
+
+  - id: CASE-005
+    task: 'How is content organized across core concepts, protocols, and registries?'
+    semsearch_query: 'organize content core-concepts protocols registries separation of concerns'
+    goal_ids: []
+    expected_ids: [CTX-005]
+
+  - id: CASE-006
+    task: 'Why is agent-cognition-research treated as cognition infrastructure and not docs?'
+    semsearch_query: 'agent cognition infrastructure not documentation principle'
+    goal_ids: []
+    expected_ids: [CTX-006]
+
+  - id: CASE-007
+    task: 'How should Context be validated and indexed via cad?'
+    semsearch_query: 'validated context store schema index cad ctx'
+    goal_ids: []
+    components: [COMP-002, COMP-003]
+    expected_ids: [CTX-007]
+
+  - id: CASE-008
+    task: 'How are goals and decisions managed in cad?'
+    semsearch_query: 'cad goal cad decision schema validated registries'
+    goal_ids: []
+    components: [COMP-004, COMP-005]
+    expected_ids: [CTX-008]
+
+  - id: CASE-009
+    task: 'How do invariant checks detect registry and index drift?'
+    semsearch_query: 'cad inv check invariant guardian index drift validation'
+    goal_ids: []
+    components: [COMP-006]
+    expected_ids: [CTX-009]
+
+  - id: CASE-010
+    task: 'How are components tracked with dependency consistency checks?'
+    semsearch_query: 'component registry dependencies dependents consistency checks cad comp'
+    goal_ids: []
+    components: [COMP-007]
+    expected_ids: [CTX-010]
+
+  - id: CASE-011
+    task: 'How are iterations recorded and indexed?'
+    semsearch_query: 'iterations records cad iter start end index'
+    goal_ids: []
+    components: [COMP-008]
+    expected_ids: [CTX-011]
+
+  - id: CASE-012
+    task: 'How does cad ctx package build a budgeted context package?'
+    semsearch_query: 'cad ctx package budgeted layered retrieval goals components'
+    goal_ids: []
+    components: [COMP-002, COMP-003]
+    expected_ids: [CTX-012]
+
+  - id: CASE-013
+    task: 'How does the VS Code extension integrate with cad?'
+    semsearch_query: 'VS Code extension scaffold shells out to cad CLI'
+    goal_ids: []
+    components: [COMP-009]
+    expected_ids: [CTX-013]
+
+  - id: CASE-014
+    task: 'How does cad metrics provide observability and warnings?'
+    semsearch_query: 'cad metrics analytics observability overdue review warnings'
+    goal_ids: []
+    components: [COMP-010]
+    expected_ids: [CTX-014]
+
+  - id: CASE-015
+    task: 'How does semantic-ish context search work locally?'
+    semsearch_query: 'semantic search hashed embeddings feature hashing cosine similarity cad ctx semsearch'
+    goal_ids: []
+    components: [COMP-002, COMP-003]
+    expected_ids: [CTX-015]
+
+  - id: CASE-016
+    task: 'How are bundle export and import used for multi-agent handoff?'
+    semsearch_query: 'cad bundle export import conflict detection portable sharing'
+    goal_ids: []
+    components: [COMP-011]
+    expected_ids: [CTX-016]
+
+  - id: CASE-017
+    task: 'How does the SDK provide ContextProvider integration without shelling out?'
+    semsearch_query: 'cad-sdk ContextProvider programmatic integration no shell out'
+    goal_ids: []
+    components: [COMP-012]
+    expected_ids: [CTX-017]
+
+  - id: CASE-018
+    task: 'Find retrieval guidance covering both package assembly and semantic search.'
+    semsearch_query: 'context retrieval package and semsearch guidance'
+    goal_ids: []
+    components: [COMP-002, COMP-003]
+    expected_ids: [CTX-012, CTX-015]
+
+  - id: CASE-019
+    task: 'Find IDE workflow guidance for context package building in editor.'
+    semsearch_query: 'editor workflow build context package active file vscode cad'
+    goal_ids: []
+    components: [COMP-009]
+    expected_ids: [CTX-013, CTX-012]
+
+  - id: CASE-020
+    task: 'Find local-first sharing guidance for offline team handoffs.'
+    semsearch_query: 'offline handoff local-first sharing bundles'
+    goal_ids: []
+    expected_ids: [CTX-016]
+
+  - id: CASE-021
+    task: 'Find observability guidance for detecting drift and stale context.'
+    semsearch_query: 'detect drift stale context observability metrics'
+    goal_ids: []
+    expected_ids: [CTX-014]
+
+  - id: CASE-022
+    task: 'Find programmatic retrieval guidance for agent runtimes.'
+    semsearch_query: 'programmatic retrieval agent runtime context provider package'
+    goal_ids: []
+    components: [COMP-012]
+    expected_ids: [CTX-017, CTX-012]

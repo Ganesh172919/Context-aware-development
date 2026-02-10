@@ -17,19 +17,91 @@
  * - CLI reference: `docs/CLI_REFERENCE.md`
  */
 import { Command } from 'commander';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { ContextStore } from '../context-engine/contextStore.js';
 import { ContextUnitDraftSchema } from '../context-engine/contextUnitSchema.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
-import { buildContextPackage, type ContextPackageGoal } from '../context-engine/retrieval.js';
-import { semanticSearchContextUnits } from '../context-engine/semanticSearch.js';
+import {
+  buildContextPackage,
+  type ContextPackageGoal,
+  type RetrievalWeights
+} from '../context-engine/retrieval.js';
+import {
+  semanticSearchContextUnits,
+  countSemanticSearchTokens
+} from '../context-engine/semanticSearch.js';
 import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
+import {
+  evaluateRetrievalSuite,
+  type RetrievalEvalGoal,
+  type RetrievalEvalMode
+} from '../context-engine/evaluation.js';
+import { RetrievalEvalSuiteSchema } from '../context-engine/evalSchema.js';
+import {
+  RetrievalProfilesDocumentSchema,
+  findRetrievalProfile,
+  profileWeightsToRetrievalWeights,
+  type RetrievalProfile,
+  type RetrievalProfilesDocument
+} from '../context-engine/retrievalProfileSchema.js';
+import { tuneRetrievalProfile } from '../context-engine/retrievalTuning.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import { readYamlDocumentFile } from '../shared/yamlFile.js';
 
 function resolveStoreRoot(providedRoot?: string): string {
   return path.resolve(process.cwd(), providedRoot ?? 'Context');
+}
+
+function defaultProfileFilePath(provided?: string): string {
+  return path.resolve(process.cwd(), provided ?? 'docs/eval/profiles/retrieval-profiles.yml');
+}
+
+function wasFlagProvided(flag: string): boolean {
+  return process.argv.includes(flag);
+}
+
+function parsePositiveIntOrThrow(raw: string, flag: string): number {
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid ${flag} ${raw}; expected a positive integer`);
+  }
+  return value;
+}
+
+function parseFloatOrThrow(raw: string, flag: string): number {
+  const value = Number.parseFloat(raw);
+  if (!Number.isFinite(value)) {
+    throw new Error(`Invalid ${flag} ${raw}; expected a finite number`);
+  }
+  return value;
+}
+
+async function loadRetrievalProfilesDocument(
+  profileFile?: string
+): Promise<RetrievalProfilesDocument> {
+  const filePath = defaultProfileFilePath(profileFile);
+  const raw = await readYamlDocumentFile(filePath);
+  const parsed = RetrievalProfilesDocumentSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid retrieval profile file ${path.relative(process.cwd(), filePath)}: ${parsed.error.message}`
+    );
+  }
+  return parsed.data;
+}
+
+async function requireRetrievalProfile(
+  name: string,
+  profileFile?: string
+): Promise<RetrievalProfile> {
+  const document = await loadRetrievalProfilesDocument(profileFile);
+  const profile = findRetrievalProfile(document, name);
+  if (!profile) {
+    throw new Error(`Retrieval profile not found: ${name}`);
+  }
+  return profile;
 }
 
 async function writeIndex(storeRoot: string): Promise<void> {
@@ -128,7 +200,13 @@ export function createContextCommands(): Command {
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--limit <n>', 'Maximum results', '10')
     .option('--dims <n>', 'Embedding dimensions (hashed)', '512')
+    .option('--profile <name>', 'Named retrieval profile for semsearch')
+    .option(
+      '--profile-file <path>',
+      'Retrieval profile file path (default: docs/eval/profiles/retrieval-profiles.yml)'
+    )
     .option('--include-deprecated', 'Include deprecated context units')
+    .option('--diagnostics', 'Include semantic search diagnostics')
     .option('--json', 'Output as JSON')
     .action(
       async (
@@ -137,39 +215,74 @@ export function createContextCommands(): Command {
           root?: string;
           limit: string;
           dims: string;
+          profile?: string;
+          profileFile?: string;
           includeDeprecated?: boolean;
+          diagnostics?: boolean;
           json?: boolean;
         }
       ) => {
         const store = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
         const units = await store.list();
+        let profile: RetrievalProfile | undefined;
+        if (options.profile) {
+          profile = await requireRetrievalProfile(options.profile, options.profileFile);
+          if (!profile.semsearch) {
+            throw new Error(`Profile ${profile.name} does not define semsearch settings`);
+          }
+        }
 
-        const limit = Number.parseInt(options.limit, 10);
-        const dims = Number.parseInt(options.dims, 10);
-        if (!Number.isFinite(limit) || limit <= 0) {
-          process.stderr.write(`Invalid --limit ${options.limit}; expected a positive integer\n`);
-          process.exitCode = 1;
-          return;
+        let limit = parsePositiveIntOrThrow(options.limit, '--limit');
+        let dims = parsePositiveIntOrThrow(options.dims, '--dims');
+        if (profile?.semsearch?.limit !== undefined && !wasFlagProvided('--limit')) {
+          limit = profile.semsearch.limit;
         }
-        if (!Number.isFinite(dims) || dims <= 0) {
-          process.stderr.write(`Invalid --dims ${options.dims}; expected a positive integer\n`);
-          process.exitCode = 1;
-          return;
+        if (profile?.semsearch?.dims !== undefined && !wasFlagProvided('--dims')) {
+          dims = profile.semsearch.dims;
         }
+        const includeDeprecated =
+          options.includeDeprecated ?? profile?.semsearch?.include_deprecated ?? false;
 
         const results = semanticSearchContextUnits(units, query, {
           limit,
           dims,
-          includeDeprecated: options.includeDeprecated ?? false
+          includeDeprecated,
+          diagnostics: options.diagnostics ?? false
         });
 
         if (options.json) {
+          if (options.diagnostics) {
+            process.stdout.write(
+              `${JSON.stringify(
+                {
+                  query,
+                  query_token_count: countSemanticSearchTokens(query),
+                  dims,
+                  limit,
+                  ...(profile ? { profile: profile.name } : {}),
+                  results
+                },
+                null,
+                2
+              )}\n`
+            );
+            return;
+          }
           process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
           return;
         }
-        for (const r of results) {
+        if (options.diagnostics) {
           process.stdout.write(
-            `${r.unit.id}\t${r.score.toFixed(3)}\t${r.unit.type}\t${r.unit.scope.level}\t${r.unit.validity.state}\t${r.summary}\n`
+            `Diagnostics: query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}\n`
+          );
+        }
+        for (const r of results) {
+          const diagnosticSuffix =
+            options.diagnostics && r.diagnostics
+              ? `\tq_tokens=${r.diagnostics.query_token_count}\tdims=${r.diagnostics.dims}\traw=${r.diagnostics.raw_score.toFixed(6)}`
+              : '';
+          process.stdout.write(
+            `${r.unit.id}\t${r.score.toFixed(3)}\t${r.unit.type}\t${r.unit.scope.level}\t${r.unit.validity.state}\t${r.summary}${diagnosticSuffix}\n`
           );
         }
       }
@@ -295,7 +408,19 @@ export function createContextCommands(): Command {
     .option('--layer <n>', 'Retrieval depth (1-4)', '3')
     .option('--budget <chars>', 'Character budget (applies to YAML size)', '4000')
     .option('--max-units <n>', 'Maximum units to include', '20')
+    .option('--profile <name>', 'Named retrieval profile for context packaging')
+    .option(
+      '--profile-file <path>',
+      'Retrieval profile file path (default: docs/eval/profiles/retrieval-profiles.yml)'
+    )
+    .option('--w-core-type <n>', 'Score weight for core type matches')
+    .option('--w-core-applies <n>', 'Score weight for broad applies_to matches')
+    .option('--w-goal <n>', 'Score weight for goal-linked context matches')
+    .option('--w-component <n>', 'Score weight for component-linked matches')
+    .option('--w-task-token <n>', 'Score weight per matched task token')
+    .option('--w-related <n>', 'Score weight for related-context expansion')
     .option('--include-deprecated', 'Include deprecated context units')
+    .option('--diagnostics', 'Include retrieval diagnostics (score breakdown and exclusions)')
     .option('--format <fmt>', 'Output format: summary|ids|yaml', 'summary')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--json', 'Output as JSON')
@@ -310,7 +435,16 @@ export function createContextCommands(): Command {
           layer: string;
           budget: string;
           maxUnits: string;
+          profile?: string;
+          profileFile?: string;
+          wCoreType?: string;
+          wCoreApplies?: string;
+          wGoal?: string;
+          wComponent?: string;
+          wTaskToken?: string;
+          wRelated?: string;
           includeDeprecated?: boolean;
+          diagnostics?: boolean;
           format: string;
           root?: string;
           json?: boolean;
@@ -319,6 +453,13 @@ export function createContextCommands(): Command {
         const storeRoot = resolveStoreRoot(options.root);
         const ctxStore = new ContextStore({ rootDir: storeRoot });
         const units = await ctxStore.list();
+        let profile: RetrievalProfile | undefined;
+        if (options.profile) {
+          profile = await requireRetrievalProfile(options.profile, options.profileFile);
+          if (!profile.package) {
+            throw new Error(`Profile ${profile.name} does not define package settings`);
+          }
+        }
 
         const goalStore = new GoalStore(
           options.goalFile ? { registryPath: options.goalFile } : undefined
@@ -328,9 +469,7 @@ export function createContextCommands(): Command {
           for (const goalId of options.goal) {
             const goal = await goalStore.get(goalId);
             if (!goal) {
-              process.stderr.write(`Goal not found: ${goalId}\n`);
-              process.exitCode = 1;
-              return;
+              throw new Error(`Goal not found: ${goalId}`);
             }
             selectedGoals.push({
               id: goal.id,
@@ -345,30 +484,49 @@ export function createContextCommands(): Command {
             .map((g) => ({ id: g.id, statement: g.statement, related_context: g.related_context }));
         }
 
-        const layer = Number.parseInt(options.layer, 10);
-        const budgetChars = Number.parseInt(options.budget, 10);
-        const maxUnits = Number.parseInt(options.maxUnits, 10);
+        let layer = parsePositiveIntOrThrow(options.layer, '--layer');
+        if (layer < 1 || layer > 4) {
+          throw new Error(`Invalid --layer ${options.layer}; expected 1..4`);
+        }
+        let budgetChars = parsePositiveIntOrThrow(options.budget, '--budget');
+        let maxUnits = parsePositiveIntOrThrow(options.maxUnits, '--max-units');
 
-        if (!Number.isFinite(layer) || layer < 1 || layer > 4) {
-          process.stderr.write(`Invalid --layer ${options.layer}; expected 1..4\n`);
-          process.exitCode = 1;
-          return;
+        if (profile?.package?.layer !== undefined && !wasFlagProvided('--layer')) {
+          layer = profile.package.layer;
         }
-        if (!Number.isFinite(budgetChars) || budgetChars <= 0) {
-          process.stderr.write(`Invalid --budget ${options.budget}; expected a positive integer\n`);
-          process.exitCode = 1;
-          return;
+        if (profile?.package?.budget_chars !== undefined && !wasFlagProvided('--budget')) {
+          budgetChars = profile.package.budget_chars;
         }
-        if (!Number.isFinite(maxUnits) || maxUnits <= 0) {
-          process.stderr.write(
-            `Invalid --max-units ${options.maxUnits}; expected a positive integer\n`
-          );
-          process.exitCode = 1;
-          return;
+        if (profile?.package?.max_units !== undefined && !wasFlagProvided('--max-units')) {
+          maxUnits = profile.package.max_units;
         }
 
+        const profileWeights = profile ? profileWeightsToRetrievalWeights(profile) : undefined;
+        const weights: Partial<RetrievalWeights> = { ...(profileWeights ?? {}) };
+        if (options.wCoreType !== undefined) {
+          weights.core_type = parseFloatOrThrow(options.wCoreType, '--w-core-type');
+        }
+        if (options.wCoreApplies !== undefined) {
+          weights.core_applies = parseFloatOrThrow(options.wCoreApplies, '--w-core-applies');
+        }
+        if (options.wGoal !== undefined) {
+          weights.goal = parseFloatOrThrow(options.wGoal, '--w-goal');
+        }
+        if (options.wComponent !== undefined) {
+          weights.component = parseFloatOrThrow(options.wComponent, '--w-component');
+        }
+        if (options.wTaskToken !== undefined) {
+          weights.task_token = parseFloatOrThrow(options.wTaskToken, '--w-task-token');
+        }
+        if (options.wRelated !== undefined) {
+          weights.related = parseFloatOrThrow(options.wRelated, '--w-related');
+        }
+
+        const hasWeightOverrides = Object.keys(weights).length > 0;
         const taskRaw = (options.task ?? taskArg)?.trim();
         const task = taskRaw && taskRaw.length > 0 ? taskRaw : undefined;
+        const includeDeprecated =
+          options.includeDeprecated ?? profile?.package?.include_deprecated ?? false;
 
         const pkg = buildContextPackage({
           units,
@@ -378,7 +536,9 @@ export function createContextCommands(): Command {
           layer,
           budgetChars,
           maxUnits,
-          includeDeprecated: options.includeDeprecated ?? false
+          includeDeprecated,
+          ...(hasWeightOverrides ? { weights } : {}),
+          ...(options.diagnostics ? { diagnostics: true } : {})
         });
 
         if (pkg.missing_context_ids.length > 0) {
@@ -388,7 +548,16 @@ export function createContextCommands(): Command {
         }
 
         if (options.json) {
-          process.stdout.write(`${JSON.stringify(pkg, null, 2)}\n`);
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                ...(profile ? { profile: profile.name } : {}),
+                ...pkg
+              },
+              null,
+              2
+            )}\n`
+          );
           return;
         }
 
@@ -406,12 +575,11 @@ export function createContextCommands(): Command {
         }
 
         if (fmt !== 'summary') {
-          process.stderr.write(`Invalid --format ${options.format}; expected summary|ids|yaml\n`);
-          process.exitCode = 1;
-          return;
+          throw new Error(`Invalid --format ${options.format}; expected summary|ids|yaml`);
         }
 
         if (pkg.task) process.stdout.write(`Task: ${pkg.task}\n`);
+        if (profile) process.stdout.write(`Profile: ${profile.name}\n`);
         if (pkg.goals.length > 0)
           process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
         if (pkg.components.length > 0)
@@ -419,13 +587,296 @@ export function createContextCommands(): Command {
         process.stdout.write(
           `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}\n`
         );
+        if (options.diagnostics && pkg.diagnostics) {
+          const w = pkg.diagnostics.weights;
+          process.stdout.write(
+            `Weights: core_type=${w.core_type}, core_applies=${w.core_applies}, goal=${w.goal}, component=${w.component}, task_token=${w.task_token}, related=${w.related}\n`
+          );
+        }
         process.stdout.write('Return:\n');
         for (const entry of pkg.units) {
           const why = entry.why.length > 0 ? entry.why.join('; ') : 'matched';
           process.stdout.write(
             `- ${entry.unit.id}: ${entry.summary} (${entry.unit.type}) - ${why}\n`
           );
+          if (options.diagnostics && entry.score_breakdown && entry.score_breakdown.length > 0) {
+            const breakdownText = entry.score_breakdown
+              .map((item) => `${item.reason}:${item.delta}`)
+              .join(', ');
+            process.stdout.write(`  score=${entry.score} [${breakdownText}]\n`);
+          }
         }
+        if (options.diagnostics && pkg.diagnostics) {
+          process.stdout.write('Excluded:\n');
+          if (pkg.diagnostics.exclusions.length === 0) {
+            process.stdout.write('- none\n');
+          } else {
+            for (const item of pkg.diagnostics.exclusions) {
+              process.stdout.write(`- ${item.id}: ${item.reason}\n`);
+            }
+          }
+        }
+      }
+    );
+
+  cmd
+    .command('eval')
+    .description('Evaluate retrieval quality against a YAML suite')
+    .requiredOption('--suite <path>', 'Path to retrieval evaluation suite YAML')
+    .option('--mode <mode>', 'Evaluation mode: package|semsearch|both', 'both')
+    .option('--top-k <n>', 'Top-k cutoff for precision/recall/MRR', '10')
+    .option('--package-profile <name>', 'Named retrieval profile for package evaluation')
+    .option('--semsearch-profile <name>', 'Named retrieval profile for semsearch evaluation')
+    .option(
+      '--profile-file <path>',
+      'Retrieval profile file path (default: docs/eval/profiles/retrieval-profiles.yml)'
+    )
+    .option('--goal-file <path>', 'Goals registry path')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--json', 'Output as JSON')
+    .option('--out <file>', 'Write JSON report to file')
+    .action(
+      async (options: {
+        suite: string;
+        mode: string;
+        topK: string;
+        packageProfile?: string;
+        semsearchProfile?: string;
+        profileFile?: string;
+        goalFile?: string;
+        root?: string;
+        json?: boolean;
+        out?: string;
+      }) => {
+        const mode = options.mode.trim().toLowerCase();
+        if (mode !== 'package' && mode !== 'semsearch' && mode !== 'both') {
+          throw new Error(`Invalid --mode ${options.mode}; expected package|semsearch|both`);
+        }
+
+        const topK = parsePositiveIntOrThrow(options.topK, '--top-k');
+
+        const suitePath = path.resolve(process.cwd(), options.suite);
+        const suiteRaw = await readYamlDocumentFile(suitePath);
+        const parsedSuite = RetrievalEvalSuiteSchema.safeParse(suiteRaw);
+        if (!parsedSuite.success) {
+          throw new Error(parsedSuite.error.message);
+        }
+
+        const ctxStore = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
+        const units = await ctxStore.list();
+
+        const goalStore = new GoalStore(
+          options.goalFile ? { registryPath: options.goalFile } : undefined
+        );
+        const goals = (await goalStore.list()).map(
+          (goal): RetrievalEvalGoal => ({
+            id: goal.id,
+            statement: goal.statement,
+            related_context: goal.related_context,
+            status: goal.status
+          })
+        );
+
+        let packageProfile: RetrievalProfile | undefined;
+        let semsearchProfile: RetrievalProfile | undefined;
+        if (options.packageProfile) {
+          packageProfile = await requireRetrievalProfile(
+            options.packageProfile,
+            options.profileFile
+          );
+          if (!packageProfile.package) {
+            throw new Error(`Profile ${packageProfile.name} does not define package settings`);
+          }
+        }
+        if (options.semsearchProfile) {
+          semsearchProfile = await requireRetrievalProfile(
+            options.semsearchProfile,
+            options.profileFile
+          );
+          if (!semsearchProfile.semsearch) {
+            throw new Error(`Profile ${semsearchProfile.name} does not define semsearch settings`);
+          }
+        }
+        const packageProfileWeights = packageProfile
+          ? profileWeightsToRetrievalWeights(packageProfile)
+          : undefined;
+
+        const report = evaluateRetrievalSuite({
+          suite: parsedSuite.data,
+          units,
+          goals,
+          mode: mode as RetrievalEvalMode,
+          topK,
+          ...(packageProfile?.package
+            ? {
+                packageOptions: {
+                  ...(packageProfile.package.layer !== undefined
+                    ? { layer: packageProfile.package.layer }
+                    : {}),
+                  ...(packageProfile.package.budget_chars !== undefined
+                    ? { budgetChars: packageProfile.package.budget_chars }
+                    : {}),
+                  ...(packageProfile.package.max_units !== undefined
+                    ? { maxUnits: packageProfile.package.max_units }
+                    : {}),
+                  ...(packageProfile.package.include_deprecated !== undefined
+                    ? { includeDeprecated: packageProfile.package.include_deprecated }
+                    : {}),
+                  ...(packageProfileWeights ? { weights: packageProfileWeights } : {})
+                }
+              }
+            : {}),
+          ...(semsearchProfile?.semsearch
+            ? {
+                semsearchOptions: {
+                  ...(semsearchProfile.semsearch.limit !== undefined
+                    ? { limit: semsearchProfile.semsearch.limit }
+                    : {}),
+                  ...(semsearchProfile.semsearch.dims !== undefined
+                    ? { dims: semsearchProfile.semsearch.dims }
+                    : {}),
+                  ...(semsearchProfile.semsearch.include_deprecated !== undefined
+                    ? { includeDeprecated: semsearchProfile.semsearch.include_deprecated }
+                    : {})
+                }
+              }
+            : {})
+        });
+
+        if (options.out) {
+          const outPath = path.resolve(process.cwd(), options.out);
+          await fs.mkdir(path.dirname(outPath), { recursive: true });
+          await fs.writeFile(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+        }
+
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                ...(packageProfile ? { package_profile: packageProfile.name } : {}),
+                ...(semsearchProfile ? { semsearch_profile: semsearchProfile.name } : {}),
+                ...report
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        process.stdout.write(
+          `Suite: ${parsedSuite.data.metadata?.name ?? path.basename(suitePath)} (${parsedSuite.data.cases.length} cases), Mode: ${mode}, Top-k: ${topK}\n`
+        );
+        if (packageProfile) process.stdout.write(`Package profile: ${packageProfile.name}\n`);
+        if (semsearchProfile) process.stdout.write(`Semsearch profile: ${semsearchProfile.name}\n`);
+        if (report.package) {
+          process.stdout.write(
+            `package: P@k=${report.package.macro.precision_at_k.toFixed(3)} R@k=${report.package.macro.recall_at_k.toFixed(3)} MRR@k=${report.package.macro.mrr_at_k.toFixed(3)}\n`
+          );
+          if (report.package.zero_hit_case_ids && report.package.zero_hit_case_ids.length > 0) {
+            process.stdout.write(
+              `package zero-hit: ${report.package.zero_hit_case_ids.join(', ')}\n`
+            );
+          }
+        }
+        if (report.semsearch) {
+          process.stdout.write(
+            `semsearch: P@k=${report.semsearch.macro.precision_at_k.toFixed(3)} R@k=${report.semsearch.macro.recall_at_k.toFixed(3)} MRR@k=${report.semsearch.macro.mrr_at_k.toFixed(3)}\n`
+          );
+          if (report.semsearch.zero_hit_case_ids && report.semsearch.zero_hit_case_ids.length > 0) {
+            process.stdout.write(
+              `semsearch zero-hit: ${report.semsearch.zero_hit_case_ids.join(', ')}\n`
+            );
+          }
+        }
+        if (options.out) {
+          process.stdout.write(
+            `Wrote ${path.relative(process.cwd(), path.resolve(process.cwd(), options.out))}\n`
+          );
+        }
+      }
+    );
+
+  cmd
+    .command('tune')
+    .description('Tune retrieval profiles against a YAML suite (deterministic grid search)')
+    .requiredOption('--suite <path>', 'Path to retrieval evaluation suite YAML')
+    .requiredOption('--out <file>', 'Write JSON tuning report to file')
+    .option('--mode <mode>', 'Tuning mode: package|semsearch|both', 'both')
+    .option('--top-k <n>', 'Top-k cutoff for precision/recall/MRR', '10')
+    .option('--profile-file <path>', 'Optional retrieval profile file to use as candidate set')
+    .option('--goal-file <path>', 'Goals registry path')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--json', 'Also print JSON report to stdout')
+    .action(
+      async (options: {
+        suite: string;
+        out: string;
+        mode: string;
+        topK: string;
+        profileFile?: string;
+        goalFile?: string;
+        root?: string;
+        json?: boolean;
+      }) => {
+        const mode = options.mode.trim().toLowerCase();
+        if (mode !== 'package' && mode !== 'semsearch' && mode !== 'both') {
+          throw new Error(`Invalid --mode ${options.mode}; expected package|semsearch|both`);
+        }
+
+        const topK = parsePositiveIntOrThrow(options.topK, '--top-k');
+        const suitePath = path.resolve(process.cwd(), options.suite);
+        const suiteRaw = await readYamlDocumentFile(suitePath);
+        const parsedSuite = RetrievalEvalSuiteSchema.safeParse(suiteRaw);
+        if (!parsedSuite.success) {
+          throw new Error(parsedSuite.error.message);
+        }
+
+        const ctxStore = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
+        const units = await ctxStore.list();
+        const goalStore = new GoalStore(
+          options.goalFile ? { registryPath: options.goalFile } : undefined
+        );
+        const goals = (await goalStore.list()).map(
+          (goal): RetrievalEvalGoal => ({
+            id: goal.id,
+            statement: goal.statement,
+            related_context: goal.related_context,
+            status: goal.status
+          })
+        );
+
+        const candidates = options.profileFile
+          ? (await loadRetrievalProfilesDocument(options.profileFile)).profiles
+          : undefined;
+
+        const result = tuneRetrievalProfile({
+          suite: parsedSuite.data,
+          units,
+          goals,
+          mode: mode as RetrievalEvalMode,
+          topK,
+          ...(candidates ? { candidates } : {})
+        });
+
+        const outPath = path.resolve(process.cwd(), options.out);
+        await fs.mkdir(path.dirname(outPath), { recursive: true });
+        await fs.writeFile(outPath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+          return;
+        }
+
+        process.stdout.write(
+          `Tuning complete: ${result.candidate_count} candidates, mode=${result.mode}, top-k=${result.top_k}\n`
+        );
+        process.stdout.write(
+          `Best profile: ${result.best.name} (R@k=${result.best.score.recall_at_k.toFixed(3)}, MRR@k=${result.best.score.mrr_at_k.toFixed(3)}, P@k=${result.best.score.precision_at_k.toFixed(3)})\n`
+        );
+        process.stdout.write(`Wrote ${path.relative(process.cwd(), outPath)}\n`);
+        process.stdout.write('Recommended profile block:\n');
+        process.stdout.write(`${result.recommended_profile_yaml}\n`);
       }
     );
 

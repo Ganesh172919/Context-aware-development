@@ -34,6 +34,8 @@ import { createComponentCommands } from './cli/componentCommands.js';
 import { createIterationCommands } from './cli/iterationCommands.js';
 import { createMetricsCommands } from './cli/metricsCommands.js';
 import { createBundleCommands } from './cli/bundleCommands.js';
+import { createPerfCommands } from './cli/perfCommands.js';
+import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 
 async function readPackageVersion(): Promise<string> {
   try {
@@ -63,6 +65,7 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createIterationCommands());
   program.addCommand(createMetricsCommands());
   program.addCommand(createBundleCommands());
+  program.addCommand(createPerfCommands());
 
   program
     .command('check')
@@ -82,11 +85,7 @@ async function main(argv: string[]): Promise<void> {
 }
 
 main(process.argv).catch((err) => {
-  const message = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`${message}\n`);
-  if (process.env.CAD_DEBUG) {
-    const stack = err instanceof Error ? err.stack : undefined;
-    if (stack) process.stderr.write(`${stack}\n`);
-  }
+  const cliError = toCliError(err);
+  writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
   process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
 });

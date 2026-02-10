@@ -12,6 +12,7 @@ agent-cognition-research/registries/
 # Reproducibility artifacts / examples should remain verbatim
 docs/examples/
 docs/experiment-logs/
+docs/eval/latest/
 
 # Lockfile is huge; keep npm as the source of truth
 package-lock.json

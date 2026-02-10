@@ -703,6 +703,39 @@ STABILITY_LEVELS:
     tags: [architecture, invariants, layering, validation]
     owner: project
     notes: Used by `cad check` to enforce core module boundaries.
+
+- id: COMP-014
+  name: Runtime Store Cache
+  type: infrastructure/cache
+  status: active
+  stability: alpha
+  location:
+    path: /src/runtime/
+    module: runtime
+  purpose:
+    description: Cross-process cached snapshots for parsed local stores used by read-heavy commands.
+    intent: Reduce repeated parsing cost for local invariant checks, benchmarking, and retrieval workflows.
+  interfaces:
+    provides:
+      - loadStoreSnapshot cache API
+      - fingerprint-based cache invalidation by path, size, and mtime
+    requires: []
+  relationships:
+    dependencies: []
+    dependents: []
+    related:
+      - COMP-003
+      - COMP-006
+      - COMP-002
+  history:
+    created: 2026-02-09
+    created_by: DEC-013
+    last_modified: 2026-02-09
+    modification_count: 1
+  metadata:
+    tags: [runtime, cache, performance]
+    owner: project
+    notes: Added for deterministic cache-backed local read optimization.
 ```
 
 ### Proposed Components

@@ -32,12 +32,48 @@ export type ContextPackageGoal = {
   related_context: string[];
 };
 
+export type RetrievalWeights = {
+  core_type: number;
+  core_applies: number;
+  goal: number;
+  component: number;
+  task_token: number;
+  related: number;
+};
+
+export const DEFAULT_RETRIEVAL_WEIGHTS: RetrievalWeights = {
+  core_type: 100,
+  core_applies: 60,
+  goal: 90,
+  component: 70,
+  task_token: 10,
+  related: 30
+};
+
+export type ContextPackageScoreContribution = {
+  reason: string;
+  delta: number;
+};
+
+export type ContextPackageExclusionReason = 'deprecated' | 'budget' | 'max_units' | 'not_matched';
+
+export type ContextPackageExclusion = {
+  id: string;
+  reason: ContextPackageExclusionReason;
+};
+
 export type ContextPackageUnit = {
   unit: ParsedContextUnit;
   summary: string;
   why: string[];
   score: number;
   cost_chars: number;
+  score_breakdown?: ContextPackageScoreContribution[];
+};
+
+export type ContextPackageDiagnostics = {
+  weights: RetrievalWeights;
+  exclusions: ContextPackageExclusion[];
 };
 
 export type ContextPackage = {
@@ -48,9 +84,31 @@ export type ContextPackage = {
   truncated: boolean;
   missing_context_ids: string[];
   units: ContextPackageUnit[];
+  diagnostics?: ContextPackageDiagnostics;
 };
 
-type Candidate = { unit: ParsedContextUnit; score: number; why: Set<string> };
+type Candidate = {
+  unit: ParsedContextUnit;
+  score: number;
+  why: Set<string>;
+  breakdown: Map<string, number>;
+};
+
+export type RetrievalHaystackCache = Map<string, string>;
+
+export type BuildContextPackageOptions = {
+  units: ParsedContextUnit[];
+  task?: string;
+  goals?: ContextPackageGoal[];
+  components?: string[];
+  layer?: number;
+  budgetChars?: number;
+  maxUnits?: number;
+  includeDeprecated?: boolean;
+  weights?: Partial<RetrievalWeights>;
+  diagnostics?: boolean;
+  haystackCache?: RetrievalHaystackCache;
+};
 
 function collapseWhitespace(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim();
@@ -83,6 +141,14 @@ function buildHaystack(unit: ParsedContextUnit): string {
   return parts.join('\n').toLowerCase();
 }
 
+export function precomputeRetrievalHaystacks(units: ParsedContextUnit[]): RetrievalHaystackCache {
+  const cache: RetrievalHaystackCache = new Map();
+  for (const unit of units) {
+    cache.set(unit.id, buildHaystack(unit));
+  }
+  return cache;
+}
+
 function extractTokens(text: string): string[] {
   const tokens = text
     .toLowerCase()
@@ -100,23 +166,47 @@ function addCandidate(
 ): void {
   const existing = candidates.get(unit.id);
   if (!existing) {
-    candidates.set(unit.id, { unit, score: scoreDelta, why: new Set([reason]) });
+    const breakdown = new Map<string, number>();
+    breakdown.set(reason, scoreDelta);
+    candidates.set(unit.id, { unit, score: scoreDelta, why: new Set([reason]), breakdown });
     return;
   }
   existing.score += scoreDelta;
   existing.why.add(reason);
+  existing.breakdown.set(reason, (existing.breakdown.get(reason) ?? 0) + scoreDelta);
 }
 
-export function buildContextPackage(options: {
-  units: ParsedContextUnit[];
-  task?: string;
-  goals?: ContextPackageGoal[];
-  components?: string[];
-  layer?: number;
-  budgetChars?: number;
-  maxUnits?: number;
-  includeDeprecated?: boolean;
-}): ContextPackage {
+function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights {
+  const merged: RetrievalWeights = {
+    core_type: overrides?.core_type ?? DEFAULT_RETRIEVAL_WEIGHTS.core_type,
+    core_applies: overrides?.core_applies ?? DEFAULT_RETRIEVAL_WEIGHTS.core_applies,
+    goal: overrides?.goal ?? DEFAULT_RETRIEVAL_WEIGHTS.goal,
+    component: overrides?.component ?? DEFAULT_RETRIEVAL_WEIGHTS.component,
+    task_token: overrides?.task_token ?? DEFAULT_RETRIEVAL_WEIGHTS.task_token,
+    related: overrides?.related ?? DEFAULT_RETRIEVAL_WEIGHTS.related
+  };
+  for (const [key, value] of Object.entries(merged)) {
+    if (!Number.isFinite(value)) {
+      throw new Error(`Invalid weight ${key}=${String(value)}; expected a finite number`);
+    }
+  }
+  return merged;
+}
+
+function dedupeAndSortExclusions(exclusions: ContextPackageExclusion[]): ContextPackageExclusion[] {
+  const seen = new Set<string>();
+  const unique: ContextPackageExclusion[] = [];
+  for (const item of exclusions) {
+    const key = `${item.id}::${item.reason}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+  }
+  unique.sort((a, b) => a.id.localeCompare(b.id) || a.reason.localeCompare(b.reason));
+  return unique;
+}
+
+export function buildContextPackage(options: BuildContextPackageOptions): ContextPackage {
   const layer = options.layer ?? 3;
   if (![1, 2, 3, 4].includes(layer)) {
     throw new Error(`Invalid layer ${layer}; expected 1..4`);
@@ -133,6 +223,8 @@ export function buildContextPackage(options: {
   }
 
   const includeDeprecated = options.includeDeprecated ?? false;
+  const diagnosticsEnabled = options.diagnostics ?? false;
+  const weights = resolveWeights(options.weights);
 
   const task = options.task?.trim() || undefined;
   const goals = options.goals ?? [];
@@ -142,6 +234,14 @@ export function buildContextPackage(options: {
     ? options.units
     : options.units.filter((u) => u.validity.state !== 'deprecated');
   const byId = new Map(eligibleUnits.map((u) => [u.id, u]));
+  const exclusions: ContextPackageExclusion[] = [];
+  if (!includeDeprecated && diagnosticsEnabled) {
+    for (const unit of options.units) {
+      if (unit.validity.state === 'deprecated') {
+        exclusions.push({ id: unit.id, reason: 'deprecated' });
+      }
+    }
+  }
 
   const missingContextIds: string[] = [];
   const candidates = new Map<string, Candidate>();
@@ -152,10 +252,10 @@ export function buildContextPackage(options: {
 
     for (const unit of eligibleUnits) {
       if (coreTypes.has(unit.type)) {
-        addCandidate(candidates, unit, 100, `core:${unit.type}`);
+        addCandidate(candidates, unit, weights.core_type, `core:${unit.type}`);
       }
       if (unit.scope.applies_to.some((s) => broadAppliesTo.has(s))) {
-        addCandidate(candidates, unit, 60, 'core:applies_to');
+        addCandidate(candidates, unit, weights.core_applies, 'core:applies_to');
       }
     }
   }
@@ -168,7 +268,7 @@ export function buildContextPackage(options: {
           missingContextIds.push(ctxId);
           continue;
         }
-        addCandidate(candidates, unit, 90, `goal:${goal.id}`);
+        addCandidate(candidates, unit, weights.goal, `goal:${goal.id}`);
       }
     }
   }
@@ -178,7 +278,7 @@ export function buildContextPackage(options: {
     for (const unit of eligibleUnits) {
       for (const compId of unit.scope.components) {
         if (componentSet.has(compId)) {
-          addCandidate(candidates, unit, 70, `component:${compId}`);
+          addCandidate(candidates, unit, weights.component, `component:${compId}`);
         }
       }
     }
@@ -187,14 +287,15 @@ export function buildContextPackage(options: {
   if (layer >= 3 && task) {
     const tokens = extractTokens(task);
     if (tokens.length > 0) {
+      const haystackCache = options.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
       for (const unit of eligibleUnits) {
-        const haystack = buildHaystack(unit);
+        const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
         const matched = tokens.filter((t) => haystack.includes(t));
         if (matched.length === 0) continue;
         addCandidate(
           candidates,
           unit,
-          matched.length * 10,
+          matched.length * weights.task_token,
           `task:${matched.slice(0, 5).join(',')}`
         );
       }
@@ -207,29 +308,56 @@ export function buildContextPackage(options: {
       for (const relatedId of cand.unit.related) {
         const unit = byId.get(relatedId);
         if (!unit) continue;
-        addCandidate(candidates, unit, 30, `related:${cand.unit.id}`);
+        addCandidate(candidates, unit, weights.related, `related:${cand.unit.id}`);
+      }
+    }
+  }
+
+  if (diagnosticsEnabled) {
+    for (const unit of eligibleUnits) {
+      if (!candidates.has(unit.id)) {
+        exclusions.push({ id: unit.id, reason: 'not_matched' });
       }
     }
   }
 
   const scoredUnits: ContextPackageUnit[] = [...candidates.values()].map((cand) => {
     const costChars = formatContextUnitAsYaml(cand.unit).length;
-    return {
+    const base: ContextPackageUnit = {
       unit: cand.unit,
       summary: summarizeStatement(cand.unit.statement, 140),
       why: [...cand.why].sort(),
       score: cand.score,
       cost_chars: costChars
     };
+    if (!diagnosticsEnabled) return base;
+    const scoreBreakdown = [...cand.breakdown.entries()]
+      .map(([reason, delta]) => ({ reason, delta }))
+      .sort((a, b) => b.delta - a.delta || a.reason.localeCompare(b.reason));
+    return { ...base, score_breakdown: scoreBreakdown };
   });
 
   scoredUnits.sort((a, b) => b.score - a.score || a.unit.id.localeCompare(b.unit.id));
 
   const selected: ContextPackageUnit[] = [];
   let used = 0;
-  for (const entry of scoredUnits) {
-    if (selected.length >= maxUnits) break;
-    if (used + entry.cost_chars > budgetChars) continue;
+  for (let i = 0; i < scoredUnits.length; i++) {
+    const entry = scoredUnits[i];
+    if (!entry) continue;
+    if (selected.length >= maxUnits) {
+      if (diagnosticsEnabled) {
+        for (let j = i; j < scoredUnits.length; j++) {
+          const skipped = scoredUnits[j];
+          if (!skipped) continue;
+          exclusions.push({ id: skipped.unit.id, reason: 'max_units' });
+        }
+      }
+      break;
+    }
+    if (used + entry.cost_chars > budgetChars) {
+      if (diagnosticsEnabled) exclusions.push({ id: entry.unit.id, reason: 'budget' });
+      continue;
+    }
     selected.push(entry);
     used += entry.cost_chars;
   }
@@ -237,7 +365,7 @@ export function buildContextPackage(options: {
   const uniqueMissing = [...new Set(missingContextIds)].sort();
   const truncated = selected.length < scoredUnits.length;
 
-  const base: Omit<ContextPackage, 'task'> = {
+  const result: ContextPackage = {
     goals: goals.map((g) => ({ id: g.id, statement: g.statement })),
     components,
     budget: { chars: budgetChars, used, max_units: maxUnits },
@@ -245,6 +373,12 @@ export function buildContextPackage(options: {
     missing_context_ids: uniqueMissing,
     units: selected
   };
-
-  return task ? { ...base, task } : base;
+  if (task) result.task = task;
+  if (diagnosticsEnabled) {
+    result.diagnostics = {
+      weights,
+      exclusions: dedupeAndSortExclusions(exclusions)
+    };
+  }
+  return result;
 }

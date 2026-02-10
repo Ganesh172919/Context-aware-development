@@ -1,0 +1,44 @@
+version: 1
+profiles:
+  - name: default
+    description: Baseline defaults for package and semsearch.
+    package:
+      layer: 3
+      budget_chars: 4000
+      max_units: 20
+      include_deprecated: false
+      weights:
+        core_type: 100
+        core_applies: 60
+        goal: 90
+        component: 70
+        task_token: 10
+        related: 30
+    semsearch:
+      limit: 10
+      dims: 512
+      include_deprecated: false
+  - name: retrieval-depth
+    description: Deeper layered package retrieval with slightly larger budget.
+    package:
+      layer: 4
+      budget_chars: 6000
+      max_units: 24
+      include_deprecated: false
+      weights:
+        core_type: 100
+        core_applies: 60
+        goal: 95
+        component: 80
+        task_token: 12
+        related: 35
+    semsearch:
+      limit: 10
+      dims: 512
+      include_deprecated: false
+  - name: semsearch-high-dims
+    description: Higher dimensional semsearch profile for ranking stability.
+    semsearch:
+      limit: 10
+      dims: 1024
+      include_deprecated: false

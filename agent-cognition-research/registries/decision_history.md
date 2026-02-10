@@ -773,6 +773,84 @@ DECISION_ENTRY:
       - sharing
       - sdk
       - ide
+
+- id: DEC-013
+  title: Add retrieval profiles, deterministic evaluation/tuning, and perf bench gate
+  type: design
+  status: decided
+  decision:
+    statement: |
+      Extend ContextOS retrieval with profile-aware package/semsearch/eval flows,
+      add deterministic retrieval tuning (`cad ctx tune`), and add local warm-read
+      performance benchmarking (`cad perf bench`) with optional p95 assertions.
+    rationale: |
+      Retrieval quality and runtime performance need deterministic, local-first
+      measurement and repeatable tuning workflows without changing default behavior.
+  context:
+    situation: |
+      Retrieval commands existed, but profile selection, repeatable suite-driven
+      tuning, and explicit local performance gates were not unified into a single
+      reproducible workflow.
+    constraints:
+      - Keep behavior additive and non-breaking by default
+      - Preserve deterministic local execution (no network dependency)
+      - Provide machine-readable artifacts for CI and local regression checks
+    goals_active:
+      - GOAL-001
+    system_state: |
+      `cad ctx package` and `cad ctx semsearch` were available, and retrieval eval
+      artifacts existed, but profile-aware workflows and perf gating needed release
+      hardening for 0.3.0.
+  alternatives:
+    - option: Keep ad-hoc manual tuning and benchmark runs
+      pros:
+        - Minimal implementation changes
+      cons:
+        - Hard to reproduce and compare outcomes
+      rejection_reason: Manual workflows do not support reliable quality gates.
+    - option: Use non-deterministic remote evaluation/tuning
+      pros:
+        - Potentially richer scoring signals
+      cons:
+        - External dependencies and unstable outputs
+      rejection_reason: Conflicts with local-first deterministic release goals.
+  consequences:
+    expected:
+      - Retrieval profile usage is explicit and repeatable across CLI/IDE workflows
+      - Tuning winner selection is deterministic and testable
+      - Local p95 performance gating can catch regressions before release
+      - Evaluation and regression artifacts remain reproducible
+    actual: []
+  relationships:
+    components_affected:
+      - COMP-002
+      - COMP-003
+      - COMP-009
+      - COMP-010
+      - COMP-012
+      - COMP-014
+    supersedes: null
+    superseded_by: null
+    related_decisions:
+      - DEC-009
+      - DEC-010
+      - DEC-011
+  timeline:
+    proposed: 2026-02-09
+    decided: 2026-02-09
+    implemented: 2026-02-09
+    reviewed: null
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: moderate
+    tags:
+      - retrieval
+      - profiles
+      - evaluation
+      - tuning
+      - performance
+      - local-first
 ```
 
 ---
@@ -956,4 +1034,3 @@ QUALITY_INDICATORS:
 ---
 
 *A decision without rationale is a mystery. A rationale without context is a judgment. Both together are wisdom.*
-

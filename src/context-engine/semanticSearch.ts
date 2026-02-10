@@ -24,6 +24,17 @@ export type SemanticSearchResult = {
   unit: ParsedContextUnit;
   score: number;
   summary: string;
+  diagnostics?: {
+    query_token_count: number;
+    dims: number;
+    raw_score: number;
+    rank: number;
+  };
+};
+
+export type SemanticEmbeddingCache = {
+  dims: number;
+  vectors: Map<string, Float32Array>;
 };
 
 function collapseWhitespace(text: string): string {
@@ -42,6 +53,10 @@ function tokenize(text: string): string[] {
     .split(/[^a-z0-9_-]+/g)
     .map((t) => t.trim())
     .filter((t) => t.length >= 3);
+}
+
+export function countSemanticSearchTokens(text: string): number {
+  return tokenize(text.trim()).length;
 }
 
 // FNV-1a 32-bit (deterministic, fast, dependency-free).
@@ -99,10 +114,31 @@ function unitToText(unit: ParsedContextUnit): string {
   ].join('\n');
 }
 
+export function precomputeSemanticEmbeddings(
+  units: ParsedContextUnit[],
+  dims: number
+): SemanticEmbeddingCache {
+  if (!Number.isFinite(dims) || dims <= 0) {
+    throw new Error(`Invalid dims ${dims}`);
+  }
+  const vectors = new Map<string, Float32Array>();
+  for (const unit of units) {
+    const tokens = tokenize(unitToText(unit));
+    vectors.set(unit.id, embedHashed(tokens, dims));
+  }
+  return { dims, vectors };
+}
+
 export function semanticSearchContextUnits(
   units: ParsedContextUnit[],
   query: string,
-  options?: { limit?: number; includeDeprecated?: boolean; dims?: number }
+  options?: {
+    limit?: number;
+    includeDeprecated?: boolean;
+    dims?: number;
+    diagnostics?: boolean;
+    embeddingCache?: SemanticEmbeddingCache;
+  }
 ): SemanticSearchResult[] {
   const q = query.trim();
   if (!q) return [];
@@ -114,20 +150,37 @@ export function semanticSearchContextUnits(
   if (!Number.isFinite(dims) || dims <= 0) throw new Error(`Invalid dims ${dims}`);
 
   const includeDeprecated = options?.includeDeprecated ?? false;
+  const diagnosticsEnabled = options?.diagnostics ?? false;
   const eligible = includeDeprecated
     ? units
     : units.filter((u) => u.validity.state !== 'deprecated');
 
   const qTokens = tokenize(q);
   const qVec = embedHashed(qTokens, dims);
+  const embeddingCache = options?.embeddingCache;
+  if (embeddingCache && embeddingCache.dims !== dims) {
+    throw new Error(
+      `Invalid embeddingCache dims ${embeddingCache.dims}; expected ${dims} for current query`
+    );
+  }
 
   const scored: SemanticSearchResult[] = eligible.map((unit) => {
-    const tokens = tokenize(unitToText(unit));
-    const vec = embedHashed(tokens, dims);
+    const vec =
+      embeddingCache?.vectors.get(unit.id) ?? embedHashed(tokenize(unitToText(unit)), dims);
     const score = dot(qVec, vec);
     return { unit, score, summary: summarize(unit.statement, 140) };
   });
 
   scored.sort((a, b) => b.score - a.score || a.unit.id.localeCompare(b.unit.id));
-  return scored.slice(0, limit);
+  const limited = scored.slice(0, limit);
+  if (!diagnosticsEnabled) return limited;
+  return limited.map((item, index) => ({
+    ...item,
+    diagnostics: {
+      query_token_count: qTokens.length,
+      dims,
+      raw_score: item.score,
+      rank: index + 1
+    }
+  }));
 }

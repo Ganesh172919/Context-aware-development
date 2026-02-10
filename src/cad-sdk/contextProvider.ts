@@ -21,7 +21,8 @@ import { ContextStore } from '../context-engine/contextStore.js';
 import {
   buildContextPackage,
   type ContextPackage,
-  type ContextPackageGoal
+  type ContextPackageGoal,
+  type RetrievalWeights
 } from '../context-engine/retrieval.js';
 import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
@@ -40,6 +41,8 @@ export type BuildPackageOptions = {
   budgetChars?: number;
   maxUnits?: number;
   includeDeprecated?: boolean;
+  retrievalWeights?: Partial<RetrievalWeights>;
+  diagnostics?: boolean;
 };
 
 export type BuildPackageTextOptions = BuildPackageOptions & {
@@ -103,6 +106,8 @@ export class ContextProvider {
     if (options?.maxUnits !== undefined) packageOptions.maxUnits = options.maxUnits;
     if (options?.includeDeprecated !== undefined)
       packageOptions.includeDeprecated = options.includeDeprecated;
+    if (options?.retrievalWeights !== undefined) packageOptions.weights = options.retrievalWeights;
+    if (options?.diagnostics !== undefined) packageOptions.diagnostics = options.diagnostics;
 
     return buildContextPackage(packageOptions);
   }
@@ -129,10 +134,32 @@ export class ContextProvider {
     lines.push(
       `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}`
     );
+    if (pkg.diagnostics) {
+      const w = pkg.diagnostics.weights;
+      lines.push(
+        `Weights: core_type=${w.core_type}, core_applies=${w.core_applies}, goal=${w.goal}, component=${w.component}, task_token=${w.task_token}, related=${w.related}`
+      );
+    }
     lines.push('Return:');
     for (const entry of pkg.units) {
       const why = entry.why.length > 0 ? entry.why.join('; ') : 'matched';
       lines.push(`- ${entry.unit.id}: ${entry.summary} (${entry.unit.type}) - ${why}`);
+      if (entry.score_breakdown && entry.score_breakdown.length > 0) {
+        const breakdown = entry.score_breakdown
+          .map((item) => `${item.reason}:${item.delta}`)
+          .join(', ');
+        lines.push(`  score=${entry.score} [${breakdown}]`);
+      }
+    }
+    if (pkg.diagnostics) {
+      lines.push('Excluded:');
+      if (pkg.diagnostics.exclusions.length === 0) {
+        lines.push('- none');
+      } else {
+        for (const item of pkg.diagnostics.exclusions) {
+          lines.push(`- ${item.id}: ${item.reason}`);
+        }
+      }
     }
     return `${lines.join('\n')}\n`;
   }

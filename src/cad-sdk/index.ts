@@ -20,8 +20,41 @@ export type {
 } from './contextProvider.js';
 
 export { ContextStore } from '../context-engine/contextStore.js';
-export { buildContextPackage } from '../context-engine/retrieval.js';
+export { buildContextPackage, DEFAULT_RETRIEVAL_WEIGHTS } from '../context-engine/retrieval.js';
+export type {
+  BuildContextPackageOptions,
+  ContextPackage,
+  ContextPackageDiagnostics,
+  ContextPackageExclusion,
+  ContextPackageScoreContribution,
+  ContextPackageUnit,
+  RetrievalWeights
+} from '../context-engine/retrieval.js';
 export { semanticSearchContextUnits } from '../context-engine/semanticSearch.js';
+export { evaluateRetrievalSuite } from '../context-engine/evaluation.js';
+export type {
+  EvaluateRetrievalSuiteOptions,
+  RetrievalEvalCaseMetrics,
+  RetrievalEvalCaseReport,
+  RetrievalEvalGoal,
+  RetrievalEvalHardestCase,
+  RetrievalEvalMethodReport,
+  RetrievalEvalMode,
+  RetrievalEvalReport,
+  RetrievalEvalTagMacro
+} from '../context-engine/evaluation.js';
+export { tuneRetrievalProfile } from '../context-engine/retrievalTuning.js';
+export type {
+  RetrievalTuneCandidateResult,
+  RetrievalTuneResult,
+  TuneRetrievalProfileOptions
+} from '../context-engine/retrievalTuning.js';
+export type {
+  RetrievalProfile,
+  RetrievalProfilePackage,
+  RetrievalProfileSemsearch,
+  RetrievalProfilesDocument
+} from '../context-engine/retrievalProfileSchema.js';
 export { formatContextUnitAsYaml } from '../context-engine/serialize.js';
 
 export { GoalStore } from '../goal-tracker/goalStore.js';

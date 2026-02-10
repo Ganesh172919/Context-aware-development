@@ -19,7 +19,12 @@
     "onCommand:contextos.showMetrics",
     "onCommand:contextos.contextPackageForActiveFile",
     "onCommand:contextos.showComponentRegistryStatus",
-    "onCommand:contextos.showComponentGraph"
+    "onCommand:contextos.showComponentGraph",
+    "onCommand:contextos.runRetrievalEval",
+    "onCommand:contextos.runRetrievalTune",
+    "onCommand:contextos.compareRetrievalReport",
+    "onCommand:contextos.runLocalPerfBench",
+    "onCommand:contextos.contextPackageProfiled"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -55,6 +60,26 @@
       {
         "command": "contextos.openContextIndex",
         "title": "ContextOS: Open Context Index"
+      },
+      {
+        "command": "contextos.runRetrievalEval",
+        "title": "ContextOS: Run Retrieval Eval"
+      },
+      {
+        "command": "contextos.runRetrievalTune",
+        "title": "ContextOS: Run Retrieval Tune"
+      },
+      {
+        "command": "contextos.compareRetrievalReport",
+        "title": "ContextOS: Compare Retrieval Report"
+      },
+      {
+        "command": "contextos.runLocalPerfBench",
+        "title": "ContextOS: Run Local Performance Bench"
+      },
+      {
+        "command": "contextos.contextPackageProfiled",
+        "title": "ContextOS: Build Context Package (Profile-Aware)"
       }
     ],
     "configuration": {
@@ -64,6 +89,21 @@
           "type": "string",
           "default": "",
           "description": "Optional path to the cad CLI executable. If empty, ContextOS will try dist/cli.js or node_modules/.bin/cad in the workspace."
+        },
+        "contextos.retrievalProfileFile": {
+          "type": "string",
+          "default": "docs/eval/profiles/retrieval-profiles.yml",
+          "description": "Relative path to retrieval profile YAML used for profile-aware package/eval commands."
+        },
+        "contextos.defaultPackageProfile": {
+          "type": "string",
+          "default": "default",
+          "description": "Default package profile name for profile-aware context package/eval commands."
+        },
+        "contextos.defaultSemsearchProfile": {
+          "type": "string",
+          "default": "default",
+          "description": "Default semsearch profile name for profile-aware eval commands."
         }
       }
     }
