@@ -170,6 +170,62 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 - schema validity,
 - at most one `in_progress` iteration record exists in the store.
 
+## Context Suggestions
+
+**Schema**
+
+- `src/context-engine/contextSuggestionSchema.ts`
+- JSON Schema artifact: `schemas/context-suggestion.schema.json`
+
+**Storage**
+
+- default store: `.cad/suggestions/*.json`
+- produced by `cad ctx suggest`
+- lifecycle status: `open|applied|dismissed`
+
+**Fields (selected)**
+
+- `reason`: `changed_component|registry_update|cross_store_alignment|working_tree_summary`
+- `signal`: change-signal snapshot with `mode`, changed files, touched components, registry changes
+- `draft`: context unit draft payload that can be applied with `cad ctx suggest apply <id>`
+- `resolution`: populated when applied/dismissed
+
+## Retrieval Profiles
+
+**Schema**
+
+- `src/context-engine/retrievalProfileSchema.ts`
+
+**Profile package fields (selected)**
+
+- `layer`, `budget_chars`, `max_units`, `include_deprecated`
+- `strategy`: `legacy|hybrid-v2`
+- `hybrid_v2`:
+  - `lexical_rarity_boost`
+  - `related_proximity_boost`
+- `weights`: scoring weight overrides
+
+## Retrieval Feedback Events
+
+**Schema**
+
+- `src/runtime/feedbackStore.ts` (`RetrievalFeedbackEventSchema`)
+
+**Storage**
+
+- default file: `.cad/feedback/events.jsonl`
+- append-only JSON lines with atomic write and size-based rotation safeguards
+
+**Fields**
+
+- `id`: `FDB-XXXXXXXX` (+ numeric suffix on collision)
+- `recorded_at`: ISO datetime
+- `task`: text
+- `accepted_ids[]`, `rejected_ids[]` (`CTX-###`)
+- optional: `profile`, `strategy`, `top_k`, `notes`
+
+Validation enforces uniqueness within each id list and no overlap between accepted/rejected IDs.
+
 ## Bundles (Portable JSON)
 
 **Schema**

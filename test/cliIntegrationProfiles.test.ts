@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
@@ -119,5 +120,37 @@ describe('CLI profile/perf integration', () => {
     expect(parsedSuiteErr.ok).toBe(false);
     expect(parsedSuiteErr.error.code).toBe('CAD_IO_ERROR');
     expect(parsedSuiteErr.error.message.toLowerCase()).toContain('enoent');
+  }, 20_000);
+
+  it('supports suggest, feedback, and doctor command surfaces', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-cli-feedback-'));
+    try {
+      const suggestRes = await runCli(['ctx', 'suggest', '--from-diff', '--json']);
+      const suggestJson = JSON.parse(suggestRes.stdout) as { suggestions: unknown[] };
+      expect(Array.isArray(suggestJson.suggestions)).toBe(true);
+
+      const feedbackRes = await runCli([
+        'ctx',
+        'feedback',
+        'add',
+        '--task',
+        'cli integration feedback',
+        '--accepted',
+        'CTX-012',
+        '--strategy',
+        'legacy',
+        '--file',
+        path.join(tempDir, 'events.jsonl'),
+        '--json'
+      ]);
+      const feedbackJson = JSON.parse(feedbackRes.stdout) as { id: string };
+      expect(feedbackJson.id).toMatch(/^FDB-/);
+
+      const doctorRes = await runCli(['ctx', 'doctor', '--json', '--max-findings', '5']);
+      const doctorJson = JSON.parse(doctorRes.stdout) as { summary: { total: number } };
+      expect(typeof doctorJson.summary.total).toBe('number');
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
   }, 20_000);
 });

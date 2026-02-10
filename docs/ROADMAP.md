@@ -32,6 +32,37 @@ Research surface:
 
 - core concepts, protocols, and research agenda under `agent-cognition-research/`.
 
+## Acceleration Track (2026 Q1-Q2)
+
+Direction:
+
+- solo AI coder workflows first,
+- CLI + SDK as flagship surfaces,
+- local-first strict data posture,
+- semi-automatic context capture (explicit apply only).
+
+Implemented in the current acceleration wave:
+
+- proactive context suggestion pipeline:
+  - `cad ctx suggest`, `cad ctx suggest list/apply/dismiss`,
+  - persisted suggestion store under `.cad/suggestions/`.
+- retrieval strategy expansion:
+  - `cad ctx package --strategy legacy|hybrid-v2`,
+  - `hybrid-v2` scoring with lexical rarity and related-proximity boosts.
+- adaptive feedback loop:
+  - `cad ctx feedback add/summary`,
+  - append-only feedback store under `.cad/feedback/events.jsonl`,
+  - feedback-aware `cad ctx tune --feedback-file ...`.
+- context quality guardrails:
+  - `cad ctx doctor`.
+- iteration workflow integration:
+  - `cad iter end --suggest-context`.
+- extension UX additions:
+  - ContextOS commands for suggestion generation/application and feedback capture.
+- benchmark expansion:
+  - `docs/eval/suites/retrieval-solo-workflows.yml`,
+  - CI regression checks now cover both core and solo-workflow suites.
+
 ## Phase 1 — Open-source hardening (0–2 months)
 
 ### Deliverables

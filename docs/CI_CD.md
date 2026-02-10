@@ -29,6 +29,8 @@ Extra steps (Ubuntu + Node 22 only):
 - `npm run test:coverage`
 - `npm run ctx:eval`
 - `npm run retrieval:regression`
+- `npm run ctx:eval:solo`
+- `npm run retrieval:regression:solo`
 - `npm run pack:verify` (runs `npm pack`, verifies tarball contents, installs the tarball, and smoke-tests `cad`)
 
 ## Recommended local pre-PR checklist
@@ -57,6 +59,8 @@ Optional but recommended (coverage thresholds are enforced in CI on Linux):
 npm run test:coverage
 npm run ctx:eval
 npm run retrieval:regression
+npm run ctx:eval:solo
+npm run retrieval:regression:solo
 ```
 
 Note on restricted environments:

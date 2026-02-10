@@ -24,6 +24,7 @@ import { GoalStore } from '../goal-tracker/goalStore.js';
 import { InvariantStore } from '../invariant-guardian/invariantStore.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { computeMetricsSummary } from '../analytics/metrics.js';
+import { readRetrievalFeedbackEvents } from '../runtime/feedbackStore.js';
 
 function printCounts(label: string, total: number, by: Record<string, number>): void {
   const parts = Object.entries(by)
@@ -59,14 +60,15 @@ export function createMetricsCommands(): Command {
         const componentStore = new ComponentStore();
         const iterationStore = new IterationStore();
 
-        const [contextUnits, goals, decisions, invariants, components, iterations] =
+        const [contextUnits, goals, decisions, invariants, components, iterations, feedbackEvents] =
           await Promise.all([
             ctxStore.list(),
             goalStore.list(),
             decisionStore.list(),
             invariantStore.list(),
             componentStore.list(),
-            iterationStore.list()
+            iterationStore.list(),
+            readRetrievalFeedbackEvents().catch(() => [])
           ]);
 
         const summary = computeMetricsSummary({
@@ -77,6 +79,7 @@ export function createMetricsCommands(): Command {
           invariants,
           components,
           iterations,
+          retrieval_feedback_events: feedbackEvents,
           include_deprecated_context: options.includeDeprecatedContext ?? false
         });
 
@@ -112,6 +115,13 @@ export function createMetricsCommands(): Command {
         printCounts('Iterations', summary.iterations.total, summary.iterations.by_status);
         if (summary.iterations.last_completed)
           process.stdout.write(`Last completed iteration: ${summary.iterations.last_completed}\n`);
+        if (summary.retrieval.feedback_events > 0) {
+          process.stdout.write(
+            `Retrieval feedback: ${summary.retrieval.feedback_events} events, acceptance=${(
+              summary.retrieval.acceptance_rate * 100
+            ).toFixed(1)}%\n`
+          );
+        }
 
         if (summary.warnings.length > 0) {
           process.stdout.write('Warnings:\n');

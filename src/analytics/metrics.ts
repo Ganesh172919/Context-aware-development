@@ -21,6 +21,7 @@ import type { DecisionEntry } from '../decision-recorder/decisionSchema.js';
 import type { GoalEntry } from '../goal-tracker/goalSchema.js';
 import type { InvariantEntry } from '../invariant-guardian/invariantSchema.js';
 import type { IterationRecord } from '../iteration-memory/iterationSchema.js';
+import type { RetrievalFeedbackEvent } from '../runtime/feedbackStore.js';
 
 export type MetricsSummary = {
   today: string;
@@ -69,6 +70,12 @@ export type MetricsSummary = {
     in_progress: number;
     last_completed: string | null;
   };
+  retrieval: {
+    feedback_events: number;
+    acceptance_rate: number;
+    by_profile: Record<string, number>;
+    by_strategy: Record<string, number>;
+  };
 };
 
 function parseYyyyMmDdToUtcDay(dateString: string): number {
@@ -101,6 +108,7 @@ export function computeMetricsSummary(options: {
   invariants: InvariantEntry[];
   components: ComponentEntry[];
   iterations: IterationRecord[];
+  retrieval_feedback_events?: RetrievalFeedbackEvent[];
   include_deprecated_context?: boolean;
 }): MetricsSummary {
   const today = options.today ?? todayYyyyMmDd();
@@ -196,6 +204,21 @@ export function computeMetricsSummary(options: {
     lastCompleted = new Date(utcMs).toISOString().slice(0, 10);
   }
 
+  const feedbackEvents = options.retrieval_feedback_events ?? [];
+  let acceptedTotal = 0;
+  let rejectedTotal = 0;
+  const byProfile: Record<string, number> = {};
+  const byStrategy: Record<string, number> = {};
+  for (const event of feedbackEvents) {
+    acceptedTotal += event.accepted_ids.length;
+    rejectedTotal += event.rejected_ids.length;
+    const profile = event.profile?.trim() || 'unprofiled';
+    increment(byProfile, profile);
+    increment(byStrategy, event.strategy ?? 'legacy');
+  }
+  const feedbackDenominator = acceptedTotal + rejectedTotal;
+  const acceptanceRate = feedbackDenominator === 0 ? 0 : acceptedTotal / feedbackDenominator;
+
   return {
     today,
     warnings,
@@ -232,6 +255,12 @@ export function computeMetricsSummary(options: {
       by_status: iterationByStatus,
       in_progress: inProgress,
       last_completed: lastCompleted
+    },
+    retrieval: {
+      feedback_events: feedbackEvents.length,
+      acceptance_rate: acceptanceRate,
+      by_profile: byProfile,
+      by_strategy: byStrategy
     }
   };
 }

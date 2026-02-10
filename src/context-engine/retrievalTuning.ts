@@ -18,6 +18,7 @@ import {
   type RetrievalEvalMode,
   type RetrievalEvalReport
 } from './evaluation.js';
+import { buildContextPackage } from './retrieval.js';
 import type { RetrievalEvalSuite } from './evalSchema.js';
 import {
   RetrievalProfileSchema,
@@ -25,6 +26,7 @@ import {
   type RetrievalProfile
 } from './retrievalProfileSchema.js';
 import type { ParsedContextUnit } from './io.js';
+import type { RetrievalFeedbackEvent } from '../runtime/feedbackStore.js';
 
 type MacroSet = {
   package?: RetrievalEvalCaseMetrics;
@@ -38,6 +40,7 @@ export type TuneRetrievalProfileOptions = {
   mode?: RetrievalEvalMode;
   topK?: number;
   candidates?: RetrievalProfile[];
+  feedbackEvents?: RetrievalFeedbackEvent[];
 };
 
 export type RetrievalTuneCandidateResult = {
@@ -46,6 +49,10 @@ export type RetrievalTuneCandidateResult = {
   profile: RetrievalProfile;
   score: RetrievalEvalCaseMetrics;
   macros: MacroSet;
+  feedback_alignment?: number;
+  rationale_deltas?: RetrievalEvalCaseMetrics & {
+    feedback_alignment_delta?: number;
+  };
 };
 
 export type RetrievalTuneResult = {
@@ -97,6 +104,18 @@ function compareScores(a: RetrievalEvalCaseMetrics, b: RetrievalEvalCaseMetrics)
   if (a.mrr_at_k !== b.mrr_at_k) return b.mrr_at_k - a.mrr_at_k;
   if (a.precision_at_k !== b.precision_at_k) return b.precision_at_k - a.precision_at_k;
   return 0;
+}
+
+function compareCandidateResults(
+  a: RetrievalTuneCandidateResult,
+  b: RetrievalTuneCandidateResult
+): number {
+  const scoreCmp = compareScores(a.score, b.score);
+  if (scoreCmp !== 0) return scoreCmp;
+  const aFeedback = a.feedback_alignment ?? 0;
+  const bFeedback = b.feedback_alignment ?? 0;
+  if (aFeedback !== bFeedback) return bFeedback - aFeedback;
+  return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 }
 
 function defaultCandidates(mode: RetrievalEvalMode, topK: number): RetrievalProfile[] {
@@ -181,6 +200,25 @@ function toEvalReport(
             ...(profile.package.include_deprecated !== undefined
               ? { includeDeprecated: profile.package.include_deprecated }
               : {}),
+            ...(profile.package.strategy !== undefined
+              ? { strategy: profile.package.strategy }
+              : {}),
+            ...(profile.package.hybrid_v2 !== undefined
+              ? {
+                  hybridV2: {
+                    ...(profile.package.hybrid_v2.lexical_rarity_boost !== undefined
+                      ? {
+                          lexical_rarity_boost: profile.package.hybrid_v2.lexical_rarity_boost
+                        }
+                      : {}),
+                    ...(profile.package.hybrid_v2.related_proximity_boost !== undefined
+                      ? {
+                          related_proximity_boost: profile.package.hybrid_v2.related_proximity_boost
+                        }
+                      : {})
+                  }
+                }
+              : {}),
             ...(profileWeights ? { weights: profileWeights } : {})
           }
         }
@@ -197,6 +235,90 @@ function toEvalReport(
         }
       : {})
   });
+}
+
+function toActiveGoals(goals: EvaluateRetrievalSuiteOptions['goals']): Array<{
+  id: string;
+  statement: string;
+  related_context: string[];
+}> {
+  return goals
+    .filter((goal) => (typeof goal.status === 'string' ? goal.status === 'active' : true))
+    .map((goal) => ({
+      id: goal.id,
+      statement: goal.statement,
+      related_context: goal.related_context
+    }));
+}
+
+function computeFeedbackAlignment(options: {
+  profile: RetrievalProfile;
+  topK: number;
+  feedbackEvents: RetrievalFeedbackEvent[];
+  units: ParsedContextUnit[];
+  goals: EvaluateRetrievalSuiteOptions['goals'];
+  mode: RetrievalEvalMode;
+}): number | undefined {
+  if (options.feedbackEvents.length === 0) return undefined;
+  if (options.mode === 'semsearch') return undefined;
+
+  const profileWeights = profileWeightsToRetrievalWeights(options.profile);
+  const activeGoals = toActiveGoals(options.goals);
+  let considered = 0;
+  let sum = 0;
+
+  for (const event of options.feedbackEvents) {
+    const expected = event.accepted_ids.length + event.rejected_ids.length;
+    if (expected === 0) continue;
+    const pkg = buildContextPackage({
+      units: options.units,
+      task: event.task,
+      goals: activeGoals,
+      ...(options.profile.package?.layer !== undefined
+        ? { layer: options.profile.package.layer }
+        : {}),
+      ...(options.profile.package?.budget_chars !== undefined
+        ? { budgetChars: options.profile.package.budget_chars }
+        : {}),
+      ...(options.profile.package?.max_units !== undefined
+        ? { maxUnits: options.profile.package.max_units }
+        : {}),
+      ...(options.profile.package?.include_deprecated !== undefined
+        ? { includeDeprecated: options.profile.package.include_deprecated }
+        : {}),
+      ...(options.profile.package?.strategy !== undefined
+        ? { strategy: options.profile.package.strategy }
+        : {}),
+      ...(options.profile.package?.hybrid_v2 !== undefined
+        ? {
+            hybridV2: {
+              ...(options.profile.package.hybrid_v2.lexical_rarity_boost !== undefined
+                ? {
+                    lexical_rarity_boost: options.profile.package.hybrid_v2.lexical_rarity_boost
+                  }
+                : {}),
+              ...(options.profile.package.hybrid_v2.related_proximity_boost !== undefined
+                ? {
+                    related_proximity_boost:
+                      options.profile.package.hybrid_v2.related_proximity_boost
+                  }
+                : {})
+            }
+          }
+        : {}),
+      ...(profileWeights ? { weights: profileWeights } : {})
+    });
+
+    const k = event.top_k ?? options.topK;
+    const retrieved = new Set(pkg.units.slice(0, k).map((entry) => entry.unit.id));
+    const acceptedHits = event.accepted_ids.filter((id) => retrieved.has(id)).length;
+    const rejectedHits = event.rejected_ids.filter((id) => retrieved.has(id)).length;
+    sum += (acceptedHits - rejectedHits) / expected;
+    considered += 1;
+  }
+
+  if (considered === 0) return undefined;
+  return sum / considered;
 }
 
 export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): RetrievalTuneResult {
@@ -217,6 +339,14 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
 
   const evaluated: RetrievalTuneCandidateResult[] = candidates.map((profile) => {
     const report = toEvalReport(profile, options, mode, topK);
+    const feedbackAlignment = computeFeedbackAlignment({
+      profile,
+      topK,
+      feedbackEvents: options.feedbackEvents ?? [],
+      units: options.units,
+      goals: options.goals,
+      mode
+    });
     return {
       name: profile.name,
       ...(profile.description ? { description: profile.description } : {}),
@@ -225,17 +355,30 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
       macros: {
         ...(report.package ? { package: report.package.macro } : {}),
         ...(report.semsearch ? { semsearch: report.semsearch.macro } : {})
-      }
+      },
+      ...(feedbackAlignment !== undefined ? { feedback_alignment: feedbackAlignment } : {})
     };
   });
 
-  const ranked = evaluated
-    .slice()
-    .sort(
-      (a, b) =>
-        compareScores(a.score, b.score) ||
-        a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-    );
+  const baseline =
+    evaluated.find((candidate) => candidate.name.trim().toLowerCase() === 'default') ??
+    evaluated[0];
+  const withDeltas = evaluated.map((candidate) => ({
+    ...candidate,
+    rationale_deltas: {
+      precision_at_k: candidate.score.precision_at_k - (baseline?.score.precision_at_k ?? 0),
+      recall_at_k: candidate.score.recall_at_k - (baseline?.score.recall_at_k ?? 0),
+      mrr_at_k: candidate.score.mrr_at_k - (baseline?.score.mrr_at_k ?? 0),
+      ...(candidate.feedback_alignment !== undefined || baseline?.feedback_alignment !== undefined
+        ? {
+            feedback_alignment_delta:
+              (candidate.feedback_alignment ?? 0) - (baseline?.feedback_alignment ?? 0)
+          }
+        : {})
+    }
+  }));
+
+  const ranked = withDeltas.slice().sort(compareCandidateResults);
   const best = ranked[0];
   if (!best) throw new Error('Unable to select best tuning profile');
 

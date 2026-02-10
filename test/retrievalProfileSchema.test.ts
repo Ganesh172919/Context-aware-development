@@ -16,6 +16,11 @@ describe('retrievalProfileSchema', () => {
             layer: 3,
             budget_chars: 4000,
             max_units: 20,
+            strategy: 'hybrid-v2',
+            hybrid_v2: {
+              lexical_rarity_boost: 1.8,
+              related_proximity_boost: 1.2
+            },
             weights: { task_token: 11 }
           },
           semsearch: { limit: 10, dims: 512 }
@@ -25,6 +30,8 @@ describe('retrievalProfileSchema', () => {
 
     const found = findRetrievalProfile(doc, 'default');
     expect(found?.name).toBe('Default');
+    expect(found?.package?.strategy).toBe('hybrid-v2');
+    expect(found?.package?.hybrid_v2?.lexical_rarity_boost).toBe(1.8);
     expect(profileWeightsToRetrievalWeights(found!)).toEqual({ task_token: 11 });
   });
 

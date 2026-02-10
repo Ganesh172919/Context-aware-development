@@ -15,6 +15,16 @@ import { z } from 'zod';
 import type { RetrievalWeights } from './retrieval.js';
 
 const PositiveInt = z.number().int().positive();
+const RetrievalStrategySchema = z.enum(['legacy', 'hybrid-v2']);
+
+export const RetrievalProfileHybridV2Schema = z
+  .object({
+    lexical_rarity_boost: z.number().finite().nonnegative().optional(),
+    related_proximity_boost: z.number().finite().nonnegative().optional()
+  })
+  .strict();
+
+export type RetrievalProfileHybridV2 = z.infer<typeof RetrievalProfileHybridV2Schema>;
 
 export const RetrievalProfilePackageSchema = z
   .object({
@@ -22,6 +32,8 @@ export const RetrievalProfilePackageSchema = z
     budget_chars: PositiveInt.optional(),
     max_units: PositiveInt.optional(),
     include_deprecated: z.boolean().optional(),
+    strategy: RetrievalStrategySchema.optional(),
+    hybrid_v2: RetrievalProfileHybridV2Schema.optional(),
     weights: z
       .object({
         core_type: z.number().finite().optional(),

@@ -142,10 +142,58 @@ Options:
 - `--w-component <n>` score weight for component-linked matches (default: `70`)
 - `--w-task-token <n>` score weight per matched task token (default: `10`)
 - `--w-related <n>` score weight for related-context expansion (default: `30`)
+- `--strategy <name>` retrieval strategy: `legacy|hybrid-v2` (default: `legacy`)
+- `--hybrid-lexical-rarity <n>` override hybrid lexical rarity boost
+- `--hybrid-related-proximity <n>` override hybrid related-proximity boost
 - `--include-deprecated`
-- `--diagnostics` include score breakdowns and exclusion reasons (`deprecated|budget|max_units|not_matched`)
+- `--diagnostics` include normalized score breakdowns and exclusion reasons (`deprecated|budget|max_units|not_matched`)
 - `--format <fmt>`: `summary|ids|yaml` (default: `summary`)
 - `--root <path>`
+- `--json`
+
+### `cad ctx suggest`
+
+Generate proactive context suggestions from git-derived change signals.
+
+Options:
+
+- `--from-diff` use staged+unstaged git diff instead of status
+- `--since <ref>` compare `ref..HEAD`
+- `--component <id...>` filter suggestions to specific component IDs
+- `--dir <path>` suggestion store root (default: `.cad/suggestions`)
+- `--json`
+
+Subcommands:
+
+- `cad ctx suggest list` - options: `--status <open|applied|dismissed>`, `--dir <path>`, `--json`
+- `cad ctx suggest apply <id>` - options: `--root <path>`, `--dir <path>`, `--no-index`, `--json`
+- `cad ctx suggest dismiss <id>` - options: `--reason <text>`, `--dir <path>`, `--json`
+
+### `cad ctx feedback`
+
+Record retrieval outcome feedback for adaptive local tuning.
+
+Subcommands:
+
+- `cad ctx feedback add`
+  - required: `--task <text>`
+  - options: `--accepted <id...>`, `--rejected <id...>`, `--profile <name>`, `--strategy <legacy|hybrid-v2>`, `--top-k <n>`, `--notes <text>`, `--file <path>`, `--json`
+- `cad ctx feedback summary`
+  - options: `--file <path>`, `--json`
+
+### `cad ctx doctor`
+
+Run context quality guardrails and report findings for:
+
+- sparse / low-signal units,
+- weak `related` link coverage,
+- stale repository evidence references,
+- overlong statements.
+
+Options:
+
+- `--root <path>`
+- `--max-findings <n>`
 - `--json`
 
 ### `cad ctx eval`
@@ -180,6 +228,7 @@ Options:
 - `--mode <mode>`: `package|semsearch|both` (default: `both`)
 - `--top-k <n>` (default: `10`)
 - `--profile-file <path>` optional candidate profile document
+- `--feedback-file <path>` optional retrieval feedback JSONL file
 - `--goal-file <path>` optional goals registry override
 - `--root <path>` context store root (default: `./Context`)
 - `--json`

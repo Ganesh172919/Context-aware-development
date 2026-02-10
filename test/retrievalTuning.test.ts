@@ -57,7 +57,16 @@ describe('tuneRetrievalProfile', () => {
       goals: [],
       mode: 'both',
       topK: 5,
-      candidates
+      candidates,
+      feedbackEvents: [
+        {
+          id: 'FDB-AAAA0001',
+          recorded_at: '2026-02-10T00:00:00.000Z',
+          task: 'architecture',
+          accepted_ids: ['CTX-001'],
+          rejected_ids: []
+        }
+      ]
     });
 
     const second = tuneRetrievalProfile({
@@ -66,12 +75,22 @@ describe('tuneRetrievalProfile', () => {
       goals: [],
       mode: 'both',
       topK: 5,
-      candidates
+      candidates,
+      feedbackEvents: [
+        {
+          id: 'FDB-AAAA0001',
+          recorded_at: '2026-02-10T00:00:00.000Z',
+          task: 'architecture',
+          accepted_ids: ['CTX-001'],
+          rejected_ids: []
+        }
+      ]
     });
 
     expect(first.best.name).toBe('alpha');
     expect(second.best.name).toBe('alpha');
     expect(first.candidates.map((c) => c.name)).toEqual(second.candidates.map((c) => c.name));
+    expect(first.best.feedback_alignment).toBeDefined();
     expect(first.recommended_profile.name).toBe(second.recommended_profile.name);
     expect(first.recommended_profile_yaml).toContain('name: alpha');
   });

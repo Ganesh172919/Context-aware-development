@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { ContextProvider } from '../src/cad-sdk/contextProvider.js';
 
 describe('ContextProvider (cad-sdk)', () => {
@@ -46,5 +49,33 @@ describe('ContextProvider (cad-sdk)', () => {
     await expect(provider.buildPackageText({ format: 'markdown' as never })).rejects.toThrow(
       'Invalid format'
     );
+  });
+
+  it('supports suggestion, feedback, and doctor utility methods', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-sdk-provider-'));
+    try {
+      const provider = new ContextProvider({ projectRoot: process.cwd() });
+      const suggestions = await provider.suggestContext({
+        fromDiff: true,
+        suggestionsDir: path.join(tempDir, 'suggestions')
+      });
+      expect(Array.isArray(suggestions.suggestions)).toBe(true);
+
+      const feedback = await provider.recordRetrievalFeedback(
+        {
+          task: 'sdk utility test',
+          accepted_ids: ['CTX-012'],
+          rejected_ids: [],
+          strategy: 'legacy'
+        },
+        { filePath: path.join(tempDir, 'events.jsonl') }
+      );
+      expect(feedback.id).toMatch(/^FDB-/);
+
+      const doctor = await provider.runContextDoctor({ maxFindings: 5 });
+      expect(typeof doctor.summary.total).toBe('number');
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
   });
 });

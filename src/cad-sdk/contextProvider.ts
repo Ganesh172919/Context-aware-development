@@ -20,12 +20,29 @@ import process from 'node:process';
 import { ContextStore } from '../context-engine/contextStore.js';
 import {
   buildContextPackage,
+  type HybridV2Settings,
   type ContextPackage,
   type ContextPackageGoal,
+  type RetrievalStrategy,
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
+import {
+  applyContextSuggestion,
+  generateContextSuggestionBatch
+} from '../context-engine/contextSuggestion.js';
+import type { ContextSuggestionBatch } from '../context-engine/contextSuggestionSchema.js';
+import {
+  runContextDoctor as runContextDoctorEngine,
+  type ContextDoctorReport
+} from '../context-engine/contextDoctor.js';
+import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
 import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
+import {
+  recordRetrievalFeedback as recordRetrievalFeedbackEvent,
+  type RetrievalFeedbackEvent,
+  type RetrievalFeedbackInput
+} from '../runtime/feedbackStore.js';
 
 export type ContextProviderOptions = {
   projectRoot?: string;
@@ -41,12 +58,36 @@ export type BuildPackageOptions = {
   budgetChars?: number;
   maxUnits?: number;
   includeDeprecated?: boolean;
+  strategy?: RetrievalStrategy;
+  hybridV2?: Partial<HybridV2Settings>;
   retrievalWeights?: Partial<RetrievalWeights>;
   diagnostics?: boolean;
 };
 
 export type BuildPackageTextOptions = BuildPackageOptions & {
   format?: 'summary' | 'ids' | 'yaml';
+};
+
+export type SuggestContextOptions = {
+  fromDiff?: boolean;
+  since?: string;
+  components?: string[];
+  suggestionsDir?: string;
+};
+
+export type ApplySuggestionOptions = {
+  suggestionsDir?: string;
+  contextRootDir?: string;
+  writeIndex?: boolean;
+};
+
+export type RecordRetrievalFeedbackOptions = {
+  filePath?: string;
+};
+
+export type RunContextDoctorOptions = {
+  contextRootDir?: string;
+  maxFindings?: number;
 };
 
 function resolveFromRoot(projectRoot: string, p: string): string {
@@ -106,6 +147,8 @@ export class ContextProvider {
     if (options?.maxUnits !== undefined) packageOptions.maxUnits = options.maxUnits;
     if (options?.includeDeprecated !== undefined)
       packageOptions.includeDeprecated = options.includeDeprecated;
+    if (options?.strategy !== undefined) packageOptions.strategy = options.strategy;
+    if (options?.hybridV2 !== undefined) packageOptions.hybridV2 = options.hybridV2;
     if (options?.retrievalWeights !== undefined) packageOptions.weights = options.retrievalWeights;
     if (options?.diagnostics !== undefined) packageOptions.diagnostics = options.diagnostics;
 
@@ -162,5 +205,46 @@ export class ContextProvider {
       }
     }
     return `${lines.join('\n')}\n`;
+  }
+
+  async suggestContext(options?: SuggestContextOptions): Promise<ContextSuggestionBatch> {
+    return generateContextSuggestionBatch({
+      projectRoot: this.projectRoot,
+      ...(options?.fromDiff !== undefined ? { fromDiff: options.fromDiff } : {}),
+      ...(options?.since ? { since: options.since } : {}),
+      ...(options?.components && options.components.length > 0
+        ? { components: options.components }
+        : {}),
+      ...(options?.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+    });
+  }
+
+  async applySuggestion(id: string, options?: ApplySuggestionOptions): Promise<ContextUnit> {
+    const result = await applyContextSuggestion({
+      id,
+      projectRoot: this.projectRoot,
+      ...(options?.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {}),
+      ...(options?.contextRootDir ? { contextRoot: options.contextRootDir } : {}),
+      ...(options?.writeIndex !== undefined ? { writeIndex: options.writeIndex } : {})
+    });
+    return result.applied;
+  }
+
+  async recordRetrievalFeedback(
+    input: RetrievalFeedbackInput,
+    options?: RecordRetrievalFeedbackOptions
+  ): Promise<RetrievalFeedbackEvent> {
+    return recordRetrievalFeedbackEvent(input, {
+      projectRoot: this.projectRoot,
+      ...(options?.filePath ? { filePath: options.filePath } : {})
+    });
+  }
+
+  async runContextDoctor(options?: RunContextDoctorOptions): Promise<ContextDoctorReport> {
+    return runContextDoctorEngine({
+      projectRoot: this.projectRoot,
+      ...(options?.contextRootDir ? { contextRoot: options.contextRootDir } : {}),
+      ...(options?.maxFindings !== undefined ? { maxFindings: options.maxFindings } : {})
+    });
   }
 }

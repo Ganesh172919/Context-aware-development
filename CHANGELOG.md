@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 This project follows Semantic Versioning (SemVer). Until `1.0.0`, expect faster iteration and occasional breaking
 changes as the CLI and SDK stabilize.
 
+## [Unreleased]
+
+Acceleration-track additions (solo-workflow + retrieval intelligence):
+
+- Added proactive context suggestion pipeline and store:
+  - `src/context-engine/changeSignals.ts`
+  - `src/context-engine/contextSuggestion.ts`
+  - `src/context-engine/contextSuggestionSchema.ts`
+  - JSON Schema artifact `schemas/context-suggestion.schema.json`
+  - CLI commands: `cad ctx suggest`, `cad ctx suggest list/apply/dismiss`
+- Added retrieval strategy expansion:
+  - `buildContextPackage` now supports `strategy: legacy|hybrid-v2`
+  - `hybrid-v2` scoring uses lexical rarity and related-proximity boosts
+  - profile schema supports `package.strategy` and `package.hybrid_v2.*`
+  - `cad ctx package` adds `--strategy`, `--hybrid-lexical-rarity`, `--hybrid-related-proximity`
+- Added retrieval feedback loop:
+  - runtime store `src/runtime/feedbackStore.ts` (`.cad/feedback/events.jsonl`)
+  - CLI commands: `cad ctx feedback add`, `cad ctx feedback summary`
+  - `cad ctx tune` now supports `--feedback-file` and feedback-aware ranking metadata
+- Added context quality guardrails:
+  - `src/context-engine/contextDoctor.ts`
+  - CLI command: `cad ctx doctor`
+- Added iteration and extension integration:
+  - `cad iter end --suggest-context`
+  - VS Code commands: generate/apply suggestion and record retrieval feedback
+- Expanded benchmarking/evaluation assets:
+  - new suite `docs/eval/suites/retrieval-solo-workflows.yml` (40 cases)
+  - CI/release workflows now run eval + regression checks for both core and solo suites
+  - perf bench now includes `ctx_package_hybrid_v2`
+- Expanded SDK surface:
+  - `ContextProvider.suggestContext()`
+  - `ContextProvider.applySuggestion()`
+  - `ContextProvider.recordRetrievalFeedback()`
+  - `ContextProvider.runContextDoctor()`
+  - new re-exports for suggestion/feedback/doctor helpers and types
+
 ## [0.3.0] - 2026-02-10
 
 Research-focused local feature expansion (non-breaking additions):

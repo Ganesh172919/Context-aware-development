@@ -14,23 +14,41 @@
  */
 export { ContextProvider } from './contextProvider.js';
 export type {
+  ApplySuggestionOptions,
   BuildPackageOptions,
   BuildPackageTextOptions,
-  ContextProviderOptions
+  ContextProviderOptions,
+  RecordRetrievalFeedbackOptions,
+  RunContextDoctorOptions,
+  SuggestContextOptions
 } from './contextProvider.js';
 
 export { ContextStore } from '../context-engine/contextStore.js';
 export { buildContextPackage, DEFAULT_RETRIEVAL_WEIGHTS } from '../context-engine/retrieval.js';
 export type {
   BuildContextPackageOptions,
+  HybridV2Settings,
   ContextPackage,
   ContextPackageDiagnostics,
   ContextPackageExclusion,
   ContextPackageScoreContribution,
   ContextPackageUnit,
+  RetrievalStrategy,
   RetrievalWeights
 } from '../context-engine/retrieval.js';
 export { semanticSearchContextUnits } from '../context-engine/semanticSearch.js';
+export {
+  applyContextSuggestion,
+  dismissContextSuggestion,
+  generateContextSuggestionBatch,
+  listContextSuggestions
+} from '../context-engine/contextSuggestion.js';
+export type {
+  ContextSuggestion,
+  ContextSuggestionBatch,
+  ContextSuggestionReason,
+  ContextSuggestionStatus
+} from '../context-engine/contextSuggestionSchema.js';
 export { evaluateRetrievalSuite } from '../context-engine/evaluation.js';
 export type {
   EvaluateRetrievalSuiteOptions,
@@ -51,11 +69,20 @@ export type {
 } from '../context-engine/retrievalTuning.js';
 export type {
   RetrievalProfile,
+  RetrievalProfileHybridV2,
   RetrievalProfilePackage,
   RetrievalProfileSemsearch,
   RetrievalProfilesDocument
 } from '../context-engine/retrievalProfileSchema.js';
 export { formatContextUnitAsYaml } from '../context-engine/serialize.js';
+export { runContextDoctor } from '../context-engine/contextDoctor.js';
+export type {
+  ContextDoctorCategory,
+  ContextDoctorFinding,
+  ContextDoctorReport,
+  ContextDoctorSeverity,
+  RunContextDoctorOptions as EngineRunContextDoctorOptions
+} from '../context-engine/contextDoctor.js';
 
 export { GoalStore } from '../goal-tracker/goalStore.js';
 export { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
@@ -64,4 +91,15 @@ export { ComponentStore } from '../component-registry/componentStore.js';
 export { IterationStore } from '../iteration-memory/iterationStore.js';
 
 export { computeMetricsSummary } from '../analytics/metrics.js';
+export {
+  computeFeedbackAggregateMetrics,
+  readRetrievalFeedbackEvents,
+  recordRetrievalFeedback
+} from '../runtime/feedbackStore.js';
+export type {
+  FeedbackAggregateMetrics,
+  FeedbackStoreOptions,
+  RetrievalFeedbackEvent,
+  RetrievalFeedbackInput
+} from '../runtime/feedbackStore.js';
 export { CadBundleSchema, stableStringify } from '../bundle/bundleSchema.js';

@@ -61,6 +61,13 @@ type ComponentAuditReport = {
   duplicate_locations: string[];
 };
 
+type ContextSuggestionEntry = {
+  id: string;
+  status: 'open' | 'applied' | 'dismissed';
+  reason: string;
+  title: string;
+};
+
 function getWorkspaceRoot(): string | undefined {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 }
@@ -192,6 +199,17 @@ function bestComponentForFile(
     .filter(({ p }) => repoPath.startsWith(p))
     .sort((a, b) => b.p.length - a.p.length);
   return matches[0]?.c;
+}
+
+function parseIdList(input: string): string[] {
+  return [
+    ...new Set(
+      input
+        .split(/[\s,]+/g)
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  ].sort((a, b) => a.localeCompare(b));
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -632,6 +650,208 @@ export function activate(context: vscode.ExtensionContext): void {
       out.appendLine(res.stdout.trimEnd());
       vscode.window.showInformationMessage(
         `ContextOS: profile-aware context package built (${packageProfile}).`
+      );
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.generateContextSuggestions', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx suggest --from-diff --json');
+
+      const res = await runCad(root, ['ctx', 'suggest', '--from-diff', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: context suggestion generation failed', res);
+        return;
+      }
+
+      let payload: { suggestions: ContextSuggestionEntry[] };
+      try {
+        payload = JSON.parse(res.stdout) as typeof payload;
+      } catch {
+        out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse suggestion JSON.');
+        return;
+      }
+
+      const count = payload.suggestions.length;
+      if (count === 0) {
+        vscode.window.showInformationMessage('ContextOS: no new context suggestions.');
+        return;
+      }
+      out.appendLine(`Generated suggestions: ${count}`);
+      for (const suggestion of payload.suggestions) {
+        out.appendLine(`- ${suggestion.id} [${suggestion.reason}] ${suggestion.title}`);
+      }
+      vscode.window.showInformationMessage(`ContextOS: generated ${count} context suggestion(s).`);
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.applyContextSuggestion', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx suggest list --status open --json');
+
+      const listRes = await runCad(root, ['ctx', 'suggest', 'list', '--status', 'open', '--json']);
+      if (listRes.exitCode !== 0) {
+        if (listRes.stdout.trim().length > 0) out.appendLine(listRes.stdout.trimEnd());
+        if (listRes.stderr.trim().length > 0) out.appendLine(listRes.stderr.trimEnd());
+        showCadFailure('ContextOS: failed to list context suggestions', listRes);
+        return;
+      }
+
+      let openSuggestions: ContextSuggestionEntry[];
+      try {
+        openSuggestions = JSON.parse(listRes.stdout) as ContextSuggestionEntry[];
+      } catch {
+        out.appendLine(listRes.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse suggestion list JSON.');
+        return;
+      }
+
+      if (openSuggestions.length === 0) {
+        vscode.window.showInformationMessage('ContextOS: no open context suggestions.');
+        return;
+      }
+
+      type SuggestionPick = vscode.QuickPickItem & { id: string };
+      const picks: SuggestionPick[] = openSuggestions.map((item) => ({
+        id: item.id,
+        label: `${item.id} (${item.reason})`,
+        description: item.title
+      }));
+      const selected = await vscode.window.showQuickPick<SuggestionPick>(picks, {
+        placeHolder: 'Select a context suggestion to apply'
+      });
+      if (!selected) return;
+
+      out.appendLine(`$ cad ctx suggest apply ${selected.id} --json`);
+      const applyRes = await runCad(root, ['ctx', 'suggest', 'apply', selected.id, '--json']);
+      if (applyRes.exitCode !== 0) {
+        if (applyRes.stdout.trim().length > 0) out.appendLine(applyRes.stdout.trimEnd());
+        if (applyRes.stderr.trim().length > 0) out.appendLine(applyRes.stderr.trimEnd());
+        showCadFailure('ContextOS: failed to apply context suggestion', applyRes);
+        return;
+      }
+
+      let appliedPayload: {
+        applied?: { id: string; __meta?: { file?: string } };
+      };
+      try {
+        appliedPayload = JSON.parse(applyRes.stdout) as typeof appliedPayload;
+      } catch {
+        out.appendLine(applyRes.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse apply result JSON.');
+        return;
+      }
+
+      const appliedId = appliedPayload.applied?.id;
+      const appliedFile = appliedPayload.applied?.__meta?.file;
+      if (appliedFile) {
+        await openFile(appliedFile);
+      }
+      vscode.window.showInformationMessage(
+        `ContextOS: applied suggestion ${selected.id}${appliedId ? ` -> ${appliedId}` : ''}.`
+      );
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.addRetrievalFeedback', async () => {
+      const root = getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const task = await vscode.window.showInputBox({
+        prompt: 'Task description for retrieval feedback',
+        placeHolder: 'e.g. Add context suggestion workflow'
+      });
+      if (!task || task.trim().length === 0) return;
+
+      const acceptedRaw = await vscode.window.showInputBox({
+        prompt: 'Accepted CTX ids (optional, comma or space separated)',
+        placeHolder: 'CTX-012 CTX-017'
+      });
+      if (acceptedRaw === undefined) return;
+
+      const rejectedRaw = await vscode.window.showInputBox({
+        prompt: 'Rejected CTX ids (optional, comma or space separated)',
+        placeHolder: 'CTX-004'
+      });
+      if (rejectedRaw === undefined) return;
+
+      const accepted = parseIdList(acceptedRaw);
+      const rejected = parseIdList(rejectedRaw);
+      if (accepted.length === 0 && rejected.length === 0) {
+        vscode.window.showErrorMessage(
+          'ContextOS: provide at least one accepted or rejected CTX id.'
+        );
+        return;
+      }
+
+      const strategyPick = await vscode.window.showQuickPick(
+        [
+          { label: 'legacy', description: 'Current default strategy' },
+          { label: 'hybrid-v2', description: 'Hybrid retrieval strategy' },
+          { label: 'skip', description: 'Do not store strategy on this event' }
+        ],
+        { placeHolder: 'Select retrieval strategy metadata (optional)' }
+      );
+      if (!strategyPick) return;
+
+      const profile = await vscode.window.showInputBox({
+        prompt: 'Profile name (optional)',
+        placeHolder: 'e.g. retrieval-depth'
+      });
+      if (profile === undefined) return;
+
+      const args = ['ctx', 'feedback', 'add', '--task', task.trim()];
+      if (accepted.length > 0) args.push('--accepted', ...accepted);
+      if (rejected.length > 0) args.push('--rejected', ...rejected);
+      if (profile.trim().length > 0) args.push('--profile', profile.trim());
+      if (strategyPick.label !== 'skip') args.push('--strategy', strategyPick.label);
+      args.push('--json');
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(`$ cad ${args.join(' ')}`);
+      const res = await runCad(root, args);
+
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: failed to record retrieval feedback', res);
+        return;
+      }
+
+      let payload: { id?: string };
+      try {
+        payload = JSON.parse(res.stdout) as typeof payload;
+      } catch {
+        out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse feedback JSON.');
+        return;
+      }
+      vscode.window.showInformationMessage(
+        `ContextOS: retrieval feedback recorded${payload.id ? ` (${payload.id})` : ''}.`
       );
     })
   );

@@ -46,6 +46,11 @@ const pkg = await provider.buildPackage({
   layer: 3,
   budgetChars: 4000,
   maxUnits: 20,
+  strategy: 'hybrid-v2',
+  hybridV2: {
+    lexical_rarity_boost: 1.8,
+    related_proximity_boost: 1.3
+  },
   includeDeprecated: false,
   retrievalWeights: {
     task_token: 20,
@@ -61,6 +66,7 @@ Behavior:
 
 - if `goalIds` is omitted or empty, it uses all active goals from the goals registry.
 - `retrievalWeights` is additive and optional; omitted weights keep defaults.
+- `strategy` defaults to `legacy`; `hybrid-v2` is opt-in.
 - diagnostics are opt-in; when enabled, package units include score breakdown and exclusions.
 
 ### `buildPackageText(options?)`
@@ -74,6 +80,35 @@ const text = await provider.buildPackageText({ task: 'Add invariant check', form
 - `summary` (default): prints task/goals/components/budget and a bullet list of selected units
 - `ids`: newline-separated CTX IDs
 - `yaml`: concatenated YAML docs, each preceded by `---`
+
+### `suggestContext(options?)`
+
+Generates proactive context suggestions from git-derived change signals and stores them locally.
+
+Key options:
+
+- `fromDiff?: boolean`
+- `since?: string`
+- `components?: string[]`
+- `suggestionsDir?: string`
+
+Returns `ContextSuggestionBatch`.
+
+### `applySuggestion(id, options?)`
+
+Applies a stored suggestion by creating a context unit in the target context store.
+
+Returns the applied `ContextUnit`.
+
+### `recordRetrievalFeedback(input, options?)`
+
+Appends a retrieval feedback event to local JSONL storage for tuning/analytics.
+
+Returns `RetrievalFeedbackEvent`.
+
+### `runContextDoctor(options?)`
+
+Runs context quality diagnostics and returns `ContextDoctorReport`.
 
 ## Re-exported APIs (stable-by-convention)
 
@@ -89,9 +124,17 @@ From `src/cad-sdk/index.ts`:
 - Retrieval/search:
   - `buildContextPackage`
   - `DEFAULT_RETRIEVAL_WEIGHTS`
+  - `generateContextSuggestionBatch`
+  - `applyContextSuggestion`
+  - `dismissContextSuggestion`
+  - `listContextSuggestions`
   - `semanticSearchContextUnits`
   - `evaluateRetrievalSuite`
   - `tuneRetrievalProfile`
+  - `recordRetrievalFeedback`
+  - `readRetrievalFeedbackEvents`
+  - `computeFeedbackAggregateMetrics`
+  - `runContextDoctor`
   - `formatContextUnitAsYaml`
 - Retrieval types:
   - `BuildContextPackageOptions`
@@ -100,6 +143,8 @@ From `src/cad-sdk/index.ts`:
   - `ContextPackageDiagnostics`
   - `ContextPackageExclusion`
   - `ContextPackageScoreContribution`
+  - `RetrievalStrategy`
+  - `HybridV2Settings`
   - `RetrievalWeights`
 - Retrieval evaluation/tuning types:
   - `EvaluateRetrievalSuiteOptions`
@@ -115,9 +160,24 @@ From `src/cad-sdk/index.ts`:
   - `RetrievalTuneCandidateResult`
 - Retrieval profile types:
   - `RetrievalProfile`
+  - `RetrievalProfileHybridV2`
   - `RetrievalProfilePackage`
   - `RetrievalProfileSemsearch`
   - `RetrievalProfilesDocument`
+- Suggestion types:
+  - `ContextSuggestion`
+  - `ContextSuggestionBatch`
+  - `ContextSuggestionReason`
+  - `ContextSuggestionStatus`
+- Feedback types:
+  - `RetrievalFeedbackEvent`
+  - `RetrievalFeedbackInput`
+  - `FeedbackAggregateMetrics`
+- Doctor types:
+  - `ContextDoctorFinding`
+  - `ContextDoctorReport`
+  - `ContextDoctorSeverity`
+  - `ContextDoctorCategory`
 - Analytics:
   - `computeMetricsSummary`
 - Bundles:
@@ -140,6 +200,10 @@ profiles:
       layer: 3
       budget_chars: 4000
       max_units: 20
+      strategy: legacy
+      hybrid_v2:
+        lexical_rarity_boost: 1.8
+        related_proximity_boost: 1.3
       weights:
         task_token: 10
     semsearch:
@@ -157,6 +221,7 @@ Reference profile file:
 
 - ranked candidate metrics,
 - the selected best profile,
+- optional feedback alignment metrics when `feedbackEvents` are provided,
 - a machine-readable `recommended_profile` object,
 - `recommended_profile_yaml` for direct profile file updates.
 

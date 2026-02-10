@@ -25,7 +25,9 @@ import { ContextUnitDraftSchema } from '../context-engine/contextUnitSchema.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import {
   buildContextPackage,
+  type HybridV2Settings,
   type ContextPackageGoal,
+  type RetrievalStrategy,
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
 import {
@@ -47,7 +49,21 @@ import {
   type RetrievalProfilesDocument
 } from '../context-engine/retrievalProfileSchema.js';
 import { tuneRetrievalProfile } from '../context-engine/retrievalTuning.js';
+import {
+  applyContextSuggestion,
+  dismissContextSuggestion,
+  generateContextSuggestionBatch,
+  listContextSuggestions
+} from '../context-engine/contextSuggestion.js';
+import { ContextSuggestionStatusSchema } from '../context-engine/contextSuggestionSchema.js';
+import { runContextDoctor } from '../context-engine/contextDoctor.js';
+import { ComponentStore } from '../component-registry/componentStore.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
+import {
+  computeFeedbackAggregateMetrics,
+  readRetrievalFeedbackEvents,
+  recordRetrievalFeedback
+} from '../runtime/feedbackStore.js';
 import { readYamlDocumentFile } from '../shared/yamlFile.js';
 
 function resolveStoreRoot(providedRoot?: string): string {
@@ -76,6 +92,20 @@ function parseFloatOrThrow(raw: string, flag: string): number {
     throw new Error(`Invalid ${flag} ${raw}; expected a finite number`);
   }
   return value;
+}
+
+function parseRetrievalStrategyOrThrow(raw: string): RetrievalStrategy {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'legacy' || normalized === 'hybrid-v2') return normalized;
+  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2`);
+}
+
+function parseSuggestionStatusOrThrow(raw: string): 'open' | 'applied' | 'dismissed' {
+  const parsed = ContextSuggestionStatusSchema.safeParse(raw.trim().toLowerCase());
+  if (!parsed.success) {
+    throw new Error(`Invalid --status ${raw}; expected open|applied|dismissed`);
+  }
+  return parsed.data;
 }
 
 async function loadRetrievalProfilesDocument(
@@ -419,6 +449,9 @@ export function createContextCommands(): Command {
     .option('--w-component <n>', 'Score weight for component-linked matches')
     .option('--w-task-token <n>', 'Score weight per matched task token')
     .option('--w-related <n>', 'Score weight for related-context expansion')
+    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2')
+    .option('--hybrid-lexical-rarity <n>', 'Hybrid-v2 lexical rarity boost')
+    .option('--hybrid-related-proximity <n>', 'Hybrid-v2 related proximity boost')
     .option('--include-deprecated', 'Include deprecated context units')
     .option('--diagnostics', 'Include retrieval diagnostics (score breakdown and exclusions)')
     .option('--format <fmt>', 'Output format: summary|ids|yaml', 'summary')
@@ -443,6 +476,9 @@ export function createContextCommands(): Command {
           wComponent?: string;
           wTaskToken?: string;
           wRelated?: string;
+          strategy?: string;
+          hybridLexicalRarity?: string;
+          hybridRelatedProximity?: string;
           includeDeprecated?: boolean;
           diagnostics?: boolean;
           format: string;
@@ -501,6 +537,13 @@ export function createContextCommands(): Command {
           maxUnits = profile.package.max_units;
         }
 
+        let strategy: RetrievalStrategy = options.strategy
+          ? parseRetrievalStrategyOrThrow(options.strategy)
+          : 'legacy';
+        if (profile?.package?.strategy && !wasFlagProvided('--strategy')) {
+          strategy = profile.package.strategy;
+        }
+
         const profileWeights = profile ? profileWeightsToRetrievalWeights(profile) : undefined;
         const weights: Partial<RetrievalWeights> = { ...(profileWeights ?? {}) };
         if (options.wCoreType !== undefined) {
@@ -522,7 +565,28 @@ export function createContextCommands(): Command {
           weights.related = parseFloatOrThrow(options.wRelated, '--w-related');
         }
 
+        const hybridV2: Partial<HybridV2Settings> = {};
+        if (profile?.package?.hybrid_v2?.lexical_rarity_boost !== undefined) {
+          hybridV2.lexical_rarity_boost = profile.package.hybrid_v2.lexical_rarity_boost;
+        }
+        if (profile?.package?.hybrid_v2?.related_proximity_boost !== undefined) {
+          hybridV2.related_proximity_boost = profile.package.hybrid_v2.related_proximity_boost;
+        }
+        if (options.hybridLexicalRarity !== undefined) {
+          hybridV2.lexical_rarity_boost = parseFloatOrThrow(
+            options.hybridLexicalRarity,
+            '--hybrid-lexical-rarity'
+          );
+        }
+        if (options.hybridRelatedProximity !== undefined) {
+          hybridV2.related_proximity_boost = parseFloatOrThrow(
+            options.hybridRelatedProximity,
+            '--hybrid-related-proximity'
+          );
+        }
+
         const hasWeightOverrides = Object.keys(weights).length > 0;
+        const hasHybridOverrides = Object.keys(hybridV2).length > 0;
         const taskRaw = (options.task ?? taskArg)?.trim();
         const task = taskRaw && taskRaw.length > 0 ? taskRaw : undefined;
         const includeDeprecated =
@@ -536,8 +600,10 @@ export function createContextCommands(): Command {
           layer,
           budgetChars,
           maxUnits,
+          strategy,
           includeDeprecated,
           ...(hasWeightOverrides ? { weights } : {}),
+          ...(hasHybridOverrides ? { hybridV2 } : {}),
           ...(options.diagnostics ? { diagnostics: true } : {})
         });
 
@@ -580,6 +646,9 @@ export function createContextCommands(): Command {
 
         if (pkg.task) process.stdout.write(`Task: ${pkg.task}\n`);
         if (profile) process.stdout.write(`Profile: ${profile.name}\n`);
+        if (pkg.strategy !== 'legacy' || wasFlagProvided('--strategy')) {
+          process.stdout.write(`Strategy: ${pkg.strategy}\n`);
+        }
         if (pkg.goals.length > 0)
           process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
         if (pkg.components.length > 0)
@@ -601,7 +670,11 @@ export function createContextCommands(): Command {
           );
           if (options.diagnostics && entry.score_breakdown && entry.score_breakdown.length > 0) {
             const breakdownText = entry.score_breakdown
-              .map((item) => `${item.reason}:${item.delta}`)
+              .map((item) => {
+                const normalizedPct =
+                  item.normalized !== undefined ? `(${(item.normalized * 100).toFixed(1)}%)` : '';
+                return `${item.reason}:${item.delta}${normalizedPct}`;
+              })
               .join(', ');
             process.stdout.write(`  score=${entry.score} [${breakdownText}]\n`);
           }
@@ -618,6 +691,225 @@ export function createContextCommands(): Command {
         }
       }
     );
+
+  const suggestCmd = cmd
+    .command('suggest')
+    .description('Generate proactive context suggestions from change signals')
+    .option('--from-diff', 'Use git diff (staged + unstaged) instead of status')
+    .option('--since <ref>', 'Use git diff from ref..HEAD')
+    .option('--component <id...>', 'Restrict to component ids', [])
+    .option('--dir <path>', 'Suggestion store dir (default: .cad/suggestions)')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        fromDiff?: boolean;
+        since?: string;
+        component: string[];
+        dir?: string;
+        json?: boolean;
+      }) => {
+        let componentLocations: Array<{ id: string; path: string }> = [];
+        try {
+          const components = await new ComponentStore().list();
+          componentLocations = components.map((comp) => ({
+            id: comp.id,
+            path: comp.location.path
+          }));
+        } catch {
+          componentLocations = [];
+        }
+
+        const batch = await generateContextSuggestionBatch({
+          fromDiff: options.fromDiff ?? false,
+          ...(options.since ? { since: options.since } : {}),
+          ...(options.component.length > 0 ? { components: options.component } : {}),
+          ...(componentLocations.length > 0 ? { componentLocations } : {}),
+          ...(options.dir ? { suggestionsDir: options.dir } : {})
+        });
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(batch, null, 2)}\n`);
+          return;
+        }
+
+        process.stdout.write(
+          `Generated ${batch.suggestions.length} suggestion(s) from ${batch.signal.mode} signals\n`
+        );
+        for (const item of batch.suggestions) {
+          process.stdout.write(`- ${item.id}\t${item.reason}\t${item.title}\n`);
+        }
+      }
+    );
+
+  suggestCmd
+    .command('list')
+    .description('List stored context suggestions')
+    .option('--status <state>', 'Filter by status: open|applied|dismissed')
+    .option('--dir <path>', 'Suggestion store dir (default: .cad/suggestions)')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { status?: string; dir?: string; json?: boolean }) => {
+      const status = options.status ? parseSuggestionStatusOrThrow(options.status) : undefined;
+      const suggestions = await listContextSuggestions({
+        ...(status ? { status } : {}),
+        ...(options.dir ? { suggestionsDir: options.dir } : {})
+      });
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(suggestions, null, 2)}\n`);
+        return;
+      }
+      for (const item of suggestions) {
+        process.stdout.write(`${item.id}\t${item.status}\t${item.reason}\t${item.title}\n`);
+      }
+    });
+
+  suggestCmd
+    .command('apply')
+    .description('Apply a stored context suggestion and create a context unit')
+    .argument('<id>', 'Suggestion id')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--dir <path>', 'Suggestion store dir (default: .cad/suggestions)')
+    .option('--no-index', 'Do not regenerate Context/index.md')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (
+        id: string,
+        options: { root?: string; dir?: string; index?: boolean; json?: boolean }
+      ) => {
+        const result = await applyContextSuggestion({
+          id,
+          ...(options.root ? { contextRoot: options.root } : {}),
+          ...(options.dir ? { suggestionsDir: options.dir } : {}),
+          ...(options.index !== undefined ? { writeIndex: options.index } : {})
+        });
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+          return;
+        }
+        process.stdout.write(`Applied ${result.suggestion.id} -> ${result.applied.id}\n`);
+      }
+    );
+
+  suggestCmd
+    .command('dismiss')
+    .description('Dismiss a stored context suggestion')
+    .argument('<id>', 'Suggestion id')
+    .option('--reason <text>', 'Dismissal reason')
+    .option('--dir <path>', 'Suggestion store dir (default: .cad/suggestions)')
+    .option('--json', 'Output as JSON')
+    .action(async (id: string, options: { reason?: string; dir?: string; json?: boolean }) => {
+      const result = await dismissContextSuggestion({
+        id,
+        ...(options.reason ? { reason: options.reason } : {}),
+        ...(options.dir ? { suggestionsDir: options.dir } : {})
+      });
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+        return;
+      }
+      process.stdout.write(`Dismissed ${result.id}\n`);
+    });
+
+  const feedbackCmd = cmd
+    .command('feedback')
+    .description('Capture retrieval feedback for adaptive profile tuning');
+
+  feedbackCmd
+    .command('add')
+    .description('Record retrieval feedback event (accepted/rejected context ids)')
+    .requiredOption('--task <text>', 'Task description')
+    .option('--accepted <id...>', 'Accepted context ids', [])
+    .option('--rejected <id...>', 'Rejected context ids', [])
+    .option('--profile <name>', 'Profile used for retrieval')
+    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2')
+    .option('--top-k <n>', 'Top-k used for evaluation')
+    .option('--notes <text>', 'Optional notes')
+    .option('--file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        task: string;
+        accepted: string[];
+        rejected: string[];
+        profile?: string;
+        strategy?: string;
+        topK?: string;
+        notes?: string;
+        file?: string;
+        json?: boolean;
+      }) => {
+        if (options.accepted.length === 0 && options.rejected.length === 0) {
+          throw new Error('At least one --accepted or --rejected id is required');
+        }
+        const strategy = options.strategy
+          ? parseRetrievalStrategyOrThrow(options.strategy)
+          : undefined;
+        const topK = options.topK ? parsePositiveIntOrThrow(options.topK, '--top-k') : undefined;
+        const event = await recordRetrievalFeedback(
+          {
+            task: options.task,
+            accepted_ids: options.accepted,
+            rejected_ids: options.rejected,
+            ...(options.profile ? { profile: options.profile } : {}),
+            ...(strategy ? { strategy } : {}),
+            ...(topK !== undefined ? { top_k: topK } : {}),
+            ...(options.notes ? { notes: options.notes } : {})
+          },
+          options.file ? { filePath: options.file } : undefined
+        );
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(event, null, 2)}\n`);
+          return;
+        }
+        process.stdout.write(`Recorded feedback event ${event.id}\n`);
+      }
+    );
+
+  feedbackCmd
+    .command('summary')
+    .description('Summarize stored retrieval feedback events')
+    .option('--file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { file?: string; json?: boolean }) => {
+      const events = await readRetrievalFeedbackEvents(
+        options.file ? { filePath: options.file } : undefined
+      );
+      const summary = computeFeedbackAggregateMetrics(events);
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+        return;
+      }
+      process.stdout.write(
+        `Feedback events: ${summary.total_events}, acceptance: ${(summary.acceptance_rate * 100).toFixed(1)}%\n`
+      );
+    });
+
+  cmd
+    .command('doctor')
+    .description('Run context quality guardrails and surface actionable findings')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--max-findings <n>', 'Limit number of findings emitted')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { root?: string; maxFindings?: string; json?: boolean }) => {
+      const maxFindings = options.maxFindings
+        ? parsePositiveIntOrThrow(options.maxFindings, '--max-findings')
+        : undefined;
+      const report = await runContextDoctor({
+        ...(options.root ? { contextRoot: options.root } : {}),
+        ...(maxFindings !== undefined ? { maxFindings } : {})
+      });
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+        return;
+      }
+      process.stdout.write(
+        `Context doctor findings: ${report.summary.total} (high=${report.summary.by_severity.high ?? 0}, medium=${report.summary.by_severity.medium ?? 0}, low=${report.summary.by_severity.low ?? 0})\n`
+      );
+      for (const finding of report.findings) {
+        process.stdout.write(
+          `- ${finding.severity.toUpperCase()} ${finding.unit_id} ${finding.category}: ${finding.message}\n`
+        );
+      }
+    });
 
   cmd
     .command('eval')
@@ -722,6 +1014,27 @@ export function createContextCommands(): Command {
                   ...(packageProfile.package.include_deprecated !== undefined
                     ? { includeDeprecated: packageProfile.package.include_deprecated }
                     : {}),
+                  ...(packageProfile.package.strategy !== undefined
+                    ? { strategy: packageProfile.package.strategy }
+                    : {}),
+                  ...(packageProfile.package.hybrid_v2 !== undefined
+                    ? {
+                        hybridV2: {
+                          ...(packageProfile.package.hybrid_v2.lexical_rarity_boost !== undefined
+                            ? {
+                                lexical_rarity_boost:
+                                  packageProfile.package.hybrid_v2.lexical_rarity_boost
+                              }
+                            : {}),
+                          ...(packageProfile.package.hybrid_v2.related_proximity_boost !== undefined
+                            ? {
+                                related_proximity_boost:
+                                  packageProfile.package.hybrid_v2.related_proximity_boost
+                              }
+                            : {})
+                        }
+                      }
+                    : {}),
                   ...(packageProfileWeights ? { weights: packageProfileWeights } : {})
                 }
               }
@@ -805,6 +1118,7 @@ export function createContextCommands(): Command {
     .option('--mode <mode>', 'Tuning mode: package|semsearch|both', 'both')
     .option('--top-k <n>', 'Top-k cutoff for precision/recall/MRR', '10')
     .option('--profile-file <path>', 'Optional retrieval profile file to use as candidate set')
+    .option('--feedback-file <path>', 'Optional retrieval feedback JSONL file')
     .option('--goal-file <path>', 'Goals registry path')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--json', 'Also print JSON report to stdout')
@@ -815,6 +1129,7 @@ export function createContextCommands(): Command {
         mode: string;
         topK: string;
         profileFile?: string;
+        feedbackFile?: string;
         goalFile?: string;
         root?: string;
         json?: boolean;
@@ -849,6 +1164,9 @@ export function createContextCommands(): Command {
         const candidates = options.profileFile
           ? (await loadRetrievalProfilesDocument(options.profileFile)).profiles
           : undefined;
+        const feedbackEvents = options.feedbackFile
+          ? await readRetrievalFeedbackEvents({ filePath: options.feedbackFile })
+          : undefined;
 
         const result = tuneRetrievalProfile({
           suite: parsedSuite.data,
@@ -856,7 +1174,8 @@ export function createContextCommands(): Command {
           goals,
           mode: mode as RetrievalEvalMode,
           topK,
-          ...(candidates ? { candidates } : {})
+          ...(candidates ? { candidates } : {}),
+          ...(feedbackEvents ? { feedbackEvents } : {})
         });
 
         const outPath = path.resolve(process.cwd(), options.out);

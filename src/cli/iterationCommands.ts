@@ -19,6 +19,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { IterationDraftSchema } from '../iteration-memory/iterationSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
+import { generateContextSuggestionBatch } from '../context-engine/contextSuggestion.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
 import { tryGetGitHead, tryGetGitStatusPorcelain } from '../shared/git.js';
 
@@ -171,6 +172,10 @@ export function createIterationCommands(): Command {
     .option('--decision <id...>', 'Decision ids created (repeatable)', [])
     .option('--context <id...>', 'Context ids updated (repeatable)', [])
     .option('--notes <text>', 'Optional notes')
+    .option(
+      '--suggest-context',
+      'Generate proactive context suggestions from current git diff (does not mutate Context/)'
+    )
     .option('--no-index', 'Do not regenerate Iterations/index.md')
     .action(
       async (
@@ -181,6 +186,7 @@ export function createIterationCommands(): Command {
           decision: string[];
           context: string[];
           notes?: string;
+          suggestContext?: boolean;
           index?: boolean;
         }
       ) => {
@@ -225,6 +231,17 @@ export function createIterationCommands(): Command {
           await store.writeIndex();
         }
         process.stdout.write(`Completed ${id}\n`);
+
+        if (options.suggestContext) {
+          const batch = await generateContextSuggestionBatch({ fromDiff: true });
+          process.stdout.write(
+            `Generated ${batch.suggestions.length} context suggestion(s) from current changes.\n`
+          );
+          for (const item of batch.suggestions) {
+            process.stdout.write(`- ${item.id}\t${item.reason}\t${item.title}\n`);
+            process.stdout.write(`  apply: cad ctx suggest apply ${item.id}\n`);
+          }
+        }
       }
     );
 

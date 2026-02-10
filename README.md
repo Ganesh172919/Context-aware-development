@@ -129,8 +129,14 @@ cad ctx list
 cad ctx validate
 cad ctx index
 cad ctx package --task "Add invariant check" --format summary
+cad ctx package --task "Tune retrieval" --strategy hybrid-v2 --diagnostics --json
 cad ctx semsearch "goal alignment" --limit 10
 cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --out docs/eval/latest/retrieval-report.json
+cad ctx eval --suite docs/eval/suites/retrieval-solo-workflows.yml --mode both --top-k 10 --out docs/eval/latest/retrieval-report.solo.json
+cad ctx suggest --from-diff
+cad ctx suggest list --status open
+cad ctx feedback add --task "Refactor retrieval" --accepted CTX-012 --rejected CTX-004 --strategy legacy
+cad ctx doctor --json
 
 # goals / decisions / invariants / components
 cad goal validate
@@ -171,6 +177,9 @@ Extension commands:
 - ContextOS: Build Context Package
 - ContextOS: Build Context Package for Active File
 - ContextOS: Open Context Index
+- ContextOS: Generate Context Suggestions
+- ContextOS: Apply Context Suggestion
+- ContextOS: Record Retrieval Feedback
 
 Configuration:
 
@@ -240,6 +249,9 @@ Navigation / learning:
 ## Project Status
 
 - The CLI + stores + validations + local retrieval are implemented and tested.
+- Proactive context suggestion workflows (`cad ctx suggest ...`) are implemented with explicit apply/dismiss lifecycle.
+- Retrieval feedback capture and feedback-aware tuning are implemented (`cad ctx feedback ...`, `cad ctx tune --feedback-file ...`).
+- Context quality guardrails are implemented (`cad ctx doctor`).
 - Iteration memory exists as a store and workflow, but the repo currently contains **no iteration records** (`Iterations/units/` is empty by default).
 - VS Code extension is a scaffold and shells out to `cad` (thin wrapper; logic stays in CLI/stores).
 

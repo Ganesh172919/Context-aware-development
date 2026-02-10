@@ -24,7 +24,10 @@
     "onCommand:contextos.runRetrievalTune",
     "onCommand:contextos.compareRetrievalReport",
     "onCommand:contextos.runLocalPerfBench",
-    "onCommand:contextos.contextPackageProfiled"
+    "onCommand:contextos.contextPackageProfiled",
+    "onCommand:contextos.generateContextSuggestions",
+    "onCommand:contextos.applyContextSuggestion",
+    "onCommand:contextos.addRetrievalFeedback"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -80,6 +83,18 @@
       {
         "command": "contextos.contextPackageProfiled",
         "title": "ContextOS: Build Context Package (Profile-Aware)"
+      },
+      {
+        "command": "contextos.generateContextSuggestions",
+        "title": "ContextOS: Generate Context Suggestions"
+      },
+      {
+        "command": "contextos.applyContextSuggestion",
+        "title": "ContextOS: Apply Context Suggestion"
+      },
+      {
+        "command": "contextos.addRetrievalFeedback",
+        "title": "ContextOS: Record Retrieval Feedback"
       }
     ],
     "configuration": {

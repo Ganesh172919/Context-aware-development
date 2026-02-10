@@ -152,6 +152,21 @@ export function createPerfCommands(): Command {
             }
           },
           {
+            name: 'ctx_package_hybrid_v2',
+            fn: () => {
+              buildContextPackage({
+                units: payload.context_units,
+                task: 'benchmark invariant checks',
+                goals: activeGoals,
+                layer: 3,
+                budgetChars: 4000,
+                maxUnits: 20,
+                strategy: 'hybrid-v2',
+                haystackCache
+              });
+            }
+          },
+          {
             name: 'ctx_semsearch',
             fn: () => {
               semanticSearchContextUnits(payload.context_units, 'goal alignment', {

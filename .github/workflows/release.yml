@@ -46,6 +46,18 @@ jobs:
       - name: Coverage
         run: npm run test:coverage
 
+      - name: Retrieval Eval
+        run: npm run ctx:eval
+
+      - name: Eval Compare
+        run: npm run eval:compare
+
+      - name: Retrieval Eval (Solo Workflows)
+        run: npm run ctx:eval:solo
+
+      - name: Eval Compare (Solo Workflows)
+        run: npm run retrieval:regression:solo
+
       - name: Pack Verification
         run: npm run pack:verify
 

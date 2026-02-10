@@ -1,27 +1,12 @@
 /**
  * Context package retrieval (budgeted selection).
  *
- * `buildContextPackage()` is the core “agent-facing” retrieval primitive in this repo:
- * it selects a small set of the most relevant context units for a task while
- * enforcing a size budget.
+ * `buildContextPackage()` is the core retrieval primitive. It selects relevant
+ * context units for a task while enforcing a character budget and max unit cap.
  *
- * Retrieval strategy (layered; higher layers add more candidates):
- * - Layer 1: always-valuable “core” context (purpose/principle/definition/invariant)
- *           + broad `applies_to` values like `all_work`
- * - Layer 2: goal-anchored context (`goal.related_context`) + component-anchored context
- * - Layer 3: task token matching across a unit’s “haystack” fields
- * - Layer 4: expansion along `related:` links from already-selected candidates
- *
- * Budgeting:
- * - Uses character counts of the YAML serialization (`formatContextUnitAsYaml()`).
- * - Also caps the number of units (`maxUnits`).
- *
- * Output:
- * - A structured package with selection reasons (`why`) and scores for transparency.
- *
- * References:
- * - CLI surface: `cad ctx package` (see `src/cli/contextCommands.ts`)
- * - Edge cases: `docs/EDGE_CASES.md`
+ * Strategies:
+ * - `legacy`: current layered scoring behavior (default, non-breaking)
+ * - `hybrid-v2`: legacy plus lexical-rarity and related-proximity boosts
  */
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
@@ -50,9 +35,22 @@ export const DEFAULT_RETRIEVAL_WEIGHTS: RetrievalWeights = {
   related: 30
 };
 
+export type RetrievalStrategy = 'legacy' | 'hybrid-v2';
+
+export type HybridV2Settings = {
+  lexical_rarity_boost: number;
+  related_proximity_boost: number;
+};
+
+export const DEFAULT_HYBRID_V2_SETTINGS: HybridV2Settings = {
+  lexical_rarity_boost: 1.5,
+  related_proximity_boost: 1.1
+};
+
 export type ContextPackageScoreContribution = {
   reason: string;
   delta: number;
+  normalized?: number;
 };
 
 export type ContextPackageExclusionReason = 'deprecated' | 'budget' | 'max_units' | 'not_matched';
@@ -72,12 +70,15 @@ export type ContextPackageUnit = {
 };
 
 export type ContextPackageDiagnostics = {
+  strategy: RetrievalStrategy;
   weights: RetrievalWeights;
+  hybrid_v2?: HybridV2Settings;
   exclusions: ContextPackageExclusion[];
 };
 
 export type ContextPackage = {
   task?: string;
+  strategy: RetrievalStrategy;
   goals: Array<{ id: string; statement: string }>;
   components: string[];
   budget: { chars: number; used: number; max_units: number };
@@ -92,6 +93,8 @@ type Candidate = {
   score: number;
   why: Set<string>;
   breakdown: Map<string, number>;
+  task_tokens: Set<string>;
+  anchor: boolean;
 };
 
 export type RetrievalHaystackCache = Map<string, string>;
@@ -106,6 +109,8 @@ export type BuildContextPackageOptions = {
   maxUnits?: number;
   includeDeprecated?: boolean;
   weights?: Partial<RetrievalWeights>;
+  strategy?: RetrievalStrategy;
+  hybridV2?: Partial<HybridV2Settings>;
   diagnostics?: boolean;
   haystackCache?: RetrievalHaystackCache;
 };
@@ -158,22 +163,37 @@ function extractTokens(text: string): string[] {
   return [...new Set(tokens)];
 }
 
-function addCandidate(
+function addContribution(candidate: Candidate, delta: number, reason: string): void {
+  candidate.score += delta;
+  candidate.why.add(reason);
+  candidate.breakdown.set(reason, (candidate.breakdown.get(reason) ?? 0) + delta);
+}
+
+function upsertCandidate(
   candidates: Map<string, Candidate>,
   unit: ParsedContextUnit,
   scoreDelta: number,
-  reason: string
+  reason: string,
+  options?: { markAnchor?: boolean; taskTokens?: string[] }
 ): void {
   const existing = candidates.get(unit.id);
   if (!existing) {
     const breakdown = new Map<string, number>();
     breakdown.set(reason, scoreDelta);
-    candidates.set(unit.id, { unit, score: scoreDelta, why: new Set([reason]), breakdown });
+    const taskTokens = new Set<string>(options?.taskTokens ?? []);
+    candidates.set(unit.id, {
+      unit,
+      score: scoreDelta,
+      why: new Set([reason]),
+      breakdown,
+      task_tokens: taskTokens,
+      anchor: options?.markAnchor ?? false
+    });
     return;
   }
-  existing.score += scoreDelta;
-  existing.why.add(reason);
-  existing.breakdown.set(reason, (existing.breakdown.get(reason) ?? 0) + scoreDelta);
+  addContribution(existing, scoreDelta, reason);
+  if (options?.markAnchor) existing.anchor = true;
+  for (const token of options?.taskTokens ?? []) existing.task_tokens.add(token);
 }
 
 function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights {
@@ -193,6 +213,29 @@ function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights
   return merged;
 }
 
+function resolveStrategy(strategy?: string): RetrievalStrategy {
+  const value = (strategy ?? 'legacy').trim().toLowerCase();
+  if (value === 'legacy' || value === 'hybrid-v2') return value;
+  throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2`);
+}
+
+function resolveHybridSettings(overrides?: Partial<HybridV2Settings>): HybridV2Settings {
+  const merged: HybridV2Settings = {
+    lexical_rarity_boost:
+      overrides?.lexical_rarity_boost ?? DEFAULT_HYBRID_V2_SETTINGS.lexical_rarity_boost,
+    related_proximity_boost:
+      overrides?.related_proximity_boost ?? DEFAULT_HYBRID_V2_SETTINGS.related_proximity_boost
+  };
+  for (const [key, value] of Object.entries(merged)) {
+    if (!Number.isFinite(value) || value < 0) {
+      throw new Error(
+        `Invalid hybrid setting ${key}=${String(value)}; expected a non-negative number`
+      );
+    }
+  }
+  return merged;
+}
+
 function dedupeAndSortExclusions(exclusions: ContextPackageExclusion[]): ContextPackageExclusion[] {
   const seen = new Set<string>();
   const unique: ContextPackageExclusion[] = [];
@@ -204,6 +247,78 @@ function dedupeAndSortExclusions(exclusions: ContextPackageExclusion[]): Context
   }
   unique.sort((a, b) => a.id.localeCompare(b.id) || a.reason.localeCompare(b.reason));
   return unique;
+}
+
+function computeTokenDocumentFrequency(
+  units: ParsedContextUnit[],
+  haystackCache: RetrievalHaystackCache
+): Map<string, number> {
+  const df = new Map<string, number>();
+  for (const unit of units) {
+    const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
+    const tokens = new Set(extractTokens(haystack));
+    for (const token of tokens) {
+      df.set(token, (df.get(token) ?? 0) + 1);
+    }
+  }
+  return df;
+}
+
+function buildRelatedGraph(units: ParsedContextUnit[]): Map<string, string[]> {
+  const byId = new Set(units.map((u) => u.id));
+  const graph = new Map<string, Set<string>>();
+  for (const unit of units) {
+    const neighbors = graph.get(unit.id) ?? new Set<string>();
+    for (const relatedId of unit.related) {
+      if (!byId.has(relatedId)) continue;
+      neighbors.add(relatedId);
+      const reverse = graph.get(relatedId) ?? new Set<string>();
+      reverse.add(unit.id);
+      graph.set(relatedId, reverse);
+    }
+    graph.set(unit.id, neighbors);
+  }
+  const out = new Map<string, string[]>();
+  for (const [id, neighbors] of graph.entries()) {
+    out.set(
+      id,
+      [...neighbors].sort((a, b) => a.localeCompare(b))
+    );
+  }
+  return out;
+}
+
+function minDistanceToAnchors(
+  graph: Map<string, string[]>,
+  startId: string,
+  anchors: Set<string>,
+  maxDepth = 6
+): number | undefined {
+  if (anchors.has(startId)) return 0;
+  const visited = new Set<string>([startId]);
+  const queue: Array<{ id: string; depth: number }> = [{ id: startId, depth: 0 }];
+  while (queue.length > 0) {
+    const next = queue.shift();
+    if (!next) break;
+    if (next.depth >= maxDepth) continue;
+    const neighbors = graph.get(next.id) ?? [];
+    for (const neighbor of neighbors) {
+      if (visited.has(neighbor)) continue;
+      if (anchors.has(neighbor)) return next.depth + 1;
+      visited.add(neighbor);
+      queue.push({ id: neighbor, depth: next.depth + 1 });
+    }
+  }
+  return undefined;
+}
+
+function normalizeBreakdown(breakdown: Map<string, number>): ContextPackageScoreContribution[] {
+  const raw = [...breakdown.entries()].map(([reason, delta]) => ({ reason, delta }));
+  const total = raw.reduce((sum, item) => sum + Math.abs(item.delta), 0);
+  const denominator = total > 0 ? total : 1;
+  return raw
+    .map((item) => ({ ...item, normalized: item.delta / denominator }))
+    .sort((a, b) => b.delta - a.delta || a.reason.localeCompare(b.reason));
 }
 
 export function buildContextPackage(options: BuildContextPackageOptions): ContextPackage {
@@ -224,7 +339,9 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   const includeDeprecated = options.includeDeprecated ?? false;
   const diagnosticsEnabled = options.diagnostics ?? false;
+  const strategy = resolveStrategy(options.strategy);
   const weights = resolveWeights(options.weights);
+  const hybrid = resolveHybridSettings(options.hybridV2);
 
   const task = options.task?.trim() || undefined;
   const goals = options.goals ?? [];
@@ -245,6 +362,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   const missingContextIds: string[] = [];
   const candidates = new Map<string, Candidate>();
+  const haystackCache = options.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
 
   if (layer >= 1) {
     const coreTypes = new Set<string>(['purpose', 'principle', 'definition', 'invariant']);
@@ -252,10 +370,10 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
     for (const unit of eligibleUnits) {
       if (coreTypes.has(unit.type)) {
-        addCandidate(candidates, unit, weights.core_type, `core:${unit.type}`);
+        upsertCandidate(candidates, unit, weights.core_type, `core:${unit.type}`);
       }
       if (unit.scope.applies_to.some((s) => broadAppliesTo.has(s))) {
-        addCandidate(candidates, unit, weights.core_applies, 'core:applies_to');
+        upsertCandidate(candidates, unit, weights.core_applies, 'core:applies_to');
       }
     }
   }
@@ -268,7 +386,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
           missingContextIds.push(ctxId);
           continue;
         }
-        addCandidate(candidates, unit, weights.goal, `goal:${goal.id}`);
+        upsertCandidate(candidates, unit, weights.goal, `goal:${goal.id}`, { markAnchor: true });
       }
     }
   }
@@ -277,38 +395,79 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     const componentSet = new Set(components);
     for (const unit of eligibleUnits) {
       for (const compId of unit.scope.components) {
-        if (componentSet.has(compId)) {
-          addCandidate(candidates, unit, weights.component, `component:${compId}`);
-        }
+        if (!componentSet.has(compId)) continue;
+        upsertCandidate(candidates, unit, weights.component, `component:${compId}`, {
+          markAnchor: true
+        });
       }
     }
   }
 
-  if (layer >= 3 && task) {
-    const tokens = extractTokens(task);
-    if (tokens.length > 0) {
-      const haystackCache = options.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
-      for (const unit of eligibleUnits) {
-        const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
-        const matched = tokens.filter((t) => haystack.includes(t));
-        if (matched.length === 0) continue;
-        addCandidate(
-          candidates,
-          unit,
-          matched.length * weights.task_token,
-          `task:${matched.slice(0, 5).join(',')}`
-        );
-      }
+  const taskTokens = layer >= 3 && task ? extractTokens(task) : [];
+  if (taskTokens.length > 0) {
+    for (const unit of eligibleUnits) {
+      const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
+      const matched = taskTokens.filter((token) => haystack.includes(token));
+      if (matched.length === 0) continue;
+      upsertCandidate(
+        candidates,
+        unit,
+        matched.length * weights.task_token,
+        `task:${matched.slice(0, 5).join(',')}`,
+        { markAnchor: true, taskTokens: matched }
+      );
     }
   }
 
   if (layer >= 4 && candidates.size > 0) {
     const snapshot = [...candidates.values()];
-    for (const cand of snapshot) {
-      for (const relatedId of cand.unit.related) {
-        const unit = byId.get(relatedId);
-        if (!unit) continue;
-        addCandidate(candidates, unit, weights.related, `related:${cand.unit.id}`);
+    for (const candidate of snapshot) {
+      for (const relatedId of candidate.unit.related) {
+        const relatedUnit = byId.get(relatedId);
+        if (!relatedUnit) continue;
+        upsertCandidate(candidates, relatedUnit, weights.related, `related:${candidate.unit.id}`);
+      }
+    }
+  }
+
+  if (strategy === 'hybrid-v2' && candidates.size > 0) {
+    if (taskTokens.length > 0) {
+      const df = computeTokenDocumentFrequency(eligibleUnits, haystackCache);
+      const docCount = Math.max(1, eligibleUnits.length);
+      let maxIdf = 0;
+      const idfCache = new Map<string, number>();
+      for (const token of taskTokens) {
+        const dfValue = df.get(token) ?? 0;
+        const idf = Math.log((docCount + 1) / (dfValue + 1)) + 1;
+        idfCache.set(token, idf);
+        if (idf > maxIdf) maxIdf = idf;
+      }
+      const denominator = maxIdf > 0 ? maxIdf : 1;
+
+      for (const candidate of candidates.values()) {
+        if (candidate.task_tokens.size === 0) continue;
+        const idfValues = [...candidate.task_tokens].map((token) => idfCache.get(token) ?? 0);
+        const avgIdf = idfValues.reduce((sum, value) => sum + value, 0) / idfValues.length;
+        const rarityNormalized = avgIdf / denominator;
+        const delta = rarityNormalized * weights.task_token * hybrid.lexical_rarity_boost;
+        if (delta > 0) {
+          addContribution(candidate, delta, 'hybrid:lexical_rarity');
+        }
+      }
+    }
+
+    const graph = buildRelatedGraph(eligibleUnits);
+    const anchorIds = new Set(
+      [...candidates.values()].filter((entry) => entry.anchor).map((entry) => entry.unit.id)
+    );
+    if (anchorIds.size > 0) {
+      for (const candidate of candidates.values()) {
+        const distance = minDistanceToAnchors(graph, candidate.unit.id, anchorIds);
+        if (distance === undefined) continue;
+        const proximity = 1 / (distance + 1);
+        const delta = proximity * weights.related * hybrid.related_proximity_boost;
+        if (delta <= 0) continue;
+        addContribution(candidate, delta, `hybrid:related_proximity:d${distance}`);
       }
     }
   }
@@ -321,20 +480,20 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     }
   }
 
-  const scoredUnits: ContextPackageUnit[] = [...candidates.values()].map((cand) => {
-    const costChars = formatContextUnitAsYaml(cand.unit).length;
+  const scoredUnits: ContextPackageUnit[] = [...candidates.values()].map((candidate) => {
+    const costChars = formatContextUnitAsYaml(candidate.unit).length;
     const base: ContextPackageUnit = {
-      unit: cand.unit,
-      summary: summarizeStatement(cand.unit.statement, 140),
-      why: [...cand.why].sort(),
-      score: cand.score,
+      unit: candidate.unit,
+      summary: summarizeStatement(candidate.unit.statement, 140),
+      why: [...candidate.why].sort(),
+      score: candidate.score,
       cost_chars: costChars
     };
     if (!diagnosticsEnabled) return base;
-    const scoreBreakdown = [...cand.breakdown.entries()]
-      .map(([reason, delta]) => ({ reason, delta }))
-      .sort((a, b) => b.delta - a.delta || a.reason.localeCompare(b.reason));
-    return { ...base, score_breakdown: scoreBreakdown };
+    return {
+      ...base,
+      score_breakdown: normalizeBreakdown(candidate.breakdown)
+    };
   });
 
   scoredUnits.sort((a, b) => b.score - a.score || a.unit.id.localeCompare(b.unit.id));
@@ -366,7 +525,8 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const truncated = selected.length < scoredUnits.length;
 
   const result: ContextPackage = {
-    goals: goals.map((g) => ({ id: g.id, statement: g.statement })),
+    strategy,
+    goals: goals.map((goal) => ({ id: goal.id, statement: goal.statement })),
     components,
     budget: { chars: budgetChars, used, max_units: maxUnits },
     truncated,
@@ -376,7 +536,9 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   if (task) result.task = task;
   if (diagnosticsEnabled) {
     result.diagnostics = {
+      strategy,
       weights,
+      ...(strategy === 'hybrid-v2' ? { hybrid_v2: hybrid } : {}),
       exclusions: dedupeAndSortExclusions(exclusions)
     };
   }

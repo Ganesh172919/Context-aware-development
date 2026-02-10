@@ -24,6 +24,9 @@ The extension contributes commands like:
 - "ContextOS: Run Retrieval Tune"
 - "ContextOS: Compare Retrieval Report"
 - "ContextOS: Run Local Performance Bench"
+- "ContextOS: Generate Context Suggestions"
+- "ContextOS: Apply Context Suggestion"
+- "ContextOS: Record Retrieval Feedback"
 
 These commands call the CLI and render output in VS Code.
 

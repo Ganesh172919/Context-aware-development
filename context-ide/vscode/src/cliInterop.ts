@@ -24,7 +24,10 @@ export const REQUIRED_VSCODE_COMMAND_IDS = [
   'contextos.runRetrievalTune',
   'contextos.compareRetrievalReport',
   'contextos.runLocalPerfBench',
-  'contextos.contextPackageProfiled'
+  'contextos.contextPackageProfiled',
+  'contextos.generateContextSuggestions',
+  'contextos.applyContextSuggestion',
+  'contextos.addRetrievalFeedback'
 ] as const;
 
 function toPositiveIntString(value: number, label: string): string {

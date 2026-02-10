@@ -8,8 +8,10 @@
 import {
   buildContextPackage,
   precomputeRetrievalHaystacks,
+  type HybridV2Settings,
   type ContextPackageGoal,
   type RetrievalHaystackCache,
+  type RetrievalStrategy,
   type RetrievalWeights
 } from './retrieval.js';
 import {
@@ -98,6 +100,8 @@ export type EvaluateRetrievalSuiteOptions = {
     maxUnits?: number;
     includeDeprecated?: boolean;
     weights?: Partial<RetrievalWeights>;
+    strategy?: RetrievalStrategy;
+    hybridV2?: Partial<HybridV2Settings>;
     haystackCache?: RetrievalHaystackCache;
   };
   semsearchOptions?: {
@@ -210,6 +214,12 @@ function buildPackageCaseReport(
       : {}),
     ...(options.packageOptions?.includeDeprecated !== undefined
       ? { includeDeprecated: options.packageOptions.includeDeprecated }
+      : {}),
+    ...(options.packageOptions?.strategy !== undefined
+      ? { strategy: options.packageOptions.strategy }
+      : {}),
+    ...(options.packageOptions?.hybridV2 !== undefined
+      ? { hybridV2: options.packageOptions.hybridV2 }
       : {}),
     ...(options.packageOptions?.weights !== undefined
       ? { weights: options.packageOptions.weights }

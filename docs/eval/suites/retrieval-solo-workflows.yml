@@ -1,0 +1,291 @@
+version: 1
+metadata:
+  name: retrieval-solo-workflows
+  description: Solo AI coder workflow benchmark for package/semsearch retrieval quality.
+  owner: project
+  created: 2026-02-10
+cases:
+  - id: SOLO-001
+    task: Bootstrap local ContextOS workflow for a new solo coding session.
+    semsearch_query: local setup context workflow
+    expected_ids: [CTX-001, CTX-007]
+    tags: [setup, onboarding]
+    family: setup
+    difficulty: easy
+  - id: SOLO-002
+    task: Find the principle that avoids rebuilding understanding each run.
+    semsearch_query: never rebuild understanding principle
+    expected_ids: [CTX-002]
+    tags: [setup, principles]
+    family: setup
+    difficulty: easy
+  - id: SOLO-003
+    task: Locate the definition of context as high-signal compressed memory.
+    semsearch_query: compressed high signal context definition
+    expected_ids: [CTX-003]
+    tags: [setup, concepts]
+    family: setup
+    difficulty: easy
+  - id: SOLO-004
+    task: Find command guidance for context validation and indexing.
+    semsearch_query: cad ctx validate index
+    expected_ids: [CTX-007]
+    tags: [setup, tooling]
+    family: setup
+    difficulty: easy
+  - id: SOLO-005
+    task: Find goal and decision registry management commands.
+    semsearch_query: cad goal decision registry commands
+    expected_ids: [CTX-008]
+    tags: [setup, registry]
+    family: setup
+    difficulty: easy
+  - id: SOLO-006
+    task: Find invariant check workflow before making changes.
+    semsearch_query: cad inv check drift
+    expected_ids: [CTX-009]
+    tags: [setup, guardrails]
+    family: setup
+    difficulty: easy
+  - id: SOLO-007
+    task: Find component registry workflow for architecture awareness.
+    semsearch_query: component registry dependency consistency
+    expected_ids: [CTX-010]
+    tags: [setup, architecture]
+    family: setup
+    difficulty: medium
+  - id: SOLO-008
+    task: Find iteration memory commands for start and end logging.
+    semsearch_query: cad iter start end index
+    expected_ids: [CTX-011]
+    tags: [setup, continuity]
+    family: setup
+    difficulty: medium
+
+  - id: SOLO-009
+    task: Refactor retrieval scoring without losing package behavior.
+    semsearch_query: context package retrieval scoring layers
+    expected_ids: [CTX-012, CTX-015]
+    tags: [refactor, retrieval]
+    family: refactor
+    difficulty: medium
+  - id: SOLO-010
+    task: Refactor SDK retrieval integration for programmatic agents.
+    semsearch_query: sdk context provider programmatic retrieval
+    expected_ids: [CTX-017, CTX-012]
+    tags: [refactor, sdk]
+    family: refactor
+    difficulty: medium
+  - id: SOLO-011
+    task: Refactor metrics command output while preserving observability intent.
+    semsearch_query: cad metrics observability warnings
+    expected_ids: [CTX-014]
+    tags: [refactor, analytics]
+    family: refactor
+    difficulty: medium
+  - id: SOLO-012
+    task: Refactor bundle import conflict handling for local handoffs.
+    semsearch_query: bundle import conflict detection sharing
+    expected_ids: [CTX-016]
+    tags: [refactor, sharing]
+    family: refactor
+    difficulty: medium
+  - id: SOLO-013
+    task: Refactor VS Code command wrappers while keeping CLI as source of truth.
+    semsearch_query: vscode extension shells out to cad
+    expected_ids: [CTX-013]
+    tags: [refactor, extension]
+    family: refactor
+    difficulty: medium
+  - id: SOLO-014
+    task: Refactor component graph checks tied to component registry.
+    semsearch_query: component dependency graph registry checks
+    expected_ids: [CTX-010]
+    tags: [refactor, architecture]
+    family: refactor
+    difficulty: medium
+  - id: SOLO-015
+    task: Refactor invariant checks and keep registry/index drift guardrails.
+    semsearch_query: invariant checks index drift registry
+    expected_ids: [CTX-009]
+    tags: [refactor, guardrails]
+    family: refactor
+    difficulty: hard
+  - id: SOLO-016
+    task: Refactor context package defaults and tune for better recall.
+    semsearch_query: package defaults retrieval tuning recall
+    expected_ids: [CTX-012]
+    tags: [refactor, retrieval]
+    family: refactor
+    difficulty: hard
+
+  - id: SOLO-017
+    task: Debug missing context in package output for a task.
+    semsearch_query: context package missing ids diagnostics
+    expected_ids: [CTX-012]
+    tags: [debugging, retrieval]
+    family: debugging
+    difficulty: medium
+  - id: SOLO-018
+    task: Debug why semantic search ranking feels off for short queries.
+    semsearch_query: semantic search hashed vectors collisions
+    expected_ids: [CTX-015]
+    tags: [debugging, retrieval]
+    family: debugging
+    difficulty: hard
+  - id: SOLO-019
+    task: Debug a failed invariant check in local workflow.
+    semsearch_query: invariant guard registry parse index drift
+    expected_ids: [CTX-009]
+    tags: [debugging, guardrails]
+    family: debugging
+    difficulty: medium
+  - id: SOLO-020
+    task: Debug goal linkage issues causing weak package relevance.
+    semsearch_query: goals decisions related context links
+    expected_ids: [CTX-008, CTX-012]
+    tags: [debugging, goal-alignment]
+    family: debugging
+    difficulty: hard
+  - id: SOLO-021
+    task: Debug SDK integration when agent runtime cannot shell out.
+    semsearch_query: sdk no shelling out context provider
+    expected_ids: [CTX-017]
+    tags: [debugging, sdk]
+    family: debugging
+    difficulty: medium
+  - id: SOLO-022
+    task: Debug component ownership mismatches in registry.
+    semsearch_query: component registry consistency dependencies
+    expected_ids: [CTX-010]
+    tags: [debugging, architecture]
+    family: debugging
+    difficulty: medium
+  - id: SOLO-023
+    task: Debug stale review metrics and warning generation.
+    semsearch_query: metrics overdue context reviews warnings
+    expected_ids: [CTX-014]
+    tags: [debugging, analytics]
+    family: debugging
+    difficulty: medium
+  - id: SOLO-024
+    task: Debug handoff import conflicts for exchanged bundles.
+    semsearch_query: bundle import dry run conflicts
+    expected_ids: [CTX-016]
+    tags: [debugging, sharing]
+    family: debugging
+    difficulty: medium
+
+  - id: SOLO-025
+    task: Prepare release checklist for deterministic local verification.
+    semsearch_query: local verify reproducible checks
+    expected_ids: [CTX-007, CTX-009]
+    tags: [release, reliability]
+    family: release
+    difficulty: medium
+  - id: SOLO-026
+    task: Prepare release notes around retrieval and tuning capabilities.
+    semsearch_query: retrieval evaluation tuning profiles
+    expected_ids: [CTX-012, CTX-015]
+    tags: [release, retrieval]
+    family: release
+    difficulty: medium
+  - id: SOLO-027
+    task: Prepare release docs for SDK integration path.
+    semsearch_query: sdk api context provider
+    expected_ids: [CTX-017]
+    tags: [release, sdk]
+    family: release
+    difficulty: easy
+  - id: SOLO-028
+    task: Prepare release docs for extension workflow.
+    semsearch_query: vscode extension commands contextos
+    expected_ids: [CTX-013]
+    tags: [release, extension]
+    family: release
+    difficulty: easy
+  - id: SOLO-029
+    task: Prepare release docs for metrics and drift detection.
+    semsearch_query: observability metrics drift stale context
+    expected_ids: [CTX-014]
+    tags: [release, analytics]
+    family: release
+    difficulty: easy
+  - id: SOLO-030
+    task: Prepare release docs for bundle-based handoff.
+    semsearch_query: bundle export import handoff
+    expected_ids: [CTX-016]
+    tags: [release, sharing]
+    family: release
+    difficulty: easy
+  - id: SOLO-031
+    task: Prepare release docs for invariant and component checks.
+    semsearch_query: invariants component registry checks
+    expected_ids: [CTX-009, CTX-010]
+    tags: [release, guardrails]
+    family: release
+    difficulty: medium
+  - id: SOLO-032
+    task: Prepare release docs for iteration memory continuity.
+    semsearch_query: iteration memory records continuity
+    expected_ids: [CTX-011]
+    tags: [release, continuity]
+    family: release
+    difficulty: easy
+
+  - id: SOLO-033
+    task: Use extension to run invariant check before coding.
+    semsearch_query: extension run invariant check
+    expected_ids: [CTX-013, CTX-009]
+    tags: [extension, setup]
+    family: extension
+    difficulty: easy
+  - id: SOLO-034
+    task: Use extension to search context and open units.
+    semsearch_query: extension search context units
+    expected_ids: [CTX-013, CTX-007]
+    tags: [extension, retrieval]
+    family: extension
+    difficulty: easy
+  - id: SOLO-035
+    task: Use extension to build context package for active file.
+    semsearch_query: extension active file context package
+    expected_ids: [CTX-013, CTX-012]
+    tags: [extension, retrieval]
+    family: extension
+    difficulty: medium
+  - id: SOLO-036
+    task: Use extension to run retrieval eval and inspect metrics.
+    semsearch_query: extension retrieval eval report
+    expected_ids: [CTX-013, CTX-012]
+    tags: [extension, analytics]
+    family: extension
+    difficulty: medium
+  - id: SOLO-037
+    task: Use extension to run retrieval tuning and apply profile recommendations.
+    semsearch_query: extension retrieval tune profile
+    expected_ids: [CTX-013, CTX-012]
+    tags: [extension, retrieval]
+    family: extension
+    difficulty: medium
+  - id: SOLO-038
+    task: Use extension to run local performance benchmark.
+    semsearch_query: extension local performance bench
+    expected_ids: [CTX-013, CTX-014]
+    tags: [extension, analytics]
+    family: extension
+    difficulty: medium
+  - id: SOLO-039
+    task: Use extension while preserving CLI source-of-truth behavior.
+    semsearch_query: thin wrapper no logic drift cli source of truth
+    expected_ids: [CTX-013]
+    tags: [extension, architecture]
+    family: extension
+    difficulty: medium
+  - id: SOLO-040
+    task: Use extension with SDK-backed integrations in a solo workflow.
+    semsearch_query: extension with sdk and context provider
+    expected_ids: [CTX-013, CTX-017]
+    tags: [extension, sdk]
+    family: extension
+    difficulty: hard

@@ -56,6 +56,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run eval:compare
 
+      - name: Retrieval Eval (Solo Workflows)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run ctx:eval:solo
+
+      - name: Eval Compare (Solo Workflows)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run retrieval:regression:solo
+
       - name: Profiled Retrieval Eval
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run ctx:eval:profile

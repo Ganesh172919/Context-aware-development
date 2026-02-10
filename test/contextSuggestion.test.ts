@@ -1,0 +1,109 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  applyContextSuggestion,
+  dismissContextSuggestion,
+  generateContextSuggestionBatch,
+  listContextSuggestions
+} from '../src/context-engine/contextSuggestion.js';
+
+const execFileAsync = promisify(execFile);
+
+const tempDirs: string[] = [];
+
+async function runGit(cwd: string, args: string[]): Promise<void> {
+  await execFileAsync('git', args, { cwd });
+}
+
+async function initFixtureRepo(): Promise<string> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-suggest-'));
+  tempDirs.push(root);
+
+  await fs.mkdir(path.join(root, 'src'), { recursive: true });
+  await fs.mkdir(path.join(root, 'Context'), { recursive: true });
+  await fs.mkdir(path.join(root, 'agent-cognition-research', 'registries'), { recursive: true });
+
+  await fs.writeFile(path.join(root, 'src', 'demo.ts'), 'export const demo = 1;\n', 'utf8');
+  await fs.writeFile(
+    path.join(root, 'agent-cognition-research', 'registries', 'goals_registry.md'),
+    '# Goals\n',
+    'utf8'
+  );
+
+  await runGit(root, ['init']);
+  await runGit(root, ['config', 'user.email', 'cad-test@example.com']);
+  await runGit(root, ['config', 'user.name', 'cad-test']);
+  await runGit(root, ['add', '.']);
+  await runGit(root, ['commit', '-m', 'init']);
+  return root;
+}
+
+describe('context suggestions', () => {
+  afterEach(async () => {
+    while (tempDirs.length > 0) {
+      const next = tempDirs.pop();
+      if (!next) continue;
+      await fs.rm(next, { recursive: true, force: true });
+    }
+  });
+
+  it('generates deterministic suggestions and suppresses duplicates', async () => {
+    const root = await initFixtureRepo();
+    await fs.writeFile(path.join(root, 'src', 'demo.ts'), 'export const demo = 2;\n', 'utf8');
+    await fs.writeFile(
+      path.join(root, 'agent-cognition-research', 'registries', 'goals_registry.md'),
+      '# Goals\n# changed\n',
+      'utf8'
+    );
+
+    const first = await generateContextSuggestionBatch({ projectRoot: root, fromDiff: true });
+    const second = await generateContextSuggestionBatch({ projectRoot: root, fromDiff: true });
+
+    expect(first.suggestions.length).toBeGreaterThan(0);
+    expect(second.suggestions.map((item) => item.id)).toEqual(
+      first.suggestions.map((item) => item.id)
+    );
+
+    const stored = await listContextSuggestions({ projectRoot: root, status: 'open' });
+    expect(stored.length).toBe(first.suggestions.length);
+  });
+
+  it('applies and dismisses suggestions through the persisted store', async () => {
+    const root = await initFixtureRepo();
+    await fs.writeFile(path.join(root, 'src', 'demo.ts'), 'export const demo = 3;\n', 'utf8');
+    await fs.writeFile(
+      path.join(root, 'agent-cognition-research', 'registries', 'goals_registry.md'),
+      '# Goals\n# another change\n',
+      'utf8'
+    );
+
+    const batch = await generateContextSuggestionBatch({ projectRoot: root, fromDiff: true });
+    expect(batch.suggestions.length).toBeGreaterThan(0);
+
+    const first = batch.suggestions[0];
+    if (!first) throw new Error('Expected at least one suggestion');
+    const applied = await applyContextSuggestion({
+      projectRoot: root,
+      id: first.id,
+      writeIndex: false
+    });
+    expect(applied.applied.id).toMatch(/^CTX-\d{3}$/);
+    expect(applied.suggestion.status).toBe('applied');
+
+    const remaining = (await listContextSuggestions({ projectRoot: root, status: 'open' })).find(
+      (item) => item.id !== first.id
+    );
+    if (!remaining) return;
+
+    const dismissed = await dismissContextSuggestion({
+      projectRoot: root,
+      id: remaining.id,
+      reason: 'not useful'
+    });
+    expect(dismissed.status).toBe('dismissed');
+  });
+});

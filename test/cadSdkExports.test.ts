@@ -15,6 +15,10 @@ describe('cad-sdk public exports', () => {
     expect(typeof sdk.semanticSearchContextUnits).toBe('function');
     expect(typeof sdk.evaluateRetrievalSuite).toBe('function');
     expect(typeof sdk.tuneRetrievalProfile).toBe('function');
+    expect(typeof sdk.generateContextSuggestionBatch).toBe('function');
+    expect(typeof sdk.applyContextSuggestion).toBe('function');
+    expect(typeof sdk.recordRetrievalFeedback).toBe('function');
+    expect(typeof sdk.runContextDoctor).toBe('function');
     expect(typeof sdk.formatContextUnitAsYaml).toBe('function');
     expect(typeof sdk.computeMetricsSummary).toBe('function');
     expect(typeof sdk.stableStringify).toBe('function');

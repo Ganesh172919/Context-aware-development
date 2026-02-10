@@ -198,6 +198,69 @@ describe('buildContextPackage', () => {
     expect(tuned.units[0]?.unit.id).toBe('CTX-101');
   });
 
+  it('supports hybrid-v2 strategy with lexical rarity boosts', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-300', {
+        type: 'decision',
+        statement: 'alpha guidance for package tuning',
+        scope: {
+          level: 'system',
+          components: ['COMP-300'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-301', {
+        type: 'decision',
+        statement: 'beta guidance for package tuning',
+        scope: {
+          level: 'system',
+          components: ['COMP-301'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-302', {
+        type: 'decision',
+        statement: 'alpha additional note',
+        scope: {
+          level: 'system',
+          components: ['COMP-302'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const legacy = buildContextPackage({
+      units,
+      task: 'alpha beta',
+      layer: 3,
+      strategy: 'legacy',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+    expect(legacy.units[0]?.unit.id).toBe('CTX-300');
+
+    const hybrid = buildContextPackage({
+      units,
+      task: 'alpha beta',
+      layer: 3,
+      strategy: 'hybrid-v2',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+    expect(hybrid.units[0]?.unit.id).toBe('CTX-301');
+    expect(hybrid.diagnostics?.strategy).toBe('hybrid-v2');
+    expect(
+      hybrid.units[0]?.score_breakdown?.some((item) =>
+        item.reason.startsWith('hybrid:lexical_rarity')
+      )
+    ).toBe(true);
+  });
+
   it('emits diagnostics with score breakdown and exclusion reasons', () => {
     const units: ParsedContextUnit[] = [
       makeUnit('CTX-200', {
