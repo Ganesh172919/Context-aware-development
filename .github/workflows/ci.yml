@@ -48,6 +48,26 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run test:coverage
 
+      - name: Retrieval Eval
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run ctx:eval
+
+      - name: Eval Compare
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run eval:compare
+
+      - name: Profiled Retrieval Eval
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run ctx:eval:profile
+
+      - name: Retrieval Tune
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run ctx:tune
+
+      - name: Perf Bench
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run perf:bench
+
       - name: Pack Verification
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run pack:verify

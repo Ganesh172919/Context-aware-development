@@ -27,9 +27,19 @@ Core steps (every job):
 Extra steps (Ubuntu + Node 22 only):
 
 - `npm run test:coverage`
+- `npm run ctx:eval`
+- `npm run retrieval:regression`
 - `npm run pack:verify` (runs `npm pack`, verifies tarball contents, installs the tarball, and smoke-tests `cad`)
 
 ## Recommended local pre-PR checklist
+
+Single command:
+
+```powershell
+npm run local:verify
+```
+
+Equivalent expanded sequence:
 
 ```powershell
 npm ci
@@ -45,6 +55,8 @@ Optional but recommended (coverage thresholds are enforced in CI on Linux):
 
 ```powershell
 npm run test:coverage
+npm run ctx:eval
+npm run retrieval:regression
 ```
 
 Note on restricted environments:
