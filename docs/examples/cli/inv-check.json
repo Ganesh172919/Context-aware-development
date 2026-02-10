@@ -1,0 +1,7 @@
+{
+  "ok": true,
+  "checks": [
+    { "id": "INV-001", "status": "ok" },
+    { "id": "INV-003", "status": "ok" }
+  ]
+}

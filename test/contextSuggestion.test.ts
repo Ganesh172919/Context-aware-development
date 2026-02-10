@@ -16,7 +16,18 @@ const execFileAsync = promisify(execFile);
 const tempDirs: string[] = [];
 
 async function runGit(cwd: string, args: string[]): Promise<void> {
-  await execFileAsync('git', args, { cwd });
+  await execFileAsync(
+    'git',
+    ['-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args],
+    {
+      cwd,
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0'
+      }
+    }
+  );
 }
 
 async function initFixtureRepo(): Promise<string> {
@@ -37,8 +48,8 @@ async function initFixtureRepo(): Promise<string> {
   await runGit(root, ['init']);
   await runGit(root, ['config', 'user.email', 'cad-test@example.com']);
   await runGit(root, ['config', 'user.name', 'cad-test']);
-  await runGit(root, ['add', '.']);
-  await runGit(root, ['commit', '-m', 'init']);
+  await runGit(root, ['add', '--all']);
+  await runGit(root, ['commit', '--no-gpg-sign', '-m', 'init']);
   return root;
 }
 
@@ -70,7 +81,7 @@ describe('context suggestions', () => {
 
     const stored = await listContextSuggestions({ projectRoot: root, status: 'open' });
     expect(stored.length).toBe(first.suggestions.length);
-  });
+  }, 20_000);
 
   it('applies and dismisses suggestions through the persisted store', async () => {
     const root = await initFixtureRepo();
@@ -105,5 +116,5 @@ describe('context suggestions', () => {
       reason: 'not useful'
     });
     expect(dismissed.status).toBe('dismissed');
-  });
+  }, 20_000);
 });

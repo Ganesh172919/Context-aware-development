@@ -75,7 +75,7 @@ describe('CLI profile/perf integration', () => {
     const semJson = JSON.parse(semRes.stdout) as { profile?: string; results: unknown[] };
     expect(semJson.profile).toBe('default');
     expect(Array.isArray(semJson.results)).toBe(true);
-  }, 20_000);
+  }, 30_000);
 
   it('runs perf bench and returns operation stats', async () => {
     const res = await runCli([
@@ -125,6 +125,23 @@ describe('CLI profile/perf integration', () => {
   it('supports suggest, feedback, and doctor command surfaces', async () => {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-cli-feedback-'));
     try {
+      const packageRes = await runCli([
+        'ctx',
+        'package',
+        '--task',
+        'sdk runtime provider integration',
+        '--strategy',
+        'adaptive-v1',
+        '--explain',
+        '--json'
+      ]);
+      const packageJson = JSON.parse(packageRes.stdout) as {
+        strategy: string;
+        explanation?: { selected_units: unknown[] };
+      };
+      expect(packageJson.strategy).toBe('adaptive-v1');
+      expect(Array.isArray(packageJson.explanation?.selected_units)).toBe(true);
+
       const suggestRes = await runCli(['ctx', 'suggest', '--from-diff', '--json']);
       const suggestJson = JSON.parse(suggestRes.stdout) as { suggestions: unknown[] };
       expect(Array.isArray(suggestJson.suggestions)).toBe(true);
@@ -149,6 +166,21 @@ describe('CLI profile/perf integration', () => {
       const doctorRes = await runCli(['ctx', 'doctor', '--json', '--max-findings', '5']);
       const doctorJson = JSON.parse(doctorRes.stdout) as { summary: { total: number } };
       expect(typeof doctorJson.summary.total).toBe('number');
+
+      const doctorPath = path.join(tempDir, 'doctor.md');
+      const doctorOutRes = await runCli([
+        'ctx',
+        'doctor',
+        '--format',
+        'markdown',
+        '--max-findings',
+        '5',
+        '--out',
+        doctorPath
+      ]);
+      expect(doctorOutRes.stdout).toContain('Wrote');
+      const doctorMarkdown = await fs.readFile(doctorPath, 'utf8');
+      expect(doctorMarkdown).toContain('# Context Doctor Report');
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
     }

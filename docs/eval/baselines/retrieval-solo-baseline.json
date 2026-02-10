@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-10T13:42:11.768Z",
+  "generated_at": "2026-02-10T17:18:36.245Z",
   "mode": "both",
   "top_k": 10,
   "suite": {
@@ -15,9 +15,9 @@
   "package": {
     "top_k": 10,
     "macro": {
-      "precision_at_k": 0.15750000000000003,
-      "recall_at_k": 0.575,
-      "mrr_at_k": 0.20833333333333331
+      "precision_at_k": 0.16,
+      "recall_at_k": 0.5375,
+      "mrr_at_k": 0.2020833333333333
     },
     "cases": [
       {
@@ -40,7 +40,7 @@
         "case_id": "SOLO-002",
         "query": "Find the principle that avoids rebuilding understanding each run.",
         "expected_ids": ["CTX-002"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-003", "CTX-005"],
+        "retrieved_ids": ["CTX-002", "CTX-006", "CTX-001", "CTX-003", "CTX-005"],
         "hits": ["CTX-002"],
         "misses": [],
         "precision_at_k": 0.2,
@@ -56,7 +56,7 @@
         "case_id": "SOLO-003",
         "query": "Locate the definition of context as high-signal compressed memory.",
         "expected_ids": ["CTX-003"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-006", "CTX-002", "CTX-003", "CTX-005"],
         "hits": ["CTX-003"],
         "misses": [],
         "precision_at_k": 0.2,
@@ -72,10 +72,10 @@
         "case_id": "SOLO-004",
         "query": "Find command guidance for context validation and indexing.",
         "expected_ids": ["CTX-007"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-007", "CTX-004"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-007"],
         "hits": ["CTX-007"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
@@ -120,10 +120,10 @@
         "case_id": "SOLO-007",
         "query": "Find component registry workflow for architecture awareness.",
         "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010"],
         "hits": ["CTX-010"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
@@ -136,7 +136,7 @@
         "case_id": "SOLO-008",
         "query": "Find iteration memory commands for start and end logging.",
         "expected_ids": ["CTX-011"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-010", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-006", "CTX-002", "CTX-003", "CTX-005"],
         "hits": [],
         "misses": ["CTX-011"],
         "precision_at_k": 0,
@@ -232,10 +232,10 @@
         "case_id": "SOLO-014",
         "query": "Refactor component graph checks tied to component registry.",
         "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010"],
         "hits": ["CTX-010"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
@@ -248,10 +248,10 @@
         "case_id": "SOLO-015",
         "query": "Refactor invariant checks and keep registry/index drift guardrails.",
         "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009"],
         "hits": ["CTX-009"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
@@ -264,12 +264,12 @@
         "case_id": "SOLO-016",
         "query": "Refactor context package defaults and tune for better recall.",
         "expected_ids": ["CTX-012"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-012"],
-        "hits": ["CTX-012"],
-        "misses": [],
-        "precision_at_k": 0.25,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.25,
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
+        "hits": [],
+        "misses": ["CTX-012"],
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
         "metadata": {
           "tags": ["refactor", "retrieval"],
           "family": "refactor",
@@ -312,10 +312,10 @@
         "case_id": "SOLO-019",
         "query": "Debug a failed invariant check in local workflow.",
         "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009"],
         "hits": ["CTX-009"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
@@ -360,10 +360,10 @@
         "case_id": "SOLO-022",
         "query": "Debug component ownership mismatches in registry.",
         "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010"],
         "hits": ["CTX-010"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
@@ -440,7 +440,7 @@
         "case_id": "SOLO-027",
         "query": "Prepare release docs for SDK integration path.",
         "expected_ids": ["CTX-017"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-013"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
         "hits": [],
         "misses": ["CTX-017"],
         "precision_at_k": 0,
@@ -520,12 +520,12 @@
         "case_id": "SOLO-032",
         "query": "Prepare release docs for iteration memory continuity.",
         "expected_ids": ["CTX-011"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-011", "CTX-005"],
-        "hits": ["CTX-011"],
-        "misses": [],
-        "precision_at_k": 0.2,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.25,
+        "retrieved_ids": ["CTX-006", "CTX-001", "CTX-002", "CTX-003", "CTX-005"],
+        "hits": [],
+        "misses": ["CTX-011"],
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
         "metadata": {
           "tags": ["release", "continuity"],
           "family": "release",
@@ -568,7 +568,7 @@
         "case_id": "SOLO-035",
         "query": "Use extension to build context package for active file.",
         "expected_ids": ["CTX-013", "CTX-012"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-013", "CTX-006"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-013", "CTX-006"],
         "hits": ["CTX-013"],
         "misses": ["CTX-012"],
         "precision_at_k": 0.25,
@@ -648,12 +648,12 @@
         "case_id": "SOLO-040",
         "query": "Use extension with SDK-backed integrations in a solo workflow.",
         "expected_ids": ["CTX-013", "CTX-017"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
-        "hits": [],
-        "misses": ["CTX-013", "CTX-017"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-013"],
+        "hits": ["CTX-013"],
+        "misses": ["CTX-017"],
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.25,
         "metadata": {
           "tags": ["extension", "sdk"],
           "family": "extension",
@@ -669,7 +669,7 @@
         "case_count": 5
       },
       "architecture": {
-        "precision_at_k": 0.21250000000000002,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "case_count": 4
@@ -681,21 +681,21 @@
         "case_count": 1
       },
       "continuity": {
-        "precision_at_k": 0.1,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 0.125,
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
         "case_count": 2
       },
       "debugging": {
-        "precision_at_k": 0.2375,
+        "precision_at_k": 0.25,
         "recall_at_k": 0.9375,
         "mrr_at_k": 0.25,
         "case_count": 8
       },
       "extension": {
-        "precision_at_k": 0.2,
-        "recall_at_k": 0.55,
-        "mrr_at_k": 0.20833333333333331,
+        "precision_at_k": 0.225,
+        "recall_at_k": 0.6,
+        "mrr_at_k": 0.2333333333333333,
         "case_count": 10
       },
       "goal-alignment": {
@@ -705,7 +705,7 @@
         "case_count": 1
       },
       "guardrails": {
-        "precision_at_k": 0.1,
+        "precision_at_k": 0.125,
         "recall_at_k": 0.5,
         "mrr_at_k": 0.125,
         "case_count": 4
@@ -723,9 +723,9 @@
         "case_count": 1
       },
       "refactor": {
-        "precision_at_k": 0.175,
-        "recall_at_k": 0.6875,
-        "mrr_at_k": 0.1875,
+        "precision_at_k": 0.15625,
+        "recall_at_k": 0.5625,
+        "mrr_at_k": 0.15625,
         "case_count": 8
       },
       "registry": {
@@ -735,9 +735,9 @@
         "case_count": 1
       },
       "release": {
-        "precision_at_k": 0.05625,
-        "recall_at_k": 0.25,
-        "mrr_at_k": 0.0625,
+        "precision_at_k": 0.03125,
+        "recall_at_k": 0.125,
+        "mrr_at_k": 0.03125,
         "case_count": 8
       },
       "reliability": {
@@ -747,19 +747,19 @@
         "case_count": 1
       },
       "retrieval": {
-        "precision_at_k": 0.15625,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 0.16666666666666666,
+        "precision_at_k": 0.125,
+        "recall_at_k": 0.375,
+        "mrr_at_k": 0.13541666666666666,
         "case_count": 8
       },
       "sdk": {
-        "precision_at_k": 0.125,
-        "recall_at_k": 0.375,
-        "mrr_at_k": 0.125,
+        "precision_at_k": 0.1875,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.1875,
         "case_count": 4
       },
       "setup": {
-        "precision_at_k": 0.14444444444444446,
+        "precision_at_k": 0.15555555555555556,
         "recall_at_k": 0.5555555555555556,
         "mrr_at_k": 0.3333333333333333,
         "case_count": 9
@@ -771,7 +771,7 @@
         "case_count": 3
       },
       "tooling": {
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "case_count": 1
@@ -783,14 +783,15 @@
       "SOLO-008",
       "SOLO-009",
       "SOLO-011",
+      "SOLO-016",
       "SOLO-025",
       "SOLO-026",
       "SOLO-027",
       "SOLO-029",
       "SOLO-030",
       "SOLO-031",
-      "SOLO-034",
-      "SOLO-040"
+      "SOLO-032",
+      "SOLO-034"
     ],
     "hardest_cases": [
       {
@@ -869,21 +870,6 @@
         }
       },
       {
-        "case_id": "SOLO-040",
-        "query": "Use extension with SDK-backed integrations in a solo workflow.",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 2,
-        "expected_count": 2,
-        "metadata": {
-          "tags": ["extension", "sdk"],
-          "family": "extension",
-          "difficulty": "hard"
-        }
-      },
-      {
         "case_id": "SOLO-005",
         "query": "Find goal and decision registry management commands.",
         "precision_at_k": 0,
@@ -942,6 +928,21 @@
           "family": "refactor",
           "difficulty": "medium"
         }
+      },
+      {
+        "case_id": "SOLO-016",
+        "query": "Refactor context package defaults and tune for better recall.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["refactor", "retrieval"],
+          "family": "refactor",
+          "difficulty": "hard"
+        }
       }
     ]
   },
@@ -950,7 +951,7 @@
     "macro": {
       "precision_at_k": 0.13250000000000006,
       "recall_at_k": 0.9875,
-      "mrr_at_k": 0.84375
+      "mrr_at_k": 0.8479166666666667
     },
     "cases": [
       {
@@ -959,15 +960,15 @@
         "expected_ids": ["CTX-001", "CTX-007"],
         "retrieved_ids": [
           "CTX-007",
-          "CTX-003",
           "CTX-014",
+          "CTX-003",
+          "CTX-004",
           "CTX-012",
           "CTX-009",
           "CTX-015",
-          "CTX-004",
-          "CTX-016",
-          "CTX-013",
-          "CTX-001"
+          "CTX-005",
+          "CTX-001",
+          "CTX-016"
         ],
         "hits": ["CTX-007", "CTX-001"],
         "misses": [],
@@ -1018,10 +1019,10 @@
           "CTX-012",
           "CTX-014",
           "CTX-004",
+          "CTX-005",
+          "CTX-001",
           "CTX-009",
-          "CTX-010",
-          "CTX-015",
-          "CTX-013"
+          "CTX-010"
         ],
         "hits": ["CTX-003"],
         "misses": [],
@@ -1071,11 +1072,11 @@
           "CTX-010",
           "CTX-012",
           "CTX-007",
-          "CTX-004",
           "CTX-009",
           "CTX-011",
-          "CTX-016",
-          "CTX-013"
+          "CTX-004",
+          "CTX-005",
+          "CTX-016"
         ],
         "hits": ["CTX-008"],
         "misses": [],
@@ -1176,14 +1177,14 @@
         "retrieved_ids": [
           "CTX-012",
           "CTX-007",
-          "CTX-003",
           "CTX-015",
-          "CTX-013",
-          "CTX-014",
           "CTX-006",
+          "CTX-013",
+          "CTX-003",
+          "CTX-014",
           "CTX-008",
           "CTX-004",
-          "CTX-009"
+          "CTX-005"
         ],
         "hits": ["CTX-012", "CTX-015"],
         "misses": [],
@@ -1203,14 +1204,14 @@
         "retrieved_ids": [
           "CTX-007",
           "CTX-017",
-          "CTX-003",
           "CTX-012",
+          "CTX-003",
           "CTX-015",
           "CTX-014",
           "CTX-013",
           "CTX-004",
-          "CTX-009",
-          "CTX-008"
+          "CTX-005",
+          "CTX-001"
         ],
         "hits": ["CTX-017", "CTX-012"],
         "misses": [],
@@ -1256,14 +1257,14 @@
         "expected_ids": ["CTX-016"],
         "retrieved_ids": [
           "CTX-016",
+          "CTX-003",
           "CTX-005",
           "CTX-013",
-          "CTX-003",
           "CTX-015",
-          "CTX-001",
           "CTX-010",
           "CTX-017",
           "CTX-014",
+          "CTX-001",
           "CTX-002"
         ],
         "hits": ["CTX-016"],
@@ -1398,8 +1399,8 @@
           "CTX-010",
           "CTX-015",
           "CTX-016",
-          "CTX-004",
-          "CTX-002"
+          "CTX-002",
+          "CTX-004"
         ],
         "hits": ["CTX-012"],
         "misses": [],
@@ -1420,13 +1421,13 @@
           "CTX-015",
           "CTX-014",
           "CTX-008",
+          "CTX-004",
+          "CTX-005",
+          "CTX-003",
           "CTX-012",
           "CTX-009",
           "CTX-011",
-          "CTX-016",
-          "CTX-013",
-          "CTX-017",
-          "CTX-005"
+          "CTX-016"
         ],
         "hits": ["CTX-015"],
         "misses": [],
@@ -1476,11 +1477,11 @@
           "CTX-012",
           "CTX-008",
           "CTX-014",
-          "CTX-016",
-          "CTX-011",
           "CTX-004",
-          "CTX-002",
-          "CTX-001"
+          "CTX-016",
+          "CTX-001",
+          "CTX-011",
+          "CTX-002"
         ],
         "hits": ["CTX-012", "CTX-008"],
         "misses": [],
@@ -1505,9 +1506,9 @@
           "CTX-014",
           "CTX-012",
           "CTX-004",
-          "CTX-009",
-          "CTX-015",
-          "CTX-016"
+          "CTX-005",
+          "CTX-001",
+          "CTX-009"
         ],
         "hits": ["CTX-017"],
         "misses": [],
@@ -1554,14 +1555,14 @@
         "retrieved_ids": [
           "CTX-014",
           "CTX-007",
-          "CTX-003",
           "CTX-012",
+          "CTX-005",
           "CTX-008",
+          "CTX-003",
+          "CTX-004",
           "CTX-009",
           "CTX-016",
-          "CTX-005",
-          "CTX-004",
-          "CTX-011"
+          "CTX-001"
         ],
         "hits": ["CTX-014"],
         "misses": [],
@@ -1580,9 +1581,9 @@
         "expected_ids": ["CTX-016"],
         "retrieved_ids": [
           "CTX-016",
-          "CTX-005",
-          "CTX-004",
           "CTX-003",
+          "CTX-004",
+          "CTX-005",
           "CTX-012",
           "CTX-010",
           "CTX-013",
@@ -1610,12 +1611,12 @@
           "CTX-010",
           "CTX-016",
           "CTX-013",
-          "CTX-005",
           "CTX-014",
-          "CTX-003",
+          "CTX-004",
+          "CTX-005",
+          "CTX-001",
           "CTX-011",
-          "CTX-015",
-          "CTX-008"
+          "CTX-015"
         ],
         "hits": ["CTX-009"],
         "misses": ["CTX-007"],
@@ -1661,21 +1662,21 @@
         "expected_ids": ["CTX-017"],
         "retrieved_ids": [
           "CTX-007",
-          "CTX-003",
           "CTX-017",
+          "CTX-003",
           "CTX-014",
           "CTX-012",
           "CTX-015",
           "CTX-004",
-          "CTX-009",
-          "CTX-016",
-          "CTX-013"
+          "CTX-005",
+          "CTX-001",
+          "CTX-009"
         ],
         "hits": ["CTX-017"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333,
+        "mrr_at_k": 0.5,
         "metadata": {
           "tags": ["release", "sdk"],
           "family": "release",
@@ -1716,14 +1717,14 @@
         "retrieved_ids": [
           "CTX-014",
           "CTX-007",
-          "CTX-003",
           "CTX-012",
+          "CTX-003",
           "CTX-009",
           "CTX-008",
           "CTX-013",
           "CTX-004",
-          "CTX-015",
-          "CTX-016"
+          "CTX-005",
+          "CTX-001"
         ],
         "hits": ["CTX-014"],
         "misses": [],
@@ -1742,8 +1743,8 @@
         "expected_ids": ["CTX-016"],
         "retrieved_ids": [
           "CTX-016",
-          "CTX-005",
           "CTX-003",
+          "CTX-005",
           "CTX-012",
           "CTX-009",
           "CTX-010",
@@ -1773,10 +1774,10 @@
           "CTX-013",
           "CTX-004",
           "CTX-001",
+          "CTX-003",
           "CTX-008",
           "CTX-014",
           "CTX-002",
-          "CTX-003",
           "CTX-005"
         ],
         "hits": ["CTX-010", "CTX-009"],
@@ -1796,15 +1797,15 @@
         "expected_ids": ["CTX-011"],
         "retrieved_ids": [
           "CTX-011",
-          "CTX-008",
-          "CTX-004",
-          "CTX-002",
+          "CTX-006",
           "CTX-003",
+          "CTX-008",
+          "CTX-002",
+          "CTX-004",
           "CTX-012",
           "CTX-016",
           "CTX-014",
-          "CTX-001",
-          "CTX-005"
+          "CTX-001"
         ],
         "hits": ["CTX-011"],
         "misses": [],
@@ -1850,15 +1851,15 @@
         "expected_ids": ["CTX-013", "CTX-007"],
         "retrieved_ids": [
           "CTX-007",
-          "CTX-003",
           "CTX-015",
+          "CTX-003",
           "CTX-013",
           "CTX-004",
           "CTX-012",
           "CTX-009",
           "CTX-014",
-          "CTX-016",
-          "CTX-005"
+          "CTX-005",
+          "CTX-016"
         ],
         "hits": ["CTX-007", "CTX-013"],
         "misses": [],
@@ -1882,10 +1883,10 @@
           "CTX-013",
           "CTX-014",
           "CTX-004",
+          "CTX-005",
+          "CTX-001",
           "CTX-009",
-          "CTX-015",
-          "CTX-008",
-          "CTX-016"
+          "CTX-015"
         ],
         "hits": ["CTX-012", "CTX-013"],
         "misses": [],
@@ -1907,11 +1908,11 @@
           "CTX-013",
           "CTX-012",
           "CTX-017",
+          "CTX-003",
           "CTX-008",
           "CTX-007",
           "CTX-001",
           "CTX-002",
-          "CTX-003",
           "CTX-004"
         ],
         "hits": ["CTX-013", "CTX-012"],
@@ -1931,9 +1932,9 @@
         "expected_ids": ["CTX-013", "CTX-012"],
         "retrieved_ids": [
           "CTX-013",
+          "CTX-006",
           "CTX-012",
           "CTX-015",
-          "CTX-006",
           "CTX-008",
           "CTX-007",
           "CTX-014",
@@ -1960,11 +1961,11 @@
           "CTX-009",
           "CTX-013",
           "CTX-014",
+          "CTX-004",
           "CTX-001",
           "CTX-015",
           "CTX-002",
           "CTX-003",
-          "CTX-004",
           "CTX-005",
           "CTX-006"
         ],
@@ -2013,14 +2014,14 @@
         "retrieved_ids": [
           "CTX-007",
           "CTX-017",
+          "CTX-005",
           "CTX-013",
           "CTX-015",
-          "CTX-004",
-          "CTX-003",
           "CTX-014",
+          "CTX-003",
           "CTX-012",
-          "CTX-011",
-          "CTX-008"
+          "CTX-004",
+          "CTX-011"
         ],
         "hits": ["CTX-017", "CTX-013"],
         "misses": [],
@@ -2110,7 +2111,7 @@
       "release": {
         "precision_at_k": 0.12499999999999999,
         "recall_at_k": 0.9375,
-        "mrr_at_k": 0.9166666666666667,
+        "mrr_at_k": 0.9375,
         "case_count": 8
       },
       "reliability": {
@@ -2128,7 +2129,7 @@
       "sdk": {
         "precision_at_k": 0.15000000000000002,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5833333333333333,
+        "mrr_at_k": 0.625,
         "case_count": 4
       },
       "setup": {
@@ -2197,21 +2198,6 @@
         }
       },
       {
-        "case_id": "SOLO-027",
-        "query": "sdk api context provider",
-        "precision_at_k": 0.1,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333,
-        "hit_count": 1,
-        "miss_count": 0,
-        "expected_count": 1,
-        "metadata": {
-          "tags": ["release", "sdk"],
-          "family": "release",
-          "difficulty": "easy"
-        }
-      },
-      {
         "case_id": "SOLO-020",
         "query": "goals decisions related context links",
         "precision_at_k": 0.2,
@@ -2269,6 +2255,21 @@
           "tags": ["refactor", "guardrails"],
           "family": "refactor",
           "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "SOLO-027",
+        "query": "sdk api context provider",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["release", "sdk"],
+          "family": "release",
+          "difficulty": "easy"
         }
       },
       {

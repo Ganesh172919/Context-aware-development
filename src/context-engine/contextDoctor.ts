@@ -27,6 +27,14 @@ export type ContextDoctorFinding = {
   suggestion: string;
 };
 
+export type ContextDoctorUnitGroup = {
+  unit_id: string;
+  highest_severity: ContextDoctorSeverity;
+  finding_count: number;
+  categories: ContextDoctorCategory[];
+  remediation: string;
+};
+
 export type ContextDoctorReport = {
   generated_at: string;
   summary: {
@@ -34,6 +42,7 @@ export type ContextDoctorReport = {
     by_category: Record<string, number>;
     by_severity: Record<string, number>;
   };
+  grouped_by_unit: ContextDoctorUnitGroup[];
   findings: ContextDoctorFinding[];
 };
 
@@ -64,6 +73,17 @@ function severityRank(value: ContextDoctorSeverity): number {
 function findingId(unitId: string, category: ContextDoctorCategory): string {
   return `FND-${unitId}-${category}`;
 }
+
+const CATEGORY_REMEDIATION: Record<ContextDoctorCategory, string> = {
+  sparse_signal:
+    'Expand statement and rationale with concrete intent, constraints, and expected impact.',
+  weak_related_links:
+    'Add related CTX references so layered retrieval can expand along intent links.',
+  stale_evidence_reference:
+    'Update or remove stale source references; keep evidence paths repository-valid.',
+  overlong_statement:
+    'Shorten statement to key intent and move detail into rationale/evidence to preserve package budgets.'
+};
 
 async function pathExists(filePath: string): Promise<boolean> {
   try {
@@ -196,6 +216,36 @@ export async function runContextDoctor(
     increment(bySeverity, finding.severity);
   }
 
+  const groups = new Map<string, ContextDoctorFinding[]>();
+  for (const finding of limited) {
+    const list = groups.get(finding.unit_id) ?? [];
+    list.push(finding);
+    groups.set(finding.unit_id, list);
+  }
+  const groupedByUnit: ContextDoctorUnitGroup[] = [...groups.entries()]
+    .map(([unitId, unitFindings]) => {
+      const categories: ContextDoctorCategory[] = [
+        ...new Set(unitFindings.map((finding) => finding.category))
+      ].sort((a, b) => a.localeCompare(b));
+      const highest = unitFindings
+        .map((finding) => finding.severity)
+        .sort((a, b) => severityRank(a) - severityRank(b))[0];
+      const highestSeverity: ContextDoctorSeverity = highest ?? 'low';
+      const remediation = categories.map((category) => CATEGORY_REMEDIATION[category]).join(' ');
+      return {
+        unit_id: unitId,
+        highest_severity: highestSeverity,
+        finding_count: unitFindings.length,
+        categories,
+        remediation
+      };
+    })
+    .sort(
+      (a, b) =>
+        severityRank(a.highest_severity) - severityRank(b.highest_severity) ||
+        a.unit_id.localeCompare(b.unit_id)
+    );
+
   return {
     generated_at: new Date().toISOString(),
     summary: {
@@ -203,6 +253,50 @@ export async function runContextDoctor(
       by_category: byCategory,
       by_severity: bySeverity
     },
+    grouped_by_unit: groupedByUnit,
     findings: limited
   };
+}
+
+export function renderContextDoctorMarkdown(report: ContextDoctorReport): string {
+  const lines: string[] = [];
+  lines.push('# Context Doctor Report');
+  lines.push('');
+  lines.push(`Generated at: ${report.generated_at}`);
+  lines.push('');
+  lines.push('## Summary');
+  lines.push('');
+  lines.push(`- Total findings: ${report.summary.total}`);
+  lines.push(`- High: ${report.summary.by_severity.high ?? 0}`);
+  lines.push(`- Medium: ${report.summary.by_severity.medium ?? 0}`);
+  lines.push(`- Low: ${report.summary.by_severity.low ?? 0}`);
+  lines.push('');
+  lines.push('## Grouped Remediation');
+  lines.push('');
+  if (report.grouped_by_unit.length === 0) {
+    lines.push('- No findings.');
+  } else {
+    for (const group of report.grouped_by_unit) {
+      lines.push(
+        `- ${group.unit_id} (${group.highest_severity}, ${group.finding_count} finding${group.finding_count === 1 ? '' : 's'})`
+      );
+      lines.push(`  categories: ${group.categories.join(', ')}`);
+      lines.push(`  remediation: ${group.remediation}`);
+    }
+  }
+  lines.push('');
+  lines.push('## Detailed Findings');
+  lines.push('');
+  if (report.findings.length === 0) {
+    lines.push('- No findings.');
+  } else {
+    for (const finding of report.findings) {
+      lines.push(
+        `- ${finding.severity.toUpperCase()} ${finding.unit_id} ${finding.category}: ${finding.message}`
+      );
+      lines.push(`  suggestion: ${finding.suggestion}`);
+    }
+  }
+  lines.push('');
+  return lines.join('\n');
 }

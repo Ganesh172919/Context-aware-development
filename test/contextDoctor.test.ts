@@ -2,7 +2,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runContextDoctor } from '../src/context-engine/contextDoctor.js';
+import {
+  renderContextDoctorMarkdown,
+  runContextDoctor
+} from '../src/context-engine/contextDoctor.js';
 
 const tempDirs: string[] = [];
 
@@ -57,5 +60,10 @@ describe('context doctor', () => {
     expect(report.findings.some((finding) => finding.category === 'stale_evidence_reference')).toBe(
       true
     );
+    expect(report.grouped_by_unit.some((group) => group.unit_id === 'CTX-001')).toBe(true);
+
+    const markdown = renderContextDoctorMarkdown(report);
+    expect(markdown).toContain('# Context Doctor Report');
+    expect(markdown).toContain('## Grouped Remediation');
   });
 });

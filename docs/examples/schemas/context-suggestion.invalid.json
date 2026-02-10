@@ -1,0 +1,52 @@
+{
+  "id": "SUG-A1B2C3D4",
+  "status": "applied",
+  "created_at": "2026-02-10T13:00:00.000Z",
+  "updated_at": "2026-02-10T13:00:00.000Z",
+  "created_on": "2026-02-10",
+  "title": "Invalid applied suggestion missing resolution",
+  "rationale": "This should fail schema validation.",
+  "reason": "changed_component",
+  "signal": {
+    "generated_at": "2026-02-10T13:00:00.000Z",
+    "mode": "diff",
+    "changed_files": ["src/context-engine/retrieval.ts"],
+    "touched_components": ["COMP-003"],
+    "registry_changes": [],
+    "has_uncommitted_changes": true
+  },
+  "draft": {
+    "id": "CTX-XXX",
+    "type": "decision",
+    "scope": {
+      "level": "system",
+      "components": ["COMP-003"],
+      "applies_to": ["retrieval"],
+      "temporal": "always"
+    },
+    "statement": "Invalid suggestion payload.",
+    "rationale": "Missing required resolution for non-open status.",
+    "source": {
+      "origin": "repository",
+      "references": ["src/context-engine/retrieval.ts"]
+    },
+    "evidence": {
+      "kind": "paraphrase",
+      "details": "Invalid by design."
+    },
+    "validity": {
+      "state": "confirmed",
+      "reviewed": "2026-02-10",
+      "review_interval_days": 90
+    },
+    "confidence": "high",
+    "tags": ["invalid"],
+    "related": [],
+    "last_reviewed": "2026-02-10"
+  },
+  "metadata": {
+    "source": "change_signals",
+    "fingerprint": "abc12345",
+    "component_id": "COMP-003"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contextos.dev/schemas/doc-traceability.schema.json",
+  "title": "ContextOS Documentation Traceability Mapping",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/conceptEntry"
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metricEntry"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "anyOf": [{ "required": ["entries"] }, { "required": ["metrics"] }]
+    }
+  ],
+  "$defs": {
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "conceptEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["concept", "research_refs", "cad_commands"],
+      "properties": {
+        "concept": {
+          "type": "string",
+          "minLength": 1
+        },
+        "research_refs": {
+          "$ref": "#/$defs/stringList"
+        },
+        "cad_commands": {
+          "$ref": "#/$defs/stringList"
+        },
+        "code_refs": {
+          "$ref": "#/$defs/stringList"
+        },
+        "schema_refs": {
+          "$ref": "#/$defs/stringList"
+        },
+        "test_refs": {
+          "$ref": "#/$defs/stringList"
+        },
+        "governance_refs": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "metricEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "research_refs"],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "research_refs": {
+          "$ref": "#/$defs/stringList"
+        },
+        "commands": {
+          "$ref": "#/$defs/stringList"
+        },
+        "artifacts": {
+          "$ref": "#/$defs/stringList"
+        },
+        "tests": {
+          "$ref": "#/$defs/stringList"
+        },
+        "ci_controls": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "suite": {
+    "metadata": {
+      "name": "retrieval-core"
+    }
+  },
+  "package": {
+    "macro": {
+      "precision_at_k": 0.18,
+      "recall_at_k": 0.75,
+      "mrr_at_k": 0.35
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-02-10T13:00:00.000Z",
+  "count": 1,
+  "suggestions": [
+    {
+      "id": "SUG-A1B2C3D4",
+      "status": "open",
+      "reason": "changed_component",
+      "title": "Capture retrieval strategy update"
+    }
+  ]
+}

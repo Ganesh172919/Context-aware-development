@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-09T14:34:49.307Z",
+  "generated_at": "2026-02-10T17:14:38.929Z",
   "mode": "both",
   "top_k": 10,
   "suite": {
@@ -15,9 +15,9 @@
   "package": {
     "top_k": 10,
     "macro": {
-      "precision_at_k": 0.18409090909090908,
-      "recall_at_k": 0.75,
-      "mrr_at_k": 0.3598484848484848
+      "precision_at_k": 0.17045454545454544,
+      "recall_at_k": 0.6818181818181818,
+      "mrr_at_k": 0.36515151515151517
     },
     "cases": [
       {
@@ -46,7 +46,7 @@
         "case_id": "CASE-003",
         "query": "Define context as compressed high-signal memory.",
         "expected_ids": ["CTX-003"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-003", "CTX-004"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
         "hits": ["CTX-003"],
         "misses": [],
         "precision_at_k": 0.2,
@@ -57,18 +57,18 @@
         "case_id": "CASE-004",
         "query": "Which decision chose Markdown for registries and research documents?",
         "expected_ids": ["CTX-004"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-004", "CTX-003"],
+        "retrieved_ids": ["CTX-001", "CTX-006", "CTX-002", "CTX-003", "CTX-004"],
         "hits": ["CTX-004"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 0.2
       },
       {
         "case_id": "CASE-005",
         "query": "How is content organized across core concepts, protocols, and registries?",
         "expected_ids": ["CTX-005"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-003", "CTX-004"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
         "hits": [],
         "misses": ["CTX-005"],
         "precision_at_k": 0,
@@ -90,7 +90,7 @@
         "case_id": "CASE-007",
         "query": "How should Context be validated and indexed via cad?",
         "expected_ids": ["CTX-007"],
-        "retrieved_ids": ["CTX-002", "CTX-007", "CTX-001", "CTX-012"],
+        "retrieved_ids": ["CTX-002", "CTX-007", "CTX-001", "CTX-006"],
         "hits": ["CTX-007"],
         "misses": [],
         "precision_at_k": 0.25,
@@ -101,10 +101,10 @@
         "case_id": "CASE-008",
         "query": "How are goals and decisions managed in cad?",
         "expected_ids": ["CTX-008"],
-        "retrieved_ids": ["CTX-008", "CTX-001", "CTX-002", "CTX-006", "CTX-004"],
+        "retrieved_ids": ["CTX-008", "CTX-001", "CTX-002", "CTX-006"],
         "hits": ["CTX-008"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 1
       },
@@ -112,10 +112,10 @@
         "case_id": "CASE-009",
         "query": "How do invariant checks detect registry and index drift?",
         "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009", "CTX-004"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009"],
         "hits": ["CTX-009"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25
       },
@@ -123,10 +123,10 @@
         "case_id": "CASE-010",
         "query": "How are components tracked with dependency consistency checks?",
         "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010", "CTX-004"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010"],
         "hits": ["CTX-010"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.25,
         "recall_at_k": 1,
         "mrr_at_k": 0.25
       },
@@ -134,23 +134,23 @@
         "case_id": "CASE-011",
         "query": "How are iterations recorded and indexed?",
         "expected_ids": ["CTX-011"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-011", "CTX-004"],
-        "hits": ["CTX-011"],
-        "misses": [],
-        "precision_at_k": 0.2,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
+        "hits": [],
+        "misses": ["CTX-011"],
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0
       },
       {
         "case_id": "CASE-012",
         "query": "How does cad ctx package build a budgeted context package?",
         "expected_ids": ["CTX-012"],
-        "retrieved_ids": ["CTX-002", "CTX-012", "CTX-001", "CTX-006"],
+        "retrieved_ids": ["CTX-012", "CTX-001", "CTX-002", "CTX-006"],
         "hits": ["CTX-012"],
         "misses": [],
         "precision_at_k": 0.25,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-013",
@@ -211,12 +211,12 @@
         "case_id": "CASE-018",
         "query": "Find retrieval guidance covering both package assembly and semantic search.",
         "expected_ids": ["CTX-012", "CTX-015"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-012", "CTX-015"],
-        "hits": ["CTX-012", "CTX-015"],
-        "misses": [],
-        "precision_at_k": 0.5,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333
+        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-012"],
+        "hits": ["CTX-012"],
+        "misses": ["CTX-015"],
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.25
       },
       {
         "case_id": "CASE-019",
@@ -262,6 +262,109 @@
         "recall_at_k": 0,
         "mrr_at_k": 0
       }
+    ],
+    "zero_hit_case_ids": ["CASE-005", "CASE-011", "CASE-013", "CASE-020", "CASE-021", "CASE-022"],
+    "hardest_cases": [
+      {
+        "case_id": "CASE-022",
+        "query": "Find programmatic retrieval guidance for agent runtimes.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 2,
+        "expected_count": 2
+      },
+      {
+        "case_id": "CASE-005",
+        "query": "How is content organized across core concepts, protocols, and registries?",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-011",
+        "query": "How are iterations recorded and indexed?",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-013",
+        "query": "How does the VS Code extension integrate with cad?",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-020",
+        "query": "Find local-first sharing guidance for offline team handoffs.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-021",
+        "query": "Find observability guidance for detecting drift and stale context.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-018",
+        "query": "Find retrieval guidance covering both package assembly and semantic search.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.25,
+        "hit_count": 1,
+        "miss_count": 1,
+        "expected_count": 2
+      },
+      {
+        "case_id": "CASE-019",
+        "query": "Find IDE workflow guidance for context package building in editor.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.25,
+        "hit_count": 1,
+        "miss_count": 1,
+        "expected_count": 2
+      },
+      {
+        "case_id": "CASE-004",
+        "query": "Which decision chose Markdown for registries and research documents?",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.2,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-003",
+        "query": "Define context as compressed high-signal memory.",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      }
     ]
   },
   "semsearch": {
@@ -278,14 +381,14 @@
         "expected_ids": ["CTX-001"],
         "retrieved_ids": [
           "CTX-001",
-          "CTX-002",
           "CTX-010",
+          "CTX-002",
           "CTX-005",
-          "CTX-006",
           "CTX-009",
           "CTX-015",
           "CTX-003",
           "CTX-004",
+          "CTX-006",
           "CTX-007"
         ],
         "hits": ["CTX-001"],
@@ -301,14 +404,14 @@
         "retrieved_ids": [
           "CTX-002",
           "CTX-013",
-          "CTX-006",
           "CTX-001",
           "CTX-012",
           "CTX-010",
           "CTX-015",
           "CTX-017",
           "CTX-014",
-          "CTX-003"
+          "CTX-003",
+          "CTX-004"
         ],
         "hits": ["CTX-002"],
         "misses": [],
@@ -326,11 +429,11 @@
           "CTX-012",
           "CTX-016",
           "CTX-015",
+          "CTX-005",
+          "CTX-006",
           "CTX-014",
           "CTX-013",
-          "CTX-005",
-          "CTX-004",
-          "CTX-009"
+          "CTX-004"
         ],
         "hits": ["CTX-003"],
         "misses": [],
@@ -344,15 +447,15 @@
         "expected_ids": ["CTX-004"],
         "retrieved_ids": [
           "CTX-004",
-          "CTX-003",
+          "CTX-005",
           "CTX-007",
+          "CTX-003",
           "CTX-014",
           "CTX-010",
           "CTX-012",
-          "CTX-005",
-          "CTX-006",
+          "CTX-016",
           "CTX-001",
-          "CTX-016"
+          "CTX-009"
         ],
         "hits": ["CTX-004"],
         "misses": [],
@@ -366,12 +469,12 @@
         "expected_ids": ["CTX-005"],
         "retrieved_ids": [
           "CTX-005",
+          "CTX-004",
+          "CTX-003",
           "CTX-009",
           "CTX-008",
-          "CTX-004",
           "CTX-014",
           "CTX-001",
-          "CTX-003",
           "CTX-011",
           "CTX-010",
           "CTX-016"
@@ -391,9 +494,9 @@
           "CTX-002",
           "CTX-004",
           "CTX-017",
+          "CTX-003",
           "CTX-015",
           "CTX-001",
-          "CTX-003",
           "CTX-009",
           "CTX-008",
           "CTX-007"
@@ -410,11 +513,11 @@
         "expected_ids": ["CTX-007"],
         "retrieved_ids": [
           "CTX-007",
-          "CTX-003",
           "CTX-012",
           "CTX-009",
           "CTX-011",
           "CTX-016",
+          "CTX-003",
           "CTX-014",
           "CTX-015",
           "CTX-008",
@@ -437,10 +540,10 @@
           "CTX-012",
           "CTX-009",
           "CTX-011",
+          "CTX-005",
           "CTX-016",
           "CTX-010",
-          "CTX-017",
-          "CTX-005"
+          "CTX-017"
         ],
         "hits": ["CTX-008"],
         "misses": [],
@@ -478,13 +581,13 @@
           "CTX-010",
           "CTX-008",
           "CTX-009",
-          "CTX-001",
           "CTX-013",
+          "CTX-001",
           "CTX-016",
-          "CTX-005",
           "CTX-007",
+          "CTX-014",
           "CTX-004",
-          "CTX-014"
+          "CTX-005"
         ],
         "hits": ["CTX-010"],
         "misses": [],
@@ -506,7 +609,7 @@
           "CTX-015",
           "CTX-016",
           "CTX-017",
-          "CTX-004"
+          "CTX-010"
         ],
         "hits": ["CTX-011"],
         "misses": [],
@@ -590,11 +693,11 @@
           "CTX-009",
           "CTX-007",
           "CTX-010",
-          "CTX-002",
-          "CTX-001",
           "CTX-012",
           "CTX-011",
-          "CTX-016"
+          "CTX-016",
+          "CTX-013",
+          "CTX-017"
         ],
         "hits": ["CTX-015"],
         "misses": [],
@@ -609,10 +712,10 @@
         "retrieved_ids": [
           "CTX-016",
           "CTX-013",
-          "CTX-005",
+          "CTX-003",
           "CTX-015",
           "CTX-008",
-          "CTX-003",
+          "CTX-005",
           "CTX-009",
           "CTX-010",
           "CTX-017",
@@ -655,10 +758,10 @@
           "CTX-007",
           "CTX-015",
           "CTX-008",
+          "CTX-005",
           "CTX-014",
           "CTX-013",
           "CTX-009",
-          "CTX-004",
           "CTX-003",
           "CTX-017"
         ],
@@ -675,14 +778,14 @@
         "retrieved_ids": [
           "CTX-007",
           "CTX-012",
-          "CTX-003",
           "CTX-013",
           "CTX-008",
           "CTX-016",
+          "CTX-003",
           "CTX-009",
           "CTX-014",
-          "CTX-015",
-          "CTX-017"
+          "CTX-002",
+          "CTX-015"
         ],
         "hits": ["CTX-012", "CTX-013"],
         "misses": [],
@@ -699,9 +802,9 @@
           "CTX-013",
           "CTX-009",
           "CTX-015",
+          "CTX-002",
           "CTX-001",
           "CTX-012",
-          "CTX-002",
           "CTX-003",
           "CTX-004",
           "CTX-005"
@@ -719,14 +822,14 @@
         "retrieved_ids": [
           "CTX-014",
           "CTX-007",
-          "CTX-003",
           "CTX-012",
+          "CTX-003",
           "CTX-009",
           "CTX-008",
           "CTX-013",
           "CTX-004",
-          "CTX-015",
-          "CTX-016"
+          "CTX-005",
+          "CTX-001"
         ],
         "hits": ["CTX-014"],
         "misses": [],
@@ -745,16 +848,118 @@
           "CTX-017",
           "CTX-015",
           "CTX-014",
+          "CTX-006",
           "CTX-008",
           "CTX-013",
-          "CTX-004",
-          "CTX-006"
+          "CTX-002"
         ],
         "hits": ["CTX-012", "CTX-017"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1
+      }
+    ],
+    "hardest_cases": [
+      {
+        "case_id": "CASE-019",
+        "query": "editor workflow build context package active file vscode cad",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2
+      },
+      {
+        "case_id": "CASE-001",
+        "query": "repository purpose context-aware development practices AI agents",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-002",
+        "query": "agents should never rebuild understanding refine it",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-003",
+        "query": "compressed high-signal memory definition context retrieval",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-004",
+        "query": "markdown format all context registry research documents decision",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-005",
+        "query": "organize content core-concepts protocols registries separation of concerns",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-006",
+        "query": "agent cognition infrastructure not documentation principle",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-007",
+        "query": "validated context store schema index cad ctx",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-008",
+        "query": "cad goal cad decision schema validated registries",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-009",
+        "query": "cad inv check invariant guardian index drift validation",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
       }
     ]
   }

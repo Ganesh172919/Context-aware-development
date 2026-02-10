@@ -1,0 +1,22 @@
+id: GOAL-XXX
+statement: Improve deterministic docs checks.
+level: secondary
+parent_goal: GOAL-001
+status: proposed
+priority: 5
+success_criteria:
+  - Add docs checks and scorecards.
+failure_modes:
+  - Broken links regress silently.
+non_goals:
+  - exclusion: Introduce online doc services
+    rationale: Keep docs workflow local-first.
+    reconsideration_trigger: Hosted docs product decision.
+related_context:
+  - CTX-014
+metadata:
+  created: 2026-02-10
+  updated: 2026-02-10
+  owner: project
+  tags:
+    - docs

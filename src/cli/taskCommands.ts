@@ -1,0 +1,536 @@
+import { Command } from 'commander';
+import process from 'node:process';
+import path from 'node:path';
+import {
+  buildContextPackage,
+  type ContextPackageGoal,
+  type RetrievalStrategy
+} from '../context-engine/retrieval.js';
+import { ContextStore } from '../context-engine/contextStore.js';
+import { GoalStore } from '../goal-tracker/goalStore.js';
+import { ComponentStore } from '../component-registry/componentStore.js';
+import { collectInvariantCheckResults } from './invariantCommands.js';
+import { IterationDraftSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
+import { IterationStore } from '../iteration-memory/iterationStore.js';
+import { tryGetGitHead, tryGetGitStatusPorcelain } from '../shared/git.js';
+import { generateContextSuggestionBatch } from '../context-engine/contextSuggestion.js';
+import {
+  TaskSessionStatusSchema,
+  checkpointTaskSession,
+  closeTaskSession,
+  getTaskSession,
+  listTaskSessions,
+  recordProductivityEvent,
+  startTaskSession,
+  toTaskSessionStrategy
+} from '../runtime/taskSession.js';
+
+function todayDateString(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function parsePositiveIntOrThrow(raw: string, flag: string): number {
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid ${flag} ${raw}; expected a positive integer`);
+  }
+  return value;
+}
+
+function parseRetrievalStrategyOrThrow(raw: string): RetrievalStrategy {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'legacy' || normalized === 'hybrid-v2' || normalized === 'adaptive-v1') {
+    return normalized;
+  }
+  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2|adaptive-v1`);
+}
+
+function parseBooleanString(raw: string, flag: string): boolean {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  throw new Error(`Invalid ${flag} ${raw}; expected true|false`);
+}
+
+function dedupeSorted(values: string[]): string[] {
+  return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+}
+
+function filesFromPorcelain(porcelain: string[]): string[] {
+  const files: string[] = [];
+  for (const line of porcelain) {
+    const file = line.slice(3).trim();
+    if (file) files.push(file);
+  }
+  return dedupeSorted(files);
+}
+
+async function resolveGoals(goalIds: string[]): Promise<ContextPackageGoal[]> {
+  const goalStore = new GoalStore();
+  if (goalIds.length > 0) {
+    const selected: ContextPackageGoal[] = [];
+    for (const id of goalIds) {
+      const goal = await goalStore.get(id);
+      if (!goal) throw new Error(`Goal not found: ${id}`);
+      selected.push({
+        id: goal.id,
+        statement: goal.statement,
+        related_context: goal.related_context
+      });
+    }
+    return selected;
+  }
+
+  const all = await goalStore.list();
+  return all
+    .filter((goal) => goal.status === 'active')
+    .map((goal) => ({
+      id: goal.id,
+      statement: goal.statement,
+      related_context: goal.related_context
+    }));
+}
+
+async function resolveSessionOrThrow(id?: string): Promise<{ id: string }> {
+  if (id && id.trim().length > 0) {
+    const session = await getTaskSession({ id: id.trim() });
+    if (!session) throw new Error(`Task session not found: ${id}`);
+    return { id: session.id };
+  }
+
+  const sessions = await listTaskSessions();
+  const active = sessions.filter((session) => session.status === 'in_progress');
+  if (active.length === 0) {
+    throw new Error(
+      'No in-progress task session found. Start one with `cad task start --task "..."`.'
+    );
+  }
+  if (active.length > 1) {
+    throw new Error(
+      `Multiple in-progress task sessions found: ${active.map((session) => session.id).join(', ')}. Pass an explicit id.`
+    );
+  }
+
+  const first = active[0];
+  if (!first) throw new Error('No in-progress task session found.');
+  return { id: first.id };
+}
+
+async function ensureNoInProgressIteration(store: IterationStore): Promise<void> {
+  const all = await store.list();
+  const active = all.find((iteration) => iteration.status === 'in_progress');
+  if (active) {
+    throw new Error(
+      `Cannot start task session: iteration ${active.id} is already in_progress. Close it first.`
+    );
+  }
+}
+
+function mergeIterationUpdates(
+  existing: IterationRecord,
+  updates: { decision: string[]; context: string[] }
+) {
+  return {
+    decisions_created: dedupeSorted([...existing.decisions_created, ...updates.decision]),
+    context_updated: dedupeSorted([...existing.context_updated, ...updates.context])
+  };
+}
+
+export function createTaskCommands(): Command {
+  const cmd = new Command('task').description('Task-session workflow automation for productivity');
+
+  cmd
+    .command('start')
+    .description('Start a task session with package, invariant summary, and iteration capture')
+    .requiredOption('--task <text>', 'Task description')
+    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1', 'adaptive-v1')
+    .option('--goal <id...>', 'Goal ids to anchor retrieval', [])
+    .option('--component <id...>', 'Component ids to anchor retrieval', [])
+    .option('--layer <n>', 'Retrieval depth (1-4)', '4')
+    .option('--budget <chars>', 'Character budget', '4000')
+    .option('--max-units <n>', 'Maximum context units', '20')
+    .option('--notes <text>', 'Optional task notes')
+    .option('--analytics', 'Record a productivity event in .cad/analytics/events.jsonl')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        task: string;
+        strategy: string;
+        goal: string[];
+        component: string[];
+        layer: string;
+        budget: string;
+        maxUnits: string;
+        notes?: string;
+        analytics?: boolean;
+        json?: boolean;
+      }) => {
+        const task = options.task.trim();
+        if (task.length === 0) throw new Error('Task must not be empty');
+
+        const strategy = parseRetrievalStrategyOrThrow(options.strategy);
+        const layer = parsePositiveIntOrThrow(options.layer, '--layer');
+        if (layer < 1 || layer > 4)
+          throw new Error(`Invalid --layer ${options.layer}; expected 1..4`);
+        const budgetChars = parsePositiveIntOrThrow(options.budget, '--budget');
+        const maxUnits = parsePositiveIntOrThrow(options.maxUnits, '--max-units');
+
+        const goals = await resolveGoals(options.goal);
+        const contextStore = new ContextStore({ rootDir: path.resolve(process.cwd(), 'Context') });
+        const units = await contextStore.list();
+        const pkg = buildContextPackage({
+          units,
+          task,
+          goals,
+          components: options.component,
+          layer,
+          budgetChars,
+          maxUnits,
+          strategy,
+          diagnostics: true,
+          explain: true
+        });
+
+        const invariants = await collectInvariantCheckResults();
+        const failingChecks = invariants.results.filter((result) => !result.ok).length;
+
+        const iterationStore = new IterationStore();
+        await ensureNoInProgressIteration(iterationStore);
+
+        const cwd = process.cwd();
+        const head = await tryGetGitHead(cwd);
+        const status = await tryGetGitStatusPorcelain(cwd);
+        const touchedComponents = dedupeSorted(
+          pkg.units
+            .flatMap((entry) => entry.unit.scope.components)
+            .filter((item) => item.startsWith('COMP-'))
+        );
+
+        const draft = IterationDraftSchema.parse({
+          objective: task,
+          status: 'in_progress',
+          goals_served: goals.map((goal) => goal.id),
+          decisions_created: [],
+          components_touched: touchedComponents,
+          context_updated: [],
+          start_state:
+            head || status
+              ? { git: { head: head ?? 'unknown', status_porcelain: status ?? [] } }
+              : { git: undefined },
+          changes: { files: status ? filesFromPorcelain(status) : [] },
+          timestamps: { started: todayDateString() },
+          notes: options.notes,
+          tags: ['task-session']
+        });
+
+        const iteration = await iterationStore.add(draft);
+        await iterationStore.writeIndex();
+
+        const session = await startTaskSession({
+          task,
+          strategy: toTaskSessionStrategy(strategy),
+          iteration_id: iteration.id,
+          active_goal_ids: goals.map((goal) => goal.id),
+          context_package_ids: pkg.units.map((entry) => entry.unit.id),
+          ...(options.notes ? { notes: options.notes } : {})
+        });
+
+        await recordProductivityEvent(
+          {
+            type: 'task_start',
+            session_id: session.id,
+            task,
+            command_count: 1,
+            metadata: {
+              strategy,
+              package_units: pkg.units.length,
+              invariant_ok: invariants.ok,
+              failing_checks: failingChecks
+            }
+          },
+          { enabled: options.analytics ?? false }
+        );
+
+        const payload = {
+          session,
+          iteration_id: iteration.id,
+          package: {
+            strategy: pkg.strategy,
+            unit_ids: pkg.units.map((entry) => entry.unit.id),
+            explanation: pkg.explanation
+          },
+          invariant_check: {
+            ok: invariants.ok,
+            failing_checks: failingChecks
+          },
+          active_goals: goals.map((goal) => goal.id)
+        };
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+          return;
+        }
+
+        process.stdout.write(`Started task session ${session.id} (iteration ${iteration.id})\n`);
+        process.stdout.write(`Strategy: ${pkg.strategy}, package units: ${pkg.units.length}\n`);
+        process.stdout.write(
+          `Invariant checks: ${invariants.ok ? 'OK' : `FAIL (${failingChecks})`}\n`
+        );
+        process.stdout.write(`Checkpoint command: cad task checkpoint ${session.id}\n`);
+        process.stdout.write(`Close command: cad task close ${session.id} --success true\n`);
+      }
+    );
+
+  cmd
+    .command('checkpoint')
+    .description('Checkpoint a task session and capture proactive context suggestions')
+    .argument('[id]', 'Task session id (defaults to current in-progress session)')
+    .option('--from-diff', 'Use git diff (staged + unstaged) for suggestions')
+    .option('--since <ref>', 'Use git diff from ref..HEAD')
+    .option('--component <id...>', 'Restrict suggestions to components', [])
+    .option('--note <text>', 'Optional checkpoint note')
+    .option('--analytics', 'Record a productivity event in .cad/analytics/events.jsonl')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (
+        id: string | undefined,
+        options: {
+          fromDiff?: boolean;
+          since?: string;
+          component: string[];
+          note?: string;
+          analytics?: boolean;
+          json?: boolean;
+        }
+      ) => {
+        const resolved = await resolveSessionOrThrow(id);
+        const session = await getTaskSession({ id: resolved.id });
+        if (!session) throw new Error(`Task session not found: ${resolved.id}`);
+        if (session.status !== 'in_progress') {
+          throw new Error(`Task session ${session.id} is already ${session.status}`);
+        }
+
+        let componentLocations: Array<{ id: string; path: string }> = [];
+        try {
+          const components = await new ComponentStore().list();
+          componentLocations = components.map((component) => ({
+            id: component.id,
+            path: component.location.path
+          }));
+        } catch {
+          componentLocations = [];
+        }
+
+        const batch = await generateContextSuggestionBatch({
+          fromDiff: options.fromDiff ?? true,
+          ...(options.since ? { since: options.since } : {}),
+          ...(options.component.length > 0 ? { components: options.component } : {}),
+          ...(componentLocations.length > 0 ? { componentLocations } : {})
+        });
+
+        const nextSession = await checkpointTaskSession({
+          id: session.id,
+          suggestion_ids: batch.suggestions.map((item) => item.id),
+          ...(options.note ? { note: options.note } : {})
+        });
+
+        await recordProductivityEvent(
+          {
+            type: 'task_checkpoint',
+            session_id: nextSession.id,
+            task: nextSession.task,
+            command_count: 1,
+            metadata: {
+              suggestion_count: batch.suggestions.length,
+              checkpoint_count: nextSession.checkpoint_history.length
+            }
+          },
+          { enabled: options.analytics ?? false }
+        );
+
+        const payload = {
+          session_id: nextSession.id,
+          suggestion_count: batch.suggestions.length,
+          suggestions: batch.suggestions.map((item) => ({
+            id: item.id,
+            reason: item.reason,
+            title: item.title
+          }))
+        };
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+          return;
+        }
+
+        process.stdout.write(
+          `Checkpointed ${nextSession.id}: generated ${batch.suggestions.length} suggestion(s)\n`
+        );
+        for (const item of batch.suggestions) {
+          process.stdout.write(`- ${item.id}\t${item.reason}\t${item.title}\n`);
+          process.stdout.write(`  apply: cad ctx suggest apply ${item.id}\n`);
+        }
+      }
+    );
+
+  cmd
+    .command('close')
+    .description('Close a task session and finalize the linked iteration')
+    .argument('[id]', 'Task session id (defaults to current in-progress session)')
+    .requiredOption('--success <true|false>', 'Whether the task session succeeded')
+    .option('--decision <id...>', 'Decision ids created', [])
+    .option('--context <id...>', 'Context ids updated', [])
+    .option('--notes <text>', 'Optional close notes')
+    .option('--analytics', 'Record a productivity event in .cad/analytics/events.jsonl')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (
+        id: string | undefined,
+        options: {
+          success: string;
+          decision: string[];
+          context: string[];
+          notes?: string;
+          analytics?: boolean;
+          json?: boolean;
+        }
+      ) => {
+        const resolved = await resolveSessionOrThrow(id);
+        const session = await getTaskSession({ id: resolved.id });
+        if (!session) throw new Error(`Task session not found: ${resolved.id}`);
+        if (session.status !== 'in_progress') {
+          throw new Error(`Task session ${session.id} is already ${session.status}`);
+        }
+        if (!session.iteration_id) {
+          throw new Error(`Task session ${session.id} has no linked iteration_id`);
+        }
+
+        const success = parseBooleanString(options.success, '--success');
+        const iterationStore = new IterationStore();
+        const existingIteration = await iterationStore.get(session.iteration_id);
+        if (!existingIteration) {
+          throw new Error(`Linked iteration not found: ${session.iteration_id}`);
+        }
+        if (existingIteration.status !== 'in_progress') {
+          throw new Error(
+            `Linked iteration ${existingIteration.id} is ${existingIteration.status}`
+          );
+        }
+
+        const cwd = process.cwd();
+        const head = await tryGetGitHead(cwd);
+        const status = await tryGetGitStatusPorcelain(cwd);
+        const merged = mergeIterationUpdates(existingIteration, {
+          decision: options.decision,
+          context: options.context
+        });
+
+        const nextIterationDraft = IterationDraftSchema.parse({
+          ...existingIteration,
+          status: 'completed',
+          decisions_created: merged.decisions_created,
+          context_updated: merged.context_updated,
+          changes: { files: status ? filesFromPorcelain(status) : existingIteration.changes.files },
+          end_state:
+            head || status
+              ? { git: { head: head ?? 'unknown', status_porcelain: status ?? [] } }
+              : undefined,
+          outcome: {
+            success,
+            unexpected_results: existingIteration.outcome?.unexpected_results ?? []
+          },
+          timestamps: {
+            ...existingIteration.timestamps,
+            completed: todayDateString()
+          },
+          notes: options.notes ?? existingIteration.notes
+        });
+
+        await iterationStore.update(existingIteration.id, nextIterationDraft);
+        await iterationStore.writeIndex();
+
+        const nextSession = await closeTaskSession({
+          id: session.id,
+          success,
+          decision_ids: options.decision,
+          context_ids: options.context,
+          ...(options.notes ? { notes: options.notes } : {})
+        });
+
+        await recordProductivityEvent(
+          {
+            type: 'task_close',
+            session_id: nextSession.id,
+            task: nextSession.task,
+            command_count: 1,
+            metadata: {
+              success,
+              decisions: nextSession.decision_ids.length,
+              context_updates: nextSession.context_ids.length
+            }
+          },
+          { enabled: options.analytics ?? false }
+        );
+
+        const payload = {
+          session: nextSession,
+          iteration_id: existingIteration.id,
+          success
+        };
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+          return;
+        }
+
+        process.stdout.write(
+          `Closed task session ${nextSession.id} (success=${String(success)})\n`
+        );
+        process.stdout.write(`Linked iteration completed: ${existingIteration.id}\n`);
+      }
+    );
+
+  cmd
+    .command('status')
+    .description('Show one task session or list task sessions')
+    .argument('[id]', 'Task session id')
+    .option('--state <status>', 'Filter status: in_progress|completed|abandoned')
+    .option('--json', 'Output as JSON')
+    .action(async (id: string | undefined, options: { state?: string; json?: boolean }) => {
+      const state = options.state
+        ? TaskSessionStatusSchema.parse(options.state.trim().toLowerCase())
+        : undefined;
+
+      if (id && id.trim().length > 0) {
+        const session = await getTaskSession({ id: id.trim() });
+        if (!session) {
+          process.stderr.write(`Not found: ${id}\n`);
+          process.exitCode = 1;
+          return;
+        }
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(session, null, 2)}\n`);
+          return;
+        }
+        process.stdout.write(
+          `${session.id}\t${session.status}\t${session.started_on}\t${session.completed_on ?? ''}\t${session.task}\n`
+        );
+        return;
+      }
+
+      const sessions = (await listTaskSessions()).filter((session) =>
+        state ? session.status === state : true
+      );
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(sessions, null, 2)}\n`);
+        return;
+      }
+      for (const session of sessions) {
+        process.stdout.write(
+          `${session.id}\t${session.status}\t${session.started_on}\t${session.completed_on ?? ''}\t${session.task}\n`
+        );
+      }
+    });
+
+  return cmd;
+}

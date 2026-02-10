@@ -1,0 +1,27 @@
+id: CTX-XXX
+type: decision
+scope:
+  level: system
+  components:
+    - COMP-003
+  applies_to:
+    - context_capture
+  temporal: always
+statement: Use cad workflows for context mutation.
+rationale: CLI validation reduces format drift.
+source:
+  origin: repository
+  references:
+    - src/context-engine/contextStore.ts
+evidence:
+  kind: paraphrase
+  details: ContextStore validates and writes schema-conformant YAML units.
+validity:
+  state: confirmed
+  reviewed: 2026-02-07
+  review_interval_days: 180
+confidence: high
+tags:
+  - tooling
+related: []
+last_reviewed: 2026-02-07

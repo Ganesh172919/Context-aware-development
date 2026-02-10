@@ -45,8 +45,8 @@ describe('feedbackStore', () => {
         task: 'Tune retrieval strategy',
         accepted_ids: ['CTX-015'],
         rejected_ids: [],
-        profile: 'hybrid-v2-solo',
-        strategy: 'hybrid-v2'
+        profile: 'adaptive-v1-default',
+        strategy: 'adaptive-v1'
       },
       { projectRoot: root, filePath }
     );
@@ -59,7 +59,7 @@ describe('feedbackStore', () => {
     expect(metrics.accepted_total).toBe(3);
     expect(metrics.rejected_total).toBe(1);
     expect(metrics.by_strategy['legacy']).toBe(1);
-    expect(metrics.by_strategy['hybrid-v2']).toBe(1);
+    expect(metrics.by_strategy['adaptive-v1']).toBe(1);
     expect(metrics.top_accepted[0]?.id).toBe('CTX-012');
   });
 

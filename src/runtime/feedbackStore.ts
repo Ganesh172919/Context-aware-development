@@ -29,7 +29,7 @@ function hashHex8(text: string): string {
 }
 
 const ContextId = z.string().regex(/^CTX-\d{3}$/, 'Expected CTX-123 id');
-const StrategySchema = z.enum(['legacy', 'hybrid-v2']);
+const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);
 
 function validateFeedbackIds(
   value: { accepted_ids: string[]; rejected_ids: string[] },
@@ -91,7 +91,7 @@ const RetrievalFeedbackInputSchema = z
   .superRefine((value, ctx) => validateFeedbackIds(value, ctx));
 
 export type RetrievalFeedbackInput = z.infer<typeof RetrievalFeedbackInputSchema> & {
-  strategy?: 'legacy' | 'hybrid-v2' | undefined;
+  strategy?: 'legacy' | 'hybrid-v2' | 'adaptive-v1' | undefined;
 };
 
 export type FeedbackAggregateMetrics = {

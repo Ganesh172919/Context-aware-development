@@ -1,0 +1,20 @@
+id: CTX-XXX
+type: decision
+statement: Missing critical schema fields.
+rationale: This should fail validation.
+source:
+  origin: repository
+  references:
+    - src/context-engine/contextStore.ts
+evidence:
+  kind: paraphrase
+  details: Invalid by design.
+validity:
+  state: confirmed
+  reviewed: 2026-02-07
+  review_interval_days: 180
+confidence: high
+tags:
+  - invalid
+related: []
+last_reviewed: 2026-02-07

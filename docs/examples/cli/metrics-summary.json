@@ -1,0 +1,12 @@
+{
+  "context": {
+    "total_units": 17,
+    "overdue_reviews": 0
+  },
+  "goals": {
+    "active": 1
+  },
+  "retrieval": {
+    "feedback_events": 3
+  }
+}

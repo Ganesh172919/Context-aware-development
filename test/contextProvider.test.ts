@@ -78,4 +78,61 @@ describe('ContextProvider (cad-sdk)', () => {
       await fs.rm(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('supports explain and task-session workflow methods', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-sdk-task-session-'));
+    try {
+      const provider = new ContextProvider({ projectRoot: process.cwd() });
+
+      const explanation = await provider.explainPackage({
+        task: 'Improve sdk provider integration workflow',
+        strategy: 'adaptive-v1'
+      });
+      expect(explanation.strategy).toBe('adaptive-v1');
+      expect(explanation.selected_units.length).toBeGreaterThan(0);
+
+      const sessionsDir = path.join(tempDir, 'task-sessions');
+      const analyticsFile = path.join(tempDir, 'events.jsonl');
+
+      const started = await provider.startTaskSession({
+        task: 'SDK task workflow test',
+        strategy: 'adaptive-v1',
+        sessionsDir,
+        analytics: true,
+        analyticsFile
+      });
+      expect(started.session.status).toBe('in_progress');
+      expect(started.contextPackage.explanation).toBeTruthy();
+
+      const checkpointed = await provider.checkpointTaskSession({
+        id: started.session.id,
+        fromDiff: true,
+        sessionsDir,
+        analytics: true,
+        analyticsFile
+      });
+      expect(checkpointed.session.id).toBe(started.session.id);
+      expect(Array.isArray(checkpointed.suggestions.suggestions)).toBe(true);
+
+      const closed = await provider.closeTaskSession({
+        id: started.session.id,
+        success: true,
+        decisionIds: ['DEC-001'],
+        contextIds: ['CTX-001'],
+        sessionsDir,
+        analytics: true,
+        analyticsFile
+      });
+      expect(closed.session.status).toBe('completed');
+
+      const analyticsRaw = await fs.readFile(analyticsFile, 'utf8');
+      const lines = analyticsRaw
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      expect(lines.length).toBe(3);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

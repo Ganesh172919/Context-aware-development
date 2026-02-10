@@ -1,0 +1,14 @@
+{
+  "total_events": 3,
+  "accepted_total": 5,
+  "rejected_total": 2,
+  "acceptance_rate": 0.7142857142857143,
+  "by_profile": {
+    "default": 2,
+    "hybrid-v2-solo": 1
+  },
+  "by_strategy": {
+    "legacy": 2,
+    "hybrid-v2": 1
+  }
+}

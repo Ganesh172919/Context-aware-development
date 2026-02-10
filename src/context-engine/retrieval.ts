@@ -7,6 +7,7 @@
  * Strategies:
  * - `legacy`: current layered scoring behavior (default, non-breaking)
  * - `hybrid-v2`: legacy plus lexical-rarity and related-proximity boosts
+ * - `adaptive-v1`: deterministic task-family adaptation of layer, component anchors, and weights
  */
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
@@ -35,7 +36,26 @@ export const DEFAULT_RETRIEVAL_WEIGHTS: RetrievalWeights = {
   related: 30
 };
 
-export type RetrievalStrategy = 'legacy' | 'hybrid-v2';
+export type RetrievalStrategy = 'legacy' | 'hybrid-v2' | 'adaptive-v1';
+
+export type AdaptiveTaskFamily =
+  | 'setup'
+  | 'refactor'
+  | 'debugging'
+  | 'release'
+  | 'extension'
+  | 'sdk'
+  | 'analytics'
+  | 'sharing'
+  | 'architecture'
+  | 'retrieval'
+  | 'general';
+
+export type AdaptiveV1Diagnostics = {
+  task_family: AdaptiveTaskFamily;
+  inferred_components: string[];
+  inferred_tokens: string[];
+};
 
 export type HybridV2Settings = {
   lexical_rarity_boost: number;
@@ -73,7 +93,26 @@ export type ContextPackageDiagnostics = {
   strategy: RetrievalStrategy;
   weights: RetrievalWeights;
   hybrid_v2?: HybridV2Settings;
+  adaptive_v1?: AdaptiveV1Diagnostics;
   exclusions: ContextPackageExclusion[];
+};
+
+export type ContextPackageExplanationUnit = {
+  id: string;
+  score: number;
+  cost_chars: number;
+  why: string[];
+  contributions: ContextPackageScoreContribution[];
+};
+
+export type ContextPackageExplanation = {
+  strategy: RetrievalStrategy;
+  layer: number;
+  budget: { chars: number; used: number; max_units: number; truncated: boolean };
+  missing_context_ids: string[];
+  selected_units: ContextPackageExplanationUnit[];
+  exclusions: ContextPackageExclusion[];
+  adaptive_v1?: AdaptiveV1Diagnostics;
 };
 
 export type ContextPackage = {
@@ -86,6 +125,7 @@ export type ContextPackage = {
   missing_context_ids: string[];
   units: ContextPackageUnit[];
   diagnostics?: ContextPackageDiagnostics;
+  explanation?: ContextPackageExplanation;
 };
 
 type Candidate = {
@@ -112,6 +152,7 @@ export type BuildContextPackageOptions = {
   strategy?: RetrievalStrategy;
   hybridV2?: Partial<HybridV2Settings>;
   diagnostics?: boolean;
+  explain?: boolean;
   haystackCache?: RetrievalHaystackCache;
 };
 
@@ -215,8 +256,8 @@ function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights
 
 function resolveStrategy(strategy?: string): RetrievalStrategy {
   const value = (strategy ?? 'legacy').trim().toLowerCase();
-  if (value === 'legacy' || value === 'hybrid-v2') return value;
-  throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2`);
+  if (value === 'legacy' || value === 'hybrid-v2' || value === 'adaptive-v1') return value;
+  throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2|adaptive-v1`);
 }
 
 function resolveHybridSettings(overrides?: Partial<HybridV2Settings>): HybridV2Settings {
@@ -262,6 +303,97 @@ function computeTokenDocumentFrequency(
     }
   }
   return df;
+}
+
+const ADAPTIVE_COMPONENT_HINTS: Record<string, string[]> = {
+  vscode: ['COMP-009'],
+  extension: ['COMP-009'],
+  editor: ['COMP-009'],
+  sdk: ['COMP-012'],
+  provider: ['COMP-012'],
+  runtime: ['COMP-012'],
+  programmatic: ['COMP-012'],
+  metrics: ['COMP-010'],
+  observability: ['COMP-010'],
+  analytics: ['COMP-010'],
+  bundle: ['COMP-011'],
+  sharing: ['COMP-011'],
+  import: ['COMP-011'],
+  export: ['COMP-011'],
+  handoff: ['COMP-011'],
+  invariant: ['COMP-006'],
+  drift: ['COMP-006'],
+  iteration: ['COMP-008'],
+  continuity: ['COMP-008'],
+  goal: ['COMP-004', 'COMP-005'],
+  decision: ['COMP-005'],
+  component: ['COMP-007'],
+  dependency: ['COMP-007'],
+  retrieval: ['COMP-002', 'COMP-003'],
+  package: ['COMP-002', 'COMP-003'],
+  semsearch: ['COMP-002', 'COMP-003']
+};
+
+function inferAdaptiveTaskFamily(taskTokens: string[]): AdaptiveTaskFamily {
+  const hasAny = (...tokens: string[]): boolean =>
+    tokens.some((token) => taskTokens.includes(token));
+  if (hasAny('debug', 'debugging', 'failed', 'failure', 'error')) return 'debugging';
+  if (hasAny('refactor', 'rewrite', 'cleanup')) return 'refactor';
+  if (hasAny('release', 'publish', 'changelog', 'version')) return 'release';
+  if (hasAny('vscode', 'extension', 'editor')) return 'extension';
+  if (hasAny('sdk', 'provider', 'programmatic', 'runtime')) return 'sdk';
+  if (hasAny('metrics', 'observability', 'analytics')) return 'analytics';
+  if (hasAny('bundle', 'sharing', 'import', 'export', 'handoff')) return 'sharing';
+  if (hasAny('architecture', 'component', 'dependency', 'module')) return 'architecture';
+  if (hasAny('retrieval', 'package', 'semsearch', 'context')) return 'retrieval';
+  if (hasAny('setup', 'bootstrap', 'onboarding', 'start')) return 'setup';
+  return 'general';
+}
+
+function inferAdaptiveComponents(taskTokens: string[]): {
+  inferred: string[];
+  viaTokens: string[];
+} {
+  const inferred = new Set<string>();
+  const viaTokens = new Set<string>();
+  for (const token of taskTokens) {
+    const mapped = ADAPTIVE_COMPONENT_HINTS[token];
+    if (!mapped) continue;
+    viaTokens.add(token);
+    for (const componentId of mapped) inferred.add(componentId);
+  }
+  return {
+    inferred: [...inferred].sort((a, b) => a.localeCompare(b)),
+    viaTokens: [...viaTokens].sort((a, b) => a.localeCompare(b))
+  };
+}
+
+function adaptiveWeightDeltas(family: AdaptiveTaskFamily): Partial<RetrievalWeights> {
+  switch (family) {
+    case 'debugging':
+      return { component: 35, task_token: 15, related: 20, goal: 20 };
+    case 'refactor':
+      return { component: 30, task_token: 12, related: 15, goal: 15 };
+    case 'release':
+      return { core_type: 15, core_applies: 10, goal: 20, component: 25 };
+    case 'extension':
+      return { component: 45, task_token: 18, related: 20 };
+    case 'sdk':
+      return { component: 45, task_token: 18, related: 20 };
+    case 'analytics':
+      return { component: 35, task_token: 14, related: 20 };
+    case 'sharing':
+      return { component: 35, task_token: 14, related: 20 };
+    case 'architecture':
+      return { component: 40, task_token: 14, related: 20 };
+    case 'retrieval':
+      return { component: 30, task_token: 18, related: 25 };
+    case 'setup':
+      return { core_type: 15, core_applies: 15, goal: 20, component: 20 };
+    case 'general':
+    default:
+      return { component: 15, task_token: 5, related: 10 };
+  }
 }
 
 function buildRelatedGraph(units: ParsedContextUnit[]): Map<string, string[]> {
@@ -338,9 +470,10 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   }
 
   const includeDeprecated = options.includeDeprecated ?? false;
-  const diagnosticsEnabled = options.diagnostics ?? false;
+  const explainEnabled = options.explain ?? false;
+  const diagnosticsEnabled = (options.diagnostics ?? false) || explainEnabled;
   const strategy = resolveStrategy(options.strategy);
-  const weights = resolveWeights(options.weights);
+  let weights = resolveWeights(options.weights);
   const hybrid = resolveHybridSettings(options.hybridV2);
 
   const task = options.task?.trim() || undefined;
@@ -363,8 +496,35 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const missingContextIds: string[] = [];
   const candidates = new Map<string, Candidate>();
   const haystackCache = options.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
+  let effectiveLayer = layer;
+  let effectiveComponents = components.slice();
+  let adaptiveDiagnostics: AdaptiveV1Diagnostics | undefined;
+  const taskTokens = task ? extractTokens(task) : [];
 
-  if (layer >= 1) {
+  if (strategy === 'adaptive-v1' && taskTokens.length > 0) {
+    const family = inferAdaptiveTaskFamily(taskTokens);
+    const inferred = inferAdaptiveComponents(taskTokens);
+    const deltas = adaptiveWeightDeltas(family);
+    weights = {
+      core_type: weights.core_type + (deltas.core_type ?? 0),
+      core_applies: weights.core_applies + (deltas.core_applies ?? 0),
+      goal: weights.goal + (deltas.goal ?? 0),
+      component: weights.component + (deltas.component ?? 0),
+      task_token: weights.task_token + (deltas.task_token ?? 0),
+      related: weights.related + (deltas.related ?? 0)
+    };
+    effectiveLayer = Math.max(layer, 4);
+    effectiveComponents = [...new Set([...effectiveComponents, ...inferred.inferred])].sort(
+      (a, b) => a.localeCompare(b)
+    );
+    adaptiveDiagnostics = {
+      task_family: family,
+      inferred_components: inferred.inferred,
+      inferred_tokens: inferred.viaTokens
+    };
+  }
+
+  if (effectiveLayer >= 1) {
     const coreTypes = new Set<string>(['purpose', 'principle', 'definition', 'invariant']);
     const broadAppliesTo = new Set<string>(['all_work', 'all_agent_actions', 'all_documents']);
 
@@ -378,7 +538,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     }
   }
 
-  if (layer >= 2 && goals.length > 0) {
+  if (effectiveLayer >= 2 && goals.length > 0) {
     for (const goal of goals) {
       for (const ctxId of goal.related_context) {
         const unit = byId.get(ctxId);
@@ -391,20 +551,20 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     }
   }
 
-  if (layer >= 2 && components.length > 0) {
-    const componentSet = new Set(components);
+  if (effectiveLayer >= 2 && effectiveComponents.length > 0) {
+    const componentSet = new Set(effectiveComponents);
     for (const unit of eligibleUnits) {
       for (const compId of unit.scope.components) {
         if (!componentSet.has(compId)) continue;
-        upsertCandidate(candidates, unit, weights.component, `component:${compId}`, {
-          markAnchor: true
-        });
+        const reason =
+          strategy === 'adaptive-v1' && !components.includes(compId)
+            ? `adaptive:component_infer:${compId}`
+            : `component:${compId}`;
+        upsertCandidate(candidates, unit, weights.component, reason, { markAnchor: true });
       }
     }
   }
-
-  const taskTokens = layer >= 3 && task ? extractTokens(task) : [];
-  if (taskTokens.length > 0) {
+  if (effectiveLayer >= 3 && taskTokens.length > 0) {
     for (const unit of eligibleUnits) {
       const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
       const matched = taskTokens.filter((token) => haystack.includes(token));
@@ -419,7 +579,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     }
   }
 
-  if (layer >= 4 && candidates.size > 0) {
+  if (effectiveLayer >= 4 && candidates.size > 0) {
     const snapshot = [...candidates.values()];
     for (const candidate of snapshot) {
       for (const relatedId of candidate.unit.related) {
@@ -527,7 +687,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const result: ContextPackage = {
     strategy,
     goals: goals.map((goal) => ({ id: goal.id, statement: goal.statement })),
-    components,
+    components: effectiveComponents,
     budget: { chars: budgetChars, used, max_units: maxUnits },
     truncated,
     missing_context_ids: uniqueMissing,
@@ -539,7 +699,34 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
       strategy,
       weights,
       ...(strategy === 'hybrid-v2' ? { hybrid_v2: hybrid } : {}),
+      ...(strategy === 'adaptive-v1' && adaptiveDiagnostics
+        ? { adaptive_v1: adaptiveDiagnostics }
+        : {}),
       exclusions: dedupeAndSortExclusions(exclusions)
+    };
+  }
+  if (explainEnabled) {
+    result.explanation = {
+      strategy,
+      layer: effectiveLayer,
+      budget: {
+        chars: budgetChars,
+        used,
+        max_units: maxUnits,
+        truncated
+      },
+      missing_context_ids: uniqueMissing,
+      selected_units: selected.map((entry) => ({
+        id: entry.unit.id,
+        score: entry.score,
+        cost_chars: entry.cost_chars,
+        why: entry.why,
+        contributions: entry.score_breakdown ?? []
+      })),
+      exclusions: dedupeAndSortExclusions(exclusions),
+      ...(strategy === 'adaptive-v1' && adaptiveDiagnostics
+        ? { adaptive_v1: adaptiveDiagnostics }
+        : {})
     };
   }
   return result;

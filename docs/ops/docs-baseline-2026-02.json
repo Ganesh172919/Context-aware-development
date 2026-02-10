@@ -1,0 +1,258 @@
+{
+  "baseline_period": "2026-02",
+  "stale_claim_register": [
+    {
+      "id": "docs-readme-benchmark-harness-claim",
+      "file": "docs/README.md",
+      "description": "Documentation index claims no benchmark harness while `cad perf bench` exists.",
+      "status": "resolved"
+    },
+    {
+      "id": "developer-guide-no-coverage-claim",
+      "file": "docs/DEVELOPER_GUIDE.md",
+      "description": "Developer guide claims no coverage config despite active coverage scripts and CI coverage job.",
+      "status": "resolved"
+    },
+    {
+      "id": "developer-guide-not-publish-ready-claim",
+      "file": "docs/DEVELOPER_GUIDE.md",
+      "description": "Developer guide claims package is not publish-ready despite release pipeline.",
+      "status": "resolved"
+    },
+    {
+      "id": "quality-review-no-benchmark-claim",
+      "file": "docs/QUALITY_REVIEW.md",
+      "description": "Quality review claims benchmark harness is missing.",
+      "status": "resolved"
+    },
+    {
+      "id": "eval-readme-solo-coverage-gap",
+      "file": "docs/eval/README.md",
+      "description": "Eval readme should include solo suite and baseline flows.",
+      "status": "resolved"
+    }
+  ],
+  "orphan_docs": [
+    {
+      "doc": "docs/CONFIGURATION.md",
+      "inbound_count": 3,
+      "outbound_count": 4,
+      "is_orphan": false
+    },
+    {
+      "doc": "docs/API_REFERENCE.md",
+      "inbound_count": 5,
+      "outbound_count": 0,
+      "is_orphan": false
+    },
+    {
+      "doc": "docs/eval/README.md",
+      "inbound_count": 4,
+      "outbound_count": 0,
+      "is_orphan": false
+    },
+    {
+      "doc": "docs/experiment-logs/README.md",
+      "inbound_count": 3,
+      "outbound_count": 3,
+      "is_orphan": false
+    },
+    {
+      "doc": "docs/experiment-logs/2026-02-07_baseline.md",
+      "inbound_count": 3,
+      "outbound_count": 1,
+      "is_orphan": false
+    }
+  ],
+  "broken_link_scan": {
+    "issue_count": 0,
+    "issues": []
+  },
+  "cross_reference_heatmap": [
+    {
+      "doc": "docs/API_REFERENCE.md",
+      "inbound_count": 5,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/ARCHITECTURE.md",
+      "inbound_count": 6,
+      "outbound_count": 3
+    },
+    {
+      "doc": "docs/archive/README_legacy_2026-01-30.md",
+      "inbound_count": 0,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/BENCHMARKING.md",
+      "inbound_count": 3,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/BOOTSTRAP.md",
+      "inbound_count": 0,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/CI_CD.md",
+      "inbound_count": 8,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/CLI_REFERENCE.md",
+      "inbound_count": 6,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/CONFIGURATION.md",
+      "inbound_count": 3,
+      "outbound_count": 4
+    },
+    {
+      "doc": "docs/DEPLOYMENT.md",
+      "inbound_count": 4,
+      "outbound_count": 3
+    },
+    {
+      "doc": "docs/DEVELOPER_GUIDE.md",
+      "inbound_count": 2,
+      "outbound_count": 7
+    },
+    {
+      "doc": "docs/DOCS_GOVERNANCE.md",
+      "inbound_count": 8,
+      "outbound_count": 5
+    },
+    {
+      "doc": "docs/DOCS_STANDARDS.md",
+      "inbound_count": 6,
+      "outbound_count": 5
+    },
+    {
+      "doc": "docs/EDGE_CASES.md",
+      "inbound_count": 3,
+      "outbound_count": 4
+    },
+    {
+      "doc": "docs/eval/README.md",
+      "inbound_count": 4,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/experiment-logs/2026-02-07_baseline.md",
+      "inbound_count": 3,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/experiment-logs/README.md",
+      "inbound_count": 3,
+      "outbound_count": 3
+    },
+    {
+      "doc": "docs/EXPERIMENTS.md",
+      "inbound_count": 4,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/FILE_CATALOG.md",
+      "inbound_count": 2,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/GLOSSARY.md",
+      "inbound_count": 1,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/hubs/engineers.md",
+      "inbound_count": 1,
+      "outbound_count": 10
+    },
+    {
+      "doc": "docs/hubs/researchers.md",
+      "inbound_count": 1,
+      "outbound_count": 8
+    },
+    {
+      "doc": "docs/hubs/stakeholders.md",
+      "inbound_count": 1,
+      "outbound_count": 7
+    },
+    {
+      "doc": "docs/LEARNING_PATH.md",
+      "inbound_count": 1,
+      "outbound_count": 6
+    },
+    {
+      "doc": "docs/ops/docs-health.md",
+      "inbound_count": 6,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/QUALITY_REVIEW.md",
+      "inbound_count": 5,
+      "outbound_count": 5
+    },
+    {
+      "doc": "docs/README.md",
+      "inbound_count": 2,
+      "outbound_count": 34
+    },
+    {
+      "doc": "docs/RELEASE.md",
+      "inbound_count": 8,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/REPO_TOUR.md",
+      "inbound_count": 3,
+      "outbound_count": 6
+    },
+    {
+      "doc": "docs/REPRODUCIBILITY.md",
+      "inbound_count": 7,
+      "outbound_count": 2
+    },
+    {
+      "doc": "docs/ROADMAP.md",
+      "inbound_count": 10,
+      "outbound_count": 2
+    },
+    {
+      "doc": "docs/SCHEMA_REFERENCE.md",
+      "inbound_count": 10,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/THEORY_OVERVIEW.md",
+      "inbound_count": 3,
+      "outbound_count": 1
+    },
+    {
+      "doc": "docs/THEORY_TO_PRACTICE.md",
+      "inbound_count": 4,
+      "outbound_count": 0
+    },
+    {
+      "doc": "docs/traceability/README.md",
+      "inbound_count": 2,
+      "outbound_count": 3
+    },
+    {
+      "doc": "docs/traceability/TRACEABILITY_MATRIX.md",
+      "inbound_count": 6,
+      "outbound_count": 20
+    },
+    {
+      "doc": "docs/TROUBLESHOOTING.md",
+      "inbound_count": 2,
+      "outbound_count": 2
+    },
+    {
+      "doc": "docs/VSCODE_EXTENSION.md",
+      "inbound_count": 5,
+      "outbound_count": 0
+    }
+  ]
+}

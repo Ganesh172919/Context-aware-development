@@ -1,0 +1,204 @@
+version: 1
+entries:
+  - concept: Context as compressed decision-shaping memory
+    research_refs:
+      - agent-cognition-research/core-concepts/context_fundamentals.md
+      - docs/THEORY_OVERVIEW.md
+    cad_commands:
+      - cad ctx add
+      - cad ctx validate
+      - cad ctx package
+    code_refs:
+      - src/context-engine/contextStore.ts
+      - src/context-engine/retrieval.ts
+    schema_refs:
+      - src/context-engine/contextUnitSchema.ts
+      - schemas/context-unit.schema.json
+    test_refs:
+      - test/contextStore.test.ts
+      - test/contextPackage.test.ts
+    governance_refs:
+      - docs/SCHEMA_REFERENCE.md
+      - docs/REPRODUCIBILITY.md
+
+  - concept: Goals as control signals
+    research_refs:
+      - agent-cognition-research/core-concepts/goal_system.md
+      - docs/THEORY_OVERVIEW.md
+    cad_commands:
+      - cad goal validate
+      - cad ctx package --goal GOAL-001
+    code_refs:
+      - src/goal-tracker/goalStore.ts
+      - src/context-engine/retrieval.ts
+    schema_refs:
+      - src/goal-tracker/goalSchema.ts
+    test_refs:
+      - test/goalStore.test.ts
+      - test/contextPackage.test.ts
+    governance_refs:
+      - docs/THEORY_TO_PRACTICE.md
+
+  - concept: Invariants as non-negotiable constraints
+    research_refs:
+      - agent-cognition-research/registries/invariants_registry.md
+      - docs/THEORY_TO_PRACTICE.md
+    cad_commands:
+      - cad inv check
+      - cad check
+    code_refs:
+      - src/invariant-guardian/invariantStore.ts
+      - src/cli/invariantCommands.ts
+    schema_refs:
+      - src/invariant-guardian/invariantSchema.ts
+    test_refs:
+      - test/invariantStore.test.ts
+      - test/invariantCheckCache.test.ts
+    governance_refs:
+      - docs/CI_CD.md
+      - docs/RELEASE.md
+
+  - concept: Iterative memory continuity
+    research_refs:
+      - agent-cognition-research/protocols/iterative_memory.md
+      - docs/THEORY_OVERVIEW.md
+    cad_commands:
+      - cad iter start
+      - cad iter end
+      - cad iter index
+    code_refs:
+      - src/iteration-memory/iterationStore.ts
+      - src/iteration-memory/indexRenderer.ts
+    schema_refs:
+      - src/iteration-memory/iterationSchema.ts
+    test_refs:
+      - test/iterationStore.test.ts
+    governance_refs:
+      - docs/EXPERIMENTS.md
+      - docs/REPRODUCIBILITY.md
+
+  - concept: Deterministic semantic retrieval
+    research_refs:
+      - agent-cognition-research/research/context_storage_and_retrieval.md
+      - docs/THEORY_TO_PRACTICE.md
+    cad_commands:
+      - cad ctx semsearch
+      - cad ctx eval
+      - cad ctx tune
+    code_refs:
+      - src/context-engine/semanticSearch.ts
+      - src/context-engine/evaluation.ts
+      - src/context-engine/retrievalTuning.ts
+    schema_refs:
+      - src/context-engine/evalSchema.ts
+      - src/context-engine/retrievalProfileSchema.ts
+    test_refs:
+      - test/semanticSearch.test.ts
+      - test/retrievalEvaluation.test.ts
+      - test/retrievalTuning.test.ts
+    governance_refs:
+      - docs/eval/README.md
+      - docs/BENCHMARKING.md
+
+  - concept: Semi-automatic proactive context capture
+    research_refs:
+      - agent-cognition-research/protocols/context_capture_protocol.md
+      - docs/ROADMAP.md
+    cad_commands:
+      - cad ctx suggest
+      - cad ctx suggest apply
+      - cad ctx doctor
+    code_refs:
+      - src/context-engine/changeSignals.ts
+      - src/context-engine/contextSuggestion.ts
+      - src/context-engine/contextDoctor.ts
+    schema_refs:
+      - src/context-engine/contextSuggestionSchema.ts
+      - schemas/context-suggestion.schema.json
+    test_refs:
+      - test/contextSuggestion.test.ts
+      - test/contextDoctor.test.ts
+    governance_refs:
+      - docs/CLI_REFERENCE.md
+      - docs/SCHEMA_REFERENCE.md
+
+  - concept: Feedback-aware retrieval adaptation
+    research_refs:
+      - agent-cognition-research/research/context_storage_and_retrieval.md
+      - docs/ROADMAP.md
+    cad_commands:
+      - cad ctx feedback add
+      - cad ctx tune --feedback-file .cad/feedback/events.jsonl
+    code_refs:
+      - src/runtime/feedbackStore.ts
+      - src/context-engine/retrievalTuning.ts
+    schema_refs:
+      - src/runtime/feedbackStore.ts
+      - src/context-engine/retrievalProfileSchema.ts
+    test_refs:
+      - test/feedbackStore.test.ts
+      - test/retrievalTuning.test.ts
+    governance_refs:
+      - docs/API_REFERENCE.md
+      - docs/QUALITY_REVIEW.md
+
+  - concept: Thin-wrapper IDE integration
+    research_refs:
+      - agent-cognition-research/protocols/agent_protocols.md
+      - docs/VSCODE_EXTENSION.md
+    cad_commands:
+      - cad check
+      - cad ctx package
+      - cad ctx suggest
+    code_refs:
+      - context-ide/vscode/src/extension.ts
+      - context-ide/vscode/src/cliInterop.ts
+    schema_refs:
+      - schemas/doc-metadata.schema.json
+    test_refs:
+      - test/vscodeCliInterop.test.ts
+      - test/cliIntegrationProfiles.test.ts
+    governance_refs:
+      - docs/ARCHITECTURE.md
+      - docs/DEPLOYMENT.md
+
+  - concept: Local-first bundle handoff
+    research_refs:
+      - agent-cognition-research/protocols/agent_protocols.md
+      - docs/THEORY_TO_PRACTICE.md
+    cad_commands:
+      - cad bundle export
+      - cad bundle import --dry-run
+    code_refs:
+      - src/bundle/bundleSchema.ts
+      - src/cli/bundleCommands.ts
+    schema_refs:
+      - src/bundle/bundleSchema.ts
+    test_refs:
+      - test/docsExamples.test.ts
+    governance_refs:
+      - docs/DEPLOYMENT.md
+      - docs/CI_CD.md
+
+  - concept: Documentation governance as executable control
+    research_refs:
+      - docs/QUALITY_REVIEW.md
+      - docs/ROADMAP.md
+    cad_commands:
+      - npm run docs:generate
+      - npm run docs:check
+      - npm run docs:report
+    code_refs:
+      - scripts/docs/check-all.mjs
+      - scripts/docs/generate-all.mjs
+      - scripts/docs/report-baseline.mjs
+    schema_refs:
+      - schemas/doc-metadata.schema.json
+      - schemas/doc-traceability.schema.json
+    test_refs:
+      - test/docsLinkIntegrity.test.ts
+      - test/docsTraceability.test.ts
+      - test/docsGenerationDeterminism.test.ts
+    governance_refs:
+      - docs/DOCS_STANDARDS.md
+      - docs/DOCS_GOVERNANCE.md

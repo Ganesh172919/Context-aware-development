@@ -160,3 +160,24 @@ npm run perf:bench
 If you update registries or add new units:
 
 - regenerate indexes (`cad ctx index`, `cad iter index`) or ensure `cad check` remains green.
+
+## Documentation Reproducibility
+
+Docs-as-system controls are deterministic and offline:
+
+```powershell
+npm run docs:generate
+npm run docs:check
+npm run docs:report
+```
+
+Determinism guarantee:
+
+- running `npm run docs:generate` repeatedly on identical repo state should produce no diff;
+- `check-generated-drift` enforces generated block parity.
+
+Artifacts:
+
+- baseline audit: `docs/ops/docs-baseline-2026-02.json`
+- docs health scorecard: `docs/ops/docs-health.md`
+- traceability matrix: `docs/traceability/TRACEABILITY_MATRIX.md`

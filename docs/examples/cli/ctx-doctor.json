@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-02-10T13:00:00.000Z",
+  "finding_count": 1,
+  "findings": [
+    {
+      "id": "DOC-CTX-001",
+      "severity": "medium",
+      "category": "weak_related_links",
+      "message": "Context unit CTX-012 has no related links."
+    }
+  ]
+}

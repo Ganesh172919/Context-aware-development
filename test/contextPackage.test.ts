@@ -261,6 +261,63 @@ describe('buildContextPackage', () => {
     ).toBe(true);
   });
 
+  it('supports adaptive-v1 strategy with deterministic explain output', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-400', {
+        type: 'decision',
+        statement: 'SDK provider runtime integration for task session workflows',
+        scope: {
+          level: 'system',
+          components: ['COMP-012'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-401', {
+        type: 'purpose',
+        statement: 'General repository purpose context'
+      }),
+      makeUnit('CTX-402', {
+        type: 'decision',
+        statement: 'VS Code extension command wrappers and editor tooling',
+        scope: {
+          level: 'system',
+          components: ['COMP-009'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Improve sdk provider runtime integration for task session workflow',
+      layer: 2,
+      strategy: 'adaptive-v1',
+      diagnostics: true,
+      explain: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.strategy).toBe('adaptive-v1');
+    expect(pkg.components).toContain('COMP-012');
+    expect(pkg.units[0]?.unit.id).toBe('CTX-400');
+    expect(pkg.units[0]?.why.some((reason) => reason.startsWith('adaptive:component_infer:'))).toBe(
+      true
+    );
+
+    expect(pkg.diagnostics?.adaptive_v1?.task_family).toBe('sdk');
+    expect(pkg.explanation?.layer).toBe(4);
+    expect(pkg.explanation?.adaptive_v1?.task_family).toBe('sdk');
+    expect(pkg.explanation?.selected_units[0]?.contributions.length).toBeGreaterThan(0);
+    expect(
+      pkg.explanation?.selected_units[0]?.contributions.some(
+        (contribution) => typeof contribution.normalized === 'number'
+      )
+    ).toBe(true);
+  });
+
   it('emits diagnostics with score breakdown and exclusion reasons', () => {
     const units: ParsedContextUnit[] = [
       makeUnit('CTX-200', {

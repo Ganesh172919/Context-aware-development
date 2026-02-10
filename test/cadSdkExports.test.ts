@@ -19,11 +19,18 @@ describe('cad-sdk public exports', () => {
     expect(typeof sdk.applyContextSuggestion).toBe('function');
     expect(typeof sdk.recordRetrievalFeedback).toBe('function');
     expect(typeof sdk.runContextDoctor).toBe('function');
+    expect(typeof sdk.startTaskSession).toBe('function');
+    expect(typeof sdk.checkpointTaskSession).toBe('function');
+    expect(typeof sdk.closeTaskSession).toBe('function');
+    expect(typeof sdk.listTaskSessions).toBe('function');
+    expect(typeof sdk.recordProductivityEvent).toBe('function');
     expect(typeof sdk.formatContextUnitAsYaml).toBe('function');
     expect(typeof sdk.computeMetricsSummary).toBe('function');
     expect(typeof sdk.stableStringify).toBe('function');
 
     expect(sdk.CadBundleSchema).toBeTruthy();
+    expect(sdk.TaskSessionSchema).toBeTruthy();
+    expect(sdk.ProductivityEventSchema).toBeTruthy();
     expect(sdk.DEFAULT_RETRIEVAL_WEIGHTS.core_type).toBeGreaterThan(0);
   });
 });

@@ -1,0 +1,142 @@
+version: 1
+metadata:
+  name: retrieval-productivity
+  description: Productivity-focused deterministic retrieval benchmark for solo and small-team workflows.
+  owner: project
+  created: 2026-02-10
+cases:
+  - id: PROD-001
+    task: Start a coding task with a budgeted context package.
+    semsearch_query: cad task start context package budgeted retrieval
+    expected_ids: [CTX-012]
+    tags: [workflow, package]
+    family: setup
+    difficulty: easy
+
+  - id: PROD-002
+    task: Understand suggestion flow to capture missing context after edits.
+    semsearch_query: context suggestion batch from git diff
+    expected_ids: [CTX-007]
+    tags: [workflow, suggestion]
+    family: setup
+    difficulty: medium
+
+  - id: PROD-003
+    task: Record iteration progress and keep continuity across sessions.
+    semsearch_query: iteration records continuity start end index
+    expected_ids: [CTX-011]
+    components: [COMP-008]
+    tags: [workflow, continuity]
+    family: setup
+    difficulty: easy
+
+  - id: PROD-004
+    task: Use invariant checks before and after changes to prevent drift.
+    semsearch_query: invariant check registry index drift
+    expected_ids: [CTX-009]
+    components: [COMP-006]
+    tags: [quality, guardrails]
+    family: debugging
+    difficulty: medium
+
+  - id: PROD-005
+    task: Tune retrieval relevance with profile-aware package behavior.
+    semsearch_query: retrieval profiles strategy package tuning
+    expected_ids: [CTX-012, CTX-015]
+    tags: [retrieval, tuning]
+    family: refactor
+    difficulty: hard
+
+  - id: PROD-006
+    task: Integrate retrieval programmatically for agent runtimes.
+    semsearch_query: sdk context provider programmatic retrieval no shell out
+    expected_ids: [CTX-017, CTX-012]
+    components: [COMP-012]
+    tags: [sdk, integration]
+    family: sdk
+    difficulty: medium
+
+  - id: PROD-007
+    task: Use extension wrappers while keeping CLI source of truth.
+    semsearch_query: vscode extension shells out to cad cli
+    expected_ids: [CTX-013]
+    components: [COMP-009]
+    tags: [extension, workflow]
+    family: extension
+    difficulty: easy
+
+  - id: PROD-008
+    task: Inspect observability metrics and detect stale context.
+    semsearch_query: metrics observability stale context warnings
+    expected_ids: [CTX-014]
+    components: [COMP-010]
+    tags: [analytics, quality]
+    family: analytics
+    difficulty: medium
+
+  - id: PROD-009
+    task: Coordinate goal and decision registries for aligned execution.
+    semsearch_query: goals decision registries related context links
+    expected_ids: [CTX-008]
+    components: [COMP-004, COMP-005]
+    tags: [planning, alignment]
+    family: setup
+    difficulty: medium
+
+  - id: PROD-010
+    task: Validate component graph and dependency consistency while refactoring.
+    semsearch_query: component registry dependencies consistency checks
+    expected_ids: [CTX-010]
+    components: [COMP-007]
+    tags: [architecture, refactor]
+    family: refactor
+    difficulty: medium
+
+  - id: PROD-011
+    task: Share task context between collaborators using local bundles.
+    semsearch_query: bundle export import handoff conflict detection
+    expected_ids: [CTX-016]
+    components: [COMP-011]
+    tags: [sharing, handoff]
+    family: sharing
+    difficulty: medium
+
+  - id: PROD-012
+    task: Refresh foundational purpose and principle context for a new sprint.
+    semsearch_query: purpose principle context-aware development agents
+    expected_ids: [CTX-001, CTX-002]
+    tags: [onboarding, foundation]
+    family: setup
+    difficulty: easy
+
+  - id: PROD-013
+    task: Retrieve definition context before editing retrieval logic.
+    semsearch_query: context definition compressed high signal memory
+    expected_ids: [CTX-003]
+    tags: [foundation, retrieval]
+    family: setup
+    difficulty: easy
+
+  - id: PROD-014
+    task: Find guidance for markdown-first context and registry updates.
+    semsearch_query: markdown format context registry documents decision
+    expected_ids: [CTX-004]
+    tags: [documentation, workflow]
+    family: release
+    difficulty: easy
+
+  - id: PROD-015
+    task: Find organization guidance for what-how-tracking repository structure.
+    semsearch_query: core-concepts protocols registries organization strategy
+    expected_ids: [CTX-005]
+    tags: [documentation, architecture]
+    family: setup
+    difficulty: medium
+
+  - id: PROD-016
+    task: Re-anchor cognition infrastructure mindset before major changes.
+    semsearch_query: cognition infrastructure not documentation principle
+    expected_ids: [CTX-006]
+    tags: [foundation, principles]
+    family: setup
+    difficulty: easy

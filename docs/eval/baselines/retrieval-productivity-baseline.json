@@ -1,0 +1,1296 @@
+{
+  "generated_at": "2026-02-10T17:17:27.104Z",
+  "mode": "both",
+  "top_k": 10,
+  "suite": {
+    "version": 1,
+    "case_count": 16,
+    "metadata": {
+      "name": "retrieval-productivity",
+      "description": "Productivity-focused deterministic retrieval benchmark for solo and small-team workflows.",
+      "owner": "project",
+      "created": "2026-02-10"
+    }
+  },
+  "package": {
+    "top_k": 10,
+    "macro": {
+      "precision_at_k": 0.20625000000000002,
+      "recall_at_k": 0.78125,
+      "mrr_at_k": 0.66875
+    },
+    "cases": [
+      {
+        "case_id": "PROD-001",
+        "query": "Start a coding task with a budgeted context package.",
+        "expected_ids": ["CTX-012"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-012"],
+        "hits": ["CTX-012"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "metadata": {
+          "tags": ["workflow", "package"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-002",
+        "query": "Understand suggestion flow to capture missing context after edits.",
+        "expected_ids": ["CTX-007"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
+        "hits": [],
+        "misses": ["CTX-007"],
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "metadata": {
+          "tags": ["workflow", "suggestion"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-003",
+        "query": "Record iteration progress and keep continuity across sessions.",
+        "expected_ids": ["CTX-011"],
+        "retrieved_ids": ["CTX-011", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-011"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["workflow", "continuity"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-004",
+        "query": "Use invariant checks before and after changes to prevent drift.",
+        "expected_ids": ["CTX-009"],
+        "retrieved_ids": ["CTX-009", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-009"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["quality", "guardrails"],
+          "family": "debugging",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-005",
+        "query": "Tune retrieval relevance with profile-aware package behavior.",
+        "expected_ids": ["CTX-012", "CTX-015"],
+        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-003", "CTX-005"],
+        "hits": [],
+        "misses": ["CTX-012", "CTX-015"],
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "metadata": {
+          "tags": ["retrieval", "tuning"],
+          "family": "refactor",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "PROD-006",
+        "query": "Integrate retrieval programmatically for agent runtimes.",
+        "expected_ids": ["CTX-017", "CTX-012"],
+        "retrieved_ids": ["CTX-017", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-017"],
+        "misses": ["CTX-012"],
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["sdk", "integration"],
+          "family": "sdk",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-007",
+        "query": "Use extension wrappers while keeping CLI source of truth.",
+        "expected_ids": ["CTX-013"],
+        "retrieved_ids": ["CTX-013", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-013"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["extension", "workflow"],
+          "family": "extension",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-008",
+        "query": "Inspect observability metrics and detect stale context.",
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": ["CTX-014", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["analytics", "quality"],
+          "family": "analytics",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-009",
+        "query": "Coordinate goal and decision registries for aligned execution.",
+        "expected_ids": ["CTX-008"],
+        "retrieved_ids": ["CTX-008", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-008"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["planning", "alignment"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-010",
+        "query": "Validate component graph and dependency consistency while refactoring.",
+        "expected_ids": ["CTX-010"],
+        "retrieved_ids": ["CTX-010", "CTX-002", "CTX-001", "CTX-006"],
+        "hits": ["CTX-010"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["architecture", "refactor"],
+          "family": "refactor",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-011",
+        "query": "Share task context between collaborators using local bundles.",
+        "expected_ids": ["CTX-016"],
+        "retrieved_ids": ["CTX-016", "CTX-001", "CTX-002", "CTX-006"],
+        "hits": ["CTX-016"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["sharing", "handoff"],
+          "family": "sharing",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-012",
+        "query": "Refresh foundational purpose and principle context for a new sprint.",
+        "expected_ids": ["CTX-001", "CTX-002"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
+        "hits": ["CTX-001", "CTX-002"],
+        "misses": [],
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["onboarding", "foundation"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-013",
+        "query": "Retrieve definition context before editing retrieval logic.",
+        "expected_ids": ["CTX-003"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
+        "hits": ["CTX-003"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "metadata": {
+          "tags": ["foundation", "retrieval"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-014",
+        "query": "Find guidance for markdown-first context and registry updates.",
+        "expected_ids": ["CTX-004"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-005"],
+        "hits": [],
+        "misses": ["CTX-004"],
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "metadata": {
+          "tags": ["documentation", "workflow"],
+          "family": "release",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-015",
+        "query": "Find organization guidance for what-how-tracking repository structure.",
+        "expected_ids": ["CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-006", "CTX-002", "CTX-003", "CTX-005"],
+        "hits": ["CTX-005"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.2,
+        "metadata": {
+          "tags": ["documentation", "architecture"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-016",
+        "query": "Re-anchor cognition infrastructure mindset before major changes.",
+        "expected_ids": ["CTX-006"],
+        "retrieved_ids": ["CTX-006", "CTX-002", "CTX-001", "CTX-010"],
+        "hits": ["CTX-006"],
+        "misses": [],
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["foundation", "principles"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      }
+    ],
+    "per_tag_macro": {
+      "alignment": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "analytics": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "architecture": {
+        "precision_at_k": 0.225,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.6,
+        "case_count": 2
+      },
+      "continuity": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "documentation": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.1,
+        "case_count": 2
+      },
+      "extension": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "foundation": {
+        "precision_at_k": 0.2833333333333334,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.75,
+        "case_count": 3
+      },
+      "guardrails": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "handoff": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "integration": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "onboarding": {
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "package": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "case_count": 1
+      },
+      "planning": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "principles": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "quality": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 2
+      },
+      "refactor": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "retrieval": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.125,
+        "case_count": 2
+      },
+      "sdk": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "sharing": {
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "suggestion": {
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "case_count": 1
+      },
+      "tuning": {
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "case_count": 1
+      },
+      "workflow": {
+        "precision_at_k": 0.15,
+        "recall_at_k": 0.6,
+        "mrr_at_k": 0.45,
+        "case_count": 5
+      }
+    },
+    "zero_hit_case_ids": ["PROD-002", "PROD-005", "PROD-014"],
+    "hardest_cases": [
+      {
+        "case_id": "PROD-005",
+        "query": "Tune retrieval relevance with profile-aware package behavior.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 2,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["retrieval", "tuning"],
+          "family": "refactor",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "PROD-002",
+        "query": "Understand suggestion flow to capture missing context after edits.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["workflow", "suggestion"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-014",
+        "query": "Find guidance for markdown-first context and registry updates.",
+        "precision_at_k": 0,
+        "recall_at_k": 0,
+        "mrr_at_k": 0,
+        "hit_count": 0,
+        "miss_count": 1,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["documentation", "workflow"],
+          "family": "release",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-006",
+        "query": "Integrate retrieval programmatically for agent runtimes.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 1,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["sdk", "integration"],
+          "family": "sdk",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-015",
+        "query": "Find organization guidance for what-how-tracking repository structure.",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.2,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["documentation", "architecture"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-013",
+        "query": "Retrieve definition context before editing retrieval logic.",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["foundation", "retrieval"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-001",
+        "query": "Start a coding task with a budgeted context package.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["workflow", "package"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-003",
+        "query": "Record iteration progress and keep continuity across sessions.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["workflow", "continuity"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-004",
+        "query": "Use invariant checks before and after changes to prevent drift.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["quality", "guardrails"],
+          "family": "debugging",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-007",
+        "query": "Use extension wrappers while keeping CLI source of truth.",
+        "precision_at_k": 0.25,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["extension", "workflow"],
+          "family": "extension",
+          "difficulty": "easy"
+        }
+      }
+    ]
+  },
+  "semsearch": {
+    "top_k": 10,
+    "macro": {
+      "precision_at_k": 0.11875000000000004,
+      "recall_at_k": 1,
+      "mrr_at_k": 0.9479166666666666
+    },
+    "cases": [
+      {
+        "case_id": "PROD-001",
+        "query": "cad task start context package budgeted retrieval",
+        "expected_ids": ["CTX-012"],
+        "retrieved_ids": [
+          "CTX-012",
+          "CTX-007",
+          "CTX-008",
+          "CTX-009",
+          "CTX-015",
+          "CTX-013",
+          "CTX-003",
+          "CTX-014",
+          "CTX-016",
+          "CTX-017"
+        ],
+        "hits": ["CTX-012"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["workflow", "package"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-002",
+        "query": "context suggestion batch from git diff",
+        "expected_ids": ["CTX-007"],
+        "retrieved_ids": [
+          "CTX-007",
+          "CTX-003",
+          "CTX-012",
+          "CTX-004",
+          "CTX-014",
+          "CTX-009",
+          "CTX-011",
+          "CTX-005",
+          "CTX-001",
+          "CTX-015"
+        ],
+        "hits": ["CTX-007"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["workflow", "suggestion"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-003",
+        "query": "iteration records continuity start end index",
+        "expected_ids": ["CTX-011"],
+        "retrieved_ids": [
+          "CTX-011",
+          "CTX-007",
+          "CTX-008",
+          "CTX-002",
+          "CTX-004",
+          "CTX-006",
+          "CTX-003",
+          "CTX-012",
+          "CTX-009",
+          "CTX-016"
+        ],
+        "hits": ["CTX-011"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["workflow", "continuity"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-004",
+        "query": "invariant check registry index drift",
+        "expected_ids": ["CTX-009"],
+        "retrieved_ids": [
+          "CTX-009",
+          "CTX-010",
+          "CTX-007",
+          "CTX-011",
+          "CTX-008",
+          "CTX-013",
+          "CTX-004",
+          "CTX-014",
+          "CTX-001",
+          "CTX-002"
+        ],
+        "hits": ["CTX-009"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["quality", "guardrails"],
+          "family": "debugging",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-005",
+        "query": "retrieval profiles strategy package tuning",
+        "expected_ids": ["CTX-012", "CTX-015"],
+        "retrieved_ids": [
+          "CTX-012",
+          "CTX-008",
+          "CTX-010",
+          "CTX-015",
+          "CTX-016",
+          "CTX-001",
+          "CTX-011",
+          "CTX-013",
+          "CTX-017",
+          "CTX-007"
+        ],
+        "hits": ["CTX-012", "CTX-015"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["retrieval", "tuning"],
+          "family": "refactor",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "PROD-006",
+        "query": "sdk context provider programmatic retrieval no shell out",
+        "expected_ids": ["CTX-017", "CTX-012"],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-007",
+          "CTX-012",
+          "CTX-015",
+          "CTX-003",
+          "CTX-013",
+          "CTX-014",
+          "CTX-004",
+          "CTX-005",
+          "CTX-001"
+        ],
+        "hits": ["CTX-017", "CTX-012"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["sdk", "integration"],
+          "family": "sdk",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-007",
+        "query": "vscode extension shells out to cad cli",
+        "expected_ids": ["CTX-013"],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-017",
+          "CTX-008",
+          "CTX-009",
+          "CTX-010",
+          "CTX-016",
+          "CTX-007",
+          "CTX-012",
+          "CTX-011",
+          "CTX-015"
+        ],
+        "hits": ["CTX-013"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["extension", "workflow"],
+          "family": "extension",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-008",
+        "query": "metrics observability stale context warnings",
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": [
+          "CTX-014",
+          "CTX-007",
+          "CTX-012",
+          "CTX-003",
+          "CTX-008",
+          "CTX-004",
+          "CTX-005",
+          "CTX-001",
+          "CTX-009",
+          "CTX-015"
+        ],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["analytics", "quality"],
+          "family": "analytics",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-009",
+        "query": "goals decision registries related context links",
+        "expected_ids": ["CTX-008"],
+        "retrieved_ids": [
+          "CTX-014",
+          "CTX-005",
+          "CTX-003",
+          "CTX-007",
+          "CTX-012",
+          "CTX-008",
+          "CTX-004",
+          "CTX-011",
+          "CTX-016",
+          "CTX-009"
+        ],
+        "hits": ["CTX-008"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.16666666666666666,
+        "metadata": {
+          "tags": ["planning", "alignment"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-010",
+        "query": "component registry dependencies consistency checks",
+        "expected_ids": ["CTX-010"],
+        "retrieved_ids": [
+          "CTX-010",
+          "CTX-008",
+          "CTX-013",
+          "CTX-004",
+          "CTX-001",
+          "CTX-009",
+          "CTX-016",
+          "CTX-014",
+          "CTX-002",
+          "CTX-003"
+        ],
+        "hits": ["CTX-010"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["architecture", "refactor"],
+          "family": "refactor",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-011",
+        "query": "bundle export import handoff conflict detection",
+        "expected_ids": ["CTX-016"],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-003",
+          "CTX-005",
+          "CTX-015",
+          "CTX-013",
+          "CTX-012",
+          "CTX-009",
+          "CTX-010",
+          "CTX-017",
+          "CTX-014"
+        ],
+        "hits": ["CTX-016"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["sharing", "handoff"],
+          "family": "sharing",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-012",
+        "query": "purpose principle context-aware development agents",
+        "expected_ids": ["CTX-001", "CTX-002"],
+        "retrieved_ids": [
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-010",
+          "CTX-005",
+          "CTX-009",
+          "CTX-015",
+          "CTX-003",
+          "CTX-004",
+          "CTX-007"
+        ],
+        "hits": ["CTX-001", "CTX-002"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["onboarding", "foundation"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-013",
+        "query": "context definition compressed high signal memory",
+        "expected_ids": ["CTX-003"],
+        "retrieved_ids": [
+          "CTX-003",
+          "CTX-007",
+          "CTX-016",
+          "CTX-012",
+          "CTX-006",
+          "CTX-014",
+          "CTX-004",
+          "CTX-005",
+          "CTX-001",
+          "CTX-009"
+        ],
+        "hits": ["CTX-003"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["foundation", "retrieval"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-014",
+        "query": "markdown format context registry documents decision",
+        "expected_ids": ["CTX-004"],
+        "retrieved_ids": [
+          "CTX-004",
+          "CTX-007",
+          "CTX-003",
+          "CTX-005",
+          "CTX-014",
+          "CTX-010",
+          "CTX-012",
+          "CTX-016",
+          "CTX-009",
+          "CTX-011"
+        ],
+        "hits": ["CTX-004"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["documentation", "workflow"],
+          "family": "release",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-015",
+        "query": "core-concepts protocols registries organization strategy",
+        "expected_ids": ["CTX-005"],
+        "retrieved_ids": [
+          "CTX-005",
+          "CTX-010",
+          "CTX-016",
+          "CTX-001",
+          "CTX-003",
+          "CTX-009",
+          "CTX-011",
+          "CTX-008",
+          "CTX-014",
+          "CTX-004"
+        ],
+        "hits": ["CTX-005"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["documentation", "architecture"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-016",
+        "query": "cognition infrastructure not documentation principle",
+        "expected_ids": ["CTX-006"],
+        "retrieved_ids": [
+          "CTX-006",
+          "CTX-002",
+          "CTX-004",
+          "CTX-001",
+          "CTX-009",
+          "CTX-015",
+          "CTX-008",
+          "CTX-014",
+          "CTX-003",
+          "CTX-005"
+        ],
+        "hits": ["CTX-006"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["foundation", "principles"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      }
+    ],
+    "per_tag_macro": {
+      "alignment": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.16666666666666666,
+        "case_count": 1
+      },
+      "analytics": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "architecture": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 2
+      },
+      "continuity": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "documentation": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 2
+      },
+      "extension": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "foundation": {
+        "precision_at_k": 0.13333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 3
+      },
+      "guardrails": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "handoff": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "integration": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "onboarding": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "package": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "planning": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.16666666666666666,
+        "case_count": 1
+      },
+      "principles": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "quality": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 2
+      },
+      "refactor": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "retrieval": {
+        "precision_at_k": 0.15000000000000002,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 2
+      },
+      "sdk": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "sharing": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "suggestion": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "tuning": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "workflow": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 5
+      }
+    },
+    "hardest_cases": [
+      {
+        "case_id": "PROD-009",
+        "query": "goals decision registries related context links",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.16666666666666666,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["planning", "alignment"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-001",
+        "query": "cad task start context package budgeted retrieval",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["workflow", "package"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-002",
+        "query": "context suggestion batch from git diff",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["workflow", "suggestion"],
+          "family": "setup",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-003",
+        "query": "iteration records continuity start end index",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["workflow", "continuity"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-004",
+        "query": "invariant check registry index drift",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["quality", "guardrails"],
+          "family": "debugging",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-007",
+        "query": "vscode extension shells out to cad cli",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["extension", "workflow"],
+          "family": "extension",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "PROD-008",
+        "query": "metrics observability stale context warnings",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["analytics", "quality"],
+          "family": "analytics",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-010",
+        "query": "component registry dependencies consistency checks",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["architecture", "refactor"],
+          "family": "refactor",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-011",
+        "query": "bundle export import handoff conflict detection",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["sharing", "handoff"],
+          "family": "sharing",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "PROD-013",
+        "query": "context definition compressed high signal memory",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["foundation", "retrieval"],
+          "family": "setup",
+          "difficulty": "easy"
+        }
+      }
+    ]
+  }
+}

@@ -48,6 +48,15 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run test:coverage
 
+      - name: Docs Generate
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run docs:generate
+
+      - name: Docs Check (Sprint A Advisory)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        continue-on-error: true
+        run: npm run docs:check
+
       - name: Retrieval Eval
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run ctx:eval
@@ -64,6 +73,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run retrieval:regression:solo
 
+      - name: Retrieval Eval (Productivity)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run ctx:eval:productivity
+
+      - name: Eval Compare (Productivity)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run retrieval:regression:productivity
+
       - name: Profiled Retrieval Eval
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run ctx:eval:profile
@@ -79,3 +96,25 @@ jobs:
       - name: Pack Verification
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run pack:verify
+
+  stability-smoke:
+    name: Stability Smoke (Ubuntu Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Stability Smoke
+        run: npm run test:stability

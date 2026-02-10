@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import YAML from 'yaml';
 import { ContextUnitDraftSchema } from '../src/context-engine/contextUnitSchema.js';
+import { ContextSuggestionSchema } from '../src/context-engine/contextSuggestionSchema.js';
 import { GoalDraftSchema } from '../src/goal-tracker/goalSchema.js';
 import { DecisionDraftSchema } from '../src/decision-recorder/decisionSchema.js';
 import { ComponentDraftSchema } from '../src/component-registry/componentSchema.js';
@@ -42,5 +43,49 @@ describe('docs/examples', () => {
     expect(() => ComponentDraftSchema.parse(component)).not.toThrow();
     expect(() => IterationDraftSchema.parse(iteration)).not.toThrow();
     expect(() => CadBundleSchema.parse(bundle)).not.toThrow();
+  });
+
+  it('contains schema valid/invalid pairs for documentation examples', async () => {
+    const root = process.cwd();
+    const ex = (p: string) => path.resolve(root, 'docs', 'examples', 'schemas', p);
+
+    const contextValid = parseSingleYamlDocument(await readText(ex('context-unit.valid.yml')));
+    const contextInvalid = parseSingleYamlDocument(await readText(ex('context-unit.invalid.yml')));
+    const goalValid = parseSingleYamlDocument(await readText(ex('goal.valid.yml')));
+    const goalInvalid = parseSingleYamlDocument(await readText(ex('goal.invalid.yml')));
+
+    const suggestionValid = JSON.parse(
+      await readText(ex('context-suggestion.valid.json'))
+    ) as unknown;
+    const suggestionInvalid = JSON.parse(
+      await readText(ex('context-suggestion.invalid.json'))
+    ) as unknown;
+
+    expect(() => ContextUnitDraftSchema.parse(contextValid)).not.toThrow();
+    expect(() => ContextUnitDraftSchema.parse(contextInvalid)).toThrow();
+
+    expect(() => GoalDraftSchema.parse(goalValid)).not.toThrow();
+    expect(() => GoalDraftSchema.parse(goalInvalid)).toThrow();
+
+    expect(() => ContextSuggestionSchema.parse(suggestionValid)).not.toThrow();
+    expect(() => ContextSuggestionSchema.parse(suggestionInvalid)).toThrow();
+  });
+
+  it('contains parseable CLI JSON examples', async () => {
+    const root = process.cwd();
+    const cliRoot = path.resolve(root, 'docs', 'examples', 'cli');
+    const entries = await fs.readdir(cliRoot, { withFileTypes: true });
+    const jsonFiles = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+
+    expect(jsonFiles.length).toBeGreaterThan(0);
+
+    for (const file of jsonFiles) {
+      const parsed = JSON.parse(await readText(path.join(cliRoot, file))) as unknown;
+      expect(parsed).not.toBeNull();
+      expect(['object', 'string']).toContain(typeof parsed);
+    }
   });
 });

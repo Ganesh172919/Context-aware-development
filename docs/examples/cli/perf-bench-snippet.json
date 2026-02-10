@@ -1,0 +1,18 @@
+{
+  "iterations": 15,
+  "warmup": 5,
+  "operations": [
+    {
+      "name": "ctx_package_hybrid_v2",
+      "stats": {
+        "p95_ms": 9.64
+      }
+    },
+    {
+      "name": "check",
+      "stats": {
+        "p95_ms": 19.58
+      }
+    }
+  ]
+}

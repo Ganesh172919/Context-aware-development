@@ -17,9 +17,16 @@ export type {
   ApplySuggestionOptions,
   BuildPackageOptions,
   BuildPackageTextOptions,
+  CheckpointTaskSessionOptions,
+  CheckpointTaskSessionResult,
+  CloseTaskSessionOptions,
+  CloseTaskSessionResult,
   ContextProviderOptions,
+  ExplainPackageOptions,
   RecordRetrievalFeedbackOptions,
   RunContextDoctorOptions,
+  StartTaskSessionOptions,
+  StartTaskSessionResult,
   SuggestContextOptions
 } from './contextProvider.js';
 
@@ -30,9 +37,13 @@ export type {
   HybridV2Settings,
   ContextPackage,
   ContextPackageDiagnostics,
+  ContextPackageExplanation,
+  ContextPackageExplanationUnit,
   ContextPackageExclusion,
   ContextPackageScoreContribution,
   ContextPackageUnit,
+  AdaptiveTaskFamily,
+  AdaptiveV1Diagnostics,
   RetrievalStrategy,
   RetrievalWeights
 } from '../context-engine/retrieval.js';
@@ -102,4 +113,28 @@ export type {
   RetrievalFeedbackEvent,
   RetrievalFeedbackInput
 } from '../runtime/feedbackStore.js';
+export {
+  TaskSessionSchema,
+  TaskSessionStatusSchema,
+  ProductivityEventSchema,
+  checkpointTaskSession,
+  closeTaskSession,
+  getTaskSession,
+  listTaskSessions,
+  readProductivityEvents,
+  recordProductivityEvent,
+  startTaskSession,
+  toTaskSessionStrategy
+} from '../runtime/taskSession.js';
+export type {
+  CloseTaskSessionInput,
+  CheckpointTaskSessionInput,
+  ProductivityEvent,
+  ProductivityStoreOptions,
+  StartTaskSessionInput,
+  TaskSession,
+  TaskSessionCheckpoint,
+  TaskSessionStatus,
+  TaskSessionStoreOptions
+} from '../runtime/taskSession.js';
 export { CadBundleSchema, stableStringify } from '../bundle/bundleSchema.js';

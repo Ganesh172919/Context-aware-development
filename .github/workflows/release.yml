@@ -40,11 +40,21 @@ jobs:
       - name: Tests
         run: npm test
 
+      - name: Stability Smoke
+        run: npm run test:stability
+
       - name: VS Code Extension Build
         run: npm run vscode:build
 
       - name: Coverage
         run: npm run test:coverage
+
+      - name: Docs Generate
+        run: npm run docs:generate
+
+      - name: Docs Check (Sprint A Advisory)
+        continue-on-error: true
+        run: npm run docs:check
 
       - name: Retrieval Eval
         run: npm run ctx:eval
@@ -57,6 +67,12 @@ jobs:
 
       - name: Eval Compare (Solo Workflows)
         run: npm run retrieval:regression:solo
+
+      - name: Retrieval Eval (Productivity)
+        run: npm run ctx:eval:productivity
+
+      - name: Eval Compare (Productivity)
+        run: npm run retrieval:regression:productivity
 
       - name: Pack Verification
         run: npm run pack:verify

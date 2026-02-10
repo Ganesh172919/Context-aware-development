@@ -1,0 +1,102 @@
+version: 1
+metrics:
+  - metric: retrieval_recall_at_10
+    research_refs:
+      - agent-cognition-research/research/context_storage_and_retrieval.md
+      - agent-cognition-research/research/research_agenda.md
+    commands:
+      - cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10
+      - cad ctx eval --suite docs/eval/suites/retrieval-solo-workflows.yml --mode package --top-k 10
+    artifacts:
+      - docs/eval/latest/retrieval-report.json
+      - docs/eval/latest/retrieval-report.solo.json
+      - docs/eval/baselines/retrieval-baseline.json
+      - docs/eval/baselines/retrieval-solo-baseline.json
+    tests:
+      - test/retrievalEvaluation.test.ts
+      - test/retrievalRegressionScript.test.ts
+    ci_controls:
+      - npm run ctx:eval
+      - npm run eval:compare
+      - npm run ctx:eval:solo
+      - npm run retrieval:regression:solo
+
+  - metric: retrieval_mrr_at_10
+    research_refs:
+      - agent-cognition-research/research/research_agenda.md
+      - docs/ROADMAP.md
+    commands:
+      - cad ctx eval --mode both --top-k 10
+      - cad ctx tune --suite docs/eval/suites/retrieval-core.yml
+    artifacts:
+      - docs/eval/latest/retrieval-report.json
+      - docs/eval/latest/retrieval-tune.json
+    tests:
+      - test/retrievalEvaluation.test.ts
+      - test/retrievalTuning.test.ts
+    ci_controls:
+      - npm run ctx:tune
+
+  - metric: semsearch_recall
+    research_refs:
+      - agent-cognition-research/research/context_storage_and_retrieval.md
+      - docs/THEORY_OVERVIEW.md
+    commands:
+      - cad ctx semsearch "goal alignment" --limit 10
+      - cad ctx eval --mode semsearch --top-k 10
+    artifacts:
+      - docs/eval/latest/retrieval-report.json
+      - docs/eval/latest/retrieval-report.solo.json
+    tests:
+      - test/semanticSearch.test.ts
+      - test/retrievalEvaluation.test.ts
+    ci_controls:
+      - npm run ctx:eval
+      - npm run ctx:eval:solo
+
+  - metric: context_review_staleness
+    research_refs:
+      - agent-cognition-research/research/context_value_and_decay.md
+      - docs/EXPERIMENTS.md
+    commands:
+      - cad metrics --json
+      - cad ctx doctor --json
+    artifacts:
+      - docs/experiment-logs/2026-02-07_baseline.md
+    tests:
+      - test/metrics.test.ts
+      - test/contextDoctor.test.ts
+    ci_controls:
+      - node dist/cli.js check
+      - npm test
+
+  - metric: docs_link_integrity
+    research_refs:
+      - docs/DOCS_STANDARDS.md
+      - docs/DOCS_GOVERNANCE.md
+    commands:
+      - npm run docs:check
+    artifacts:
+      - docs/ops/docs-baseline-2026-02.json
+      - docs/ops/docs-health.md
+    tests:
+      - test/docsLinkIntegrity.test.ts
+    ci_controls:
+      - node scripts/docs/check-all.mjs --phase sprint-a
+
+  - metric: traceability_coverage
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/DOCS_GOVERNANCE.md
+    commands:
+      - node scripts/docs/check-traceability-coverage.mjs --threshold 0.95
+      - npm run docs:generate
+    artifacts:
+      - docs/traceability/TRACEABILITY_MATRIX.md
+      - docs/traceability/theory-to-cad-map.yml
+      - docs/traceability/research-metrics-to-observables.yml
+    tests:
+      - test/docsTraceability.test.ts
+      - test/docsGenerationDeterminism.test.ts
+    ci_controls:
+      - node scripts/docs/check-generated-drift.mjs

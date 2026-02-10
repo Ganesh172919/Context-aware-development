@@ -24,6 +24,13 @@ describe('retrievalProfileSchema', () => {
             weights: { task_token: 11 }
           },
           semsearch: { limit: 10, dims: 512 }
+        },
+        {
+          name: 'Adaptive',
+          package: {
+            strategy: 'adaptive-v1',
+            layer: 4
+          }
         }
       ]
     });
@@ -33,6 +40,9 @@ describe('retrievalProfileSchema', () => {
     expect(found?.package?.strategy).toBe('hybrid-v2');
     expect(found?.package?.hybrid_v2?.lexical_rarity_boost).toBe(1.8);
     expect(profileWeightsToRetrievalWeights(found!)).toEqual({ task_token: 11 });
+
+    const adaptive = findRetrievalProfile(doc, 'adaptive');
+    expect(adaptive?.package?.strategy).toBe('adaptive-v1');
   });
 
   it('rejects duplicate profile names case-insensitively', () => {

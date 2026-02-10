@@ -22,6 +22,7 @@ import {
   buildContextPackage,
   type HybridV2Settings,
   type ContextPackage,
+  type ContextPackageExplanation,
   type ContextPackageGoal,
   type RetrievalStrategy,
   type RetrievalWeights
@@ -43,6 +44,15 @@ import {
   type RetrievalFeedbackEvent,
   type RetrievalFeedbackInput
 } from '../runtime/feedbackStore.js';
+import {
+  checkpointTaskSession as checkpointTaskSessionRecord,
+  closeTaskSession as closeTaskSessionRecord,
+  getTaskSession as getStoredTaskSession,
+  recordProductivityEvent,
+  startTaskSession as startTaskSessionRecord,
+  toTaskSessionStrategy,
+  type TaskSession
+} from '../runtime/taskSession.js';
 
 export type ContextProviderOptions = {
   projectRoot?: string;
@@ -62,11 +72,14 @@ export type BuildPackageOptions = {
   hybridV2?: Partial<HybridV2Settings>;
   retrievalWeights?: Partial<RetrievalWeights>;
   diagnostics?: boolean;
+  explain?: boolean;
 };
 
 export type BuildPackageTextOptions = BuildPackageOptions & {
   format?: 'summary' | 'ids' | 'yaml';
 };
+
+export type ExplainPackageOptions = BuildPackageOptions;
 
 export type SuggestContextOptions = {
   fromDiff?: boolean;
@@ -88,6 +101,54 @@ export type RecordRetrievalFeedbackOptions = {
 export type RunContextDoctorOptions = {
   contextRootDir?: string;
   maxFindings?: number;
+};
+
+export type StartTaskSessionOptions = BuildPackageOptions & {
+  task: string;
+  notes?: string;
+  sessionsDir?: string;
+  analytics?: boolean;
+  analyticsFile?: string;
+  commandCount?: number;
+};
+
+export type StartTaskSessionResult = {
+  session: TaskSession;
+  contextPackage: ContextPackage;
+};
+
+export type CheckpointTaskSessionOptions = {
+  id: string;
+  fromDiff?: boolean;
+  since?: string;
+  components?: string[];
+  suggestionsDir?: string;
+  note?: string;
+  sessionsDir?: string;
+  analytics?: boolean;
+  analyticsFile?: string;
+  commandCount?: number;
+};
+
+export type CheckpointTaskSessionResult = {
+  session: TaskSession;
+  suggestions: ContextSuggestionBatch;
+};
+
+export type CloseTaskSessionOptions = {
+  id: string;
+  success: boolean;
+  decisionIds?: string[];
+  contextIds?: string[];
+  notes?: string;
+  sessionsDir?: string;
+  analytics?: boolean;
+  analyticsFile?: string;
+  commandCount?: number;
+};
+
+export type CloseTaskSessionResult = {
+  session: TaskSession;
 };
 
 function resolveFromRoot(projectRoot: string, p: string): string {
@@ -151,8 +212,21 @@ export class ContextProvider {
     if (options?.hybridV2 !== undefined) packageOptions.hybridV2 = options.hybridV2;
     if (options?.retrievalWeights !== undefined) packageOptions.weights = options.retrievalWeights;
     if (options?.diagnostics !== undefined) packageOptions.diagnostics = options.diagnostics;
+    if (options?.explain !== undefined) packageOptions.explain = options.explain;
 
     return buildContextPackage(packageOptions);
+  }
+
+  async explainPackage(options?: ExplainPackageOptions): Promise<ContextPackageExplanation> {
+    const pkg = await this.buildPackage({
+      ...(options ?? {}),
+      diagnostics: true,
+      explain: true
+    });
+    if (!pkg.explanation) {
+      throw new Error('Explanation payload was not generated');
+    }
+    return pkg.explanation;
   }
 
   async buildPackageText(options?: BuildPackageTextOptions): Promise<string> {
@@ -246,5 +320,156 @@ export class ContextProvider {
       ...(options?.contextRootDir ? { contextRoot: options.contextRootDir } : {}),
       ...(options?.maxFindings !== undefined ? { maxFindings: options.maxFindings } : {})
     });
+  }
+
+  async startTaskSession(options: StartTaskSessionOptions): Promise<StartTaskSessionResult> {
+    const task = options.task.trim();
+    if (!task) throw new Error('Task must not be empty');
+
+    const contextPackage = await this.buildPackage({
+      ...options,
+      task,
+      diagnostics: true,
+      explain: true
+    });
+
+    const session = await startTaskSessionRecord(
+      {
+        task,
+        strategy: toTaskSessionStrategy(contextPackage.strategy),
+        active_goal_ids: contextPackage.goals.map((goal) => goal.id),
+        context_package_ids: contextPackage.units.map((entry) => entry.unit.id),
+        ...(options.notes ? { notes: options.notes } : {})
+      },
+      {
+        projectRoot: this.projectRoot,
+        ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+      }
+    );
+
+    await recordProductivityEvent(
+      {
+        type: 'task_start',
+        session_id: session.id,
+        task,
+        command_count: options.commandCount ?? 1,
+        metadata: {
+          strategy: contextPackage.strategy,
+          package_units: contextPackage.units.length
+        }
+      },
+      {
+        projectRoot: this.projectRoot,
+        enabled: options.analytics ?? false,
+        ...(options.analyticsFile ? { filePath: options.analyticsFile } : {})
+      }
+    );
+
+    return { session, contextPackage };
+  }
+
+  async checkpointTaskSession(
+    options: CheckpointTaskSessionOptions
+  ): Promise<CheckpointTaskSessionResult> {
+    const session = await getStoredTaskSession({
+      id: options.id,
+      projectRoot: this.projectRoot,
+      ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+    });
+    if (!session) throw new Error(`Task session not found: ${options.id}`);
+    if (session.status !== 'in_progress') {
+      throw new Error(`Task session ${session.id} is already ${session.status}`);
+    }
+
+    const suggestOptions: SuggestContextOptions = {};
+    if (options.fromDiff !== undefined) suggestOptions.fromDiff = options.fromDiff;
+    if (options.since !== undefined) suggestOptions.since = options.since;
+    if (options.components !== undefined) suggestOptions.components = options.components;
+    if (options.suggestionsDir !== undefined)
+      suggestOptions.suggestionsDir = options.suggestionsDir;
+
+    const suggestions = await this.suggestContext(suggestOptions);
+
+    const nextSession = await checkpointTaskSessionRecord(
+      {
+        id: session.id,
+        suggestion_ids: suggestions.suggestions.map((item) => item.id),
+        ...(options.note ? { note: options.note } : {})
+      },
+      {
+        projectRoot: this.projectRoot,
+        ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+      }
+    );
+
+    await recordProductivityEvent(
+      {
+        type: 'task_checkpoint',
+        session_id: nextSession.id,
+        task: nextSession.task,
+        command_count: options.commandCount ?? 1,
+        metadata: {
+          suggestion_count: suggestions.suggestions.length,
+          checkpoint_count: nextSession.checkpoint_history.length
+        }
+      },
+      {
+        projectRoot: this.projectRoot,
+        enabled: options.analytics ?? false,
+        ...(options.analyticsFile ? { filePath: options.analyticsFile } : {})
+      }
+    );
+
+    return {
+      session: nextSession,
+      suggestions
+    };
+  }
+
+  async closeTaskSession(options: CloseTaskSessionOptions): Promise<CloseTaskSessionResult> {
+    const session = await getStoredTaskSession({
+      id: options.id,
+      projectRoot: this.projectRoot,
+      ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+    });
+    if (!session) throw new Error(`Task session not found: ${options.id}`);
+    if (session.status !== 'in_progress') {
+      throw new Error(`Task session ${session.id} is already ${session.status}`);
+    }
+
+    const nextSession = await closeTaskSessionRecord(
+      {
+        id: session.id,
+        success: options.success,
+        ...(options.decisionIds ? { decision_ids: options.decisionIds } : {}),
+        ...(options.contextIds ? { context_ids: options.contextIds } : {}),
+        ...(options.notes ? { notes: options.notes } : {})
+      },
+      {
+        projectRoot: this.projectRoot,
+        ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+      }
+    );
+
+    await recordProductivityEvent(
+      {
+        type: 'task_close',
+        session_id: nextSession.id,
+        task: nextSession.task,
+        command_count: options.commandCount ?? 1,
+        metadata: {
+          success: options.success,
+          decisions: nextSession.decision_ids.length,
+          context_updates: nextSession.context_ids.length
+        }
+      },
+      {
+        projectRoot: this.projectRoot,
+        enabled: options.analytics ?? false,
+        ...(options.analyticsFile ? { filePath: options.analyticsFile } : {})
+      }
+    );
+
+    return { session: nextSession };
   }
 }

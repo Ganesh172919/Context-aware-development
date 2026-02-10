@@ -56,7 +56,7 @@ import {
   listContextSuggestions
 } from '../context-engine/contextSuggestion.js';
 import { ContextSuggestionStatusSchema } from '../context-engine/contextSuggestionSchema.js';
-import { runContextDoctor } from '../context-engine/contextDoctor.js';
+import { renderContextDoctorMarkdown, runContextDoctor } from '../context-engine/contextDoctor.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import {
@@ -96,8 +96,9 @@ function parseFloatOrThrow(raw: string, flag: string): number {
 
 function parseRetrievalStrategyOrThrow(raw: string): RetrievalStrategy {
   const normalized = raw.trim().toLowerCase();
-  if (normalized === 'legacy' || normalized === 'hybrid-v2') return normalized;
-  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2`);
+  if (normalized === 'legacy' || normalized === 'hybrid-v2' || normalized === 'adaptive-v1')
+    return normalized;
+  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2|adaptive-v1`);
 }
 
 function parseSuggestionStatusOrThrow(raw: string): 'open' | 'applied' | 'dismissed' {
@@ -449,11 +450,15 @@ export function createContextCommands(): Command {
     .option('--w-component <n>', 'Score weight for component-linked matches')
     .option('--w-task-token <n>', 'Score weight per matched task token')
     .option('--w-related <n>', 'Score weight for related-context expansion')
-    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2')
+    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1')
     .option('--hybrid-lexical-rarity <n>', 'Hybrid-v2 lexical rarity boost')
     .option('--hybrid-related-proximity <n>', 'Hybrid-v2 related proximity boost')
     .option('--include-deprecated', 'Include deprecated context units')
     .option('--diagnostics', 'Include retrieval diagnostics (score breakdown and exclusions)')
+    .option(
+      '--explain',
+      'Include explain payload with normalized score contributions and exclusion reasons'
+    )
     .option('--format <fmt>', 'Output format: summary|ids|yaml', 'summary')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--json', 'Output as JSON')
@@ -481,6 +486,7 @@ export function createContextCommands(): Command {
           hybridRelatedProximity?: string;
           includeDeprecated?: boolean;
           diagnostics?: boolean;
+          explain?: boolean;
           format: string;
           root?: string;
           json?: boolean;
@@ -604,7 +610,8 @@ export function createContextCommands(): Command {
           includeDeprecated,
           ...(hasWeightOverrides ? { weights } : {}),
           ...(hasHybridOverrides ? { hybridV2 } : {}),
-          ...(options.diagnostics ? { diagnostics: true } : {})
+          ...(options.diagnostics ? { diagnostics: true } : {}),
+          ...(options.explain ? { explain: true } : {})
         });
 
         if (pkg.missing_context_ids.length > 0) {
@@ -688,6 +695,25 @@ export function createContextCommands(): Command {
               process.stdout.write(`- ${item.id}: ${item.reason}\n`);
             }
           }
+        }
+        if (options.explain && pkg.explanation) {
+          process.stdout.write('Explain:\n');
+          if (pkg.explanation.adaptive_v1) {
+            process.stdout.write(
+              `- adaptive task family: ${pkg.explanation.adaptive_v1.task_family}\n`
+            );
+            if (pkg.explanation.adaptive_v1.inferred_components.length > 0) {
+              process.stdout.write(
+                `- inferred components: ${pkg.explanation.adaptive_v1.inferred_components.join(', ')}\n`
+              );
+            }
+          }
+          process.stdout.write(
+            `- layer=${pkg.explanation.layer}, budget=${pkg.explanation.budget.used}/${pkg.explanation.budget.chars}, truncated=${pkg.explanation.budget.truncated}\n`
+          );
+          process.stdout.write(
+            `- exclusions: ${pkg.explanation.exclusions.length === 0 ? 'none' : pkg.explanation.exclusions.map((item) => `${item.id}:${item.reason}`).join(', ')}\n`
+          );
         }
       }
     );
@@ -820,7 +846,7 @@ export function createContextCommands(): Command {
     .option('--accepted <id...>', 'Accepted context ids', [])
     .option('--rejected <id...>', 'Rejected context ids', [])
     .option('--profile <name>', 'Profile used for retrieval')
-    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2')
+    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1')
     .option('--top-k <n>', 'Top-k used for evaluation')
     .option('--notes <text>', 'Optional notes')
     .option('--file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
@@ -888,28 +914,77 @@ export function createContextCommands(): Command {
     .description('Run context quality guardrails and surface actionable findings')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--max-findings <n>', 'Limit number of findings emitted')
+    .option('--format <fmt>', 'Output format: text|json|markdown', 'text')
+    .option('--out <file>', 'Write report output to file')
     .option('--json', 'Output as JSON')
-    .action(async (options: { root?: string; maxFindings?: string; json?: boolean }) => {
-      const maxFindings = options.maxFindings
-        ? parsePositiveIntOrThrow(options.maxFindings, '--max-findings')
-        : undefined;
-      const report = await runContextDoctor({
-        ...(options.root ? { contextRoot: options.root } : {}),
-        ...(maxFindings !== undefined ? { maxFindings } : {})
-      });
-      if (options.json) {
-        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-        return;
+    .action(
+      async (options: {
+        root?: string;
+        maxFindings?: string;
+        format?: string;
+        out?: string;
+        json?: boolean;
+      }) => {
+        const maxFindings = options.maxFindings
+          ? parsePositiveIntOrThrow(options.maxFindings, '--max-findings')
+          : undefined;
+        const report = await runContextDoctor({
+          ...(options.root ? { contextRoot: options.root } : {}),
+          ...(maxFindings !== undefined ? { maxFindings } : {})
+        });
+
+        const requestedFormat = options.json
+          ? 'json'
+          : (options.format ?? 'text').trim().toLowerCase();
+        if (
+          requestedFormat !== 'text' &&
+          requestedFormat !== 'json' &&
+          requestedFormat !== 'markdown'
+        ) {
+          throw new Error(`Invalid --format ${options.format}; expected text|json|markdown`);
+        }
+
+        let rendered = '';
+        if (requestedFormat === 'json') {
+          rendered = `${JSON.stringify(report, null, 2)}\n`;
+        } else if (requestedFormat === 'markdown') {
+          rendered = `${renderContextDoctorMarkdown(report)}\n`;
+        } else {
+          const lines: string[] = [];
+          lines.push(
+            `Context doctor findings: ${report.summary.total} (high=${report.summary.by_severity.high ?? 0}, medium=${report.summary.by_severity.medium ?? 0}, low=${report.summary.by_severity.low ?? 0})`
+          );
+          if (report.grouped_by_unit.length > 0) {
+            lines.push('Grouped remediation:');
+            for (const group of report.grouped_by_unit) {
+              lines.push(
+                `- ${group.unit_id} (${group.highest_severity}, ${group.finding_count}) categories=${group.categories.join(', ')}`
+              );
+              lines.push(`  remediation: ${group.remediation}`);
+            }
+          }
+          lines.push('Detailed findings:');
+          for (const finding of report.findings) {
+            lines.push(
+              `- ${finding.severity.toUpperCase()} ${finding.unit_id} ${finding.category}: ${finding.message}`
+            );
+          }
+          rendered = `${lines.join('\n')}\n`;
+        }
+
+        if (options.out) {
+          const outPath = path.resolve(process.cwd(), options.out);
+          await fs.mkdir(path.dirname(outPath), { recursive: true });
+          await fs.writeFile(outPath, rendered, 'utf8');
+          process.stdout.write(`Wrote ${path.relative(process.cwd(), outPath)}\n`);
+          if (!options.json && requestedFormat === 'text') {
+            return;
+          }
+        }
+
+        process.stdout.write(rendered);
       }
-      process.stdout.write(
-        `Context doctor findings: ${report.summary.total} (high=${report.summary.by_severity.high ?? 0}, medium=${report.summary.by_severity.medium ?? 0}, low=${report.summary.by_severity.low ?? 0})\n`
-      );
-      for (const finding of report.findings) {
-        process.stdout.write(
-          `- ${finding.severity.toUpperCase()} ${finding.unit_id} ${finding.category}: ${finding.message}\n`
-        );
-      }
-    });
+    );
 
   cmd
     .command('eval')

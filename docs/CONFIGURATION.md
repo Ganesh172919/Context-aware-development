@@ -1,114 +1,112 @@
+---
+doc_id: DOC-CONFIGURATION
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-10
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on:
+  - docs/CLI_REFERENCE.md
+  - context-ide/vscode/package.json
+---
+
 # Configuration Manual (ContextOS)
 
-ContextOS is deliberately **configuration-light**. Most behavior is defined by repository structure and validated file formats.
+ContextOS is configuration-light and local-first. Most behavior is driven by repository structure, CLI flags, and validated schemas.
 
-## Node / build configuration
+## Node and Build Configuration
 
 - TypeScript config: `tsconfig.json`
-  - `module`/`moduleResolution`: `NodeNext` (ESM output)
-  - strictness: `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`
-- CI workflow: `.github/workflows/ci.yml` (Node 22, `npm ci`, `npm run build`, `node dist/cli.js check`, `npm test`, VS Code build)
+- Node runtime: `>=20` (`package.json`)
+- CI matrix: Node 20 and 22 on Ubuntu/Windows/macOS (`.github/workflows/ci.yml`)
 
-## CLI configuration (paths)
+## CLI Path and Profile Configuration
 
-Most CLI commands support overriding file locations.
+### Context Store Root
 
-### Context store root
-
-Commands:
-
-- `cad ctx ...`
-
-Option:
+Commands: `cad ctx ...`
 
 - `--root <path>` (default `./Context`)
 
-Use cases:
-
-- running ContextOS against a different context store directory,
-- testing or experimenting with separate context roots.
-
-### Goals registry path
+### Goals Registry Path
 
 Commands:
 
-- `cad goal ...`
-- `cad ctx package` (via `--goal-file`)
+- `cad goal ...` via `--file`
+- `cad ctx package` / `cad ctx eval` / `cad ctx tune` via `--goal-file`
 
-Options:
+Default: `agent-cognition-research/registries/goals_registry.md`
 
-- `cad goal`: `--file <path>` (default `agent-cognition-research/registries/goals_registry.md`)
-- `cad ctx package`: `--goal-file <path>` (same default)
-
-### Decision history path
+### Decision, Invariant, and Component Registry Paths
 
 Commands:
 
-- `cad dec ...`
+- `cad dec ... --file <path>`
+- `cad inv ... --file <path>`
+- `cad comp ... --file <path>`
 
-Option:
+Defaults are the corresponding files in `agent-cognition-research/registries/`.
 
-- `--file <path>` (default `agent-cognition-research/registries/decision_history.md`)
+### Iteration Root
 
-### Invariants registry path
+Commands: `cad iter ... --root <path>`
 
-Commands:
+Default: `./Iterations`.
 
-- `cad inv ...`
-
-Option:
-
-- `--file <path>` (default `agent-cognition-research/registries/invariants_registry.md`)
-
-### Component registry path
+### Retrieval Profiles
 
 Commands:
 
-- `cad comp ...`
+- `cad ctx package --profile <name> --profile-file <path>`
+- `cad ctx semsearch --profile <name> --profile-file <path>`
+- `cad ctx eval --package-profile <name> --semsearch-profile <name>`
+- `cad ctx tune --profile-file <path>`
 
-Option:
+Default profile file: `docs/eval/profiles/retrieval-profiles.yml`.
 
-- `--file <path>` (default `agent-cognition-research/registries/component_registry.md`)
+### Suggestions and Feedback Local Stores
 
-### Iterations root
+- suggestions: `cad ctx suggest --dir <path>` (default `.cad/suggestions`)
+- feedback: `cad ctx feedback ... --file <path>` (default `.cad/feedback/events.jsonl`)
 
-Commands:
+## Output Configuration
 
-- `cad iter ...`
+Common output flags:
 
-Option:
+- `--json` for machine-readable output
+- `cad ctx package --format summary|ids|yaml`
 
-- `--root <path>` (default `./Iterations`)
+## VS Code Extension Configuration
 
-## Output configuration
+Extension settings:
 
-Many commands support:
+- `contextos.cadCommand`
+- `contextos.retrievalProfileFile`
+- `contextos.defaultPackageProfile`
+- `contextos.defaultSemsearchProfile`
 
-- `--json` to emit JSON suitable for tooling/agents.
+See `docs/VSCODE_EXTENSION.md` for runtime resolution order and UX behavior.
 
-`cad ctx package` supports:
+## Docs-System Configuration
 
-- `--format summary|ids|yaml`
+Phased docs checks:
 
-## VS Code extension configuration
+- sprint-a advisory: `npm run docs:check`
+- sprint-b mixed enforcement: `npm run docs:verify`
 
-The VS Code extension scaffold contributes a single setting:
+Related docs:
 
-- `contextos.cadCommand` (string; default empty)
+- `docs/DOCS_STANDARDS.md`
+- `docs/DOCS_GOVERNANCE.md`
 
-Behavior:
+## Editor Validation
 
-- if set, the extension uses that as the executable,
-- else it tries:
-  1. `node dist/cli.js` (if present),
-  2. `node_modules/.bin/cad` in the workspace.
-
-See `context-ide/vscode/README.md` for local development instructions.
-
-## Editor schema validation (Context Units)
-
-The repo contains a JSON Schema artifact:
+Available schema artifacts:
 
 - `schemas/context-unit.schema.json`
-
-You can wire this into your editor to validate context unit YAML (or YAML-to-JSON projections), depending on editor capabilities.
+- `schemas/context-suggestion.schema.json`
+- `schemas/doc-metadata.schema.json`
+- `schemas/doc-traceability.schema.json`

@@ -1,0 +1,22 @@
+id: GOAL-XXX
+statement: Invalid secondary goal without parent.
+level: secondary
+parent_goal: null
+status: proposed
+priority: 5
+success_criteria:
+  - This should fail.
+failure_modes:
+  - Missing hierarchy.
+non_goals:
+  - exclusion: none
+    rationale: invalid
+    reconsideration_trigger: never
+related_context:
+  - CTX-014
+metadata:
+  created: 2026-02-10
+  updated: 2026-02-10
+  owner: project
+  tags:
+    - invalid

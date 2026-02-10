@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "checks": [
+    "registries parseable",
+    "context units valid",
+    "indexes up to date"
+  ]
+}

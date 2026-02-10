@@ -47,7 +47,8 @@ statement: |
   context-aware development practices for AI agents.
 
 rationale: |
-  Establishes the primary purpose that guides all decisions.
+  Establishes repository purpose for prioritization, scope tradeoffs, and daily
+  context decisions across tooling.
 
 source:
   origin: repository
@@ -89,7 +90,8 @@ statement: |
   Agents should never rebuild understanding. They should only refine it.
 
 rationale: |
-  This principle defines the intended behavior for context-aware agents.
+  Defines expected agent behavior: retain validated understanding and refine it
+  incrementally during ongoing work.
 
 source:
   origin: repository
@@ -132,7 +134,8 @@ statement: |
   reason correctly without re-deriving the system from scratch.
 
 rationale: |
-  Establishes the foundational definition used across all context work.
+  Sets a shared definition for high-signal memory, reasoning continuity, and
+  reliable agent behavior over time.
 
 source:
   origin: repository
@@ -173,7 +176,8 @@ statement: |
   Use Markdown format for all context, registry, and research documents.
 
 rationale: |
-  Markdown is human-readable, version-controllable, and agent-parsable.
+  Markdown stays readable in reviews, stable in git, and deterministic for
+  local parsing.
 
 source:
   origin: repository
@@ -194,7 +198,7 @@ confidence: high
 
 tags: [format, documentation]
 
-related: []
+related: [CTX-006]
 
 last_reviewed: 2026-02-05
 
@@ -215,7 +219,8 @@ statement: |
   registries (tracking).
 
 rationale: |
-  Separation of concerns enables targeted loading and updates.
+  Separation of concepts, protocols, and registries enables targeted updates
+  and reliable context lookup.
 
 source:
   origin: repository
@@ -236,7 +241,7 @@ confidence: high
 
 tags: [organization, structure]
 
-related: []
+related: [CTX-006]
 
 last_reviewed: 2026-02-05
 
@@ -257,7 +262,8 @@ statement: |
   agent cognition infrastructure.
 
 rationale: |
-  Frames the folder as a cognitive scaffold rather than narrative docs.
+  Treating this folder as cognition infrastructure preserves continuity,
+  traceability, and durable agent memory.
 
 source:
   origin: repository

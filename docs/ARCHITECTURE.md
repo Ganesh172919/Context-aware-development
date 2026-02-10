@@ -245,3 +245,106 @@ For deeper theory and research framing, see:
 - `agent-cognition-research/core-concepts/`
 - `agent-cognition-research/protocols/`
 - `agent-cognition-research/research/`
+
+## Theory -> Store -> Command -> Governance Flow
+
+ContextOS documentation and runtime behavior align through a four-stage chain:
+
+1. Theory: `agent-cognition-research/` defines concepts and protocols.
+2. Store/schema: `Context/`, `Iterations/`, and registries are validated by `src/*Schema.ts`.
+3. Command/runtime: `cad` CLI and `cad-sdk` execute deterministic workflows.
+4. Governance: CI, reproducibility checks, eval baselines, and docs-system controls enforce drift resistance.
+
+```text
+Research concept
+  -> schema + storage contract
+    -> CLI/SDK operation
+      -> tests + CI + release gates
+        -> docs and traceability evidence
+```
+
+## Deterministic Dataflow: `ctx suggest`
+
+```text
+Git state (status/diff/since)
+  -> change signal snapshot (`changeSignals.ts`)
+    -> suggestion candidates (`contextSuggestion.ts`)
+      -> local store `.cad/suggestions/*.json`
+        -> explicit user action
+          - apply: writes Context unit via normal context store flow
+          - dismiss: updates suggestion resolution only
+```
+
+Properties:
+
+- no automatic `Context/` mutation;
+- deterministic ordering and duplicate suppression;
+- explicit lifecycle states: `open|applied|dismissed`.
+
+## Deterministic Dataflow: Feedback and Tuning
+
+```text
+`cad ctx feedback add`
+  -> validate input (`feedbackStore.ts`)
+    -> append JSONL event (`.cad/feedback/events.jsonl`)
+      -> `cad ctx tune --feedback-file ...`
+        -> deterministic candidate scoring + rationale deltas
+```
+
+Properties:
+
+- append-only local feedback store;
+- overlap/dup checks on accepted/rejected IDs;
+- deterministic tie-break and ranking behavior.
+
+## Deterministic Dataflow: `ctx doctor`
+
+```text
+Context units + repository references
+  -> quality heuristics (`contextDoctor.ts`)
+    -> findings (`sparse_signal|weak_related_links|stale_evidence_reference|overlong_statement`)
+      -> actionable CLI/JSON report
+```
+
+## Retrieval Strategy Flow (`legacy` vs `hybrid-v2`)
+
+```text
+Input task + anchors + profile
+  -> strategy select (default `legacy`, opt-in `hybrid-v2`)
+    -> layered scoring core
+      -> optional hybrid boosts
+         - lexical rarity
+         - related graph proximity
+    -> budget/max-unit constraints
+      -> package output + optional diagnostics
+```
+
+## Evaluation Loop Flow
+
+```text
+Suite YAML + profile(s)
+  -> `cad ctx eval`
+    -> report JSON (`docs/eval/latest/*.json`)
+      -> regression script vs committed baseline
+         -> CI gate pass/fail
+```
+
+Related controls:
+
+- core: `docs/eval/baselines/retrieval-baseline.json`
+- solo: `docs/eval/baselines/retrieval-solo-baseline.json`
+- check script: `scripts/check-retrieval-regression.mjs`
+
+## Documentation-System Governance Integration
+
+Architecture governance now includes docs-system controls:
+
+- generated reference blocks (`CLI_REFERENCE`, `API_REFERENCE`, `SCHEMA_REFERENCE`),
+- link/anchor/frontmatter/traceability checks,
+- baseline + scorecard artifacts under `docs/ops/`.
+
+References:
+
+- `docs/DOCS_STANDARDS.md`
+- `docs/DOCS_GOVERNANCE.md`
+- `docs/traceability/TRACEABILITY_MATRIX.md`

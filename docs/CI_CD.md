@@ -92,3 +92,27 @@ Release instructions:
 Dependabot configuration:
 
 - `.github/dependabot.yml` (weekly npm updates)
+
+## Documentation Verification Gates
+
+Docs checks are phase-based to support staged rollout:
+
+- sprint-a: advisory (`npm run docs:check`)
+- sprint-b: mixed blocking (`npm run docs:verify`)
+- sprint-c: full blocking (configured by `scripts/docs/check-all.mjs`)
+
+Current CI integration runs advisory docs checks to surface regressions early while avoiding immediate merge breaks.
+
+## Recommended Docs Workflow (Local)
+
+```powershell
+npm run docs:generate
+npm run docs:check
+npm run docs:report
+```
+
+For pre-release stricter validation:
+
+```powershell
+npm run docs:verify
+```

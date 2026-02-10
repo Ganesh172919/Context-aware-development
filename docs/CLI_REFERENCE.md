@@ -401,3 +401,402 @@ Options:
 
 These stores parse YAML from specific code fences (by heading). If you change the headings or fence languages, parsing will fail.
 See `docs/SCHEMA_REFERENCE.md` for exact file/heading requirements.
+
+## Generated CLI Help Snapshots
+
+<!-- BEGIN GENERATED:cli-help-snapshots -->
+This section is generated directly from current CLI help output.
+
+### Global CLI Help
+
+Command: `cad --help`
+
+```text
+Usage: cad [options] [command]
+
+Context-Aware Development CLI (ContextOS)
+
+Options:
+  -V, --version            output the version number
+  -h, --help               display help for command
+
+Commands:
+  ctx                      Manage context units in Context/
+  goal                     Manage the goals registry
+  decision|dec             Manage decision history
+  inv                      Invariant Guardian (validation + checks)
+  comp|component           Manage component registry
+  iter|iteration           Iteration memory (records + index)
+  metrics|stats [options]  Analytics / observability (local metrics)
+  bundle|share             Multi-agent sharing: export/import a CAD bundle
+                           (JSON)
+  perf                     Performance tools for local benchmarking
+  task                     Task-session workflow automation for productivity
+  check [options]          Shortcut for `cad inv check`
+  help [command]           display help for command
+```
+
+### Help: ctx
+
+Command: `cad ctx --help`
+
+```text
+Usage: cad ctx [options] [command]
+
+Manage context units in Context/
+
+Options:
+  -h, --help                   display help for command
+
+Commands:
+  list [options]               List all context units
+  get [options] <id>           Get a context unit by id
+  validate [options]           Validate all context units against the schema
+  search [options] <query>     Search context units (simple full-text)
+  semsearch [options] <query>  Search context units (hashed embeddings; vector
+                               similarity)
+  add [options]                Add a new context unit from a YAML file
+  update [options] <id>        Replace an existing context unit from a YAML file
+  deprecate [options] <id>     Mark a context unit as deprecated
+  index [options]              Regenerate Context/index.md from stored context
+                               units
+  package [options] [task]     Build a minimal, budgeted context package for a
+                               task/goal
+  suggest [options]            Generate proactive context suggestions from
+                               change signals
+  feedback                     Capture retrieval feedback for adaptive profile
+                               tuning
+  doctor [options]             Run context quality guardrails and surface
+                               actionable findings
+  eval [options]               Evaluate retrieval quality against a YAML suite
+  tune [options]               Tune retrieval profiles against a YAML suite
+                               (deterministic grid search)
+  help [command]               display help for command
+```
+
+### Help: ctx package
+
+Command: `cad ctx package --help`
+
+```text
+Usage: cad ctx package [options] [task]
+
+Build a minimal, budgeted context package for a task/goal
+
+Arguments:
+  task                            Task description (optional)
+
+Options:
+  --task <text>                   Task description (overrides positional
+                                  argument)
+  --goal <id...>                  Goal ids to anchor retrieval (default: active
+                                  goals) (default: [])
+  --goal-file <path>              Goals registry path (default:
+                                  agent-cognition-research/registries/goals_registry.md)
+  --component <id...>             Component ids to anchor retrieval (default:
+                                  [])
+  --layer <n>                     Retrieval depth (1-4) (default: "3")
+  --budget <chars>                Character budget (applies to YAML size)
+                                  (default: "4000")
+  --max-units <n>                 Maximum units to include (default: "20")
+  --profile <name>                Named retrieval profile for context packaging
+  --profile-file <path>           Retrieval profile file path (default:
+                                  docs/eval/profiles/retrieval-profiles.yml)
+  --w-core-type <n>               Score weight for core type matches
+  --w-core-applies <n>            Score weight for broad applies_to matches
+  --w-goal <n>                    Score weight for goal-linked context matches
+  --w-component <n>               Score weight for component-linked matches
+  --w-task-token <n>              Score weight per matched task token
+  --w-related <n>                 Score weight for related-context expansion
+  --strategy <name>               Retrieval strategy:
+                                  legacy|hybrid-v2|adaptive-v1
+  --hybrid-lexical-rarity <n>     Hybrid-v2 lexical rarity boost
+  --hybrid-related-proximity <n>  Hybrid-v2 related proximity boost
+  --include-deprecated            Include deprecated context units
+  --diagnostics                   Include retrieval diagnostics (score breakdown
+                                  and exclusions)
+  --explain                       Include explain payload with normalized score
+                                  contributions and exclusion reasons
+  --format <fmt>                  Output format: summary|ids|yaml (default:
+                                  "summary")
+  --root <path>                   Context store root (default: ./Context)
+  --json                          Output as JSON
+  -h, --help                      display help for command
+```
+
+### Help: ctx suggest
+
+Command: `cad ctx suggest --help`
+
+```text
+Usage: cad ctx suggest [options] [command]
+
+Generate proactive context suggestions from change signals
+
+Options:
+  --from-diff             Use git diff (staged + unstaged) instead of status
+  --since <ref>           Use git diff from ref..HEAD
+  --component <id...>     Restrict to component ids (default: [])
+  --dir <path>            Suggestion store dir (default: .cad/suggestions)
+  --json                  Output as JSON
+  -h, --help              display help for command
+
+Commands:
+  list [options]          List stored context suggestions
+  apply [options] <id>    Apply a stored context suggestion and create a context
+                          unit
+  dismiss [options] <id>  Dismiss a stored context suggestion
+```
+
+### Help: ctx feedback
+
+Command: `cad ctx feedback --help`
+
+```text
+Usage: cad ctx feedback [options] [command]
+
+Capture retrieval feedback for adaptive profile tuning
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  add [options]      Record retrieval feedback event (accepted/rejected context
+                     ids)
+  summary [options]  Summarize stored retrieval feedback events
+  help [command]     display help for command
+```
+
+### Help: ctx doctor
+
+Command: `cad ctx doctor --help`
+
+```text
+Usage: cad ctx doctor [options]
+
+Run context quality guardrails and surface actionable findings
+
+Options:
+  --root <path>       Context store root (default: ./Context)
+  --max-findings <n>  Limit number of findings emitted
+  --format <fmt>      Output format: text|json|markdown (default: "text")
+  --out <file>        Write report output to file
+  --json              Output as JSON
+  -h, --help          display help for command
+```
+
+### Help: ctx eval
+
+Command: `cad ctx eval --help`
+
+```text
+Usage: cad ctx eval [options]
+
+Evaluate retrieval quality against a YAML suite
+
+Options:
+  --suite <path>              Path to retrieval evaluation suite YAML
+  --mode <mode>               Evaluation mode: package|semsearch|both (default:
+                              "both")
+  --top-k <n>                 Top-k cutoff for precision/recall/MRR (default:
+                              "10")
+  --package-profile <name>    Named retrieval profile for package evaluation
+  --semsearch-profile <name>  Named retrieval profile for semsearch evaluation
+  --profile-file <path>       Retrieval profile file path (default:
+                              docs/eval/profiles/retrieval-profiles.yml)
+  --goal-file <path>          Goals registry path
+  --root <path>               Context store root (default: ./Context)
+  --json                      Output as JSON
+  --out <file>                Write JSON report to file
+  -h, --help                  display help for command
+```
+
+### Help: ctx tune
+
+Command: `cad ctx tune --help`
+
+```text
+Usage: cad ctx tune [options]
+
+Tune retrieval profiles against a YAML suite (deterministic grid search)
+
+Options:
+  --suite <path>          Path to retrieval evaluation suite YAML
+  --out <file>            Write JSON tuning report to file
+  --mode <mode>           Tuning mode: package|semsearch|both (default: "both")
+  --top-k <n>             Top-k cutoff for precision/recall/MRR (default: "10")
+  --profile-file <path>   Optional retrieval profile file to use as candidate
+                          set
+  --feedback-file <path>  Optional retrieval feedback JSONL file
+  --goal-file <path>      Goals registry path
+  --root <path>           Context store root (default: ./Context)
+  --json                  Also print JSON report to stdout
+  -h, --help              display help for command
+```
+
+### Help: goal
+
+Command: `cad goal --help`
+
+```text
+Usage: cad goal [options] [command]
+
+Manage the goals registry
+
+Options:
+  -h, --help             display help for command
+
+Commands:
+  list [options]         List goals
+  get [options] <id>     Get a goal by id
+  validate [options]     Validate goals registry (schema + hierarchy checks)
+  add [options]          Add a new goal from a YAML file
+  update [options] <id>  Replace an existing goal from a YAML file
+  help [command]         display help for command
+```
+
+### Help: dec
+
+Command: `cad dec --help`
+
+```text
+Usage: cad decision|dec [options] [command]
+
+Manage decision history
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  list [options]      List decisions
+  get [options] <id>  Get a decision by id
+  validate [options]  Validate decision history schema + uniqueness
+  add [options]       Append a decision to the decision history from a YAML file
+  help [command]      display help for command
+```
+
+### Help: inv
+
+Command: `cad inv --help`
+
+```text
+Usage: cad inv [options] [command]
+
+Invariant Guardian (validation + checks)
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  list [options]      List invariants
+  get [options] <id>  Get an invariant by id
+  validate [options]  Validate invariants registry schema + uniqueness
+  check [options]     Run automated invariant-related checks (local)
+  help [command]      display help for command
+```
+
+### Help: comp
+
+Command: `cad comp --help`
+
+```text
+Usage: cad comp|component [options] [command]
+
+Manage component registry
+
+Options:
+  -h, --help                display help for command
+
+Commands:
+  list [options]            List components
+  get [options] <id>        Get a component by id
+  search [options] <query>  Search components (simple full-text)
+  validate [options]        Validate component registry schema + dependency
+                            consistency
+  audit [options]           Audit component registry coverage against repo
+                            modules (INV-003)
+  graph [options]           Render component dependency graph
+  add [options]             Add a component from a YAML file
+  update [options] <id>     Replace an existing component from a YAML file
+  help [command]            display help for command
+```
+
+### Help: iter
+
+Command: `cad iter --help`
+
+```text
+Usage: cad iter|iteration [options] [command]
+
+Iteration memory (records + index)
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  list [options]      List iterations
+  get [options] <id>  Get an iteration record by id
+  validate [options]  Validate iteration records (schema + single in_progress)
+  index [options]     Regenerate Iterations/index.md
+  start [options]     Start a new iteration record (auto-captures git snapshot)
+  end [options] <id>  Complete an iteration record (auto-captures git snapshot)
+  add [options]       Add an iteration record from a YAML file
+  help [command]      display help for command
+```
+
+### Help: metrics
+
+Command: `cad metrics --help`
+
+```text
+Usage: cad metrics|stats [options]
+
+Analytics / observability (local metrics)
+
+Options:
+  --json                        Output as JSON
+  --today <date>                Override today (YYYY-MM-DD) for staleness
+                                metrics
+  --overdue <n>                 Max overdue context units to list (text output)
+                                (default: "10")
+  --include-deprecated-context  Include deprecated context units in
+                                review-overdue calculation
+  -h, --help                    display help for command
+```
+
+### Help: perf
+
+Command: `cad perf --help`
+
+```text
+Usage: cad perf [options] [command]
+
+Performance tools for local benchmarking
+
+Options:
+  -h, --help       display help for command
+
+Commands:
+  bench [options]  Benchmark core local read workflows (warm benchmark mode)
+  help [command]   display help for command
+```
+
+### Help: bundle
+
+Command: `cad bundle --help`
+
+```text
+Usage: cad bundle|share [options] [command]
+
+Multi-agent sharing: export/import a CAD bundle (JSON)
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  export [options]  Export local registries to a portable JSON bundle
+  import [options]  Import a JSON bundle (adds missing entries; detects
+                    conflicts)
+  help [command]    display help for command
+```
+<!-- END GENERATED:cli-help-snapshots -->
