@@ -1,7 +1,7 @@
 # VS Code Extension Scaffold (ContextOS)
 
 This repository includes a minimal VS Code extension scaffold under `context-ide/vscode/`.
-Its design intent is to provide **ergonomics and discoverability** without duplicating logic:
+Its design intent is to provide ergonomics and discoverability without duplicating core logic:
 
 > The extension shells out to `cad`. The CLI remains the single source of truth.
 
@@ -11,14 +11,19 @@ Its design intent is to provide **ergonomics and discoverability** without dupli
 
 The extension contributes commands like:
 
-- “ContextOS: Run Invariant Check”
-- “ContextOS: Search Context Units”
-- “ContextOS: Show Metrics”
-- “ContextOS: Show Component Registry Status”
-- “ContextOS: Show Component Dependency Graph”
-- “ContextOS: Build Context Package”
-- “ContextOS: Build Context Package for Active File”
-- “ContextOS: Open Context Index”
+- "ContextOS: Run Invariant Check"
+- "ContextOS: Search Context Units"
+- "ContextOS: Show Metrics"
+- "ContextOS: Show Component Registry Status"
+- "ContextOS: Show Component Dependency Graph"
+- "ContextOS: Build Context Package"
+- "ContextOS: Build Context Package (Profile-Aware)"
+- "ContextOS: Build Context Package for Active File"
+- "ContextOS: Open Context Index"
+- "ContextOS: Run Retrieval Eval"
+- "ContextOS: Run Retrieval Tune"
+- "ContextOS: Compare Retrieval Report"
+- "ContextOS: Run Local Performance Bench"
 
 These commands call the CLI and render output in VS Code.
 
@@ -47,7 +52,22 @@ The extension attempts to find a working `cad` command in this order:
 2. workspace-local `dist/cli.js` (if present and built)
 3. workspace-local `node_modules/.bin/cad` (if installed as a dependency)
 
-If you see “cad not found” failures, set `contextos.cadCommand` explicitly.
+If you see "cad not found" failures, set `contextos.cadCommand` explicitly.
+
+---
+
+## Extension settings
+
+- `contextos.cadCommand`: explicit `cad` command path override.
+- `contextos.retrievalProfileFile`: retrieval profile document path used for profile-aware commands.
+- `contextos.defaultPackageProfile`: default package profile name.
+- `contextos.defaultSemsearchProfile`: default semsearch profile name.
+
+---
+
+## Error handling
+
+The extension attempts to parse structured CLI error envelopes (JSON) and surfaces clearer notifications when available. Non-structured stderr output still appears in the ContextOS output channel.
 
 ---
 
@@ -63,22 +83,3 @@ With this architecture:
 
 - the CLI owns parsing, validation, and invariants,
 - the extension is a UI/UX wrapper.
-
----
-
-## Future extension roadmap (proposal)
-
-Possible next steps that stay aligned with the repo’s philosophy:
-
-1. **Schema-aware editing assistance**
-   - YAML snippets for context units
-   - schema-driven validation diagnostics
-2. **Registry guardrails**
-   - highlight anchor headings and YAML fences
-   - warn if a user inserts another ```yaml fence in unsafe positions
-3. **Inline “context package preview”**
-   - show the output of `cad ctx package` alongside the active file
-4. **Iteration workflow UI**
-   - start/end iteration commands with templates and status bar display
-
-All of these should remain thin wrappers around CLI commands.

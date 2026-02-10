@@ -46,12 +46,20 @@ npm test
 
 # Optional: show metrics summary
 node dist/cli.js metrics
+
+# Optional: deterministic retrieval quality and tuning artifacts
+npm run ctx:eval
+npm run eval:compare
+npm run ctx:eval:profile
+npm run ctx:tune
+npm run perf:bench
 ```
 
 Expected outcomes:
 
 - `node dist/cli.js check` exits with code 0 and prints all checks as OK.
 - `npm test` exits with code 0.
+- `npm run eval:compare` exits with code 0 when no macro metric regresses beyond threshold.
 
 ### Restricted environments (Windows `spawn EPERM`)
 
@@ -115,6 +123,18 @@ Deterministic given:
 
 Implementation: `src/context-engine/semanticSearch.ts` (feature hashing with deterministic FNV-1a).
 
+### Cross-process store snapshot cache
+
+Read-heavy workflows may use cache artifacts under `.cad/cache/store-snapshot.json`.
+
+Determinism is preserved because cache reuse is gated by file fingerprints:
+
+- relative path
+- file size
+- `mtimeMs`
+
+When fingerprints change, the cache is rebuilt automatically.
+
 ## Known non-determinism / variability
 
 - `cad bundle export` includes `generated_at` timestamps (ISO string).
@@ -132,6 +152,9 @@ npm run build
 node dist/cli.js check
 npm test
 npm run vscode:build
+npm run ctx:eval
+npm run eval:compare
+npm run perf:bench
 ```
 
 If you update registries or add new units:

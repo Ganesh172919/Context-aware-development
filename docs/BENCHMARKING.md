@@ -1,7 +1,10 @@
 # Benchmarking (ContextOS)
 
-This repository does not currently include a dedicated benchmarking harness.
-This document provides **repeatable, transparent benchmarking procedures** for the existing commands.
+This repository includes a built-in benchmarking harness:
+
+- `cad perf bench`
+
+This document provides **repeatable, transparent benchmarking procedures** and interpretation guidance.
 
 ## What to benchmark
 
@@ -15,6 +18,26 @@ Candidate benchmarks aligned with current functionality:
    - `cad ctx semsearch "..." --dims D --limit K`
 4. **Metrics computation**
    - `cad metrics --json --today YYYY-MM-DD`
+5. **Invariant check gate**
+   - `cad check --json`
+
+## Built-in harness (`cad perf bench`)
+
+Run a warm-read benchmark for core local read workflows:
+
+```powershell
+node dist/cli.js perf bench --iterations 20 --warmup 5 --json --out docs/eval/latest/perf-bench.json
+```
+
+Optional SLO assertion:
+
+```powershell
+node dist/cli.js perf bench --iterations 20 --warmup 5 --assert-p95 300 --json
+```
+
+Current local policy target for this repo size:
+
+- p95 < 300ms per benchmarked operation (`ctx list`, `ctx package`, `ctx semsearch`, `metrics`, `check`)
 
 ## PowerShell timing (Windows)
 

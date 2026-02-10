@@ -64,6 +64,9 @@ node dist/cli.js check
 
 # Run test suite
 npm test
+
+# Run full local quality gate (format, lint, build, checks, tests, coverage, eval, pack)
+npm run local:verify
 ```
 
 ## The “Data” in This Repo
@@ -127,6 +130,7 @@ cad ctx validate
 cad ctx index
 cad ctx package --task "Add invariant check" --format summary
 cad ctx semsearch "goal alignment" --limit 10
+cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --out docs/eval/latest/retrieval-report.json
 
 # goals / decisions / invariants / components
 cad goal validate

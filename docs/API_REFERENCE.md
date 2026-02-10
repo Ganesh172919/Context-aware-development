@@ -46,7 +46,12 @@ const pkg = await provider.buildPackage({
   layer: 3,
   budgetChars: 4000,
   maxUnits: 20,
-  includeDeprecated: false
+  includeDeprecated: false,
+  retrievalWeights: {
+    task_token: 20,
+    goal: 100
+  },
+  diagnostics: true
 });
 ```
 
@@ -55,6 +60,8 @@ Returns a `ContextPackage` (same structure as `cad ctx package --json` output).
 Behavior:
 
 - if `goalIds` is omitted or empty, it uses all active goals from the goals registry.
+- `retrievalWeights` is additive and optional; omitted weights keep defaults.
+- diagnostics are opt-in; when enabled, package units include score breakdown and exclusions.
 
 ### `buildPackageText(options?)`
 
@@ -81,13 +88,84 @@ From `src/cad-sdk/index.ts`:
   - `IterationStore`
 - Retrieval/search:
   - `buildContextPackage`
+  - `DEFAULT_RETRIEVAL_WEIGHTS`
   - `semanticSearchContextUnits`
+  - `evaluateRetrievalSuite`
+  - `tuneRetrievalProfile`
   - `formatContextUnitAsYaml`
+- Retrieval types:
+  - `BuildContextPackageOptions`
+  - `ContextPackage`
+  - `ContextPackageUnit`
+  - `ContextPackageDiagnostics`
+  - `ContextPackageExclusion`
+  - `ContextPackageScoreContribution`
+  - `RetrievalWeights`
+- Retrieval evaluation/tuning types:
+  - `EvaluateRetrievalSuiteOptions`
+  - `RetrievalEvalMode`
+  - `RetrievalEvalReport`
+  - `RetrievalEvalMethodReport`
+  - `RetrievalEvalCaseReport`
+  - `RetrievalEvalCaseMetrics`
+  - `RetrievalEvalTagMacro`
+  - `RetrievalEvalHardestCase`
+  - `TuneRetrievalProfileOptions`
+  - `RetrievalTuneResult`
+  - `RetrievalTuneCandidateResult`
+- Retrieval profile types:
+  - `RetrievalProfile`
+  - `RetrievalProfilePackage`
+  - `RetrievalProfileSemsearch`
+  - `RetrievalProfilesDocument`
 - Analytics:
   - `computeMetricsSummary`
 - Bundles:
   - `CadBundleSchema`
   - `stableStringify`
+
+## Retrieval Profiles
+
+Profile schema source:
+
+- `src/context-engine/retrievalProfileSchema.ts`
+
+The profile document format mirrors CLI usage (`cad ctx package --profile`, `cad ctx eval --package-profile`, `cad ctx tune`):
+
+```yaml
+version: 1
+profiles:
+  - name: default
+    package:
+      layer: 3
+      budget_chars: 4000
+      max_units: 20
+      weights:
+        task_token: 10
+    semsearch:
+      limit: 10
+      dims: 512
+```
+
+Reference profile file:
+
+- `docs/eval/profiles/retrieval-profiles.yml`
+
+## Retrieval Tuning API
+
+`tuneRetrievalProfile(options)` evaluates candidate profiles and returns:
+
+- ranked candidate metrics,
+- the selected best profile,
+- a machine-readable `recommended_profile` object,
+- `recommended_profile_yaml` for direct profile file updates.
+
+## Non-breaking policy for retrieval additions
+
+Retrieval tuning and diagnostics were added as opt-in fields/flags:
+
+- existing defaults remain unchanged when new options are omitted,
+- existing output format remains unchanged unless diagnostics is explicitly enabled.
 
 ## API stability policy (current reality)
 

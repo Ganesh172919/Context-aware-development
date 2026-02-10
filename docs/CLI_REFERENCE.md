@@ -1,4 +1,4 @@
-﻿# `cad` CLI Reference (ContextOS)
+# `cad` CLI Reference (ContextOS)
 
 This document is a **verifiable reference** based on `cad --help` output and current CLI implementation.
 
@@ -13,15 +13,15 @@ cad [command]
 
 Commands:
 
-- `ctx` â€” manage context units in `Context/`
-- `goal` â€” manage goals registry
-- `dec` / `decision` â€” manage decision history
-- `inv` â€” invariants validation + checks
-- `comp` / `component` â€” manage component registry
-- `iter` / `iteration` â€” iteration memory records + index
-- `metrics` / `stats` â€” local analytics summary
-- `bundle` / `share` â€” export/import portable JSON bundle
-- `check` â€” shortcut for `cad inv check`
+- `ctx` - manage context units in `Context/`
+- `goal` - manage goals registry
+- `dec` / `decision` - manage decision history
+- `inv` - invariants validation + checks
+- `comp` / `component` - manage component registry
+- `iter` / `iteration` - iteration memory records + index
+- `metrics` / `stats` - local analytics summary
+- `bundle` / `share` - export/import portable JSON bundle
+- `check` - shortcut for `cad inv check`
 
 ## `cad ctx`
 
@@ -35,8 +35,8 @@ List all context units.
 
 Options:
 
-- `--root <path>` â€” context store root (default: `./Context`)
-- `--json` â€” JSON output
+- `--root <path>` - context store root (default: `./Context`)
+- `--json` - JSON output
 
 ### `cad ctx get <id>`
 
@@ -66,14 +66,17 @@ Options:
 
 ### `cad ctx semsearch <query>`
 
-â€œSemantic-ishâ€ vector search using deterministic hashed embeddings.
+"Semantic-ish" vector search using deterministic hashed embeddings.
 
 Options:
 
 - `--root <path>`
 - `--limit <n>` (default: `10`)
 - `--dims <n>` embedding dimensions (default: `512`)
+- `--profile <name>` named retrieval profile for semsearch settings
+- `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
 - `--include-deprecated`
+- `--diagnostics` include query token count, dims, and raw ranking scores
 - `--json`
 
 ### `cad ctx add`
@@ -128,13 +131,62 @@ Options:
 - `--goal <id...>` goal IDs to anchor retrieval (default: active goals)
 - `--goal-file <path>` goals registry file path
 - `--component <id...>` component IDs to anchor retrieval
-- `--layer <n>` retrieval depth 1â€“4 (default: `3`)
+- `--layer <n>` retrieval depth 1-4 (default: `3`)
 - `--budget <chars>` character budget, applied to YAML size (default: `4000`)
 - `--max-units <n>` (default: `20`)
+- `--profile <name>` named retrieval profile for package settings
+- `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
+- `--w-core-type <n>` score weight for core type matches (default: `100`)
+- `--w-core-applies <n>` score weight for broad `applies_to` matches (default: `60`)
+- `--w-goal <n>` score weight for goal-linked context matches (default: `90`)
+- `--w-component <n>` score weight for component-linked matches (default: `70`)
+- `--w-task-token <n>` score weight per matched task token (default: `10`)
+- `--w-related <n>` score weight for related-context expansion (default: `30`)
 - `--include-deprecated`
+- `--diagnostics` include score breakdowns and exclusion reasons (`deprecated|budget|max_units|not_matched`)
 - `--format <fmt>`: `summary|ids|yaml` (default: `summary`)
 - `--root <path>`
 - `--json`
+
+### `cad ctx eval`
+
+Run retrieval evaluation against a YAML suite and emit macro/ per-case metrics for package and semantic search.
+
+Options:
+
+- `--suite <path>` (required) path to suite YAML
+- `--mode <mode>`: `package|semsearch|both` (default: `both`)
+- `--top-k <n>` (default: `10`)
+- `--package-profile <name>` named retrieval profile for package evaluation
+- `--semsearch-profile <name>` named retrieval profile for semsearch evaluation
+- `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
+- `--goal-file <path>` optional goals registry override
+- `--root <path>` context store root (default: `./Context`)
+- `--json`
+- `--out <file>` write full JSON report
+
+Output includes `precision@k`, `recall@k`, and `MRR@k` (macro-averaged and per-case).
+Extended report fields include `per_tag_macro`, `zero_hit_case_ids`, and `hardest_cases`.
+
+### `cad ctx tune`
+
+Tune retrieval profiles against an evaluation suite using deterministic ranking:
+maximize `recall@k`, then `MRR@k`, then `precision@k`.
+
+Options:
+
+- `--suite <path>` (required) path to suite YAML
+- `--out <file>` (required) write JSON tuning report
+- `--mode <mode>`: `package|semsearch|both` (default: `both`)
+- `--top-k <n>` (default: `10`)
+- `--profile-file <path>` optional candidate profile document
+- `--goal-file <path>` optional goals registry override
+- `--root <path>` context store root (default: `./Context`)
+- `--json`
+
+Compatibility note:
+
+- New retrieval flags are additive and opt-in; default behavior/output remains unchanged unless new flags are passed.
 
 ## `cad goal`
 
@@ -142,11 +194,11 @@ Goals live in `agent-cognition-research/registries/goals_registry.md` inside a Y
 
 Subcommands:
 
-- `list` â€” options: `--file <path>`, `--json`
-- `get <id>` â€” options: `--file <path>`, `--json`
-- `validate` â€” options: `--file <path>`
-- `add` â€” options: `--from <file>`, `--file <path>`, `--id <id>`
-- `update <id>` â€” options: `--from <file>`, `--file <path>`
+- `list` - options: `--file <path>`, `--json`
+- `get <id>` - options: `--file <path>`, `--json`
+- `validate` - options: `--file <path>`
+- `add` - options: `--from <file>`, `--file <path>`, `--id <id>`
+- `update <id>` - options: `--from <file>`, `--file <path>`
 
 ## `cad dec` / `cad decision`
 
@@ -154,10 +206,10 @@ Decision history lives in `agent-cognition-research/registries/decision_history.
 
 Subcommands:
 
-- `list` â€” options: `--file <path>`, `--json`
-- `get <id>` â€” options: `--file <path>`, `--json`
-- `validate` â€” options: `--file <path>`
-- `add` â€” options: `--from <file>`, `--file <path>`, `--id <id>`
+- `list` - options: `--file <path>`, `--json`
+- `get <id>` - options: `--file <path>`, `--json`
+- `validate` - options: `--file <path>`
+- `add` - options: `--from <file>`, `--file <path>`, `--id <id>`
 
 ## `cad inv`
 
@@ -165,10 +217,10 @@ Invariants live in `agent-cognition-research/registries/invariants_registry.md` 
 
 Subcommands:
 
-- `list` â€” options: `--file <path>`, `--json`
-- `get <id>` â€” options: `--file <path>`, `--json`
-- `validate` â€” options: `--file <path>`
-- `check` â€” options: `--json`
+- `list` - options: `--file <path>`, `--json`
+- `get <id>` - options: `--file <path>`, `--json`
+- `validate` - options: `--file <path>`
+- `check` - options: `--json`
 
 ## `cad check`
 
@@ -196,14 +248,14 @@ Component registry lives in `agent-cognition-research/registries/component_regis
 
 Subcommands:
 
-- `list` â€” options: `--file <path>`, `--json`
-- `get <id>` â€” options: `--file <path>`, `--json`
-- `search <query>` â€” options: `--file <path>`, `--json`
-- `validate` â€” options: `--file <path>`
-- `audit` — options: `--file <path>`, `--repo-root <path>`, `--json`
-- `graph` — options: `--file <path>`, `--format <mermaid|json>`, `--out <file>`
-- `add` â€” options: `--from <file>`, `--file <path>`, `--id <id>`
-- `update <id>` â€” options: `--from <file>`, `--file <path>`
+- `list` - options: `--file <path>`, `--json`
+- `get <id>` - options: `--file <path>`, `--json`
+- `search <query>` - options: `--file <path>`, `--json`
+- `validate` - options: `--file <path>`
+- `audit` - options: `--file <path>`, `--repo-root <path>`, `--json`
+- `graph` - options: `--file <path>`, `--format <mermaid|json>`, `--out <file>`
+- `add` - options: `--from <file>`, `--file <path>`, `--id <id>`
+- `update <id>` - options: `--from <file>`, `--file <path>`
 
 ## `cad iter`
 
@@ -240,15 +292,15 @@ Options:
 
 ### Other iteration commands
 
-- `list` â€” options: `--root <path>`, `--json`
-- `get <id>` â€” options: `--root <path>`, `--json`
-- `validate` â€” options: `--root <path>`
-- `index` â€” options: `--root <path>`
-- `add` â€” options: `--from <file>`, `--root <path>`, `--id <id>`, `--no-index`
+- `list` - options: `--root <path>`, `--json`
+- `get <id>` - options: `--root <path>`, `--json`
+- `validate` - options: `--root <path>`
+- `index` - options: `--root <path>`
+- `add` - options: `--from <file>`, `--root <path>`, `--id <id>`, `--no-index`
 
 ## `cad metrics` / `cad stats`
 
-Computes a local â€œhealthâ€ snapshot from all stores.
+Computes a local "health" snapshot from all stores.
 
 Options:
 
@@ -256,6 +308,20 @@ Options:
 - `--today <date>` override today (YYYY-MM-DD) for staleness metrics
 - `--overdue <n>` max overdue context units to list (text output; default `10`)
 - `--include-deprecated-context` include deprecated context units in overdue-review calculation
+
+## `cad perf`
+
+### `cad perf bench`
+
+Run local warm-read benchmark for core workflows (`ctx list`, `ctx package`, `ctx semsearch`, `metrics`, `check`).
+
+Options:
+
+- `--iterations <n>` measured iterations per operation (default: `20`)
+- `--warmup <n>` warmup iterations per operation (default: `5`)
+- `--assert-p95 <ms>` fail if any operation `p95` exceeds threshold
+- `--json`
+- `--out <file>` write full JSON report
 
 ## `cad bundle`
 
@@ -277,7 +343,7 @@ Options:
 
 ## Troubleshooting
 
-### â€œNot foundâ€ IDs
+### "Not found" IDs
 
 - ensure the store files are present and parseable,
 - run `cad check` to surface schema/index failures.
