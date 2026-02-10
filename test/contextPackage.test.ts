@@ -64,6 +64,8 @@ describe('buildContextPackage', () => {
     expect(ids).toContain('CTX-001');
     expect(ids).toContain('CTX-003');
     expect(ids).not.toContain('CTX-002');
+    expect(pkg.diagnostics).toBeUndefined();
+    expect(pkg.units.every((u) => u.score_breakdown === undefined)).toBe(true);
   });
 
   it('includes goal related_context and reports missing ids', () => {
@@ -150,5 +152,137 @@ describe('buildContextPackage', () => {
     expect(pkg.units.map((u) => u.unit.id)).toEqual(['CTX-001']);
     expect(pkg.truncated).toBe(true);
     expect(pkg.budget.used).toBeLessThanOrEqual(pkg.budget.chars);
+  });
+
+  it('supports additive weight overrides without changing default behavior', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-100', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        },
+        statement: 'General project purpose statement'
+      }),
+      makeUnit('CTX-101', {
+        type: 'decision',
+        scope: {
+          level: 'system',
+          components: ['COMP-XYZ'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        },
+        statement: 'retrieval retrieval retrieval package tuning'
+      })
+    ];
+
+    const baseline = buildContextPackage({
+      units,
+      task: 'retrieval package',
+      layer: 3,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+    expect(baseline.units[0]?.unit.id).toBe('CTX-100');
+
+    const tuned = buildContextPackage({
+      units,
+      task: 'retrieval package',
+      layer: 3,
+      budgetChars: 10_000,
+      maxUnits: 10,
+      weights: { core_type: 0, core_applies: 0, task_token: 80 }
+    });
+    expect(tuned.units[0]?.unit.id).toBe('CTX-101');
+  });
+
+  it('emits diagnostics with score breakdown and exclusion reasons', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-200', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-201', {
+        type: 'principle',
+        scope: {
+          level: 'system',
+          components: ['agent'],
+          applies_to: ['all_agent_actions'],
+          temporal: 'always'
+        },
+        statement: 'B'.repeat(2000),
+        rationale: 'R'.repeat(2000)
+      }),
+      makeUnit('CTX-202', {
+        type: 'decision',
+        statement: 'task token alpha beta',
+        scope: {
+          level: 'system',
+          components: ['COMP-202'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-203', {
+        type: 'decision',
+        statement: 'task token alpha',
+        scope: {
+          level: 'system',
+          components: ['COMP-203'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-204', {
+        type: 'decision',
+        statement: 'Deployment rollout checklist for release channels',
+        scope: {
+          level: 'system',
+          components: ['COMP-204'],
+          applies_to: ['context_storage'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-205', {
+        type: 'principle',
+        validity: { state: 'deprecated', reviewed: '2026-02-06', review_interval_days: 365 },
+        scope: {
+          level: 'system',
+          components: ['agent'],
+          applies_to: ['all_agent_actions'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'task token alpha',
+      layer: 3,
+      budgetChars: 1500,
+      maxUnits: 2,
+      diagnostics: true
+    });
+
+    expect(pkg.diagnostics).toBeTruthy();
+    expect(pkg.units[0]?.score_breakdown?.length).toBeGreaterThan(0);
+    const exclusions = pkg.diagnostics?.exclusions ?? [];
+    expect(exclusions.some((item) => item.id === 'CTX-201' && item.reason === 'budget')).toBe(true);
+    expect(exclusions.some((item) => item.id === 'CTX-203' && item.reason === 'max_units')).toBe(
+      true
+    );
+    expect(exclusions.some((item) => item.id === 'CTX-204' && item.reason === 'not_matched')).toBe(
+      true
+    );
+    expect(exclusions.some((item) => item.id === 'CTX-205' && item.reason === 'deprecated')).toBe(
+      true
+    );
   });
 });

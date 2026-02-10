@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import * as sdk from '../src/cad-sdk/index.js';
+
+describe('cad-sdk public exports', () => {
+  it('exposes core classes and functions from the index barrel', () => {
+    expect(typeof sdk.ContextProvider).toBe('function');
+    expect(typeof sdk.ContextStore).toBe('function');
+    expect(typeof sdk.GoalStore).toBe('function');
+    expect(typeof sdk.DecisionHistoryStore).toBe('function');
+    expect(typeof sdk.InvariantStore).toBe('function');
+    expect(typeof sdk.ComponentStore).toBe('function');
+    expect(typeof sdk.IterationStore).toBe('function');
+
+    expect(typeof sdk.buildContextPackage).toBe('function');
+    expect(typeof sdk.semanticSearchContextUnits).toBe('function');
+    expect(typeof sdk.evaluateRetrievalSuite).toBe('function');
+    expect(typeof sdk.tuneRetrievalProfile).toBe('function');
+    expect(typeof sdk.formatContextUnitAsYaml).toBe('function');
+    expect(typeof sdk.computeMetricsSummary).toBe('function');
+    expect(typeof sdk.stableStringify).toBe('function');
+
+    expect(sdk.CadBundleSchema).toBeTruthy();
+    expect(sdk.DEFAULT_RETRIEVAL_WEIGHTS.core_type).toBeGreaterThan(0);
+  });
+});

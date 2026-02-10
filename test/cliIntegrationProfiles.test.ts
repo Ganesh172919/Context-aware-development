@@ -1,0 +1,123 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+
+const execFileAsync = promisify(execFile);
+
+async function runCli(
+  args: string[],
+  options?: { env?: Record<string, string> }
+): Promise<{ stdout: string; stderr: string }> {
+  const cliPath = path.resolve(process.cwd(), 'dist', 'cli.js');
+  const env = {
+    ...process.env,
+    ...(options?.env ?? {})
+  };
+  try {
+    await fs.access(cliPath);
+    return execFileAsync(process.execPath, [cliPath, ...args], { cwd: process.cwd(), env });
+  } catch {
+    const tsxCli = path.resolve(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+    return execFileAsync(process.execPath, [tsxCli, 'src/cli.ts', ...args], {
+      cwd: process.cwd(),
+      env
+    });
+  }
+}
+
+async function runCliExpectFailure(
+  args: string[],
+  options?: { env?: Record<string, string> }
+): Promise<{ stdout: string; stderr: string }> {
+  try {
+    await runCli(args, options);
+  } catch (error) {
+    const failed = error as { stdout?: string; stderr?: string };
+    return {
+      stdout: failed.stdout ?? '',
+      stderr: failed.stderr ?? ''
+    };
+  }
+  throw new Error('Expected command to fail');
+}
+
+describe('CLI profile/perf integration', () => {
+  it('supports profile-aware ctx package and semsearch', async () => {
+    const packageRes = await runCli([
+      'ctx',
+      'package',
+      '--task',
+      'goal alignment',
+      '--profile',
+      'default',
+      '--profile-file',
+      'docs/eval/profiles/retrieval-profiles.yml',
+      '--json'
+    ]);
+    const packageJson = JSON.parse(packageRes.stdout) as { profile?: string; units: unknown[] };
+    expect(packageJson.profile).toBe('default');
+    expect(Array.isArray(packageJson.units)).toBe(true);
+
+    const semRes = await runCli([
+      'ctx',
+      'semsearch',
+      'goal alignment',
+      '--profile',
+      'default',
+      '--profile-file',
+      'docs/eval/profiles/retrieval-profiles.yml',
+      '--json',
+      '--diagnostics'
+    ]);
+    const semJson = JSON.parse(semRes.stdout) as { profile?: string; results: unknown[] };
+    expect(semJson.profile).toBe('default');
+    expect(Array.isArray(semJson.results)).toBe(true);
+  }, 20_000);
+
+  it('runs perf bench and returns operation stats', async () => {
+    const res = await runCli([
+      'perf',
+      'bench',
+      '--iterations',
+      '1',
+      '--warmup',
+      '1',
+      '--assert-p95',
+      '100000',
+      '--json'
+    ]);
+    const json = JSON.parse(res.stdout) as {
+      operations: Array<{ name: string; stats: { p95_ms: number } }>;
+    };
+    expect(json.operations.length).toBeGreaterThan(0);
+    expect(json.operations.some((item) => item.name === 'ctx_package')).toBe(true);
+  }, 20_000);
+
+  it('emits structured JSON errors for invalid profile/suite inputs', async () => {
+    const profileErr = await runCliExpectFailure(
+      ['ctx', 'package', '--task', 'goal alignment', '--profile', 'missing-profile', '--json'],
+      { env: { CAD_ERROR_FORMAT: 'json' } }
+    );
+    const parsedProfileErr = JSON.parse(profileErr.stderr) as {
+      ok: false;
+      error: { code: string; message: string };
+    };
+    expect(parsedProfileErr.ok).toBe(false);
+    expect(parsedProfileErr.error.code).toBe('CAD_NOT_FOUND');
+    expect(parsedProfileErr.error.message).toContain('Retrieval profile not found');
+
+    const suiteErr = await runCliExpectFailure(
+      ['ctx', 'eval', '--suite', 'docs/eval/suites/does-not-exist.yml', '--mode', 'both'],
+      { env: { CAD_ERROR_FORMAT: 'json' } }
+    );
+    const parsedSuiteErr = JSON.parse(suiteErr.stderr) as {
+      ok: false;
+      error: { code: string; message: string };
+    };
+    expect(parsedSuiteErr.ok).toBe(false);
+    expect(parsedSuiteErr.error.code).toBe('CAD_IO_ERROR');
+    expect(parsedSuiteErr.error.message.toLowerCase()).toContain('enoent');
+  }, 20_000);
+});

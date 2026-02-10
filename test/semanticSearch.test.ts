@@ -69,4 +69,25 @@ describe('semanticSearchContextUnits', () => {
     });
     expect(results.some((r) => r.unit.id === 'CTX-001')).toBe(false);
   });
+
+  it('includes diagnostics when enabled', () => {
+    const units: ParsedContextUnit[] = [
+      ctxUnit({
+        id: 'CTX-010',
+        statement: 'Hashed semantic search diagnostics for retrieval quality.'
+      })
+    ];
+
+    const results = semanticSearchContextUnits(units, 'semantic search quality', {
+      dims: 1024,
+      limit: 3,
+      diagnostics: true
+    });
+
+    expect(results.length).toBe(1);
+    expect(results[0]?.diagnostics?.query_token_count).toBeGreaterThan(0);
+    expect(results[0]?.diagnostics?.dims).toBe(1024);
+    expect(results[0]?.diagnostics?.raw_score).toBe(results[0]?.score);
+    expect(results[0]?.diagnostics?.rank).toBe(1);
+  });
 });
