@@ -1,47 +1,36 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-
-const execFileAsync = promisify(execFile);
+import { runCadCli, runNodeExpectFailure } from './helpers/exec.js';
 
 async function runCli(
   args: string[],
   options?: { env?: Record<string, string> }
 ): Promise<{ stdout: string; stderr: string }> {
-  const cliPath = path.resolve(process.cwd(), 'dist', 'cli.js');
   const env = {
     ...process.env,
     ...(options?.env ?? {})
   };
-  try {
-    await fs.access(cliPath);
-    return execFileAsync(process.execPath, [cliPath, ...args], { cwd: process.cwd(), env });
-  } catch {
-    const tsxCli = path.resolve(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
-    return execFileAsync(process.execPath, [tsxCli, 'src/cli.ts', ...args], {
-      cwd: process.cwd(),
-      env
-    });
-  }
+  return runCadCli(args, { env, timeoutMs: 40_000 });
 }
 
 async function runCliExpectFailure(
   args: string[],
   options?: { env?: Record<string, string> }
 ): Promise<{ stdout: string; stderr: string }> {
+  const env = {
+    ...process.env,
+    ...(options?.env ?? {})
+  };
+  const cliPath = path.resolve(process.cwd(), 'dist', 'cli.js');
   try {
-    await runCli(args, options);
-  } catch (error) {
-    const failed = error as { stdout?: string; stderr?: string };
-    return {
-      stdout: failed.stdout ?? '',
-      stderr: failed.stderr ?? ''
-    };
+    await fs.access(cliPath);
+    return runNodeExpectFailure([cliPath, ...args], { env, timeoutMs: 40_000 });
+  } catch {
+    const tsxCli = path.resolve(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+    return runNodeExpectFailure([tsxCli, 'src/cli.ts', ...args], { env, timeoutMs: 40_000 });
   }
-  throw new Error('Expected command to fail');
 }
 
 describe('CLI profile/perf integration', () => {

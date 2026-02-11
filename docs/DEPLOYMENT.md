@@ -1,3 +1,16 @@
+---
+doc_id: DOC-DEPLOYMENT
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Deployment & Release Strategy (ContextOS)
 
 This document describes the **current** deployment/release surfaces of this repository and the workflow used to ship
@@ -9,7 +22,7 @@ production builds.
    - published binary: `cad` (from the npm package `context-aware-development`)
    - built output: `dist/cli.js` (TypeScript build artifact)
 2. **SDK (`cad-sdk`)**
-   - library entrypoint: `import { … } from 'context-aware-development'`
+   - library entrypoint: `import { â€¦ } from 'context-aware-development'`
    - built output: `dist/cad-sdk/index.js` + `dist/cad-sdk/index.d.ts`
 3. **VS Code extension scaffold**
    - built output: `context-ide/vscode/out/extension.js`
@@ -73,7 +86,7 @@ If you want to keep the repo private:
 
 ## Operational readiness checklist
 
-Before calling the project “product-grade”, prioritize:
+Before calling the project â€œproduct-gradeâ€, prioritize:
 
 - license clarity,
 - stable versioning policy,

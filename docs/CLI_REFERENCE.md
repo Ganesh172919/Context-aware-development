@@ -1,3 +1,16 @@
+---
+doc_id: DOC-CLI-REFERENCE
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: hybrid
+depends_on: []
+---
+
 # `cad` CLI Reference (ContextOS)
 
 This document is a **verifiable reference** based on `cad --help` output and current CLI implementation.
@@ -358,7 +371,15 @@ Options:
 - `--json`
 - `--today <date>` override today (YYYY-MM-DD) for staleness metrics
 - `--overdue <n>` max overdue context units to list (text output; default `10`)
+- `--sessions-dir <path>` task session directory (default `.cad/task-sessions`)
+- `--analytics-file <path>` productivity events JSONL path (default `.cad/analytics/events.jsonl`)
+- `--feedback-file <path>` retrieval feedback JSONL path (default `.cad/feedback/events.jsonl`)
 - `--include-deprecated-context` include deprecated context units in overdue-review calculation
+
+JSON output now includes additive adoption sections:
+
+- `task_sessions`: total/by-status counts, completion rate, and last completed date
+- `productivity`: event counts by type and last recorded event timestamp
 
 ## `cad perf`
 
@@ -761,10 +782,22 @@ Analytics / observability (local metrics)
 
 Options:
   --json                        Output as JSON
+  --project-root <path>         Project root (default: current working
+                                directory)
   --today <date>                Override today (YYYY-MM-DD) for staleness
                                 metrics
   --overdue <n>                 Max overdue context units to list (text output)
                                 (default: "10")
+  --snapshot <dir>              Write a deterministic anonymized adoption
+                                snapshot JSON artifact to this directory
+  --snapshot-file <file>        Write a deterministic anonymized adoption
+                                snapshot JSON artifact to this file path
+  --sessions-dir <path>         Task session directory (default:
+                                .cad/task-sessions)
+  --analytics-file <path>       Productivity events JSONL file (default:
+                                .cad/analytics/events.jsonl)
+  --feedback-file <path>        Retrieval feedback JSONL file (default:
+                                .cad/feedback/events.jsonl)
   --include-deprecated-context  Include deprecated context units in
                                 review-overdue calculation
   -h, --help                    display help for command

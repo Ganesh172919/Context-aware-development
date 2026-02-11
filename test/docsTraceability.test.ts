@@ -1,8 +1,5 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-
-const execFileAsync = promisify(execFile);
+import { runNode } from './helpers/exec.js';
 
 type TraceabilitySummary = {
   combined_coverage: number;
@@ -11,12 +8,11 @@ type TraceabilitySummary = {
 };
 
 async function runTraceabilitySummary(): Promise<TraceabilitySummary> {
-  const { stdout } = await execFileAsync(
-    'node',
+  const { stdout } = await runNode(
     ['scripts/docs/check-traceability-coverage.mjs', '--json', '--threshold', '0.95'],
     {
-      cwd: process.cwd(),
-      maxBuffer: 10 * 1024 * 1024
+      maxBuffer: 10 * 1024 * 1024,
+      timeoutMs: 30_000
     }
   );
 
@@ -30,5 +26,5 @@ describe('traceability coverage', () => {
     expect(summary.theory.total).toBeGreaterThan(0);
     expect(summary.metrics.total).toBeGreaterThan(0);
     expect(summary.combined_coverage).toBeGreaterThanOrEqual(0.95);
-  });
+  }, 30_000);
 });

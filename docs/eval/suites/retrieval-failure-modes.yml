@@ -1,0 +1,78 @@
+version: 1
+metadata:
+  name: retrieval-failure-modes
+  description: Retrieval hardening suite for ambiguous queries, stale-context prompts, and cross-component intent.
+  owner: project
+  created: 2026-02-11
+cases:
+  - id: FAIL-AMB-001
+    task: Need context package and semsearch guidance but unsure which retrieval path to start with.
+    semsearch_query: package semsearch retrieval guidance
+    expected_ids: [CTX-012, CTX-015]
+    tags: [failure_mode, ambiguous_query, retrieval]
+    family: failure-mode
+    difficulty: hard
+
+  - id: FAIL-AMB-002
+    task: Should I update goals and decisions, or invariants and components, when architecture drift appears?
+    semsearch_query: goals decisions invariants components drift checks
+    expected_ids: [CTX-008, CTX-009]
+    tags: [failure_mode, ambiguous_query, cross_component_intent]
+    family: failure-mode
+    difficulty: hard
+
+  - id: FAIL-AMB-003
+    task: How should local observability and retrieval feedback loops work together during tuning?
+    semsearch_query: metrics observability retrieval feedback tuning
+    expected_ids: [CTX-014]
+    tags: [failure_mode, ambiguous_query, analytics]
+    family: failure-mode
+    difficulty: medium
+
+  - id: FAIL-STL-001
+    task: An old note says there is no benchmark harness; what are the current observability and benchmark workflows?
+    semsearch_query: metrics observability current performance benchmark workflow cad perf bench
+    expected_ids: [CTX-014]
+    tags: [failure_mode, stale_context, analytics]
+    family: failure-mode
+    difficulty: medium
+
+  - id: FAIL-STL-002
+    task: Legacy docs implied markdown decisions were optional; what format is authoritative now?
+    semsearch_query: markdown decision registries authoritative format
+    expected_ids: [CTX-004, CTX-005]
+    tags: [failure_mode, stale_context, documentation]
+    family: failure-mode
+    difficulty: medium
+
+  - id: FAIL-STL-003
+    task: After strategy updates, what retrieval defaults and tuning guidance apply now?
+    semsearch_query: retrieval defaults strategy tuning profile guidance
+    expected_ids: [CTX-015]
+    tags: [failure_mode, stale_context, retrieval]
+    family: failure-mode
+    difficulty: hard
+
+  - id: FAIL-XCOMP-001
+    task: Need SDK runtime integration and VS Code command wrappers together.
+    semsearch_query: sdk runtime integration vscode extension wrappers cli source of truth
+    expected_ids: [CTX-013, CTX-017]
+    tags: [failure_mode, cross_component_intent, sdk]
+    family: failure-mode
+    difficulty: medium
+
+  - id: FAIL-XCOMP-002
+    task: Need local bundle handoff plus iteration continuity for multi-session collaboration.
+    semsearch_query: bundle handoff iteration continuity records
+    expected_ids: [CTX-016]
+    tags: [failure_mode, cross_component_intent, continuity]
+    family: failure-mode
+    difficulty: medium
+
+  - id: FAIL-XCOMP-003
+    task: Need proactive suggestion workflow and validated context indexing after edits.
+    semsearch_query: validated context store schema index cad ctx
+    expected_ids: [CTX-007]
+    tags: [failure_mode, cross_component_intent, guardrails]
+    family: failure-mode
+    difficulty: medium

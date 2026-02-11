@@ -339,4 +339,91 @@ GOAL_ENTRY:
     updated: 2026-02-06
     owner: project
     tags: [tooling, sdk, agent, integration]
+
+- id: GOAL-013
+  statement: Operationalize adoption signals with deterministic, committed evidence artifacts.
+  level: operational
+  parent_goal: GOAL-001
+  status: proposed
+  priority: 9
+
+  success_criteria:
+    - "Iterations/units contains at least three completed iteration records linked to valid goal/decision/context/component ids."
+    - "Committed fixture datasets exist for retrieval feedback, task sessions, and productivity events."
+    - "`npm run adoption:check` passes on a clean checkout."
+
+  failure_modes:
+    - "Adoption metrics remain zero due to missing iteration/session/feedback artifacts."
+    - "Adoption checks are non-deterministic or depend on local-only files."
+
+  non_goals:
+    - exclusion: Add remote telemetry or cloud analytics
+      rationale: This cycle is local-first and reproducible by design.
+      reconsideration_trigger: "Revisit only after local deterministic workflows are stable and adoption baselines are sustained."
+
+  related_context: [CTX-011, CTX-014]
+
+  metadata:
+    created: 2026-02-11
+    updated: 2026-02-11
+    owner: project
+    tags: [adoption, reliability, metrics, reproducibility]
+
+- id: GOAL-014
+  statement: Harden documentation governance to Sprint-B blocking with zero frontmatter findings.
+  level: operational
+  parent_goal: GOAL-001
+  status: proposed
+  priority: 8
+
+  success_criteria:
+    - "CI runs `npm run docs:verify` as a blocking gate (no continue-on-error)."
+    - "All active docs include required frontmatter fields."
+    - "Generated docs and health scorecard artifacts are in sync."
+
+  failure_modes:
+    - "Docs checks stay advisory-only, allowing drift and stale claims."
+    - "Frontmatter coverage remains incomplete, blocking sprint-c readiness."
+
+  non_goals:
+    - exclusion: Introduce sprint-c full blocking in this cycle
+      rationale: Sprint-B hardening is the scoped step for this release window.
+      reconsideration_trigger: "Revisit after sprint-b remains stable across multiple CI cycles."
+
+  related_context: [CTX-013, CTX-014]
+
+  metadata:
+    created: 2026-02-11
+    updated: 2026-02-11
+    owner: project
+    tags: [governance, docs, ci, release-hardening]
+
+- id: GOAL-015
+  statement: Ship v0.5 hardening release candidate with additive-only compatibility guarantees.
+  level: operational
+  parent_goal: GOAL-001
+  status: proposed
+  priority: 8
+
+  success_criteria:
+    - "Release candidate passes local verify, docs verify, adoption check, retrieval gates, and pack verification."
+    - "CLI/SDK changes remain additive with no breaking removals."
+    - "Release docs include retrieval and adoption evidence summaries."
+
+  failure_modes:
+    - "Release proceeds without end-to-end evidence gates."
+    - "Behavior changes introduce compatibility regressions in CLI/SDK surfaces."
+
+  non_goals:
+    - exclusion: API freeze or v1.0 stabilization in this cycle
+      rationale: v0.5 targets hardening, not final API lock-in.
+      reconsideration_trigger: "Revisit when additive hardening milestones remain stable over multiple releases."
+
+  related_context: [CTX-012, CTX-014]
+
+  metadata:
+    created: 2026-02-11
+    updated: 2026-02-11
+    owner: project
+    tags: [release, compatibility, hardening, v0.5]
 ```

@@ -1,3 +1,16 @@
+---
+doc_id: DOC-VSCODE-EXTENSION
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # VS Code Extension Scaffold (ContextOS)
 
 This repository includes a minimal VS Code extension scaffold under `context-ide/vscode/`.

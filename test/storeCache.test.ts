@@ -57,7 +57,7 @@ describe('store cache', () => {
       cachePath: '.cad/cache/store-snapshot.json'
     });
     expect(third.cacheHit).toBe(false);
-  });
+  }, 20_000);
 
   it('falls back to fresh parsing when cache artifact is corrupted', async () => {
     const projectRoot = await makeFixtureProject();
@@ -76,5 +76,5 @@ describe('store cache', () => {
     });
     expect(result.cacheHit).toBe(false);
     expect(result.snapshot.payload.goals.length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 });

@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-
-const execFileAsync = promisify(execFile);
+import { runNode } from './helpers/exec.js';
 
 async function runGenerateCheck(): Promise<void> {
-  await execFileAsync('node', ['scripts/docs/generate-all.mjs', '--check'], {
-    cwd: process.cwd(),
-    maxBuffer: 10 * 1024 * 1024
+  await runNode(['scripts/docs/generate-all.mjs', '--check'], {
+    maxBuffer: 10 * 1024 * 1024,
+    timeoutMs: 60_000
   });
 }
 

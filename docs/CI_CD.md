@@ -1,3 +1,16 @@
+---
+doc_id: DOC-CI-CD
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # CI / CD Guide (ContextOS)
 
 This repository treats **context as code**: the file-backed stores (context units, registries, iterations) are
@@ -27,10 +40,13 @@ Core steps (every job):
 Extra steps (Ubuntu + Node 22 only):
 
 - `npm run test:coverage`
+- `npm run docs:verify` (Sprint-B blocking docs validation)
+- `npm run adoption:check` (snapshot-backed gate)
 - `npm run ctx:eval:all`
 - `npm run retrieval:gate:recall` (enforces package recall floor per suite)
 - `npm run ctx:tune:all`
 - `npm run pack:verify` (runs `npm pack`, verifies tarball contents, installs the tarball, and smoke-tests `cad`)
+- Uploads `docs/eval/latest/*.json` as the `ci-evidence` artifact and writes a PR step summary (Ubuntu Node 22).
 
 ## Recommended local pre-PR checklist
 
@@ -38,6 +54,8 @@ Single command:
 
 ```powershell
 npm run local:verify
+npm run release:evidence
+npm run changelog:evidence:check
 ```
 
 Equivalent expanded sequence:
@@ -47,6 +65,7 @@ npm ci
 npm run format:check
 npm run lint
 npm run build
+npm run adoption:check
 node dist/cli.js check
 npm test
 npm run vscode:build
@@ -59,6 +78,12 @@ npm run test:coverage
 npm run ctx:eval:all
 npm run retrieval:gate:recall
 npm run ctx:tune:all
+```
+
+Nightly stability trend gate:
+
+```powershell
+npm run test:stability
 ```
 
 Note on restricted environments:
@@ -78,8 +103,14 @@ Trigger:
 What it does:
 
 - runs the same correctness gates as CI (on Ubuntu),
+- runs Sprint-B docs verification and adoption signal gate,
 - publishes the npm package using `NPM_TOKEN`,
 - creates a GitHub Release with generated notes.
+
+Nightly trend workflow:
+
+- `.github/workflows/nightly-stability.yml`
+- runs repeated stability windows and fails on trend regressions against `docs/eval/baselines/stability-baseline.json`.
 
 Release instructions:
 
@@ -99,7 +130,7 @@ Docs checks are phase-based to support staged rollout:
 - sprint-b: mixed blocking (`npm run docs:verify`)
 - sprint-c: full blocking (configured by `scripts/docs/check-all.mjs`)
 
-Current CI integration runs advisory docs checks to surface regressions early while avoiding immediate merge breaks.
+Current CI integration runs Sprint-B docs verification as blocking on Ubuntu Node 22.
 
 ## Recommended Docs Workflow (Local)
 

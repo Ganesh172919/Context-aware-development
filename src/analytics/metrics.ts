@@ -22,6 +22,7 @@ import type { GoalEntry } from '../goal-tracker/goalSchema.js';
 import type { InvariantEntry } from '../invariant-guardian/invariantSchema.js';
 import type { IterationRecord } from '../iteration-memory/iterationSchema.js';
 import type { RetrievalFeedbackEvent } from '../runtime/feedbackStore.js';
+import type { ProductivityEvent, TaskSession } from '../runtime/taskSession.js';
 
 export type MetricsSummary = {
   today: string;
@@ -70,6 +71,20 @@ export type MetricsSummary = {
     in_progress: number;
     last_completed: string | null;
   };
+  task_sessions: {
+    total: number;
+    by_status: Record<string, number>;
+    in_progress: number;
+    completed: number;
+    abandoned: number;
+    completion_rate: number;
+    last_completed: string | null;
+  };
+  productivity: {
+    events: number;
+    by_type: Record<string, number>;
+    last_event_at: string | null;
+  };
   retrieval: {
     feedback_events: number;
     acceptance_rate: number;
@@ -109,6 +124,8 @@ export function computeMetricsSummary(options: {
   components: ComponentEntry[];
   iterations: IterationRecord[];
   retrieval_feedback_events?: RetrievalFeedbackEvent[];
+  task_sessions?: TaskSession[];
+  productivity_events?: ProductivityEvent[];
   include_deprecated_context?: boolean;
 }): MetricsSummary {
   const today = options.today ?? todayYyyyMmDd();
@@ -203,6 +220,48 @@ export function computeMetricsSummary(options: {
     const utcMs = lastCompletedDay * 86_400_000;
     lastCompleted = new Date(utcMs).toISOString().slice(0, 10);
   }
+  if (options.iterations.length === 0) {
+    warnings.push('No iteration records found');
+  }
+
+  const taskSessions = options.task_sessions ?? [];
+  const taskSessionsByStatus: Record<string, number> = {};
+  let taskSessionsInProgress = 0;
+  let taskSessionsCompleted = 0;
+  let taskSessionsAbandoned = 0;
+  let lastTaskCompletedDay: number | null = null;
+  for (const session of taskSessions) {
+    increment(taskSessionsByStatus, session.status);
+    if (session.status === 'in_progress') taskSessionsInProgress += 1;
+    if (session.status === 'completed') {
+      taskSessionsCompleted += 1;
+      if (session.completed_on) {
+        const d = parseYyyyMmDdToUtcDay(session.completed_on);
+        if (lastTaskCompletedDay === null || d > lastTaskCompletedDay) lastTaskCompletedDay = d;
+      }
+    }
+    if (session.status === 'abandoned') taskSessionsAbandoned += 1;
+  }
+  const taskSessionCompletionRate =
+    taskSessions.length === 0 ? 0 : taskSessionsCompleted / taskSessions.length;
+  let lastTaskCompleted: string | null = null;
+  if (lastTaskCompletedDay !== null) {
+    const utcMs = lastTaskCompletedDay * 86_400_000;
+    lastTaskCompleted = new Date(utcMs).toISOString().slice(0, 10);
+  }
+  if (taskSessions.length === 0) {
+    warnings.push('No task sessions recorded');
+  }
+
+  const productivityEvents = options.productivity_events ?? [];
+  const productivityByType: Record<string, number> = {};
+  let lastProductivityEventAt: string | null = null;
+  for (const event of productivityEvents) {
+    increment(productivityByType, event.type);
+    if (!lastProductivityEventAt || event.recorded_at > lastProductivityEventAt) {
+      lastProductivityEventAt = event.recorded_at;
+    }
+  }
 
   const feedbackEvents = options.retrieval_feedback_events ?? [];
   let acceptedTotal = 0;
@@ -218,6 +277,9 @@ export function computeMetricsSummary(options: {
   }
   const feedbackDenominator = acceptedTotal + rejectedTotal;
   const acceptanceRate = feedbackDenominator === 0 ? 0 : acceptedTotal / feedbackDenominator;
+  if (feedbackEvents.length === 0) {
+    warnings.push('No retrieval feedback events recorded');
+  }
 
   return {
     today,
@@ -255,6 +317,20 @@ export function computeMetricsSummary(options: {
       by_status: iterationByStatus,
       in_progress: inProgress,
       last_completed: lastCompleted
+    },
+    task_sessions: {
+      total: taskSessions.length,
+      by_status: taskSessionsByStatus,
+      in_progress: taskSessionsInProgress,
+      completed: taskSessionsCompleted,
+      abandoned: taskSessionsAbandoned,
+      completion_rate: taskSessionCompletionRate,
+      last_completed: lastTaskCompleted
+    },
+    productivity: {
+      events: productivityEvents.length,
+      by_type: productivityByType,
+      last_event_at: lastProductivityEventAt
     },
     retrieval: {
       feedback_events: feedbackEvents.length,

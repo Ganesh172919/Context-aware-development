@@ -1,12 +1,25 @@
+---
+doc_id: DOC-REPO-TOUR
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Repository Tour (ContextOS / Context-Aware Development)
 
-This repository is organized as an **open-ended research + engineering lab** for “context-aware development” with AI agents.
+This repository is organized as an **open-ended research + engineering lab** for â€œcontext-aware developmentâ€ with AI agents.
 It contains both:
 
 1. **Theory + protocols** (how to think and operate), and
 2. A working **MVP implementation** (how the theory becomes runnable tools).
 
-If you only remember one thing: **ContextOS treats context as a versioned, validated asset—closer to “code” than “notes”.**
+If you only remember one thing: **ContextOS treats context as a versioned, validated assetâ€”closer to â€œcodeâ€ than â€œnotesâ€.**
 
 ---
 
@@ -34,11 +47,11 @@ This is **not** a model training repository:
 - No evaluation harness for model weights
 - No hosted inference service
 
-When this repo says “semantic search”, it means **deterministic hashed-vector similarity** (feature hashing) implemented locally (see `src/context-engine/semanticSearch.ts`).
+When this repo says â€œsemantic searchâ€, it means **deterministic hashed-vector similarity** (feature hashing) implemented locally (see `src/context-engine/semanticSearch.ts`).
 
 ---
 
-## A 10-minute “tour” workflow (hands-on)
+## A 10-minute â€œtourâ€ workflow (hands-on)
 
 From the repo root:
 
@@ -59,7 +72,7 @@ node dist/cli.js ctx package --task "Explain ContextOS to a new contributor" --f
 node dist/cli.js ctx semsearch "goal alignment" --limit 10
 ```
 
-If `cad check` is the “unit test” of your cognitive infrastructure, `cad metrics` is the “observability dashboard”.
+If `cad check` is the â€œunit testâ€ of your cognitive infrastructure, `cad metrics` is the â€œobservability dashboardâ€.
 
 ---
 
@@ -68,32 +81,32 @@ If `cad check` is the “unit test” of your cognitive infrastructure, `cad met
 Think of the repository as three layers that continuously feed each other:
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│  Theory & Protocols (agent-cognition-research/)              │
-│  - definitions: what “context” means                         │
-│  - protocols: how to capture / update / validate             │
-│  - registries: current goals, decisions, invariants,         │
-│                components (living state)                     │
-└───────────────┬─────────────────────────────────────────────┘
-                │ influences
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚  Theory & Protocols (agent-cognition-research/)              â”‚
+â”‚  - definitions: what â€œcontextâ€ means                         â”‚
+â”‚  - protocols: how to capture / update / validate             â”‚
+â”‚  - registries: current goals, decisions, invariants,         â”‚
+â”‚                components (living state)                     â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                â”‚ influences
                 v
-┌─────────────────────────────────────────────────────────────┐
-│  Stores (“Data”)                                             │
-│  - Context/ (context units, schema validated)                │
-│  - Iterations/ (work records, schema validated, indexed)     │
-│  - agent-cognition-research/registries/ (YAML-in-Markdown)   │
-└───────────────┬─────────────────────────────────────────────┘
-                │ consumed by
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚  Stores (â€œDataâ€)                                             â”‚
+â”‚  - Context/ (context units, schema validated)                â”‚
+â”‚  - Iterations/ (work records, schema validated, indexed)     â”‚
+â”‚  - agent-cognition-research/registries/ (YAML-in-Markdown)   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                â”‚ consumed by
                 v
-┌─────────────────────────────────────────────────────────────┐
-│  Tooling (src/ + context-ide/vscode/)                        │
-│  - `cad` CLI: validate / index / retrieve / share            │
-│  - SDK: programmatic retrieval                               │
-│  - IDE scaffold: ergonomics + discovery                      │
-└─────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚  Tooling (src/ + context-ide/vscode/)                        â”‚
+â”‚  - `cad` CLI: validate / index / retrieve / share            â”‚
+â”‚  - SDK: programmatic retrieval                               â”‚
+â”‚  - IDE scaffold: ergonomics + discovery                      â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
-The “data” is plain text, but it is **not free-form**:
+The â€œdataâ€ is plain text, but it is **not free-form**:
 
 - context units are validated against strict schemas,
 - registries are parsed using strict Markdown heading + YAML fence rules,
@@ -112,7 +125,7 @@ This folder is intentionally framed as **cognitive infrastructure** (not narrati
 - `agent-cognition-research/protocols/`  
   Operating procedures: how an agent should behave when updating context, tracking work, etc.
 - `agent-cognition-research/registries/`  
-  “Living state” registries (goals, decisions, invariants, components). The CLI parses these.
+  â€œLiving stateâ€ registries (goals, decisions, invariants, components). The CLI parses these.
 - `agent-cognition-research/research/`  
   Longer-form research notes and agendas.
 - `agent-cognition-research/templates/`  
@@ -187,7 +200,7 @@ If you manually edit generated artifacts, you should expect `cad check` to fail 
 
 ---
 
-## Key workflows (what “using ContextOS” means here)
+## Key workflows (what â€œusing ContextOSâ€ means here)
 
 ### 1) Add / update a context unit (Context Store)
 
@@ -211,7 +224,7 @@ node dist/cli.js inv check
 node dist/cli.js comp validate
 ```
 
-### 3) Build a “context package” for a task (agent-facing retrieval)
+### 3) Build a â€œcontext packageâ€ for a task (agent-facing retrieval)
 
 ```powershell
 node dist/cli.js ctx package --task "Refactor semantic search scoring" --format summary --budget 4000 --layer 3

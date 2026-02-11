@@ -1,3 +1,16 @@
+---
+doc_id: DOC-RELEASE
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Release Guide (Maintainers)
 
 This repository ships as a single npm package that contains:
@@ -26,6 +39,28 @@ Release automation is tag-driven via GitHub Actions.
 
 Packaging is verified in CI by `npm run pack:verify` (implemented by `scripts/verify-pack.mjs`).
 
+## Current Candidate Snapshot (v0.6 Daily-Use Readiness)
+
+Evidence is produced with:
+
+```powershell
+npm run release:evidence
+```
+
+Primary targets:
+
+- Adoption:
+  - iterations total >= `8`
+  - retrieval feedback events >= `40`
+  - task sessions >= `20`
+  - task completion rate >= `0.70`
+- Retrieval quality:
+  - per-suite max drop <= `0.03`
+  - package recall floors >= `0.80`
+- Reliability:
+  - `npm run local:verify` passes on clean checkout
+  - docs frontmatter findings = `0`
+
 ## Release steps
 
 1. **Ensure `main` is green**
@@ -50,14 +85,19 @@ Packaging is verified in CI by `npm run pack:verify` (implemented by `scripts/ve
 
    ```powershell
    npm run local:verify
-   npm run retrieval:gate:recall
-   npm run pack:verify
+   npm run release:evidence
+   npm run changelog:evidence:check
    ```
 
-   Record package recall metrics for:
-   - `core`,
-   - `solo-workflows`,
-   - `productivity`.
+   `release:evidence` writes a single bundle:
+   - `docs/eval/latest/release-evidence.json`
+   - `docs/eval/latest/release-evidence.md`
+
+   This bundle includes:
+   - adoption snapshot checks,
+   - retrieval suite metrics and regression gates,
+   - docs frontmatter findings,
+   - pack verification status.
 
 5. **Commit and push**
 
@@ -83,6 +123,29 @@ Packaging is verified in CI by `npm run pack:verify` (implemented by `scripts/ve
 8. **Add curated migration section to GitHub Release**
 
    Copy the migration/evidence bullets from `CHANGELOG.md` into the GitHub Release description so generated notes include explicit operator guidance.
+
+## Changelog Evidence Template (Required)
+
+For each release candidate section in `CHANGELOG.md`, include this block exactly once:
+
+```text
+- adoption.iterations_total: <value>
+- adoption.feedback_events: <value>
+- adoption.task_sessions_total: <value>
+- adoption.task_completion_rate: <value>
+- retrieval.core.package_recall_at_k: <value>
+- retrieval.solo.package_recall_at_k: <value>
+- retrieval.productivity.package_recall_at_k: <value>
+- retrieval.failure_modes.package_recall_at_k: <value>
+- docs.frontmatter_findings: <value>
+- pack.verify: <pass|fail>
+```
+
+Validation command:
+
+```powershell
+npm run changelog:evidence:check
+```
 
 ## If npm publish fails due to a name conflict
 

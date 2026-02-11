@@ -1,0 +1,24 @@
+{
+  "id": "TSK-AAAABBBB",
+  "status": "completed",
+  "task": "Adoption telemetry baseline",
+  "strategy": "adaptive-v1",
+  "created_at": "2026-02-12T09:00:00.000Z",
+  "updated_at": "2026-02-12T11:00:00.000Z",
+  "started_on": "2026-02-12",
+  "completed_on": "2026-02-12",
+  "outcome_success": true,
+  "iteration_id": "ITER-001",
+  "active_goal_ids": ["GOAL-001"],
+  "context_package_ids": ["CTX-012", "CTX-014"],
+  "checkpoint_history": [
+    {
+      "at": "2026-02-12T10:00:00.000Z",
+      "suggestion_ids": ["SUG-AAAABBBB"],
+      "note": "Captured suggestion checkpoint for adoption baseline."
+    }
+  ],
+  "decision_ids": ["DEC-011"],
+  "context_ids": ["CTX-014"],
+  "notes": "Completed baseline instrumentation for adoption and reliability."
+}

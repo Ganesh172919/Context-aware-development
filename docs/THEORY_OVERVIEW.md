@@ -1,6 +1,19 @@
+---
+doc_id: DOC-THEORY-OVERVIEW
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Theory Overview (Agent Cognition Research Infrastructure)
 
-This repository’s theoretical foundation is implemented as living documents under `agent-cognition-research/`.
+This repositoryâ€™s theoretical foundation is implemented as living documents under `agent-cognition-research/`.
 This file provides an engineering-friendly overview and map of that content.
 
 > Important: the research folder is treated as **cognition infrastructure**, not narrative documentation. It is intended to be loaded and used by agents.
@@ -16,9 +29,9 @@ In this repository, **context** is defined as:
 - compressed,
 - high-signal,
 - decision-shaping memory
-  that reduces the need to “re-derive” system understanding on every session.
+  that reduces the need to â€œre-deriveâ€ system understanding on every session.
 
-The “six pillars” described in the repo provide a conceptual checklist:
+The â€œsix pillarsâ€ described in the repo provide a conceptual checklist:
 
 - system purpose,
 - stable invariants,
@@ -43,11 +56,11 @@ This framing emphasizes:
 - conflict resolution via priority ordering,
 - goal evolution as the system learns and constraints change.
 
-### Goal–context interaction
+### Goalâ€“context interaction
 
 Source: `agent-cognition-research/core-concepts/goal_context_interaction.md`
 
-The repo’s stated relationship:
+The repoâ€™s stated relationship:
 
 - context defines **how** to act safely and consistently,
 - goals define **why** to act (direction).
@@ -82,7 +95,7 @@ Key operational patterns described:
 - **Self-tracking**:
   - consult registries before building,
   - track assumptions and stability classification,
-  - avoid the “blank slate fallacy”.
+  - avoid the â€œblank slate fallacyâ€.
 
 ## Iterative memory (long-horizon continuity)
 
@@ -107,7 +120,7 @@ The agenda defines themes and example metrics such as:
 - goal alignment and drift rate,
 - redundancy and regression rates.
 
-The implemented “instrumentation” in this repo today is:
+The implemented â€œinstrumentationâ€ in this repo today is:
 
 - strict schema validation,
 - `cad check` (consistency gate),
@@ -118,9 +131,9 @@ The implemented “instrumentation” in this repo today is:
 
 The theory is reflected in concrete product surfaces:
 
-- Context units (theory: atomic, scoped memory) → `Context/` + `cad ctx ...`
-- Goals (theory: control signals) → `goals_registry.md` + `cad goal ...`
-- Decisions (theory: rationale preservation) → `decision_history.md` + `cad dec ...`
-- Invariants (theory: non-negotiable constraints) → `invariants_registry.md` + `cad inv ...` + `cad check`
-- Iterations (theory: long-horizon continuity) → `Iterations/` + `cad iter ...`
-- Retrieval pathways (theory: minimal viable context package) → `cad ctx package` + `cad-sdk` `ContextProvider`
+- Context units (theory: atomic, scoped memory) â†’ `Context/` + `cad ctx ...`
+- Goals (theory: control signals) â†’ `goals_registry.md` + `cad goal ...`
+- Decisions (theory: rationale preservation) â†’ `decision_history.md` + `cad dec ...`
+- Invariants (theory: non-negotiable constraints) â†’ `invariants_registry.md` + `cad inv ...` + `cad check`
+- Iterations (theory: long-horizon continuity) â†’ `Iterations/` + `cad iter ...`
+- Retrieval pathways (theory: minimal viable context package) â†’ `cad ctx package` + `cad-sdk` `ContextProvider`

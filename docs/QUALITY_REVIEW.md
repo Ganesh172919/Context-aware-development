@@ -69,10 +69,11 @@ Implemented controls:
 
 ## Near-Term Priorities
 
-1. Move docs checks from sprint-a advisory to sprint-b blocking for links/anchors/generated drift.
+1. Keep docs checks stable in sprint-b blocking mode for links/anchors/generated drift.
 2. Increase frontmatter SLA compliance before sprint-c blocking.
 3. Keep traceability coverage >=95% with every behavior-changing PR.
 4. Continue extension thin-wrapper model to prevent logic drift.
+5. Keep committed adoption signals healthy (iterations, task sessions, retrieval feedback) via `npm run adoption:check`.
 
 ## References
 

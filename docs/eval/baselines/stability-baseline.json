@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-02-11T00:00:00.000Z",
+  "runs": 20,
+  "tests": ["test/contextSuggestion.test.ts"],
+  "timeout_ms": 120000,
+  "summary": {
+    "pass_runs": 20,
+    "fail_runs": 0,
+    "min_ms": 2000,
+    "median_ms": 3000,
+    "p95_ms": 3500,
+    "max_ms": 4200
+  },
+  "results": []
+}

@@ -254,7 +254,7 @@ Navigation / learning:
 - Proactive context suggestion workflows (`cad ctx suggest ...`) are implemented with explicit apply/dismiss lifecycle.
 - Retrieval feedback capture and feedback-aware tuning are implemented (`cad ctx feedback ...`, `cad ctx tune --feedback-file ...`).
 - Context quality guardrails are implemented (`cad ctx doctor`).
-- Iteration memory exists as a store and workflow, but the repo currently contains **no iteration records** (`Iterations/units/` is empty by default).
+- Iteration memory includes committed, validated records under `Iterations/units/` for deterministic adoption and release evidence workflows.
 - VS Code extension is a scaffold and shells out to `cad` (thin wrapper; logic stays in CLI/stores).
 
 ## License

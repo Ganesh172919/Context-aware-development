@@ -1,18 +1,8 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-
-const execFileAsync = promisify(execFile);
+import { runNode as runNodeHelper } from './helpers/exec.js';
 
 async function runNode(args: string[]): Promise<{ stdout: string; stderr: string }> {
-  const { stdout, stderr } = await execFileAsync('node', args, {
-    cwd: process.cwd(),
-    maxBuffer: 10 * 1024 * 1024
-  });
-  return {
-    stdout,
-    stderr
-  };
+  return runNodeHelper(args, { maxBuffer: 10 * 1024 * 1024, timeoutMs: 30_000 });
 }
 
 describe('documentation integrity checks', () => {

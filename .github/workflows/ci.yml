@@ -51,10 +51,17 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run test:coverage
 
-      - name: Docs Check (Sprint A Advisory)
+      - name: Docs Verify (Sprint B Blocking)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        continue-on-error: true
-        run: npm run docs:check
+        run: npm run docs:verify
+
+      - name: Adoption Signal Gate
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run adoption:check
+
+      - name: Adoption Snapshot Refresh (Deterministic)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run adoption:snapshot
 
       - name: Retrieval Eval (All Suites)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
@@ -84,6 +91,19 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run pack:verify
 
+      - name: CI Evidence Summary
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: node scripts/ops/write-ci-summary.mjs
+
+      - name: Upload Evidence Artifacts
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-evidence
+          path: docs/eval/latest/*.json
+          if-no-files-found: warn
+          retention-days: 14
+
   stability-smoke:
     name: Stability Smoke (Ubuntu Node 22)
     runs-on: ubuntu-latest
@@ -105,3 +125,12 @@ jobs:
 
       - name: Stability Smoke
         run: npm run test:stability
+
+      - name: Upload Stability Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stability-smoke
+          path: docs/eval/latest/stability-baseline.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -62,9 +62,13 @@ export async function listFilesUnder(relDir, filterFn = () => true) {
 }
 
 export async function listMarkdownFiles(options = {}) {
-  const { includeArchive = true } = options;
+  const { includeArchive = true, includeGenerated = false } = options;
   const all = await listFilesUnder('docs', (relPath) => relPath.endsWith('.md'));
-  return all.filter((relPath) => includeArchive || !relPath.startsWith('docs/archive/'));
+  return all.filter(
+    (relPath) =>
+      (includeArchive || !relPath.startsWith('docs/archive/')) &&
+      (includeGenerated || !relPath.startsWith('docs/eval/latest/'))
+  );
 }
 
 export function parseFrontmatter(text) {

@@ -8,6 +8,9 @@ function parseArgs(argv) {
     baseline: 'docs/eval/baselines/retrieval-baseline.json',
     report: '',
     maxDrop: 0.03,
+    tagMaxDrop: undefined,
+    enforceTagMacro: false,
+    scorecardOut: '',
     minPackageRecall: undefined,
     minSemsearchRecall: undefined
   };
@@ -28,6 +31,21 @@ function parseArgs(argv) {
     if (token === '--max-drop') {
       const parsed = Number.parseFloat(argv[i + 1] ?? '');
       result.maxDrop = parsed;
+      i++;
+      continue;
+    }
+    if (token === '--tag-max-drop') {
+      const parsed = Number.parseFloat(argv[i + 1] ?? '');
+      result.tagMaxDrop = parsed;
+      i++;
+      continue;
+    }
+    if (token === '--enforce-tag-macro') {
+      result.enforceTagMacro = true;
+      continue;
+    }
+    if (token === '--scorecard-out') {
+      result.scorecardOut = argv[i + 1] ?? '';
       i++;
       continue;
     }
@@ -52,6 +70,11 @@ async function readJson(filePath) {
   return JSON.parse(raw);
 }
 
+async function writeJson(filePath, payload) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+}
+
 function formatMetric(value) {
   return Number.isFinite(value) ? value.toFixed(6) : String(value);
 }
@@ -71,6 +94,10 @@ async function main() {
   }
   if (!Number.isFinite(args.maxDrop) || args.maxDrop < 0) {
     throw new Error(`Invalid --max-drop ${String(args.maxDrop)}; expected a non-negative number`);
+  }
+  const tagMaxDrop = args.tagMaxDrop ?? args.maxDrop;
+  if (!Number.isFinite(tagMaxDrop) || tagMaxDrop < 0) {
+    throw new Error(`Invalid --tag-max-drop ${String(tagMaxDrop)}; expected a non-negative number`);
   }
   if (args.minPackageRecall !== undefined) {
     if (
@@ -104,6 +131,14 @@ async function main() {
   const methods = ['package', 'semsearch'];
   const metrics = ['precision_at_k', 'recall_at_k', 'mrr_at_k'];
   const failures = [];
+  const scorecard = {
+    generated_at: new Date().toISOString(),
+    baseline: path.relative(process.cwd(), baselinePath).replaceAll('\\', '/'),
+    report: path.relative(process.cwd(), reportPath).replaceAll('\\', '/'),
+    max_drop: args.maxDrop,
+    tag_max_drop: tagMaxDrop,
+    methods: {}
+  };
 
   for (const method of methods) {
     const baselineMethod = baseline?.[method];
@@ -114,6 +149,10 @@ async function main() {
       failures.push(`Missing method "${method}" in report`);
       continue;
     }
+    const methodScorecard = {
+      macro: {},
+      tags: {}
+    };
 
     for (const metric of metrics) {
       const baseValue = baselineMethod?.macro?.[metric];
@@ -136,7 +175,56 @@ async function main() {
           `OK ${method}.${metric}: baseline=${formatMetric(baseValue)} current=${formatMetric(currentValue)} drop=${drop.toFixed(6)}\n`
         );
       }
+      methodScorecard.macro[metric] = {
+        baseline: baseValue,
+        current: currentValue,
+        drop
+      };
     }
+
+    if (args.enforceTagMacro) {
+      const baselineTags = baselineMethod?.per_tag_macro ?? {};
+      const reportTags = reportMethod?.per_tag_macro ?? {};
+      for (const [tag, baselineTagMetrics] of Object.entries(baselineTags)) {
+        const reportTagMetrics = reportTags?.[tag];
+        if (!reportTagMetrics) {
+          failures.push(`Missing per-tag macro "${method}.${tag}" in report`);
+          continue;
+        }
+        for (const metric of metrics) {
+          const baseValue = baselineTagMetrics?.[metric];
+          const currentValue = reportTagMetrics?.[metric];
+          try {
+            ensureFiniteMetric(`${method}.${tag}`, metric, baseValue);
+            ensureFiniteMetric(`${method}.${tag}`, metric, currentValue);
+          } catch (err) {
+            failures.push(err instanceof Error ? err.message : String(err));
+            continue;
+          }
+
+          const drop = baseValue - currentValue;
+          if (drop > tagMaxDrop) {
+            failures.push(
+              `${method}.${tag}.${metric} regressed by ${drop.toFixed(6)} (baseline=${formatMetric(baseValue)}, current=${formatMetric(currentValue)}, max_drop=${tagMaxDrop.toFixed(6)})`
+            );
+          } else {
+            process.stdout.write(
+              `OK ${method}.${tag}.${metric}: baseline=${formatMetric(baseValue)} current=${formatMetric(currentValue)} drop=${drop.toFixed(6)}\n`
+            );
+          }
+          if (!methodScorecard.tags[tag]) {
+            methodScorecard.tags[tag] = { metrics: {}, case_count: reportTagMetrics.case_count };
+          }
+          methodScorecard.tags[tag].metrics[metric] = {
+            baseline: baseValue,
+            current: currentValue,
+            drop
+          };
+        }
+      }
+    }
+
+    scorecard.methods[method] = methodScorecard;
   }
 
   if (args.minPackageRecall !== undefined) {
@@ -184,6 +272,13 @@ async function main() {
     for (const failure of failures) {
       process.stderr.write(`- ${failure}\n`);
     }
+    if (args.scorecardOut) {
+      const scorecardOutPath = path.resolve(process.cwd(), args.scorecardOut);
+      await writeJson(scorecardOutPath, scorecard);
+      process.stderr.write(
+        `Wrote scorecard ${path.relative(process.cwd(), scorecardOutPath).replaceAll('\\', '/')}\n`
+      );
+    }
     process.exitCode = 1;
     return;
   }
@@ -199,8 +294,15 @@ async function main() {
     .filter((item) => item !== null)
     .join(', ');
   process.stdout.write(
-    `Retrieval regression check passed (max allowed drop: ${args.maxDrop.toFixed(6)}${thresholdSummary ? `; ${thresholdSummary}` : ''}).\n`
+    `Retrieval regression check passed (max allowed drop: ${args.maxDrop.toFixed(6)}${args.enforceTagMacro ? `; tag max drop: ${tagMaxDrop.toFixed(6)}` : ''}${thresholdSummary ? `; ${thresholdSummary}` : ''}).\n`
   );
+  if (args.scorecardOut) {
+    const scorecardOutPath = path.resolve(process.cwd(), args.scorecardOut);
+    await writeJson(scorecardOutPath, scorecard);
+    process.stdout.write(
+      `Wrote scorecard ${path.relative(process.cwd(), scorecardOutPath).replaceAll('\\', '/')}\n`
+    );
+  }
 }
 
 main().catch((err) => {

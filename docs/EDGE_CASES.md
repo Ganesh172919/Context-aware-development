@@ -1,3 +1,16 @@
+---
+doc_id: DOC-EDGE-CASES
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Edge Cases & Failure Modes (ContextOS / cad)
 
 This document is a practical complement to `docs/ARCHITECTURE.md` and `docs/SCHEMA_REFERENCE.md`.
@@ -18,11 +31,11 @@ Practical implications:
 - You _may_ add explanatory prose after the heading, as long as the first matching YAML fence still belongs to the registry.
 - Avoid inserting any additional code fence whose opening line is exactly ```yaml before the real registry fence.
 
-If parsing fails, you’ll see errors such as:
+If parsing fails, youâ€™ll see errors such as:
 
-- “Heading not found: …”
-- “Code fence not found after heading …”
-- “Unclosed code fence …”
+- â€œHeading not found: â€¦â€
+- â€œCode fence not found after heading â€¦â€
+- â€œUnclosed code fence â€¦â€
 
 See `docs/TROUBLESHOOTING.md` for quick fixes.
 
@@ -58,7 +71,7 @@ Some helpers preserve the detected EOL (`\n` vs `\r\n`) when rewriting code-fenc
 Practical implications:
 
 - running tools on Windows vs Linux may change EOL in touched files,
-- diffs may appear “noisy” if tooling rewrites sections.
+- diffs may appear â€œnoisyâ€ if tooling rewrites sections.
 
 If you care about consistent diffs:
 
@@ -145,7 +158,7 @@ Recommended workflow:
 
 Iteration records enforce:
 
-- “at most one `in_progress` record”.
+- â€œat most one `in_progress` recordâ€.
 
 Edge case:
 
@@ -159,7 +172,7 @@ Mitigation:
 
 ## 9) Windows / sandbox execution may block spawned processes
 
-In some restricted environments (including certain sandboxes), Node’s process spawning (`child_process.spawn`) is blocked.
+In some restricted environments (including certain sandboxes), Nodeâ€™s process spawning (`child_process.spawn`) is blocked.
 That can break tools that rely on helper processes (Vite/esbuild, `tsx`, `vitest`).
 
 Workaround for correctness checks:

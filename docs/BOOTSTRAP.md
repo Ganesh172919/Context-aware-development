@@ -1,3 +1,16 @@
+---
+doc_id: DOC-BOOTSTRAP
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Bootstrapping ContextOS in a New Repository
 
 This document describes how to adopt the ContextOS storage conventions and workflows in a different codebase.
@@ -44,7 +57,7 @@ Then generate the index:
 node dist/cli.js ctx index
 ```
 
-If you don’t have `dist/` yet, run via dev mode:
+If you donâ€™t have `dist/` yet, run via dev mode:
 
 ```powershell
 npx tsx src/cli.ts ctx index

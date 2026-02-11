@@ -1,0 +1,10 @@
+{"id":"FDB-AAAABBBB","recorded_at":"2026-02-12T09:10:00.000Z","task":"Adoption telemetry baseline","accepted_ids":["CTX-014"],"rejected_ids":["CTX-003"],"profile":"default","strategy":"adaptive-v1","top_k":10}
+{"id":"FDB-CCCCDDDD","recorded_at":"2026-02-12T10:20:00.000Z","task":"Docs governance blocking checks","accepted_ids":["CTX-013"],"rejected_ids":["CTX-004"],"profile":"default","strategy":"hybrid-v2","top_k":10}
+{"id":"FDB-EEEFFFFF","recorded_at":"2026-02-12T11:30:00.000Z","task":"Iteration evidence capture","accepted_ids":["CTX-011"],"rejected_ids":["CTX-002"],"profile":"default","strategy":"adaptive-v1","top_k":10}
+{"id":"FDB-GGGGHHHH","recorded_at":"2026-02-13T09:15:00.000Z","task":"Task session quality loop","accepted_ids":["CTX-012"],"rejected_ids":["CTX-006"],"profile":"default","strategy":"adaptive-v1","top_k":10}
+{"id":"FDB-IIIIJJJJ","recorded_at":"2026-02-13T10:25:00.000Z","task":"SDK integration workflow","accepted_ids":["CTX-017"],"rejected_ids":["CTX-005"],"profile":"default","strategy":"hybrid-v2","top_k":10}
+{"id":"FDB-KKKKLLLL","recorded_at":"2026-02-13T11:35:00.000Z","task":"Metrics warning alignment","accepted_ids":["CTX-014"],"rejected_ids":["CTX-001"],"profile":"default","strategy":"adaptive-v1","top_k":10}
+{"id":"FDB-MMMMNNNN","recorded_at":"2026-02-14T09:45:00.000Z","task":"Bundle handoff review","accepted_ids":["CTX-016"],"rejected_ids":["CTX-004"],"profile":"default","strategy":"legacy","top_k":10}
+{"id":"FDB-OOOOPPPP","recorded_at":"2026-02-14T10:55:00.000Z","task":"Component dependency guidance","accepted_ids":["CTX-010"],"rejected_ids":["CTX-003"],"profile":"default","strategy":"hybrid-v2","top_k":10}
+{"id":"FDB-QQQQRRRR","recorded_at":"2026-02-14T12:05:00.000Z","task":"Invariant runbook tuning","accepted_ids":["CTX-009"],"rejected_ids":["CTX-002"],"profile":"default","strategy":"adaptive-v1","top_k":10}
+{"id":"FDB-SSSSTTTT","recorded_at":"2026-02-14T13:15:00.000Z","task":"Context package profile calibration","accepted_ids":["CTX-012"],"rejected_ids":["CTX-006"],"profile":"default","strategy":"adaptive-v1","top_k":10}

@@ -1,3 +1,16 @@
+---
+doc_id: DOC-SCHEMA-REFERENCE
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: hybrid
+depends_on: []
+---
+
 # Schema & Storage Reference (ContextOS)
 
 This document describes the **actual, schema-enforced** data model as implemented in `src/` and used by `cad`.
@@ -257,12 +270,13 @@ Bundles are designed for multi-agent or multi-machine sharing without requiring 
 
 <!-- BEGIN GENERATED:schema-artifact-table -->
 
-Schema snapshot: **7 JSON schema artifacts** and **10 source schema modules**.
+Schema snapshot: **8 JSON schema artifacts** and **10 source schema modules**.
 
 ### JSON Schema Artifacts
 
 | Artifact                                   | Title                                        | Top-Level Properties | Required Fields |
 | ------------------------------------------ | -------------------------------------------- | -------------------- | --------------- |
+| `schemas/adoption-snapshot.schema.json`    | AdoptionSnapshot                             | 9                    | 9               |
 | `schemas/context-suggestion.schema.json`   | ContextSuggestion                            | 12                   | 11              |
 | `schemas/context-unit.schema.json`         | ContextUnit                                  | 12                   | 12              |
 | `schemas/doc-metadata.schema.json`         | ContextOS Documentation Metadata             | 8                    | 8               |

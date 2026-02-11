@@ -1,3 +1,16 @@
+---
+doc_id: DOC-API-REFERENCE
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: hybrid
+depends_on: []
+---
+
 # API Reference (cad-sdk)
 
 The repository includes a minimal SDK under `src/cad-sdk/` intended for programmatic integration of ContextOS workflows.
@@ -12,7 +25,7 @@ Source:
 
 Published entrypoint:
 
-- `import { … } from 'context-aware-development'`
+- `import { â€¦ } from 'context-aware-development'`
 
 ## Primary API: `ContextProvider`
 

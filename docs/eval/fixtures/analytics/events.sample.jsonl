@@ -1,0 +1,7 @@
+{"id":"PEV-AAAABBBB","recorded_at":"2026-02-12T09:00:00.000Z","type":"task_start","session_id":"TSK-AAAABBBB","task":"Adoption telemetry baseline","command_count":1,"metadata":{"strategy":"adaptive-v1"}}
+{"id":"PEV-CCCCDDDD","recorded_at":"2026-02-12T10:00:00.000Z","type":"task_checkpoint","session_id":"TSK-AAAABBBB","task":"Adoption telemetry baseline","command_count":1,"metadata":{"suggestion_count":1}}
+{"id":"PEV-EEEFFFFF","recorded_at":"2026-02-12T11:00:00.000Z","type":"task_close","session_id":"TSK-AAAABBBB","task":"Adoption telemetry baseline","command_count":1,"metadata":{"success":true}}
+{"id":"PEV-GGGGHHHH","recorded_at":"2026-02-19T08:45:00.000Z","type":"task_start","session_id":"TSK-CCCCDDDD","task":"Sprint-B docs governance hardening","command_count":1,"metadata":{"strategy":"hybrid-v2"}}
+{"id":"PEV-IIIIJJJJ","recorded_at":"2026-02-19T09:30:00.000Z","type":"task_checkpoint","session_id":"TSK-CCCCDDDD","task":"Sprint-B docs governance hardening","command_count":1,"metadata":{"suggestion_count":1}}
+{"id":"PEV-KKKKLLLL","recorded_at":"2026-02-19T10:45:00.000Z","type":"task_close","session_id":"TSK-CCCCDDDD","task":"Sprint-B docs governance hardening","command_count":1,"metadata":{"success":true}}
+{"id":"PEV-MMMMNNNN","recorded_at":"2026-02-25T08:30:00.000Z","type":"task_start","session_id":"TSK-EEEFFFFF","task":"Optional extension UX polish","command_count":1,"metadata":{"strategy":"legacy"}}

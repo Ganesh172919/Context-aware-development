@@ -1,0 +1,23 @@
+{
+  "id": "TSK-CCCCDDDD",
+  "status": "completed",
+  "task": "Sprint-B docs governance hardening",
+  "strategy": "hybrid-v2",
+  "created_at": "2026-02-19T08:45:00.000Z",
+  "updated_at": "2026-02-19T10:45:00.000Z",
+  "started_on": "2026-02-19",
+  "completed_on": "2026-02-19",
+  "outcome_success": true,
+  "iteration_id": "ITER-002",
+  "active_goal_ids": ["GOAL-001"],
+  "context_package_ids": ["CTX-013", "CTX-014"],
+  "checkpoint_history": [
+    {
+      "at": "2026-02-19T09:30:00.000Z",
+      "suggestion_ids": ["SUG-CCCCDDDD"]
+    }
+  ],
+  "decision_ids": ["DEC-013"],
+  "context_ids": ["CTX-013"],
+  "notes": "Completed blocking docs checks and frontmatter remediation."
+}

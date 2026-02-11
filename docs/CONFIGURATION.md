@@ -71,6 +71,8 @@ Default profile file: `docs/eval/profiles/retrieval-profiles.yml`.
 
 - suggestions: `cad ctx suggest --dir <path>` (default `.cad/suggestions`)
 - feedback: `cad ctx feedback ... --file <path>` (default `.cad/feedback/events.jsonl`)
+- task sessions: `cad metrics --sessions-dir <path>` (default `.cad/task-sessions`)
+- productivity events: `cad metrics --analytics-file <path>` (default `.cad/analytics/events.jsonl`)
 
 ## Output Configuration
 

@@ -35,3 +35,4 @@ Use this path for roadmap clarity, risk visibility, governance, and release read
 - Release gate health: `npm run local:verify`
 - Documentation health: `npm run docs:report`
 - Retrieval quality trends: `docs/eval/latest/` + regression scripts
+- Adoption readiness: `npm run adoption:check`

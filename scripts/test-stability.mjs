@@ -13,7 +13,12 @@ function parseArgs(argv) {
     runs: 20,
     output: 'docs/eval/latest/stability-baseline.json',
     tests: [],
-    timeoutMs: 120000
+    timeoutMs: 120000,
+    baseline: '',
+    enforceTrend: false,
+    maxFailRate: 0,
+    maxMedianMultiplier: 1.2,
+    maxP95Multiplier: 1.25
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -37,6 +42,30 @@ function parseArgs(argv) {
     }
     if (token === '--timeout-ms') {
       out.timeoutMs = Number.parseInt(argv[i + 1] ?? '', 10);
+      i++;
+      continue;
+    }
+    if (token === '--baseline') {
+      out.baseline = argv[i + 1] ?? '';
+      i++;
+      continue;
+    }
+    if (token === '--enforce-trend') {
+      out.enforceTrend = true;
+      continue;
+    }
+    if (token === '--max-fail-rate') {
+      out.maxFailRate = Number.parseFloat(argv[i + 1] ?? '');
+      i++;
+      continue;
+    }
+    if (token === '--max-median-multiplier') {
+      out.maxMedianMultiplier = Number.parseFloat(argv[i + 1] ?? '');
+      i++;
+      continue;
+    }
+    if (token === '--max-p95-multiplier') {
+      out.maxP95Multiplier = Number.parseFloat(argv[i + 1] ?? '');
       i++;
       continue;
     }
@@ -75,6 +104,11 @@ async function runVitest(repoRoot, tests, timeoutMs) {
   });
 }
 
+async function readJson(filePath) {
+  const raw = await fs.readFile(filePath, 'utf8');
+  return JSON.parse(raw);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!Number.isFinite(args.runs) || args.runs <= 0) {
@@ -82,6 +116,19 @@ async function main() {
   }
   if (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0) {
     throw new Error(`Invalid --timeout-ms ${String(args.timeoutMs)}; expected a positive integer`);
+  }
+  if (!Number.isFinite(args.maxFailRate) || args.maxFailRate < 0 || args.maxFailRate > 1) {
+    throw new Error(`Invalid --max-fail-rate ${String(args.maxFailRate)}; expected 0..1`);
+  }
+  if (!Number.isFinite(args.maxMedianMultiplier) || args.maxMedianMultiplier <= 0) {
+    throw new Error(
+      `Invalid --max-median-multiplier ${String(args.maxMedianMultiplier)}; expected a positive number`
+    );
+  }
+  if (!Number.isFinite(args.maxP95Multiplier) || args.maxP95Multiplier <= 0) {
+    throw new Error(
+      `Invalid --max-p95-multiplier ${String(args.maxP95Multiplier)}; expected a positive number`
+    );
   }
 
   const repoRoot = process.cwd();
@@ -132,11 +179,84 @@ async function main() {
     results
   };
 
+  if (args.baseline) {
+    const baselinePath = path.resolve(repoRoot, args.baseline);
+    let baseline;
+    try {
+      baseline = await readJson(baselinePath);
+    } catch (error) {
+      if (args.enforceTrend) {
+        throw new Error(
+          `Unable to read baseline ${path.relative(repoRoot, baselinePath).replaceAll('\\', '/')}: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+      baseline = undefined;
+    }
+    if (baseline && typeof baseline === 'object') {
+      const baselineSummary = baseline.summary ?? {};
+      const failRate = args.runs === 0 ? 0 : failed.length / args.runs;
+      const baselineFailRate =
+        Number.isFinite(baselineSummary.fail_runs) &&
+        Number.isFinite(baseline.runs) &&
+        baseline.runs > 0
+          ? baselineSummary.fail_runs / baseline.runs
+          : 0;
+      const medianThreshold =
+        Number.isFinite(baselineSummary.median_ms) && baselineSummary.median_ms > 0
+          ? baselineSummary.median_ms * args.maxMedianMultiplier
+          : undefined;
+      const p95Threshold =
+        Number.isFinite(baselineSummary.p95_ms) && baselineSummary.p95_ms > 0
+          ? baselineSummary.p95_ms * args.maxP95Multiplier
+          : undefined;
+
+      const trendFailures = [];
+      if (failRate > args.maxFailRate) {
+        trendFailures.push(
+          `fail_rate=${failRate.toFixed(4)} exceeds max_fail_rate=${args.maxFailRate.toFixed(4)}`
+        );
+      }
+      if (failRate > baselineFailRate) {
+        trendFailures.push(
+          `fail_rate worsened from baseline (${baselineFailRate.toFixed(4)} -> ${failRate.toFixed(4)})`
+        );
+      }
+      if (medianThreshold !== undefined && payload.summary.median_ms > medianThreshold) {
+        trendFailures.push(
+          `median_ms=${payload.summary.median_ms} exceeds threshold=${medianThreshold.toFixed(2)}`
+        );
+      }
+      if (p95Threshold !== undefined && payload.summary.p95_ms > p95Threshold) {
+        trendFailures.push(
+          `p95_ms=${payload.summary.p95_ms} exceeds threshold=${p95Threshold.toFixed(2)}`
+        );
+      }
+
+      payload.trend = {
+        baseline_file: path.relative(repoRoot, baselinePath).replaceAll('\\', '/'),
+        baseline_fail_rate: baselineFailRate,
+        current_fail_rate: failRate,
+        max_fail_rate: args.maxFailRate,
+        max_median_multiplier: args.maxMedianMultiplier,
+        max_p95_multiplier: args.maxP95Multiplier,
+        failures: trendFailures
+      };
+    }
+  }
+
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await fs.writeFile(outputPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   process.stdout.write(`Wrote ${path.relative(repoRoot, outputPath)}\n`);
 
   if (failed.length > 0) {
+    process.exitCode = 1;
+    return;
+  }
+  if (args.enforceTrend && payload.trend && payload.trend.failures.length > 0) {
+    process.stderr.write('Stability trend check failed:\n');
+    for (const failure of payload.trend.failures) {
+      process.stderr.write(`- ${failure}\n`);
+    }
     process.exitCode = 1;
     return;
   }

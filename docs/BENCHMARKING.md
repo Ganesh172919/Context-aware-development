@@ -1,3 +1,16 @@
+---
+doc_id: DOC-BENCHMARKING
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Benchmarking (ContextOS)
 
 This repository includes a built-in benchmarking harness:
@@ -71,7 +84,7 @@ To keep benchmarks comparable:
 - report Node version and OS,
 - fix `--today` for metrics,
 - avoid mixing runs after changing store contents (or explicitly record changes),
-- run at least 10–30 iterations and report min/median/p95.
+- run at least 10â€“30 iterations and report min/median/p95.
 
 ## Interpreting results
 

@@ -75,14 +75,14 @@ metrics:
       - docs/DOCS_STANDARDS.md
       - docs/DOCS_GOVERNANCE.md
     commands:
-      - npm run docs:check
+      - npm run docs:verify
     artifacts:
       - docs/ops/docs-baseline-2026-02.json
       - docs/ops/docs-health.md
     tests:
       - test/docsLinkIntegrity.test.ts
     ci_controls:
-      - node scripts/docs/check-all.mjs --phase sprint-a
+      - node scripts/docs/check-all.mjs --phase sprint-b
 
   - metric: traceability_coverage
     research_refs:

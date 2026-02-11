@@ -1,0 +1,17 @@
+{
+  "id": "TSK-EEEFFFFF",
+  "status": "abandoned",
+  "task": "Optional extension UX polish",
+  "strategy": "legacy",
+  "created_at": "2026-02-25T08:30:00.000Z",
+  "updated_at": "2026-02-25T09:10:00.000Z",
+  "started_on": "2026-02-25",
+  "outcome_success": false,
+  "iteration_id": "ITER-003",
+  "active_goal_ids": ["GOAL-001"],
+  "context_package_ids": ["CTX-013"],
+  "checkpoint_history": [],
+  "decision_ids": [],
+  "context_ids": [],
+  "notes": "Deferred lower-priority UX refinements to preserve release scope."
+}

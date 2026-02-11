@@ -12,6 +12,7 @@ depends_on:
   - docs/eval/suites/retrieval-core.yml
   - docs/eval/suites/retrieval-solo-workflows.yml
   - docs/eval/suites/retrieval-productivity.yml
+  - docs/eval/suites/retrieval-failure-modes.yml
   - scripts/check-retrieval-regression.mjs
 ---
 
@@ -24,10 +25,13 @@ This folder contains deterministic retrieval evaluation inputs, baselines, and g
 - `suites/retrieval-core.yml`: canonical benchmark suite.
 - `suites/retrieval-solo-workflows.yml`: solo AI coder workflow suite.
 - `suites/retrieval-productivity.yml`: productivity-oriented workflow suite.
+- `suites/retrieval-failure-modes.yml`: failure-mode hardening suite (ambiguous, stale-context, cross-component intent).
 - `baselines/retrieval-baseline.json`: committed baseline for core regression checks.
 - `baselines/retrieval-solo-baseline.json`: committed baseline for solo-suite checks.
 - `baselines/retrieval-productivity-baseline.json`: committed baseline for productivity-suite checks.
+- `baselines/retrieval-failure-baseline.json`: committed baseline for failure-mode checks.
 - `profiles/retrieval-profiles.yml`: evaluation/tuning profile candidates.
+- `adoption/adoption-snapshot.v1.json`: versioned anonymized real-usage adoption snapshot used by CI/release.
 - `latest/`: generated local reports (git-ignored).
   - includes `latest/stability-baseline.json` from `npm run test:stability`.
 
@@ -36,6 +40,7 @@ This folder contains deterministic retrieval evaluation inputs, baselines, and g
 ```powershell
 npm run build
 npm run ctx:eval:all
+npm run ctx:eval:failure
 npm run ctx:eval:profile
 npm run ctx:tune
 npm run ctx:tune:all
@@ -47,13 +52,24 @@ npm run ctx:tune:all
 npm run eval:compare
 npm run retrieval:regression:solo
 npm run retrieval:regression:productivity
+npm run retrieval:regression:failure
 npm run retrieval:gate:recall
+npm run adoption:snapshot
+npm run adoption:check
+```
+
+## Baseline Dashboard (Local Verify Speed + Health)
+
+```powershell
+npm run baseline:local-verify
+npm run baseline:dashboard
 ```
 
 ## Determinism Notes
 
 - Baseline comparisons are threshold-based (`--max-drop 0.03`).
 - Package-mode release gates additionally enforce per-suite minimum recall (`--min-package-recall 0.8`).
+- Tag-level regression checks are enabled for suites with tags (`--enforce-tag-macro`).
 - Reports should be generated on the same commit for apples-to-apples comparisons.
 - Keep suite YAML and baseline JSON under version control.
 

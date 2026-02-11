@@ -7,7 +7,48 @@ changes as the CLI and SDK stabilize.
 
 ## [Unreleased]
 
-- No entries yet.
+- No changes yet.
+
+## [0.5.0] - 2026-02-11
+
+Adoption and reliability hardening (non-breaking additive changes):
+
+- Added adoption and reliability hardening surfaces for the v0.5 cycle:
+  - `cad metrics` now supports `--sessions-dir`, `--analytics-file`, and `--feedback-file`.
+  - `cad metrics --json` now emits additive `task_sessions` and `productivity` sections.
+  - Added adoption signal gate script: `scripts/ops/check-adoption-signals.mjs`.
+  - Added npm command: `npm run adoption:check`.
+  - Added deterministic adoption fixtures under `docs/eval/fixtures/`.
+  - Added committed iteration records under `Iterations/units/` and regenerated `Iterations/index.md`.
+- Governance hardening:
+  - CI docs gate moved from Sprint-A advisory to Sprint-B blocking (`npm run docs:verify`).
+  - CI now runs `npm run adoption:check` on Ubuntu Node 22.
+
+Release evidence snapshot (from local gates on 2026-02-11):
+
+- Adoption signals:
+  - completed iterations: `3`
+  - retrieval feedback events: `10`
+  - task sessions: `3`
+  - task completion rate: `0.666667`
+- Retrieval package recall@10:
+  - core: `0.977273`
+  - solo-workflows: `0.925000`
+  - productivity: `0.843750`
+- Docs verify (Sprint-B): `frontmatter findings = 0`
+
+Evidence block (required template):
+
+- adoption.iterations_total: `3`
+- adoption.feedback_events: `10`
+- adoption.task_sessions_total: `3`
+- adoption.task_completion_rate: `0.666667`
+- retrieval.core.package_recall_at_k: `0.977273`
+- retrieval.solo.package_recall_at_k: `0.925000`
+- retrieval.productivity.package_recall_at_k: `0.843750`
+- retrieval.failure_modes.package_recall_at_k: `n/a`
+- docs.frontmatter_findings: `0`
+- pack.verify: `pass`
 
 ## [0.4.0] - 2026-02-11
 

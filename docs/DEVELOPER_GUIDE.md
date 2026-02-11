@@ -54,12 +54,19 @@ npm test
 npm run test:coverage
 npm run docs:generate
 npm run docs:check
+npm run adoption:check
 ```
 
 Full local gate:
 
 ```powershell
 npm run local:verify
+```
+
+Adoption signal gate only:
+
+```powershell
+npm run adoption:check
 ```
 
 ## Retrieval Improvement Cadence (Long Sessions)
@@ -85,6 +92,14 @@ npm run docs:generate
 npm run docs:check
 npm run docs:verify
 npm run docs:report
+```
+
+## Adoption Signals and Metrics
+
+Use custom paths when validating committed fixture data:
+
+```powershell
+node dist/cli.js metrics --json --sessions-dir docs/eval/fixtures/task-sessions --analytics-file docs/eval/fixtures/analytics/events.sample.jsonl --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl
 ```
 
 ## Working with Stores

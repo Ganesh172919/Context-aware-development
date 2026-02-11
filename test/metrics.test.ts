@@ -5,6 +5,7 @@ import type { DecisionEntry } from '../src/decision-recorder/decisionSchema.js';
 import type { GoalEntry } from '../src/goal-tracker/goalSchema.js';
 import type { InvariantEntry } from '../src/invariant-guardian/invariantSchema.js';
 import type { IterationRecord } from '../src/iteration-memory/iterationSchema.js';
+import type { ProductivityEvent, TaskSession } from '../src/runtime/taskSession.js';
 import { computeMetricsSummary } from '../src/analytics/metrics.js';
 
 function unit(overrides?: Partial<ContextUnit>): ContextUnit {
@@ -130,6 +131,37 @@ function iteration(overrides?: Partial<IterationRecord>): IterationRecord {
   };
 }
 
+function taskSession(overrides?: Partial<TaskSession>): TaskSession {
+  return {
+    id: 'TSK-AAAAAAAA',
+    status: 'completed',
+    task: 'Default task',
+    strategy: 'adaptive-v1',
+    created_at: '2026-02-01T10:00:00.000Z',
+    updated_at: '2026-02-01T11:00:00.000Z',
+    started_on: '2026-02-01',
+    completed_on: '2026-02-01',
+    outcome_success: true,
+    active_goal_ids: ['GOAL-001'],
+    context_package_ids: ['CTX-001'],
+    checkpoint_history: [],
+    decision_ids: ['DEC-001'],
+    context_ids: ['CTX-001'],
+    ...overrides
+  };
+}
+
+function productivityEvent(overrides?: Partial<ProductivityEvent>): ProductivityEvent {
+  return {
+    id: 'PEV-AAAAAAAA',
+    recorded_at: '2026-02-01T10:30:00.000Z',
+    type: 'task_start',
+    session_id: 'TSK-AAAAAAAA',
+    task: 'Default task',
+    ...overrides
+  };
+}
+
 describe('computeMetricsSummary', () => {
   it('counts overdue context reviews and missing goal context', () => {
     const context_units: ContextUnit[] = [
@@ -171,5 +203,73 @@ describe('computeMetricsSummary', () => {
     expect(summary.iterations.last_completed).toBe('2026-02-05');
     expect(summary.warnings).toContain('Context review overdue: 1');
     expect(summary.warnings).toContain('Active goals missing related_context: 1');
+    expect(summary.warnings).toContain('No task sessions recorded');
+    expect(summary.warnings).toContain('No retrieval feedback events recorded');
+  });
+
+  it('computes task session and productivity summaries', () => {
+    const summary = computeMetricsSummary({
+      today: '2026-02-11',
+      context_units: [unit()],
+      goals: [goal({ related_context: ['CTX-001'] })],
+      decisions: [decision()],
+      invariants: [invariant()],
+      components: [component()],
+      iterations: [iteration({ timestamps: { started: '2026-02-09', completed: '2026-02-10' } })],
+      task_sessions: [
+        taskSession({ id: 'TSK-AAAAAAAA', status: 'completed', completed_on: '2026-02-10' }),
+        taskSession({ id: 'TSK-BBBBBBBB', status: 'abandoned', completed_on: undefined }),
+        taskSession({ id: 'TSK-CCCCCCCC', status: 'in_progress', completed_on: undefined })
+      ],
+      productivity_events: [
+        productivityEvent({
+          id: 'PEV-AAAAAAAA',
+          type: 'task_start',
+          recorded_at: '2026-02-10T10:00:00.000Z'
+        }),
+        productivityEvent({
+          id: 'PEV-BBBBBBBB',
+          type: 'task_checkpoint',
+          recorded_at: '2026-02-10T11:00:00.000Z'
+        }),
+        productivityEvent({
+          id: 'PEV-CCCCCCCC',
+          type: 'task_close',
+          recorded_at: '2026-02-10T12:00:00.000Z'
+        })
+      ]
+    });
+
+    expect(summary.task_sessions.total).toBe(3);
+    expect(summary.task_sessions.completed).toBe(1);
+    expect(summary.task_sessions.abandoned).toBe(1);
+    expect(summary.task_sessions.in_progress).toBe(1);
+    expect(summary.task_sessions.completion_rate).toBeCloseTo(1 / 3, 6);
+    expect(summary.task_sessions.last_completed).toBe('2026-02-10');
+
+    expect(summary.productivity.events).toBe(3);
+    expect(summary.productivity.by_type.task_start).toBe(1);
+    expect(summary.productivity.by_type.task_checkpoint).toBe(1);
+    expect(summary.productivity.by_type.task_close).toBe(1);
+    expect(summary.productivity.last_event_at).toBe('2026-02-10T12:00:00.000Z');
+  });
+
+  it('emits adoption warnings when no iterations, sessions, or feedback exist', () => {
+    const summary = computeMetricsSummary({
+      today: '2026-02-11',
+      context_units: [unit()],
+      goals: [goal({ related_context: ['CTX-001'] })],
+      decisions: [decision()],
+      invariants: [invariant()],
+      components: [component()],
+      iterations: []
+    });
+
+    expect(summary.iterations.total).toBe(0);
+    expect(summary.task_sessions.total).toBe(0);
+    expect(summary.retrieval.feedback_events).toBe(0);
+    expect(summary.warnings).toContain('No iteration records found');
+    expect(summary.warnings).toContain('No task sessions recorded');
+    expect(summary.warnings).toContain('No retrieval feedback events recorded');
   });
 });

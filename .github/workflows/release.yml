@@ -52,9 +52,14 @@ jobs:
       - name: Coverage
         run: npm run test:coverage
 
-      - name: Docs Check (Sprint A Advisory)
-        continue-on-error: true
-        run: npm run docs:check
+      - name: Docs Verify (Sprint B Blocking)
+        run: npm run docs:verify
+
+      - name: Adoption Signal Gate
+        run: npm run adoption:check
+
+      - name: Adoption Snapshot Refresh (Deterministic)
+        run: npm run adoption:snapshot
 
       - name: Retrieval Eval (All Suites)
         run: npm run ctx:eval:all
@@ -71,6 +76,12 @@ jobs:
       - name: Retrieval Tune (Multi-Suite)
         run: npm run ctx:tune:all
 
+      - name: Changelog Evidence Template Check
+        run: npm run changelog:evidence:check
+
+      - name: Release Evidence Bundle
+        run: npm run release:evidence
+
       - name: Pack Verification
         run: npm run pack:verify
 
@@ -83,3 +94,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          files: |
+            docs/eval/latest/release-evidence.json
+            docs/eval/latest/release-evidence.md

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_EXEC_TIMEOUT_MS } from './helpers/exec.js';
 import {
   applyContextSuggestion,
   dismissContextSuggestion,
@@ -21,7 +22,7 @@ async function runGit(cwd: string, args: string[]): Promise<void> {
     ['-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...args],
     {
       cwd,
-      timeout: 20_000,
+      timeout: DEFAULT_EXEC_TIMEOUT_MS,
       env: {
         ...process.env,
         GIT_TERMINAL_PROMPT: '0'

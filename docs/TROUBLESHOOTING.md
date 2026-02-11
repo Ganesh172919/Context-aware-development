@@ -1,10 +1,23 @@
+---
+doc_id: DOC-TROUBLESHOOTING
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Troubleshooting (ContextOS / cad)
 
 This guide lists common problems you may hit while working with this repo, what they mean, and how to fix them.
 
 ---
 
-## “Heading not found: …” (registry parsing)
+## â€œHeading not found: â€¦â€ (registry parsing)
 
 **Meaning:** The CLI could not find the exact anchor heading in a registry file.
 
@@ -19,7 +32,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Code fence not found after heading …” (registry parsing)
+## â€œCode fence not found after heading â€¦â€ (registry parsing)
 
 **Meaning:** The CLI found the heading but could not find a matching code fence like ```yaml after it.
 
@@ -37,7 +50,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Invalid context unit …” (Context Store schema validation)
+## â€œInvalid context unit â€¦â€ (Context Store schema validation)
 
 **Meaning:** A `Context/` YAML document failed schema validation.
 
@@ -54,7 +67,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Context index out of date” (index drift)
+## â€œContext index out of dateâ€ (index drift)
 
 **Meaning:** `Context/index.md` does not match current context units.
 
@@ -69,7 +82,7 @@ Do not manually edit `Context/index.md` (it is generated).
 
 ---
 
-## “Iteration index out of date” (index drift)
+## â€œIteration index out of dateâ€ (index drift)
 
 **Fix:**
 
@@ -80,13 +93,13 @@ node dist/cli.js check
 
 ---
 
-## “At most one in_progress iteration …” (iteration invariant)
+## â€œAt most one in_progress iteration â€¦â€ (iteration invariant)
 
 **Meaning:** You have multiple iteration records marked `in_progress`.
 
 **Fix:**
 
-- End the previous iteration (or manually update one record’s `status` to a terminal state), then rerun:
+- End the previous iteration (or manually update one recordâ€™s `status` to a terminal state), then rerun:
 
 ```powershell
 node dist/cli.js iter validate
@@ -94,7 +107,7 @@ node dist/cli.js iter validate
 
 ---
 
-## CLI flags “disappear” when using `npm run`
+## CLI flags â€œdisappearâ€ when using `npm run`
 
 Some npm versions interpret `--flag` as npm config and strip it from the underlying command.
 
@@ -126,21 +139,21 @@ This validates schemas, registries, and generated index drift even without `vite
 
 ---
 
-## Weird characters like “â€œ” in Windows PowerShell output
+## Weird characters like â€œÃ¢â‚¬Å“â€ in Windows PowerShell output
 
-**Meaning:** Your terminal is decoding UTF‑8 content as a legacy code page.
+**Meaning:** Your terminal is decoding UTFâ€‘8 content as a legacy code page.
 
 **Fix:**
 
-- Use a UTF‑8 capable terminal (Windows Terminal / VS Code terminal), or
-- In PowerShell, explicitly read files as UTF‑8 (`Get-Content -Encoding UTF8 ...`), or
+- Use a UTFâ€‘8 capable terminal (Windows Terminal / VS Code terminal), or
+- In PowerShell, explicitly read files as UTFâ€‘8 (`Get-Content -Encoding UTF8 ...`), or
 - Temporarily switch code page: `chcp 65001`
 
-The repository files are intended to be UTF‑8.
+The repository files are intended to be UTFâ€‘8.
 
 ---
 
-## VS Code extension can’t find `cad`
+## VS Code extension canâ€™t find `cad`
 
 **Fix:**
 

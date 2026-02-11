@@ -1,0 +1,820 @@
+{
+  "generated_at": "2026-02-11T07:39:28.516Z",
+  "mode": "both",
+  "top_k": 10,
+  "suite": {
+    "version": 1,
+    "case_count": 9,
+    "metadata": {
+      "name": "retrieval-failure-modes",
+      "description": "Retrieval hardening suite for ambiguous queries, stale-context prompts, and cross-component intent.",
+      "owner": "project",
+      "created": "2026-02-11"
+    }
+  },
+  "package": {
+    "top_k": 10,
+    "macro": {
+      "precision_at_k": 0.2629629629629629,
+      "recall_at_k": 1,
+      "mrr_at_k": 0.7814814814814814
+    },
+    "cases": [
+      {
+        "case_id": "FAIL-AMB-001",
+        "query": "Need context package and semsearch guidance but unsure which retrieval path to start with.",
+        "expected_ids": ["CTX-012", "CTX-015"],
+        "retrieved_ids": ["CTX-012", "CTX-013", "CTX-015", "CTX-017", "CTX-001"],
+        "hits": ["CTX-012", "CTX-015"],
+        "misses": [],
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-002",
+        "query": "Should I update goals and decisions, or invariants and components, when architecture drift appears?",
+        "expected_ids": ["CTX-008", "CTX-009"],
+        "retrieved_ids": ["CTX-008", "CTX-013", "CTX-014", "CTX-009", "CTX-002"],
+        "hits": ["CTX-008", "CTX-009"],
+        "misses": [],
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "cross_component_intent"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-003",
+        "query": "How should local observability and retrieval feedback loops work together during tuning?",
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": ["CTX-014", "CTX-002", "CTX-016", "CTX-013", "CTX-015"],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-001",
+        "query": "An old note says there is no benchmark harness; what are the current observability and benchmark workflows?",
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": ["CTX-013", "CTX-011", "CTX-001", "CTX-006", "CTX-014"],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.2,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-002",
+        "query": "Legacy docs implied markdown decisions were optional; what format is authoritative now?",
+        "expected_ids": ["CTX-004", "CTX-005"],
+        "retrieved_ids": ["CTX-001", "CTX-013", "CTX-005", "CTX-011", "CTX-004", "CTX-007"],
+        "hits": ["CTX-005", "CTX-004"],
+        "misses": [],
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "documentation"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-003",
+        "query": "After strategy updates, what retrieval defaults and tuning guidance apply now?",
+        "expected_ids": ["CTX-015"],
+        "retrieved_ids": ["CTX-005", "CTX-015", "CTX-001", "CTX-002", "CTX-006", "CTX-011"],
+        "hits": ["CTX-015"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-001",
+        "query": "Need SDK runtime integration and VS Code command wrappers together.",
+        "expected_ids": ["CTX-013", "CTX-017"],
+        "retrieved_ids": ["CTX-013", "CTX-017", "CTX-001", "CTX-002", "CTX-006", "CTX-009"],
+        "hits": ["CTX-013", "CTX-017"],
+        "misses": [],
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "sdk"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-002",
+        "query": "Need local bundle handoff plus iteration continuity for multi-session collaboration.",
+        "expected_ids": ["CTX-016"],
+        "retrieved_ids": ["CTX-016", "CTX-002", "CTX-006", "CTX-001", "CTX-013", "CTX-003"],
+        "hits": ["CTX-016"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "continuity"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-003",
+        "query": "Need proactive suggestion workflow and validated context indexing after edits.",
+        "expected_ids": ["CTX-007"],
+        "retrieved_ids": ["CTX-007", "CTX-009", "CTX-002", "CTX-001", "CTX-017", "CTX-006"],
+        "hits": ["CTX-007"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "guardrails"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      }
+    ],
+    "per_tag_macro": {
+      "ambiguous_query": {
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 3
+      },
+      "analytics": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.6,
+        "case_count": 2
+      },
+      "continuity": {
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "cross_component_intent": {
+        "precision_at_k": 0.26666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 4
+      },
+      "documentation": {
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "case_count": 1
+      },
+      "failure_mode": {
+        "precision_at_k": 0.2629629629629629,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.7814814814814814,
+        "case_count": 9
+      },
+      "guardrails": {
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "retrieval": {
+        "precision_at_k": 0.2833333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.75,
+        "case_count": 2
+      },
+      "sdk": {
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "stale_context": {
+        "precision_at_k": 0.2333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3444444444444444,
+        "case_count": 3
+      }
+    },
+    "hardest_cases": [
+      {
+        "case_id": "FAIL-STL-001",
+        "query": "An old note says there is no benchmark harness; what are the current observability and benchmark workflows?",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.2,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-002",
+        "query": "Legacy docs implied markdown decisions were optional; what format is authoritative now?",
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "documentation"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-003",
+        "query": "After strategy updates, what retrieval defaults and tuning guidance apply now?",
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-002",
+        "query": "Need local bundle handoff plus iteration continuity for multi-session collaboration.",
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "continuity"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-003",
+        "query": "Need proactive suggestion workflow and validated context indexing after edits.",
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "guardrails"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-003",
+        "query": "How should local observability and retrieval feedback loops work together during tuning?",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-001",
+        "query": "Need SDK runtime integration and VS Code command wrappers together.",
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "sdk"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-001",
+        "query": "Need context package and semsearch guidance but unsure which retrieval path to start with.",
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-002",
+        "query": "Should I update goals and decisions, or invariants and components, when architecture drift appears?",
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "cross_component_intent"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      }
+    ]
+  },
+  "semsearch": {
+    "top_k": 10,
+    "macro": {
+      "precision_at_k": 0.1444444444444445,
+      "recall_at_k": 1,
+      "mrr_at_k": 0.9259259259259258
+    },
+    "cases": [
+      {
+        "case_id": "FAIL-AMB-001",
+        "query": "package semsearch retrieval guidance",
+        "expected_ids": ["CTX-012", "CTX-015"],
+        "retrieved_ids": [
+          "CTX-012",
+          "CTX-008",
+          "CTX-015",
+          "CTX-007",
+          "CTX-009",
+          "CTX-016",
+          "CTX-013",
+          "CTX-017",
+          "CTX-011",
+          "CTX-010"
+        ],
+        "hits": ["CTX-012", "CTX-015"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-002",
+        "query": "goals decisions invariants components drift checks",
+        "expected_ids": ["CTX-008", "CTX-009"],
+        "retrieved_ids": [
+          "CTX-009",
+          "CTX-008",
+          "CTX-010",
+          "CTX-016",
+          "CTX-013",
+          "CTX-007",
+          "CTX-003",
+          "CTX-012",
+          "CTX-002",
+          "CTX-004"
+        ],
+        "hits": ["CTX-009", "CTX-008"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "cross_component_intent"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-003",
+        "query": "metrics observability retrieval feedback tuning",
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": [
+          "CTX-014",
+          "CTX-012",
+          "CTX-008",
+          "CTX-015",
+          "CTX-013",
+          "CTX-007",
+          "CTX-001",
+          "CTX-002",
+          "CTX-003",
+          "CTX-004"
+        ],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-001",
+        "query": "metrics observability current performance benchmark workflow cad perf bench",
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": [
+          "CTX-014",
+          "CTX-008",
+          "CTX-012",
+          "CTX-009",
+          "CTX-007",
+          "CTX-015",
+          "CTX-016",
+          "CTX-013",
+          "CTX-017",
+          "CTX-001"
+        ],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-002",
+        "query": "markdown decision registries authoritative format",
+        "expected_ids": ["CTX-004", "CTX-005"],
+        "retrieved_ids": [
+          "CTX-004",
+          "CTX-005",
+          "CTX-014",
+          "CTX-008",
+          "CTX-016",
+          "CTX-012",
+          "CTX-011",
+          "CTX-013",
+          "CTX-017",
+          "CTX-003"
+        ],
+        "hits": ["CTX-004", "CTX-005"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "documentation"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-003",
+        "query": "retrieval defaults strategy tuning profile guidance",
+        "expected_ids": ["CTX-015"],
+        "retrieved_ids": [
+          "CTX-008",
+          "CTX-012",
+          "CTX-015",
+          "CTX-016",
+          "CTX-007",
+          "CTX-009",
+          "CTX-011",
+          "CTX-010",
+          "CTX-013",
+          "CTX-014"
+        ],
+        "hits": ["CTX-015"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-001",
+        "query": "sdk runtime integration vscode extension wrappers cli source of truth",
+        "expected_ids": ["CTX-013", "CTX-017"],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-013",
+          "CTX-016",
+          "CTX-009",
+          "CTX-010",
+          "CTX-008",
+          "CTX-005",
+          "CTX-012",
+          "CTX-011",
+          "CTX-007"
+        ],
+        "hits": ["CTX-017", "CTX-013"],
+        "misses": [],
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "sdk"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-002",
+        "query": "bundle handoff iteration continuity records",
+        "expected_ids": ["CTX-016"],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-011",
+          "CTX-012",
+          "CTX-008",
+          "CTX-002",
+          "CTX-004",
+          "CTX-005",
+          "CTX-006",
+          "CTX-003",
+          "CTX-009"
+        ],
+        "hits": ["CTX-016"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "continuity"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-003",
+        "query": "validated context store schema index cad ctx",
+        "expected_ids": ["CTX-007"],
+        "retrieved_ids": [
+          "CTX-007",
+          "CTX-012",
+          "CTX-009",
+          "CTX-011",
+          "CTX-016",
+          "CTX-003",
+          "CTX-014",
+          "CTX-015",
+          "CTX-008",
+          "CTX-010"
+        ],
+        "hits": ["CTX-007"],
+        "misses": [],
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "guardrails"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      }
+    ],
+    "per_tag_macro": {
+      "ambiguous_query": {
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 3
+      },
+      "analytics": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 2
+      },
+      "continuity": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "cross_component_intent": {
+        "precision_at_k": 0.15,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 4
+      },
+      "documentation": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "failure_mode": {
+        "precision_at_k": 0.1444444444444445,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.9259259259259258,
+        "case_count": 9
+      },
+      "guardrails": {
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "retrieval": {
+        "precision_at_k": 0.15000000000000002,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.6666666666666666,
+        "case_count": 2
+      },
+      "sdk": {
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "case_count": 1
+      },
+      "stale_context": {
+        "precision_at_k": 0.13333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.7777777777777778,
+        "case_count": 3
+      }
+    },
+    "hardest_cases": [
+      {
+        "case_id": "FAIL-STL-003",
+        "query": "retrieval defaults strategy tuning profile guidance",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-003",
+        "query": "metrics observability retrieval feedback tuning",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-001",
+        "query": "metrics observability current performance benchmark workflow cad perf bench",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "analytics"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-002",
+        "query": "bundle handoff iteration continuity records",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "continuity"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-003",
+        "query": "validated context store schema index cad ctx",
+        "precision_at_k": 0.1,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "guardrails"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-001",
+        "query": "package semsearch retrieval guidance",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "retrieval"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-AMB-002",
+        "query": "goals decisions invariants components drift checks",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "ambiguous_query", "cross_component_intent"],
+          "family": "failure-mode",
+          "difficulty": "hard"
+        }
+      },
+      {
+        "case_id": "FAIL-STL-002",
+        "query": "markdown decision registries authoritative format",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "stale_context", "documentation"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "FAIL-XCOMP-001",
+        "query": "sdk runtime integration vscode extension wrappers cli source of truth",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": ["failure_mode", "cross_component_intent", "sdk"],
+          "family": "failure-mode",
+          "difficulty": "medium"
+        }
+      }
+    ]
+  }
+}

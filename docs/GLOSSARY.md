@@ -1,3 +1,16 @@
+---
+doc_id: DOC-GLOSSARY
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: narrative
+depends_on: []
+---
+
 # Glossary (ContextOS)
 
 This glossary is intentionally pragmatic: it maps terms to how they are used in this repository.

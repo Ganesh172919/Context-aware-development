@@ -30,7 +30,7 @@ Snapshot period: **2026-02**
 | Broken internal links          | 0       |
 | Open stale-claim findings      | 0       |
 | Critical orphan docs           | 0       |
-| Frontmatter findings           | 21      |
+| Frontmatter findings           | 0       |
 | Traceability combined coverage | 100.00% |
 
 ## Notes

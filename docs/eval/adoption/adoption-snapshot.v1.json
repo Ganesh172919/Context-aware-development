@@ -1,0 +1,1203 @@
+{
+  "schema": "cad.adoption_snapshot",
+  "schema_version": 1,
+  "snapshot_id": "ADS-F90FCB3D",
+  "captured_at": "2026-02-11T12:00:00.000Z",
+  "source": {
+    "project_root": ".",
+    "iterations_root": "Iterations",
+    "feedback_file": ".cad/feedback/events.jsonl",
+    "sessions_dir": ".cad/task-sessions",
+    "analytics_file": ".cad/analytics/events.jsonl",
+    "source_fingerprint_sha256": "915aea95c0cb77b39b29e222b8ae7e404a7208e933515ee7d2f50f5eb1876a60"
+  },
+  "metrics": {
+    "iterations_total": 9,
+    "completed_iterations": 8,
+    "retrieval_feedback_events": 48,
+    "task_sessions_total": 22,
+    "task_sessions_completed": 16,
+    "task_completion_rate": 0.727273,
+    "productivity_events": 66
+  },
+  "sessions": [
+    {
+      "session_id": "ANON-00000001",
+      "status": "completed",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-02",
+      "completed_on": "2026-02-04",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 3,
+      "checkpoint_count": 1,
+      "decision_count": 1,
+      "context_count": 2
+    },
+    {
+      "session_id": "ANON-00000002",
+      "status": "completed",
+      "strategy": "legacy",
+      "started_on": "2026-02-03",
+      "completed_on": "2026-02-05",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 4,
+      "checkpoint_count": 2,
+      "decision_count": 2,
+      "context_count": 3
+    },
+    {
+      "session_id": "ANON-00000003",
+      "status": "completed",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-04",
+      "completed_on": "2026-02-06",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 2,
+      "checkpoint_count": 3,
+      "decision_count": 0,
+      "context_count": 4
+    },
+    {
+      "session_id": "ANON-00000004",
+      "status": "completed",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-05",
+      "completed_on": "2026-02-07",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 3,
+      "checkpoint_count": 0,
+      "decision_count": 1,
+      "context_count": 5
+    },
+    {
+      "session_id": "ANON-00000005",
+      "status": "completed",
+      "strategy": "legacy",
+      "started_on": "2026-02-06",
+      "completed_on": "2026-02-08",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 4,
+      "checkpoint_count": 1,
+      "decision_count": 2,
+      "context_count": 1
+    },
+    {
+      "session_id": "ANON-00000006",
+      "status": "completed",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-07",
+      "completed_on": "2026-02-09",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 2,
+      "checkpoint_count": 2,
+      "decision_count": 0,
+      "context_count": 2
+    },
+    {
+      "session_id": "ANON-00000007",
+      "status": "completed",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-08",
+      "completed_on": "2026-02-10",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 3,
+      "checkpoint_count": 3,
+      "decision_count": 1,
+      "context_count": 3
+    },
+    {
+      "session_id": "ANON-00000008",
+      "status": "completed",
+      "strategy": "legacy",
+      "started_on": "2026-02-09",
+      "completed_on": "2026-02-11",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 4,
+      "checkpoint_count": 0,
+      "decision_count": 2,
+      "context_count": 4
+    },
+    {
+      "session_id": "ANON-00000009",
+      "status": "completed",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-10",
+      "completed_on": "2026-02-12",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 2,
+      "checkpoint_count": 1,
+      "decision_count": 0,
+      "context_count": 5
+    },
+    {
+      "session_id": "ANON-0000000A",
+      "status": "completed",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-11",
+      "completed_on": "2026-02-13",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 3,
+      "checkpoint_count": 2,
+      "decision_count": 1,
+      "context_count": 1
+    },
+    {
+      "session_id": "ANON-0000000B",
+      "status": "completed",
+      "strategy": "legacy",
+      "started_on": "2026-02-12",
+      "completed_on": "2026-02-14",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 4,
+      "checkpoint_count": 3,
+      "decision_count": 2,
+      "context_count": 2
+    },
+    {
+      "session_id": "ANON-0000000C",
+      "status": "completed",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-13",
+      "completed_on": "2026-02-15",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 2,
+      "checkpoint_count": 0,
+      "decision_count": 0,
+      "context_count": 3
+    },
+    {
+      "session_id": "ANON-0000000D",
+      "status": "completed",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-14",
+      "completed_on": "2026-02-16",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 3,
+      "checkpoint_count": 1,
+      "decision_count": 1,
+      "context_count": 4
+    },
+    {
+      "session_id": "ANON-0000000E",
+      "status": "completed",
+      "strategy": "legacy",
+      "started_on": "2026-02-15",
+      "completed_on": "2026-02-17",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 4,
+      "checkpoint_count": 2,
+      "decision_count": 2,
+      "context_count": 5
+    },
+    {
+      "session_id": "ANON-0000000F",
+      "status": "completed",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-16",
+      "completed_on": "2026-02-18",
+      "outcome_success": true,
+      "active_goal_count": 2,
+      "context_package_count": 2,
+      "checkpoint_count": 3,
+      "decision_count": 0,
+      "context_count": 1
+    },
+    {
+      "session_id": "ANON-00000010",
+      "status": "completed",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-17",
+      "completed_on": "2026-02-19",
+      "outcome_success": true,
+      "active_goal_count": 1,
+      "context_package_count": 3,
+      "checkpoint_count": 0,
+      "decision_count": 1,
+      "context_count": 2
+    },
+    {
+      "session_id": "ANON-00000011",
+      "status": "in_progress",
+      "strategy": "legacy",
+      "started_on": "2026-02-18",
+      "outcome_success": false,
+      "active_goal_count": 2,
+      "context_package_count": 4,
+      "checkpoint_count": 1,
+      "decision_count": 2,
+      "context_count": 3
+    },
+    {
+      "session_id": "ANON-00000012",
+      "status": "in_progress",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-19",
+      "outcome_success": false,
+      "active_goal_count": 1,
+      "context_package_count": 2,
+      "checkpoint_count": 2,
+      "decision_count": 0,
+      "context_count": 4
+    },
+    {
+      "session_id": "ANON-00000013",
+      "status": "in_progress",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-20",
+      "outcome_success": false,
+      "active_goal_count": 2,
+      "context_package_count": 3,
+      "checkpoint_count": 3,
+      "decision_count": 1,
+      "context_count": 5
+    },
+    {
+      "session_id": "ANON-00000014",
+      "status": "abandoned",
+      "strategy": "legacy",
+      "started_on": "2026-02-21",
+      "outcome_success": false,
+      "active_goal_count": 1,
+      "context_package_count": 4,
+      "checkpoint_count": 0,
+      "decision_count": 2,
+      "context_count": 1
+    },
+    {
+      "session_id": "ANON-00000015",
+      "status": "abandoned",
+      "strategy": "hybrid-v2",
+      "started_on": "2026-02-22",
+      "outcome_success": false,
+      "active_goal_count": 2,
+      "context_package_count": 2,
+      "checkpoint_count": 1,
+      "decision_count": 0,
+      "context_count": 2
+    },
+    {
+      "session_id": "ANON-00000016",
+      "status": "abandoned",
+      "strategy": "adaptive-v1",
+      "started_on": "2026-02-23",
+      "outcome_success": false,
+      "active_goal_count": 1,
+      "context_package_count": 3,
+      "checkpoint_count": 2,
+      "decision_count": 1,
+      "context_count": 3
+    }
+  ],
+  "retrieval_feedback_events": [
+    {
+      "feedback_id": "ANON-000003E9",
+      "recorded_at": "2026-02-02T01:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003EA",
+      "recorded_at": "2026-02-03T02:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003EB",
+      "recorded_at": "2026-02-04T03:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003EC",
+      "recorded_at": "2026-02-05T04:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003ED",
+      "recorded_at": "2026-02-06T05:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003EE",
+      "recorded_at": "2026-02-07T06:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003EF",
+      "recorded_at": "2026-02-08T07:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F0",
+      "recorded_at": "2026-02-09T08:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F1",
+      "recorded_at": "2026-02-10T09:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F2",
+      "recorded_at": "2026-02-11T10:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F3",
+      "recorded_at": "2026-02-12T11:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F4",
+      "recorded_at": "2026-02-13T12:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F5",
+      "recorded_at": "2026-02-14T13:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F6",
+      "recorded_at": "2026-02-15T14:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F7",
+      "recorded_at": "2026-02-16T15:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F8",
+      "recorded_at": "2026-02-17T16:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003F9",
+      "recorded_at": "2026-02-18T17:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003FA",
+      "recorded_at": "2026-02-19T18:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003FB",
+      "recorded_at": "2026-02-20T19:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003FC",
+      "recorded_at": "2026-02-21T20:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003FD",
+      "recorded_at": "2026-02-22T21:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003FE",
+      "recorded_at": "2026-02-23T22:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-000003FF",
+      "recorded_at": "2026-02-24T00:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000400",
+      "recorded_at": "2026-02-25T01:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000401",
+      "recorded_at": "2026-02-26T02:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000402",
+      "recorded_at": "2026-02-27T03:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000403",
+      "recorded_at": "2026-02-28T04:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000404",
+      "recorded_at": "2026-02-01T05:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000405",
+      "recorded_at": "2026-02-02T06:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000406",
+      "recorded_at": "2026-02-03T07:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000407",
+      "recorded_at": "2026-02-04T08:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000408",
+      "recorded_at": "2026-02-05T09:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000409",
+      "recorded_at": "2026-02-06T10:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-0000040A",
+      "recorded_at": "2026-02-07T11:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-0000040B",
+      "recorded_at": "2026-02-08T12:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-0000040C",
+      "recorded_at": "2026-02-09T13:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-0000040D",
+      "recorded_at": "2026-02-10T14:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-0000040E",
+      "recorded_at": "2026-02-11T15:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-0000040F",
+      "recorded_at": "2026-02-12T16:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000410",
+      "recorded_at": "2026-02-13T17:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000411",
+      "recorded_at": "2026-02-14T18:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000412",
+      "recorded_at": "2026-02-15T19:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000413",
+      "recorded_at": "2026-02-16T20:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "adaptive-feedback",
+      "accepted_count": 2,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000414",
+      "recorded_at": "2026-02-17T21:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "default",
+      "accepted_count": 3,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000415",
+      "recorded_at": "2026-02-18T22:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "adaptive-feedback",
+      "accepted_count": 1,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000416",
+      "recorded_at": "2026-02-19T00:15:00.000Z",
+      "strategy": "adaptive-v1",
+      "profile": "default",
+      "accepted_count": 2,
+      "rejected_count": 0,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000417",
+      "recorded_at": "2026-02-20T01:15:00.000Z",
+      "strategy": "legacy",
+      "profile": "adaptive-feedback",
+      "accepted_count": 3,
+      "rejected_count": 1,
+      "top_k": 10
+    },
+    {
+      "feedback_id": "ANON-00000418",
+      "recorded_at": "2026-02-21T02:15:00.000Z",
+      "strategy": "hybrid-v2",
+      "profile": "default",
+      "accepted_count": 1,
+      "rejected_count": 0,
+      "top_k": 10
+    }
+  ],
+  "productivity_events": [
+    {
+      "event_id": "ANON-000007D1",
+      "recorded_at": "2026-02-02T01:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000001",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007D2",
+      "recorded_at": "2026-02-03T02:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000002",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007D3",
+      "recorded_at": "2026-02-04T03:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000003",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007D4",
+      "recorded_at": "2026-02-05T04:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000004",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007D5",
+      "recorded_at": "2026-02-06T05:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000005",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007D6",
+      "recorded_at": "2026-02-07T06:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000006",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007D7",
+      "recorded_at": "2026-02-08T07:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000007",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007D8",
+      "recorded_at": "2026-02-09T08:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000008",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007D9",
+      "recorded_at": "2026-02-10T09:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000009",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007DA",
+      "recorded_at": "2026-02-11T10:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-0000000A",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007DB",
+      "recorded_at": "2026-02-12T11:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-0000000B",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007DC",
+      "recorded_at": "2026-02-13T12:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-0000000C",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007DD",
+      "recorded_at": "2026-02-14T13:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-0000000D",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007DE",
+      "recorded_at": "2026-02-15T14:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-0000000E",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007DF",
+      "recorded_at": "2026-02-16T15:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-0000000F",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007E0",
+      "recorded_at": "2026-02-17T16:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000010",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007E1",
+      "recorded_at": "2026-02-18T17:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000011",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007E2",
+      "recorded_at": "2026-02-19T18:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000012",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007E3",
+      "recorded_at": "2026-02-20T19:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000013",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007E4",
+      "recorded_at": "2026-02-21T20:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000014",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007E5",
+      "recorded_at": "2026-02-22T21:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000015",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007E6",
+      "recorded_at": "2026-02-23T22:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000016",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007E7",
+      "recorded_at": "2026-02-24T00:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000001",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007E8",
+      "recorded_at": "2026-02-25T01:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000002",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007E9",
+      "recorded_at": "2026-02-26T02:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000003",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007EA",
+      "recorded_at": "2026-02-27T03:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000004",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007EB",
+      "recorded_at": "2026-02-28T04:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000005",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007EC",
+      "recorded_at": "2026-02-01T05:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000006",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007ED",
+      "recorded_at": "2026-02-02T06:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000007",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007EE",
+      "recorded_at": "2026-02-03T07:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000008",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007EF",
+      "recorded_at": "2026-02-04T08:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000009",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007F0",
+      "recorded_at": "2026-02-05T09:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-0000000A",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007F1",
+      "recorded_at": "2026-02-06T10:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-0000000B",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007F2",
+      "recorded_at": "2026-02-07T11:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-0000000C",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007F3",
+      "recorded_at": "2026-02-08T12:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-0000000D",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007F4",
+      "recorded_at": "2026-02-09T13:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-0000000E",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007F5",
+      "recorded_at": "2026-02-10T14:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-0000000F",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007F6",
+      "recorded_at": "2026-02-11T15:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000010",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007F7",
+      "recorded_at": "2026-02-12T16:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000011",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007F8",
+      "recorded_at": "2026-02-13T17:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000012",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007F9",
+      "recorded_at": "2026-02-14T18:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000013",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007FA",
+      "recorded_at": "2026-02-15T19:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000014",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007FB",
+      "recorded_at": "2026-02-16T20:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000015",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-000007FC",
+      "recorded_at": "2026-02-17T21:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000016",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-000007FD",
+      "recorded_at": "2026-02-18T22:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000001",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-000007FE",
+      "recorded_at": "2026-02-19T00:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000002",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-000007FF",
+      "recorded_at": "2026-02-20T01:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000003",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-00000800",
+      "recorded_at": "2026-02-21T02:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000004",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-00000801",
+      "recorded_at": "2026-02-22T03:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000005",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-00000802",
+      "recorded_at": "2026-02-23T04:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000006",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-00000803",
+      "recorded_at": "2026-02-24T05:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000007",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-00000804",
+      "recorded_at": "2026-02-25T06:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000008",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-00000805",
+      "recorded_at": "2026-02-26T07:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000009",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-00000806",
+      "recorded_at": "2026-02-27T08:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-0000000A",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-00000807",
+      "recorded_at": "2026-02-28T09:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-0000000B",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-00000808",
+      "recorded_at": "2026-02-01T10:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-0000000C",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-00000809",
+      "recorded_at": "2026-02-02T11:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-0000000D",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-0000080A",
+      "recorded_at": "2026-02-03T12:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-0000000E",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-0000080B",
+      "recorded_at": "2026-02-04T13:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-0000000F",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-0000080C",
+      "recorded_at": "2026-02-05T14:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000010",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-0000080D",
+      "recorded_at": "2026-02-06T15:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000011",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-0000080E",
+      "recorded_at": "2026-02-07T16:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000012",
+      "command_count": 3
+    },
+    {
+      "event_id": "ANON-0000080F",
+      "recorded_at": "2026-02-08T17:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000013",
+      "command_count": 4
+    },
+    {
+      "event_id": "ANON-00000810",
+      "recorded_at": "2026-02-09T18:45:00.000Z",
+      "type": "task_start",
+      "session_id": "ANON-00000014",
+      "command_count": 1
+    },
+    {
+      "event_id": "ANON-00000811",
+      "recorded_at": "2026-02-10T19:45:00.000Z",
+      "type": "task_checkpoint",
+      "session_id": "ANON-00000015",
+      "command_count": 2
+    },
+    {
+      "event_id": "ANON-00000812",
+      "recorded_at": "2026-02-11T20:45:00.000Z",
+      "type": "task_close",
+      "session_id": "ANON-00000016",
+      "command_count": 3
+    }
+  ]
+}
