@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-10T17:14:38.929Z",
+  "generated_at": "2026-02-11T00:36:33.055Z",
   "mode": "both",
   "top_k": 10,
   "suite": {
@@ -15,19 +15,27 @@
   "package": {
     "top_k": 10,
     "macro": {
-      "precision_at_k": 0.17045454545454544,
-      "recall_at_k": 0.6818181818181818,
-      "mrr_at_k": 0.36515151515151517
+      "precision_at_k": 0.18290043290043287,
+      "recall_at_k": 0.9772727272727273,
+      "mrr_at_k": 0.9545454545454546
     },
     "cases": [
       {
         "case_id": "CASE-001",
         "query": "What is the repository's primary purpose for agent work?",
         "expected_ids": ["CTX-001"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
+        "retrieved_ids": [
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-003",
+          "CTX-015",
+          "CTX-004",
+          "CTX-005"
+        ],
         "hits": ["CTX-001"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
         "mrr_at_k": 1
       },
@@ -35,10 +43,18 @@
         "case_id": "CASE-002",
         "query": "What principle says agents should not rebuild understanding?",
         "expected_ids": ["CTX-002"],
-        "retrieved_ids": ["CTX-002", "CTX-006", "CTX-001", "CTX-003", "CTX-004"],
+        "retrieved_ids": [
+          "CTX-002",
+          "CTX-006",
+          "CTX-001",
+          "CTX-003",
+          "CTX-005",
+          "CTX-011",
+          "CTX-004"
+        ],
         "hits": ["CTX-002"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
         "mrr_at_k": 1
       },
@@ -46,43 +62,67 @@
         "case_id": "CASE-003",
         "query": "Define context as compressed high-signal memory.",
         "expected_ids": ["CTX-003"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
+        "retrieved_ids": [
+          "CTX-003",
+          "CTX-006",
+          "CTX-001",
+          "CTX-004",
+          "CTX-002",
+          "CTX-011",
+          "CTX-005"
+        ],
         "hits": ["CTX-003"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-004",
         "query": "Which decision chose Markdown for registries and research documents?",
         "expected_ids": ["CTX-004"],
-        "retrieved_ids": ["CTX-001", "CTX-006", "CTX-002", "CTX-003", "CTX-004"],
+        "retrieved_ids": [
+          "CTX-004",
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-009",
+          "CTX-003",
+          "CTX-005"
+        ],
         "hits": ["CTX-004"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
-        "mrr_at_k": 0.2
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-005",
         "query": "How is content organized across core concepts, protocols, and registries?",
         "expected_ids": ["CTX-005"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
-        "hits": [],
-        "misses": ["CTX-005"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0
+        "retrieved_ids": ["CTX-005", "CTX-002", "CTX-001", "CTX-006", "CTX-011", "CTX-016"],
+        "hits": ["CTX-005"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-006",
         "query": "Why is agent-cognition-research treated as cognition infrastructure and not docs?",
         "expected_ids": ["CTX-006"],
-        "retrieved_ids": ["CTX-006", "CTX-002", "CTX-001", "CTX-003", "CTX-004"],
+        "retrieved_ids": [
+          "CTX-006",
+          "CTX-002",
+          "CTX-001",
+          "CTX-003",
+          "CTX-011",
+          "CTX-004",
+          "CTX-005"
+        ],
         "hits": ["CTX-006"],
         "misses": [],
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
         "mrr_at_k": 1
       },
@@ -90,21 +130,21 @@
         "case_id": "CASE-007",
         "query": "How should Context be validated and indexed via cad?",
         "expected_ids": ["CTX-007"],
-        "retrieved_ids": ["CTX-002", "CTX-007", "CTX-001", "CTX-006"],
+        "retrieved_ids": ["CTX-007", "CTX-011", "CTX-002", "CTX-012", "CTX-015"],
         "hits": ["CTX-007"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-008",
         "query": "How are goals and decisions managed in cad?",
         "expected_ids": ["CTX-008"],
-        "retrieved_ids": ["CTX-008", "CTX-001", "CTX-002", "CTX-006"],
+        "retrieved_ids": ["CTX-008", "CTX-010", "CTX-011", "CTX-001", "CTX-002", "CTX-006"],
         "hits": ["CTX-008"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1
       },
@@ -112,43 +152,43 @@
         "case_id": "CASE-009",
         "query": "How do invariant checks detect registry and index drift?",
         "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-009"],
+        "retrieved_ids": ["CTX-009", "CTX-007", "CTX-008", "CTX-013", "CTX-001"],
         "hits": ["CTX-009"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-010",
         "query": "How are components tracked with dependency consistency checks?",
         "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-010"],
+        "retrieved_ids": ["CTX-010", "CTX-008", "CTX-005", "CTX-009", "CTX-006", "CTX-001"],
         "hits": ["CTX-010"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-011",
         "query": "How are iterations recorded and indexed?",
         "expected_ids": ["CTX-011"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
-        "hits": [],
-        "misses": ["CTX-011"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0
+        "retrieved_ids": ["CTX-011", "CTX-001", "CTX-002", "CTX-006", "CTX-007", "CTX-009"],
+        "hits": ["CTX-011"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-012",
         "query": "How does cad ctx package build a budgeted context package?",
         "expected_ids": ["CTX-012"],
-        "retrieved_ids": ["CTX-012", "CTX-001", "CTX-002", "CTX-006"],
+        "retrieved_ids": ["CTX-012", "CTX-013", "CTX-015", "CTX-017", "CTX-001"],
         "hits": ["CTX-012"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1
       },
@@ -156,201 +196,158 @@
         "case_id": "CASE-013",
         "query": "How does the VS Code extension integrate with cad?",
         "expected_ids": ["CTX-013"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
-        "hits": [],
-        "misses": ["CTX-013"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0
+        "retrieved_ids": ["CTX-013", "CTX-001", "CTX-006", "CTX-003", "CTX-007", "CTX-004"],
+        "hits": ["CTX-013"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-014",
         "query": "How does cad metrics provide observability and warnings?",
         "expected_ids": ["CTX-014"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-014"],
+        "retrieved_ids": ["CTX-014", "CTX-013", "CTX-001", "CTX-002", "CTX-006", "CTX-003"],
         "hits": ["CTX-014"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-015",
         "query": "How does semantic-ish context search work locally?",
         "expected_ids": ["CTX-015"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-015", "CTX-006"],
+        "retrieved_ids": ["CTX-015", "CTX-002", "CTX-001", "CTX-007", "CTX-012", "CTX-003"],
         "hits": ["CTX-015"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-016",
         "query": "How are bundle export and import used for multi-agent handoff?",
         "expected_ids": ["CTX-016"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-016"],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-003",
+          "CTX-004",
+          "CTX-005"
+        ],
         "hits": ["CTX-016"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-017",
         "query": "How does the SDK provide ContextProvider integration without shelling out?",
         "expected_ids": ["CTX-017"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-017"],
+        "retrieved_ids": ["CTX-017", "CTX-013", "CTX-001", "CTX-006", "CTX-003", "CTX-004"],
         "hits": ["CTX-017"],
         "misses": [],
-        "precision_at_k": 0.25,
+        "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-018",
         "query": "Find retrieval guidance covering both package assembly and semantic search.",
         "expected_ids": ["CTX-012", "CTX-015"],
-        "retrieved_ids": ["CTX-002", "CTX-001", "CTX-006", "CTX-012"],
-        "hits": ["CTX-012"],
-        "misses": ["CTX-015"],
-        "precision_at_k": 0.25,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 0.25
+        "retrieved_ids": ["CTX-015", "CTX-012", "CTX-002", "CTX-007", "CTX-013"],
+        "hits": ["CTX-015", "CTX-012"],
+        "misses": [],
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-019",
         "query": "Find IDE workflow guidance for context package building in editor.",
         "expected_ids": ["CTX-013", "CTX-012"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-013"],
-        "hits": ["CTX-013"],
-        "misses": ["CTX-012"],
-        "precision_at_k": 0.25,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 0.25
+        "retrieved_ids": ["CTX-013", "CTX-001", "CTX-003", "CTX-012", "CTX-004", "CTX-006"],
+        "hits": ["CTX-013", "CTX-012"],
+        "misses": [],
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-020",
         "query": "Find local-first sharing guidance for offline team handoffs.",
         "expected_ids": ["CTX-016"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
-        "hits": [],
-        "misses": ["CTX-016"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0
+        "retrieved_ids": ["CTX-016", "CTX-001", "CTX-003", "CTX-004", "CTX-006", "CTX-015"],
+        "hits": ["CTX-016"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1
       },
       {
         "case_id": "CASE-021",
         "query": "Find observability guidance for detecting drift and stale context.",
         "expected_ids": ["CTX-014"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
-        "hits": [],
-        "misses": ["CTX-014"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0
+        "retrieved_ids": ["CTX-001", "CTX-014", "CTX-003", "CTX-009", "CTX-002", "CTX-006"],
+        "hits": ["CTX-014"],
+        "misses": [],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5
       },
       {
         "case_id": "CASE-022",
         "query": "Find programmatic retrieval guidance for agent runtimes.",
         "expected_ids": ["CTX-017", "CTX-012"],
-        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-003", "CTX-004"],
-        "hits": [],
-        "misses": ["CTX-017", "CTX-012"],
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0
+        "retrieved_ids": ["CTX-001", "CTX-017", "CTX-002", "CTX-006", "CTX-003", "CTX-015"],
+        "hits": ["CTX-017"],
+        "misses": ["CTX-012"],
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.5
       }
     ],
-    "zero_hit_case_ids": ["CASE-005", "CASE-011", "CASE-013", "CASE-020", "CASE-021", "CASE-022"],
     "hardest_cases": [
       {
         "case_id": "CASE-022",
         "query": "Find programmatic retrieval guidance for agent runtimes.",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 2,
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 0.5,
+        "mrr_at_k": 0.5,
+        "hit_count": 1,
+        "miss_count": 1,
         "expected_count": 2
-      },
-      {
-        "case_id": "CASE-005",
-        "query": "How is content organized across core concepts, protocols, and registries?",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 1,
-        "expected_count": 1
-      },
-      {
-        "case_id": "CASE-011",
-        "query": "How are iterations recorded and indexed?",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 1,
-        "expected_count": 1
-      },
-      {
-        "case_id": "CASE-013",
-        "query": "How does the VS Code extension integrate with cad?",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 1,
-        "expected_count": 1
-      },
-      {
-        "case_id": "CASE-020",
-        "query": "Find local-first sharing guidance for offline team handoffs.",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 1,
-        "expected_count": 1
       },
       {
         "case_id": "CASE-021",
         "query": "Find observability guidance for detecting drift and stale context.",
-        "precision_at_k": 0,
-        "recall_at_k": 0,
-        "mrr_at_k": 0,
-        "hit_count": 0,
-        "miss_count": 1,
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5,
+        "hit_count": 1,
+        "miss_count": 0,
         "expected_count": 1
       },
       {
-        "case_id": "CASE-018",
-        "query": "Find retrieval guidance covering both package assembly and semantic search.",
-        "precision_at_k": 0.25,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 0.25,
-        "hit_count": 1,
-        "miss_count": 1,
-        "expected_count": 2
-      },
-      {
-        "case_id": "CASE-019",
-        "query": "Find IDE workflow guidance for context package building in editor.",
-        "precision_at_k": 0.25,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 0.25,
-        "hit_count": 1,
-        "miss_count": 1,
-        "expected_count": 2
-      },
-      {
-        "case_id": "CASE-004",
-        "query": "Which decision chose Markdown for registries and research documents?",
-        "precision_at_k": 0.2,
+        "case_id": "CASE-001",
+        "query": "What is the repository's primary purpose for agent work?",
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
-        "mrr_at_k": 0.2,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-002",
+        "query": "What principle says agents should not rebuild understanding?",
+        "precision_at_k": 0.14285714285714285,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
         "hit_count": 1,
         "miss_count": 0,
         "expected_count": 1
@@ -358,9 +355,59 @@
       {
         "case_id": "CASE-003",
         "query": "Define context as compressed high-signal memory.",
-        "precision_at_k": 0.2,
+        "precision_at_k": 0.14285714285714285,
         "recall_at_k": 1,
-        "mrr_at_k": 0.25,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-004",
+        "query": "Which decision chose Markdown for registries and research documents?",
+        "precision_at_k": 0.14285714285714285,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-006",
+        "query": "Why is agent-cognition-research treated as cognition infrastructure and not docs?",
+        "precision_at_k": 0.14285714285714285,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-016",
+        "query": "How are bundle export and import used for multi-agent handoff?",
+        "precision_at_k": 0.14285714285714285,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-005",
+        "query": "How is content organized across core concepts, protocols, and registries?",
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
+        "hit_count": 1,
+        "miss_count": 0,
+        "expected_count": 1
+      },
+      {
+        "case_id": "CASE-008",
+        "query": "How are goals and decisions managed in cad?",
+        "precision_at_k": 0.16666666666666666,
+        "recall_at_k": 1,
+        "mrr_at_k": 1,
         "hit_count": 1,
         "miss_count": 0,
         "expected_count": 1

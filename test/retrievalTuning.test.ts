@@ -94,4 +94,82 @@ describe('tuneRetrievalProfile', () => {
     expect(first.recommended_profile.name).toBe(second.recommended_profile.name);
     expect(first.recommended_profile_yaml).toContain('name: alpha');
   });
+
+  it('supports multi-suite worst-suite-recall objective deterministically', () => {
+    const suiteA = RetrievalEvalSuiteSchema.parse({
+      version: 1,
+      metadata: { name: 'suite-a' },
+      cases: [
+        {
+          id: 'A-1',
+          task: 'architecture package retrieval',
+          semsearch_query: 'architecture package retrieval',
+          expected_ids: ['CTX-201'],
+          goal_ids: [],
+          components: ['COMP-201']
+        }
+      ]
+    });
+    const suiteB = RetrievalEvalSuiteSchema.parse({
+      version: 1,
+      metadata: { name: 'suite-b' },
+      cases: [
+        {
+          id: 'B-1',
+          task: 'runtime provider integration',
+          semsearch_query: 'runtime provider integration',
+          expected_ids: ['CTX-202'],
+          goal_ids: [],
+          components: ['COMP-202']
+        }
+      ]
+    });
+
+    const units = [
+      makeUnit('CTX-201', 'architecture package retrieval details', 'COMP-201'),
+      makeUnit('CTX-202', 'runtime provider integration details', 'COMP-202')
+    ];
+
+    const result = tuneRetrievalProfile({
+      suites: [
+        { name: 'suite-a', suite: suiteA },
+        { name: 'suite-b', suite: suiteB }
+      ],
+      units,
+      goals: [],
+      mode: 'package',
+      topK: 5,
+      objective: 'worst_suite_recall',
+      candidates: [
+        { name: 'default', package: { strategy: 'legacy', layer: 3, budget_chars: 4000 } },
+        { name: 'adaptive', package: { strategy: 'adaptive-v1', layer: 3, budget_chars: 4000 } }
+      ]
+    });
+
+    expect(result.objective).toBe('worst_suite_recall');
+    expect(result.suite_count).toBe(2);
+    expect(result.best.worst_suite_recall).toBeDefined();
+    expect(Object.keys(result.best.suite_scores).sort()).toEqual(['suite-a', 'suite-b']);
+
+    const resultAgain = tuneRetrievalProfile({
+      suites: [
+        { name: 'suite-a', suite: suiteA },
+        { name: 'suite-b', suite: suiteB }
+      ],
+      units,
+      goals: [],
+      mode: 'package',
+      topK: 5,
+      objective: 'worst_suite_recall',
+      candidates: [
+        { name: 'default', package: { strategy: 'legacy', layer: 3, budget_chars: 4000 } },
+        { name: 'adaptive', package: { strategy: 'adaptive-v1', layer: 3, budget_chars: 4000 } }
+      ]
+    });
+
+    expect(result.best.name).toBe(resultAgain.best.name);
+    expect(result.candidates.map((entry) => entry.name)).toEqual(
+      resultAgain.candidates.map((entry) => entry.name)
+    );
+  });
 });

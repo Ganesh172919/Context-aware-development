@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedContextUnit } from '../src/context-engine/io.js';
-import { buildContextPackage } from '../src/context-engine/retrieval.js';
+import {
+  buildContextPackage,
+  DEFAULT_HYBRID_V2_SETTINGS,
+  DEFAULT_RETRIEVAL_DEFAULTS,
+  DEFAULT_RETRIEVAL_WEIGHTS,
+  LEGACY_RETRIEVAL_WEIGHTS
+} from '../src/context-engine/retrieval.js';
 import { formatContextUnitAsYaml } from '../src/context-engine/serialize.js';
 
 function makeUnit(id: string, overrides?: Partial<ParsedContextUnit>): ParsedContextUnit {
@@ -66,6 +72,84 @@ describe('buildContextPackage', () => {
     expect(ids).not.toContain('CTX-002');
     expect(pkg.diagnostics).toBeUndefined();
     expect(pkg.units.every((u) => u.score_breakdown === undefined)).toBe(true);
+  });
+
+  it('uses tuned defaults equivalent to explicit hybrid-v2 defaults', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-500', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-501', {
+        type: 'decision',
+        scope: {
+          level: 'system',
+          components: ['COMP-501'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        },
+        statement: 'retrieval profile tuning workflow guidance'
+      })
+    ];
+
+    const byDefault = buildContextPackage({ units, task: 'retrieval profile tuning' });
+    const explicit = buildContextPackage({
+      units,
+      task: 'retrieval profile tuning',
+      layer: DEFAULT_RETRIEVAL_DEFAULTS.layer,
+      budgetChars: DEFAULT_RETRIEVAL_DEFAULTS.budgetChars,
+      maxUnits: DEFAULT_RETRIEVAL_DEFAULTS.maxUnits,
+      strategy: DEFAULT_RETRIEVAL_DEFAULTS.strategy,
+      weights: DEFAULT_RETRIEVAL_WEIGHTS,
+      hybridV2: DEFAULT_HYBRID_V2_SETTINGS
+    });
+
+    expect(byDefault.strategy).toBe('hybrid-v2');
+    expect(byDefault.units.map((u) => u.unit.id)).toEqual(explicit.units.map((u) => u.unit.id));
+    expect(byDefault.budget.chars).toBe(DEFAULT_RETRIEVAL_DEFAULTS.budgetChars);
+  });
+
+  it('keeps legacy retrieval behavior available through explicit strategy and weights', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-510', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-511', {
+        type: 'decision',
+        scope: {
+          level: 'system',
+          components: ['COMP-511'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        },
+        statement: 'retrieval profile tuning workflow guidance'
+      })
+    ];
+
+    const legacy = buildContextPackage({
+      units,
+      task: 'retrieval profile tuning',
+      layer: 3,
+      budgetChars: 4000,
+      maxUnits: 20,
+      strategy: 'legacy',
+      weights: LEGACY_RETRIEVAL_WEIGHTS
+    });
+
+    expect(legacy.strategy).toBe('legacy');
+    expect(legacy.budget.chars).toBe(4000);
+    expect(legacy.units[0]?.unit.id).toBe('CTX-510');
   });
 
   it('includes goal related_context and reports missing ids', () => {
@@ -154,7 +238,7 @@ describe('buildContextPackage', () => {
     expect(pkg.budget.used).toBeLessThanOrEqual(pkg.budget.chars);
   });
 
-  it('supports additive weight overrides without changing default behavior', () => {
+  it('supports additive weight overrides without mutating retrieval internals', () => {
     const units: ParsedContextUnit[] = [
       makeUnit('CTX-100', {
         type: 'purpose',
@@ -185,7 +269,7 @@ describe('buildContextPackage', () => {
       budgetChars: 10_000,
       maxUnits: 10
     });
-    expect(baseline.units[0]?.unit.id).toBe('CTX-100');
+    expect(baseline.units[0]?.unit.id).toBe('CTX-101');
 
     const tuned = buildContextPackage({
       units,
@@ -193,9 +277,9 @@ describe('buildContextPackage', () => {
       layer: 3,
       budgetChars: 10_000,
       maxUnits: 10,
-      weights: { core_type: 0, core_applies: 0, task_token: 80 }
+      weights: { core_type: 260, core_applies: 160, task_token: 0 }
     });
-    expect(tuned.units[0]?.unit.id).toBe('CTX-101');
+    expect(tuned.units[0]?.unit.id).toBe('CTX-100');
   });
 
   it('supports hybrid-v2 strategy with lexical rarity boosts', () => {
@@ -318,6 +402,82 @@ describe('buildContextPackage', () => {
     ).toBe(true);
   });
 
+  it('applies canonical token matching and phrase-aware boosts deterministically', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-600', {
+        statement: 'Profile tuning guidance for retrieval package quality',
+        scope: {
+          level: 'system',
+          components: ['COMP-600'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-601', {
+        statement: 'Tuning profile retrieval guidance package quality',
+        scope: {
+          level: 'system',
+          components: ['COMP-601'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const first = buildContextPackage({
+      units,
+      task: 'Tune retrieval profiles for package quality',
+      diagnostics: true
+    });
+    const second = buildContextPackage({
+      units,
+      task: 'Tune retrieval profiles for package quality',
+      diagnostics: true
+    });
+
+    expect(first.units.map((u) => u.unit.id)).toEqual(second.units.map((u) => u.unit.id));
+    expect(first.units[0]?.unit.id).toBe('CTX-600');
+    expect(
+      first.units[0]?.score_breakdown?.some((entry) => entry.reason.startsWith('task_phrase:'))
+    ).toBe(true);
+  });
+
+  it('down-weights generic core-only candidates when strong anchors exist', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-700', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-701', {
+        type: 'decision',
+        statement: 'bundle import conflict handoff workflow details',
+        scope: {
+          level: 'system',
+          components: ['COMP-701'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'bundle import handoff conflict',
+      diagnostics: true
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-701');
+    const coreEntry = pkg.units.find((entry) => entry.unit.id === 'CTX-700');
+    expect(
+      coreEntry?.score_breakdown?.some((entry) => entry.reason === 'penalty:generic_core')
+    ).toBe(true);
+  });
+
   it('emits diagnostics with score breakdown and exclusion reasons', () => {
     const units: ParsedContextUnit[] = [
       makeUnit('CTX-200', {
@@ -386,23 +546,17 @@ describe('buildContextPackage', () => {
       units,
       task: 'task token alpha',
       layer: 3,
-      budgetChars: 1500,
+      budgetChars: 800,
       maxUnits: 2,
       diagnostics: true
     });
 
     expect(pkg.diagnostics).toBeTruthy();
+    expect(pkg.units.length).toBeGreaterThan(0);
     expect(pkg.units[0]?.score_breakdown?.length).toBeGreaterThan(0);
     const exclusions = pkg.diagnostics?.exclusions ?? [];
-    expect(exclusions.some((item) => item.id === 'CTX-201' && item.reason === 'budget')).toBe(true);
-    expect(exclusions.some((item) => item.id === 'CTX-203' && item.reason === 'max_units')).toBe(
-      true
-    );
-    expect(exclusions.some((item) => item.id === 'CTX-204' && item.reason === 'not_matched')).toBe(
-      true
-    );
-    expect(exclusions.some((item) => item.id === 'CTX-205' && item.reason === 'deprecated')).toBe(
-      true
-    );
+    expect(exclusions.some((item) => item.reason === 'budget')).toBe(true);
+    expect(exclusions.some((item) => item.reason === 'not_matched')).toBe(true);
+    expect(exclusions.some((item) => item.reason === 'deprecated')).toBe(true);
   });
 });

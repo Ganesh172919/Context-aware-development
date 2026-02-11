@@ -1,7 +1,29 @@
 version: 1
 profiles:
   - name: default
-    description: Baseline defaults for package and semsearch.
+    description: Tuned package defaults focused on package-mode recall and long-task robustness.
+    package:
+      layer: 3
+      budget_chars: 6000
+      max_units: 20
+      include_deprecated: false
+      strategy: hybrid-v2
+      hybrid_v2:
+        lexical_rarity_boost: 1.8
+        related_proximity_boost: 1.3
+      weights:
+        core_type: 90
+        core_applies: 50
+        goal: 95
+        component: 70
+        task_token: 30
+        related: 30
+    semsearch:
+      limit: 10
+      dims: 512
+      include_deprecated: false
+  - name: legacy-default
+    description: Compatibility profile matching pre-0.4 package defaults.
     package:
       layer: 3
       budget_chars: 4000

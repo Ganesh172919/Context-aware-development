@@ -35,11 +35,10 @@ This folder contains deterministic retrieval evaluation inputs, baselines, and g
 
 ```powershell
 npm run build
-npm run ctx:eval
-npm run ctx:eval:solo
-npm run ctx:eval:productivity
+npm run ctx:eval:all
 npm run ctx:eval:profile
 npm run ctx:tune
+npm run ctx:tune:all
 ```
 
 ## Compare Against Baselines
@@ -48,19 +47,29 @@ npm run ctx:tune
 npm run eval:compare
 npm run retrieval:regression:solo
 npm run retrieval:regression:productivity
+npm run retrieval:gate:recall
 ```
 
 ## Determinism Notes
 
 - Baseline comparisons are threshold-based (`--max-drop 0.03`).
+- Package-mode release gates additionally enforce per-suite minimum recall (`--min-package-recall 0.8`).
 - Reports should be generated on the same commit for apples-to-apples comparisons.
 - Keep suite YAML and baseline JSON under version control.
 
 ## CI Integration
 
-CI and release workflows run core, solo, and productivity evaluations and regression checks on Ubuntu Node 22.
+CI and release workflows run all suites plus per-suite package recall gates on Ubuntu Node 22.
 
 See:
 
 - `.github/workflows/ci.yml`
 - `.github/workflows/release.yml`
+
+## Feedback Collection Cadence (Long Sessions)
+
+For long coding blocks, capture retrieval feedback on a fixed cadence so tuning stays deterministic and comparable:
+
+1. Start of block: run `cad ctx package ... --diagnostics` and record baseline eval outputs.
+2. Mid-block checkpoint: add at least one `cad ctx feedback add` event for accepted/rejected IDs.
+3. End of block: add a final feedback event, then run `npm run ctx:tune:all` and archive outputs under `docs/eval/latest/`.

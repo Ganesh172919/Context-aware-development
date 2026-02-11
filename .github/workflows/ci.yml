@@ -57,29 +57,13 @@ jobs:
         continue-on-error: true
         run: npm run docs:check
 
-      - name: Retrieval Eval
+      - name: Retrieval Eval (All Suites)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run ctx:eval
+        run: npm run ctx:eval:all
 
-      - name: Eval Compare
+      - name: Retrieval Quality Gate (Per-Suite Recall)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run eval:compare
-
-      - name: Retrieval Eval (Solo Workflows)
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run ctx:eval:solo
-
-      - name: Eval Compare (Solo Workflows)
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run retrieval:regression:solo
-
-      - name: Retrieval Eval (Productivity)
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run ctx:eval:productivity
-
-      - name: Eval Compare (Productivity)
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run retrieval:regression:productivity
+        run: npm run retrieval:gate:recall
 
       - name: Profiled Retrieval Eval
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
@@ -88,6 +72,10 @@ jobs:
       - name: Retrieval Tune
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run ctx:tune
+
+      - name: Retrieval Tune (Multi-Suite)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run ctx:tune:all
 
       - name: Perf Bench
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22

@@ -25,6 +25,7 @@ import { ContextUnitDraftSchema } from '../context-engine/contextUnitSchema.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import {
   buildContextPackage,
+  DEFAULT_RETRIEVAL_DEFAULTS,
   type HybridV2Settings,
   type ContextPackageGoal,
   type RetrievalStrategy,
@@ -40,8 +41,9 @@ import {
   type RetrievalEvalGoal,
   type RetrievalEvalMode
 } from '../context-engine/evaluation.js';
-import { RetrievalEvalSuiteSchema } from '../context-engine/evalSchema.js';
+import { RetrievalEvalSuiteSchema, type RetrievalEvalSuite } from '../context-engine/evalSchema.js';
 import {
+  RetrievalTuneObjectiveSchema,
   RetrievalProfilesDocumentSchema,
   findRetrievalProfile,
   profileWeightsToRetrievalWeights,
@@ -107,6 +109,19 @@ function parseSuggestionStatusOrThrow(raw: string): 'open' | 'applied' | 'dismis
     throw new Error(`Invalid --status ${raw}; expected open|applied|dismissed`);
   }
   return parsed.data;
+}
+
+async function loadEvalSuiteFromPath(suitePathLike: string): Promise<{
+  suitePath: string;
+  suite: RetrievalEvalSuite;
+}> {
+  const suitePath = path.resolve(process.cwd(), suitePathLike);
+  const suiteRaw = await readYamlDocumentFile(suitePath);
+  const parsedSuite = RetrievalEvalSuiteSchema.safeParse(suiteRaw);
+  if (!parsedSuite.success) {
+    throw new Error(parsedSuite.error.message);
+  }
+  return { suitePath, suite: parsedSuite.data };
 }
 
 async function loadRetrievalProfilesDocument(
@@ -437,7 +452,11 @@ export function createContextCommands(): Command {
     )
     .option('--component <id...>', 'Component ids to anchor retrieval', [])
     .option('--layer <n>', 'Retrieval depth (1-4)', '3')
-    .option('--budget <chars>', 'Character budget (applies to YAML size)', '4000')
+    .option(
+      '--budget <chars>',
+      'Character budget (applies to YAML size)',
+      `${DEFAULT_RETRIEVAL_DEFAULTS.budgetChars}`
+    )
     .option('--max-units <n>', 'Maximum units to include', '20')
     .option('--profile <name>', 'Named retrieval profile for context packaging')
     .option(
@@ -450,7 +469,11 @@ export function createContextCommands(): Command {
     .option('--w-component <n>', 'Score weight for component-linked matches')
     .option('--w-task-token <n>', 'Score weight per matched task token')
     .option('--w-related <n>', 'Score weight for related-context expansion')
-    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1')
+    .option(
+      '--strategy <name>',
+      'Retrieval strategy: legacy|hybrid-v2|adaptive-v1',
+      DEFAULT_RETRIEVAL_DEFAULTS.strategy
+    )
     .option('--hybrid-lexical-rarity <n>', 'Hybrid-v2 lexical rarity boost')
     .option('--hybrid-related-proximity <n>', 'Hybrid-v2 related proximity boost')
     .option('--include-deprecated', 'Include deprecated context units')
@@ -545,7 +568,7 @@ export function createContextCommands(): Command {
 
         let strategy: RetrievalStrategy = options.strategy
           ? parseRetrievalStrategyOrThrow(options.strategy)
-          : 'legacy';
+          : DEFAULT_RETRIEVAL_DEFAULTS.strategy;
         if (profile?.package?.strategy && !wasFlagProvided('--strategy')) {
           strategy = profile.package.strategy;
         }
@@ -1021,13 +1044,9 @@ export function createContextCommands(): Command {
         }
 
         const topK = parsePositiveIntOrThrow(options.topK, '--top-k');
-
-        const suitePath = path.resolve(process.cwd(), options.suite);
-        const suiteRaw = await readYamlDocumentFile(suitePath);
-        const parsedSuite = RetrievalEvalSuiteSchema.safeParse(suiteRaw);
-        if (!parsedSuite.success) {
-          throw new Error(parsedSuite.error.message);
-        }
+        const loadedSuite = await loadEvalSuiteFromPath(options.suite);
+        const suitePath = loadedSuite.suitePath;
+        const suite = loadedSuite.suite;
 
         const ctxStore = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
         const units = await ctxStore.list();
@@ -1069,7 +1088,7 @@ export function createContextCommands(): Command {
           : undefined;
 
         const report = evaluateRetrievalSuite({
-          suite: parsedSuite.data,
+          suite,
           units,
           goals,
           mode: mode as RetrievalEvalMode,
@@ -1153,7 +1172,7 @@ export function createContextCommands(): Command {
         }
 
         process.stdout.write(
-          `Suite: ${parsedSuite.data.metadata?.name ?? path.basename(suitePath)} (${parsedSuite.data.cases.length} cases), Mode: ${mode}, Top-k: ${topK}\n`
+          `Suite: ${suite.metadata?.name ?? path.basename(suitePath)} (${suite.cases.length} cases), Mode: ${mode}, Top-k: ${topK}\n`
         );
         if (packageProfile) process.stdout.write(`Package profile: ${packageProfile.name}\n`);
         if (semsearchProfile) process.stdout.write(`Semsearch profile: ${semsearchProfile.name}\n`);
@@ -1187,10 +1206,14 @@ export function createContextCommands(): Command {
 
   cmd
     .command('tune')
-    .description('Tune retrieval profiles against a YAML suite (deterministic grid search)')
-    .requiredOption('--suite <path>', 'Path to retrieval evaluation suite YAML')
+    .description('Tune retrieval profiles against one or more YAML suites (deterministic)')
+    .requiredOption('--suite <path...>', 'Path(s) to retrieval evaluation suite YAML')
     .requiredOption('--out <file>', 'Write JSON tuning report to file')
     .option('--mode <mode>', 'Tuning mode: package|semsearch|both', 'both')
+    .option(
+      '--objective <objective>',
+      'Tuning objective: macro|worst_suite_recall (default: worst_suite_recall for multi-suite)'
+    )
     .option('--top-k <n>', 'Top-k cutoff for precision/recall/MRR', '10')
     .option('--profile-file <path>', 'Optional retrieval profile file to use as candidate set')
     .option('--feedback-file <path>', 'Optional retrieval feedback JSONL file')
@@ -1199,9 +1222,10 @@ export function createContextCommands(): Command {
     .option('--json', 'Also print JSON report to stdout')
     .action(
       async (options: {
-        suite: string;
+        suite: string[];
         out: string;
         mode: string;
+        objective?: string;
         topK: string;
         profileFile?: string;
         feedbackFile?: string;
@@ -1215,12 +1239,26 @@ export function createContextCommands(): Command {
         }
 
         const topK = parsePositiveIntOrThrow(options.topK, '--top-k');
-        const suitePath = path.resolve(process.cwd(), options.suite);
-        const suiteRaw = await readYamlDocumentFile(suitePath);
-        const parsedSuite = RetrievalEvalSuiteSchema.safeParse(suiteRaw);
-        if (!parsedSuite.success) {
-          throw new Error(parsedSuite.error.message);
-        }
+        const loadedSuites = await Promise.all(
+          options.suite.map((suitePathLike) => loadEvalSuiteFromPath(suitePathLike))
+        );
+        const suiteNameCounts = new Map<string, number>();
+        const suites = loadedSuites.map((entry) => {
+          const preferred =
+            entry.suite.metadata?.name?.trim() ||
+            path.basename(entry.suitePath, path.extname(entry.suitePath)) ||
+            'suite';
+          const key = preferred.toLowerCase();
+          const seen = suiteNameCounts.get(key) ?? 0;
+          suiteNameCounts.set(key, seen + 1);
+          const name = seen === 0 ? preferred : `${preferred}-${seen + 1}`;
+          return { name, suite: entry.suite };
+        });
+        const objective = options.objective
+          ? RetrievalTuneObjectiveSchema.parse(options.objective.trim().toLowerCase())
+          : suites.length > 1
+            ? 'worst_suite_recall'
+            : 'macro';
 
         const ctxStore = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
         const units = await ctxStore.list();
@@ -1244,11 +1282,12 @@ export function createContextCommands(): Command {
           : undefined;
 
         const result = tuneRetrievalProfile({
-          suite: parsedSuite.data,
+          suites,
           units,
           goals,
           mode: mode as RetrievalEvalMode,
           topK,
+          objective,
           ...(candidates ? { candidates } : {}),
           ...(feedbackEvents ? { feedbackEvents } : {})
         });
@@ -1263,11 +1302,21 @@ export function createContextCommands(): Command {
         }
 
         process.stdout.write(
-          `Tuning complete: ${result.candidate_count} candidates, mode=${result.mode}, top-k=${result.top_k}\n`
+          `Tuning complete: ${result.candidate_count} candidates, suites=${result.suite_count}, mode=${result.mode}, objective=${result.objective}, top-k=${result.top_k}\n`
         );
+        if (result.suites.length > 0) {
+          process.stdout.write(
+            `Suites: ${result.suites.map((entry) => `${entry.name}(${entry.case_count})`).join(', ')}\n`
+          );
+        }
         process.stdout.write(
           `Best profile: ${result.best.name} (R@k=${result.best.score.recall_at_k.toFixed(3)}, MRR@k=${result.best.score.mrr_at_k.toFixed(3)}, P@k=${result.best.score.precision_at_k.toFixed(3)})\n`
         );
+        if (result.best.worst_suite && result.best.worst_suite_recall !== undefined) {
+          process.stdout.write(
+            `Worst-suite recall: ${result.best.worst_suite_recall.toFixed(3)} (${result.best.worst_suite.name})\n`
+          );
+        }
         process.stdout.write(`Wrote ${path.relative(process.cwd(), outPath)}\n`);
         process.stdout.write('Recommended profile block:\n');
         process.stdout.write(`${result.recommended_profile_yaml}\n`);

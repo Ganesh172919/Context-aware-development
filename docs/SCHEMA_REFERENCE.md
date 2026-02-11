@@ -199,11 +199,16 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 **Profile package fields (selected)**
 
 - `layer`, `budget_chars`, `max_units`, `include_deprecated`
-- `strategy`: `legacy|hybrid-v2`
+- `strategy`: `legacy|hybrid-v2|adaptive-v1`
 - `hybrid_v2`:
   - `lexical_rarity_boost`
   - `related_proximity_boost`
 - `weights`: scoring weight overrides
+
+**Tuning objective schema**
+
+- `RetrievalTuneObjectiveSchema`: `macro|worst_suite_recall`
+- source: `src/context-engine/retrievalProfileSchema.ts`
 
 ## Retrieval Feedback Events
 
@@ -251,32 +256,34 @@ Bundles are designed for multi-agent or multi-machine sharing without requiring 
 ## Generated Schema Inventory
 
 <!-- BEGIN GENERATED:schema-artifact-table -->
+
 Schema snapshot: **7 JSON schema artifacts** and **10 source schema modules**.
 
 ### JSON Schema Artifacts
 
-| Artifact | Title | Top-Level Properties | Required Fields |
-| --- | --- | --- | --- |
-| `schemas/context-suggestion.schema.json` | ContextSuggestion | 12 | 11 |
-| `schemas/context-unit.schema.json` | ContextUnit | 12 | 12 |
-| `schemas/doc-metadata.schema.json` | ContextOS Documentation Metadata | 8 | 8 |
-| `schemas/doc-traceability.schema.json` | ContextOS Documentation Traceability Mapping | 3 | 1 |
-| `schemas/productivity-event.schema.json` | ProductivityEvent | 7 | 5 |
-| `schemas/retrieval-eval-suite.schema.json` | RetrievalEvalSuite | 3 | 2 |
-| `schemas/task-session.schema.json` | TaskSession | 16 | 12 |
+| Artifact                                   | Title                                        | Top-Level Properties | Required Fields |
+| ------------------------------------------ | -------------------------------------------- | -------------------- | --------------- |
+| `schemas/context-suggestion.schema.json`   | ContextSuggestion                            | 12                   | 11              |
+| `schemas/context-unit.schema.json`         | ContextUnit                                  | 12                   | 12              |
+| `schemas/doc-metadata.schema.json`         | ContextOS Documentation Metadata             | 8                    | 8               |
+| `schemas/doc-traceability.schema.json`     | ContextOS Documentation Traceability Mapping | 3                    | 1               |
+| `schemas/productivity-event.schema.json`   | ProductivityEvent                            | 7                    | 5               |
+| `schemas/retrieval-eval-suite.schema.json` | RetrievalEvalSuite                           | 3                    | 2               |
+| `schemas/task-session.schema.json`         | TaskSession                                  | 16                   | 12              |
 
 ### Source Schema Modules (Zod + supporting schema definitions)
 
-| Source Schema Module |
-| --- |
-| `src/bundle/bundleSchema.ts` |
-| `src/component-registry/componentSchema.ts` |
+| Source Schema Module                            |
+| ----------------------------------------------- |
+| `src/bundle/bundleSchema.ts`                    |
+| `src/component-registry/componentSchema.ts`     |
 | `src/context-engine/contextSuggestionSchema.ts` |
-| `src/context-engine/contextUnitSchema.ts` |
-| `src/context-engine/evalSchema.ts` |
-| `src/context-engine/retrievalProfileSchema.ts` |
-| `src/decision-recorder/decisionSchema.ts` |
-| `src/goal-tracker/goalSchema.ts` |
-| `src/invariant-guardian/invariantSchema.ts` |
-| `src/iteration-memory/iterationSchema.ts` |
+| `src/context-engine/contextUnitSchema.ts`       |
+| `src/context-engine/evalSchema.ts`              |
+| `src/context-engine/retrievalProfileSchema.ts`  |
+| `src/decision-recorder/decisionSchema.ts`       |
+| `src/goal-tracker/goalSchema.ts`                |
+| `src/invariant-guardian/invariantSchema.ts`     |
+| `src/iteration-memory/iterationSchema.ts`       |
+
 <!-- END GENERATED:schema-artifact-table -->

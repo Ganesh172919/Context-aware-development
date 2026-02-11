@@ -132,17 +132,17 @@ Options:
 - `--goal-file <path>` goals registry file path
 - `--component <id...>` component IDs to anchor retrieval
 - `--layer <n>` retrieval depth 1-4 (default: `3`)
-- `--budget <chars>` character budget, applied to YAML size (default: `4000`)
+- `--budget <chars>` character budget, applied to YAML size (default: `6000`)
 - `--max-units <n>` (default: `20`)
 - `--profile <name>` named retrieval profile for package settings
 - `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
-- `--w-core-type <n>` score weight for core type matches (default: `100`)
-- `--w-core-applies <n>` score weight for broad `applies_to` matches (default: `60`)
-- `--w-goal <n>` score weight for goal-linked context matches (default: `90`)
+- `--w-core-type <n>` score weight for core type matches (default: `90`)
+- `--w-core-applies <n>` score weight for broad `applies_to` matches (default: `50`)
+- `--w-goal <n>` score weight for goal-linked context matches (default: `95`)
 - `--w-component <n>` score weight for component-linked matches (default: `70`)
-- `--w-task-token <n>` score weight per matched task token (default: `10`)
+- `--w-task-token <n>` score weight per matched task token (default: `30`)
 - `--w-related <n>` score weight for related-context expansion (default: `30`)
-- `--strategy <name>` retrieval strategy: `legacy|hybrid-v2` (default: `legacy`)
+- `--strategy <name>` retrieval strategy: `legacy|hybrid-v2|adaptive-v1` (default: `hybrid-v2`)
 - `--hybrid-lexical-rarity <n>` override hybrid lexical rarity boost
 - `--hybrid-related-proximity <n>` override hybrid related-proximity boost
 - `--include-deprecated`
@@ -177,7 +177,7 @@ Subcommands:
 
 - `cad ctx feedback add`
   - required: `--task <text>`
-  - options: `--accepted <id...>`, `--rejected <id...>`, `--profile <name>`, `--strategy <legacy|hybrid-v2>`, `--top-k <n>`, `--notes <text>`, `--file <path>`, `--json`
+  - options: `--accepted <id...>`, `--rejected <id...>`, `--profile <name>`, `--strategy <legacy|hybrid-v2|adaptive-v1>`, `--top-k <n>`, `--notes <text>`, `--file <path>`, `--json`
 - `cad ctx feedback summary`
   - options: `--file <path>`, `--json`
 
@@ -218,14 +218,14 @@ Extended report fields include `per_tag_macro`, `zero_hit_case_ids`, and `hardes
 
 ### `cad ctx tune`
 
-Tune retrieval profiles against an evaluation suite using deterministic ranking:
-maximize `recall@k`, then `MRR@k`, then `precision@k`.
+Tune retrieval profiles against one or more evaluation suites using deterministic ranking.
 
 Options:
 
-- `--suite <path>` (required) path to suite YAML
+- `--suite <path...>` (required) path(s) to suite YAML
 - `--out <file>` (required) write JSON tuning report
 - `--mode <mode>`: `package|semsearch|both` (default: `both`)
+- `--objective <objective>`: `macro|worst_suite_recall` (default: `worst_suite_recall` when tuning multiple suites; otherwise `macro`)
 - `--top-k <n>` (default: `10`)
 - `--profile-file <path>` optional candidate profile document
 - `--feedback-file <path>` optional retrieval feedback JSONL file
@@ -233,9 +233,11 @@ Options:
 - `--root <path>` context store root (default: `./Context`)
 - `--json`
 
-Compatibility note:
+Output includes:
 
-- New retrieval flags are additive and opt-in; default behavior/output remains unchanged unless new flags are passed.
+- ranked candidate metrics,
+- per-suite scorecards,
+- `worst_suite_recall` fields when using the worst-suite objective.
 
 ## `cad goal`
 
@@ -405,6 +407,7 @@ See `docs/SCHEMA_REFERENCE.md` for exact file/heading requirements.
 ## Generated CLI Help Snapshots
 
 <!-- BEGIN GENERATED:cli-help-snapshots -->
+
 This section is generated directly from current CLI help output.
 
 ### Global CLI Help
@@ -469,8 +472,8 @@ Commands:
   doctor [options]             Run context quality guardrails and surface
                                actionable findings
   eval [options]               Evaluate retrieval quality against a YAML suite
-  tune [options]               Tune retrieval profiles against a YAML suite
-                               (deterministic grid search)
+  tune [options]               Tune retrieval profiles against one or more YAML
+                               suites (deterministic)
   help [command]               display help for command
 ```
 
@@ -497,7 +500,7 @@ Options:
                                   [])
   --layer <n>                     Retrieval depth (1-4) (default: "3")
   --budget <chars>                Character budget (applies to YAML size)
-                                  (default: "4000")
+                                  (default: "6000")
   --max-units <n>                 Maximum units to include (default: "20")
   --profile <name>                Named retrieval profile for context packaging
   --profile-file <path>           Retrieval profile file path (default:
@@ -509,7 +512,8 @@ Options:
   --w-task-token <n>              Score weight per matched task token
   --w-related <n>                 Score weight for related-context expansion
   --strategy <name>               Retrieval strategy:
-                                  legacy|hybrid-v2|adaptive-v1
+                                  legacy|hybrid-v2|adaptive-v1 (default:
+                                  "hybrid-v2")
   --hybrid-lexical-rarity <n>     Hybrid-v2 lexical rarity boost
   --hybrid-related-proximity <n>  Hybrid-v2 related proximity boost
   --include-deprecated            Include deprecated context units
@@ -618,20 +622,22 @@ Command: `cad ctx tune --help`
 ```text
 Usage: cad ctx tune [options]
 
-Tune retrieval profiles against a YAML suite (deterministic grid search)
+Tune retrieval profiles against one or more YAML suites (deterministic)
 
 Options:
-  --suite <path>          Path to retrieval evaluation suite YAML
-  --out <file>            Write JSON tuning report to file
-  --mode <mode>           Tuning mode: package|semsearch|both (default: "both")
-  --top-k <n>             Top-k cutoff for precision/recall/MRR (default: "10")
-  --profile-file <path>   Optional retrieval profile file to use as candidate
-                          set
-  --feedback-file <path>  Optional retrieval feedback JSONL file
-  --goal-file <path>      Goals registry path
-  --root <path>           Context store root (default: ./Context)
-  --json                  Also print JSON report to stdout
-  -h, --help              display help for command
+  --suite <path...>        Path(s) to retrieval evaluation suite YAML
+  --out <file>             Write JSON tuning report to file
+  --mode <mode>            Tuning mode: package|semsearch|both (default: "both")
+  --objective <objective>  Tuning objective: macro|worst_suite_recall (default:
+                           worst_suite_recall for multi-suite)
+  --top-k <n>              Top-k cutoff for precision/recall/MRR (default: "10")
+  --profile-file <path>    Optional retrieval profile file to use as candidate
+                           set
+  --feedback-file <path>   Optional retrieval feedback JSONL file
+  --goal-file <path>       Goals registry path
+  --root <path>            Context store root (default: ./Context)
+  --json                   Also print JSON report to stdout
+  -h, --help               display help for command
 ```
 
 ### Help: goal
@@ -799,4 +805,5 @@ Commands:
                     conflicts)
   help [command]    display help for command
 ```
+
 <!-- END GENERATED:cli-help-snapshots -->

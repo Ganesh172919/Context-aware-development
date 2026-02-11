@@ -22,6 +22,8 @@ import { buildContextPackage } from './retrieval.js';
 import type { RetrievalEvalSuite } from './evalSchema.js';
 import {
   RetrievalProfileSchema,
+  RetrievalTuneObjectiveSchema,
+  type RetrievalTuneObjective,
   profileWeightsToRetrievalWeights,
   type RetrievalProfile
 } from './retrievalProfileSchema.js';
@@ -33,12 +35,19 @@ type MacroSet = {
   semsearch?: RetrievalEvalCaseMetrics;
 };
 
+function mean(values: number[]): number {
+  if (values.length === 0) return 0;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 export type TuneRetrievalProfileOptions = {
-  suite: RetrievalEvalSuite;
+  suite?: RetrievalEvalSuite;
+  suites?: Array<{ name: string; suite: RetrievalEvalSuite }>;
   units: ParsedContextUnit[];
   goals: EvaluateRetrievalSuiteOptions['goals'];
   mode?: RetrievalEvalMode;
   topK?: number;
+  objective?: RetrievalTuneObjective;
   candidates?: RetrievalProfile[];
   feedbackEvents?: RetrievalFeedbackEvent[];
 };
@@ -49,8 +58,15 @@ export type RetrievalTuneCandidateResult = {
   profile: RetrievalProfile;
   score: RetrievalEvalCaseMetrics;
   macros: MacroSet;
+  suite_scores: Record<string, RetrievalEvalCaseMetrics>;
+  worst_suite?: {
+    name: string;
+    score: RetrievalEvalCaseMetrics;
+  };
+  worst_suite_recall?: number;
   feedback_alignment?: number;
   rationale_deltas?: RetrievalEvalCaseMetrics & {
+    worst_suite_recall_delta?: number;
     feedback_alignment_delta?: number;
   };
 };
@@ -58,7 +74,14 @@ export type RetrievalTuneCandidateResult = {
 export type RetrievalTuneResult = {
   generated_at: string;
   mode: RetrievalEvalMode;
+  objective: RetrievalTuneObjective;
   top_k: number;
+  suite_count: number;
+  suites: Array<{
+    name: string;
+    case_count: number;
+    metadata?: RetrievalEvalSuite['metadata'];
+  }>;
   candidate_count: number;
   best: RetrievalTuneCandidateResult;
   candidates: RetrievalTuneCandidateResult[];
@@ -106,10 +129,64 @@ function compareScores(a: RetrievalEvalCaseMetrics, b: RetrievalEvalCaseMetrics)
   return 0;
 }
 
+function averageMacroSets(sets: MacroSet[]): MacroSet {
+  const packageReports = sets
+    .map((item) => item.package)
+    .filter((item): item is RetrievalEvalCaseMetrics => !!item);
+  const semsearchReports = sets
+    .map((item) => item.semsearch)
+    .filter((item): item is RetrievalEvalCaseMetrics => !!item);
+  const toAverage = (values: RetrievalEvalCaseMetrics[]): RetrievalEvalCaseMetrics => {
+    const total = values.reduce(
+      (acc, value) => ({
+        precision_at_k: acc.precision_at_k + value.precision_at_k,
+        recall_at_k: acc.recall_at_k + value.recall_at_k,
+        mrr_at_k: acc.mrr_at_k + value.mrr_at_k
+      }),
+      { precision_at_k: 0, recall_at_k: 0, mrr_at_k: 0 }
+    );
+    return {
+      precision_at_k: total.precision_at_k / values.length,
+      recall_at_k: total.recall_at_k / values.length,
+      mrr_at_k: total.mrr_at_k / values.length
+    };
+  };
+  return {
+    ...(packageReports.length > 0 ? { package: toAverage(packageReports) } : {}),
+    ...(semsearchReports.length > 0 ? { semsearch: toAverage(semsearchReports) } : {})
+  };
+}
+
+function resolveSuites(
+  options: TuneRetrievalProfileOptions
+): Array<{ name: string; suite: RetrievalEvalSuite }> {
+  if (options.suites && options.suites.length > 0) {
+    return options.suites.map((entry, index) => {
+      const name = entry.name.trim();
+      if (!name) {
+        throw new Error(`Invalid suites[${index}] name; expected a non-empty string`);
+      }
+      return { name, suite: entry.suite };
+    });
+  }
+  if (options.suite) {
+    const name = options.suite.metadata?.name?.trim() || 'suite-1';
+    return [{ name, suite: options.suite }];
+  }
+  throw new Error('No retrieval suites provided');
+}
+
 function compareCandidateResults(
   a: RetrievalTuneCandidateResult,
-  b: RetrievalTuneCandidateResult
+  b: RetrievalTuneCandidateResult,
+  objective: RetrievalTuneObjective,
+  useWorstSuiteObjective: boolean
 ): number {
+  if (objective === 'worst_suite_recall' && useWorstSuiteObjective) {
+    const aWorst = a.worst_suite_recall ?? 0;
+    const bWorst = b.worst_suite_recall ?? 0;
+    if (aWorst !== bWorst) return bWorst - aWorst;
+  }
   const scoreCmp = compareScores(a.score, b.score);
   if (scoreCmp !== 0) return scoreCmp;
   const aFeedback = a.feedback_alignment ?? 0;
@@ -122,20 +199,55 @@ function defaultCandidates(mode: RetrievalEvalMode, topK: number): RetrievalProf
   const base: RetrievalProfile[] = [
     {
       name: 'default',
-      description: 'Current defaults (control)',
-      package: { layer: 3, budget_chars: 4000, max_units: 20, include_deprecated: false },
+      description: 'Current tuned defaults (control)',
+      package: {
+        layer: 3,
+        budget_chars: 6000,
+        max_units: 20,
+        include_deprecated: false,
+        strategy: 'hybrid-v2',
+        hybrid_v2: { lexical_rarity_boost: 1.8, related_proximity_boost: 1.3 },
+        weights: {
+          core_type: 90,
+          core_applies: 50,
+          goal: 95,
+          component: 70,
+          task_token: 30,
+          related: 30
+        }
+      },
+      semsearch: { limit: topK, dims: 512, include_deprecated: false }
+    },
+    {
+      name: 'legacy-default',
+      description: 'Compatibility profile matching pre-0.4 package defaults',
+      package: {
+        layer: 3,
+        budget_chars: 4000,
+        max_units: 20,
+        include_deprecated: false,
+        strategy: 'legacy',
+        weights: {
+          core_type: 100,
+          core_applies: 60,
+          goal: 90,
+          component: 70,
+          task_token: 10,
+          related: 30
+        }
+      },
       semsearch: { limit: topK, dims: 512, include_deprecated: false }
     },
     {
       name: 'package-layer-4',
       description: 'Deeper package layer',
-      package: { layer: 4, budget_chars: 4000, max_units: 20, include_deprecated: false },
+      package: { layer: 4, budget_chars: 6000, max_units: 20, include_deprecated: false },
       semsearch: { limit: topK, dims: 512, include_deprecated: false }
     },
     {
-      name: 'package-budget-6000',
+      name: 'package-budget-8000',
       description: 'Larger package budget',
-      package: { layer: 3, budget_chars: 6000, max_units: 24, include_deprecated: false },
+      package: { layer: 3, budget_chars: 8000, max_units: 24, include_deprecated: false },
       semsearch: { limit: topK, dims: 512, include_deprecated: false }
     },
     {
@@ -176,13 +288,14 @@ function dedupeCandidates(candidates: RetrievalProfile[]): RetrievalProfile[] {
 
 function toEvalReport(
   profile: RetrievalProfile,
-  options: TuneRetrievalProfileOptions,
+  suite: RetrievalEvalSuite,
+  options: Pick<TuneRetrievalProfileOptions, 'units' | 'goals'>,
   mode: RetrievalEvalMode,
   topK: number
 ): RetrievalEvalReport {
   const profileWeights = profileWeightsToRetrievalWeights(profile);
   return evaluateRetrievalSuite({
-    suite: options.suite,
+    suite,
     units: options.units,
     goals: options.goals,
     mode,
@@ -327,6 +440,12 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
   if (!Number.isFinite(topK) || topK <= 0) {
     throw new Error(`Invalid topK ${String(topK)}; expected a positive integer`);
   }
+  const objective = RetrievalTuneObjectiveSchema.parse(
+    options.objective ??
+      (options.suites && options.suites.length > 1 ? 'worst_suite_recall' : 'macro')
+  );
+  const suites = resolveSuites(options);
+  const useWorstSuiteObjective = objective === 'worst_suite_recall' && suites.length > 1;
 
   const seedCandidates =
     options.candidates && options.candidates.length > 0
@@ -338,7 +457,31 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
   }
 
   const evaluated: RetrievalTuneCandidateResult[] = candidates.map((profile) => {
-    const report = toEvalReport(profile, options, mode, topK);
+    const suiteScores: Record<string, RetrievalEvalCaseMetrics> = {};
+    let worstSuite: { name: string; score: RetrievalEvalCaseMetrics } | undefined;
+    const scoreSamples: RetrievalEvalCaseMetrics[] = [];
+    const macroSamples: MacroSet[] = [];
+
+    for (const suiteEntry of suites) {
+      const report = toEvalReport(profile, suiteEntry.suite, options, mode, topK);
+      const score = reportScore(mode, report);
+      suiteScores[suiteEntry.name] = score;
+      scoreSamples.push(score);
+      const macroSet: MacroSet = {
+        ...(report.package ? { package: report.package.macro } : {}),
+        ...(report.semsearch ? { semsearch: report.semsearch.macro } : {})
+      };
+      macroSamples.push(macroSet);
+      if (!worstSuite || score.recall_at_k < worstSuite.score.recall_at_k) {
+        worstSuite = { name: suiteEntry.name, score };
+      }
+    }
+    const aggregatedScore = {
+      precision_at_k: mean(scoreSamples.map((item) => item.precision_at_k)),
+      recall_at_k: mean(scoreSamples.map((item) => item.recall_at_k)),
+      mrr_at_k: mean(scoreSamples.map((item) => item.mrr_at_k))
+    };
+    const averagedMacros = averageMacroSets(macroSamples);
     const feedbackAlignment = computeFeedbackAlignment({
       profile,
       topK,
@@ -351,11 +494,12 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
       name: profile.name,
       ...(profile.description ? { description: profile.description } : {}),
       profile,
-      score: reportScore(mode, report),
-      macros: {
-        ...(report.package ? { package: report.package.macro } : {}),
-        ...(report.semsearch ? { semsearch: report.semsearch.macro } : {})
-      },
+      score: aggregatedScore,
+      macros: averagedMacros,
+      suite_scores: suiteScores,
+      ...(worstSuite
+        ? { worst_suite: worstSuite, worst_suite_recall: worstSuite.score.recall_at_k }
+        : {}),
       ...(feedbackAlignment !== undefined ? { feedback_alignment: feedbackAlignment } : {})
     };
   });
@@ -369,6 +513,12 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
       precision_at_k: candidate.score.precision_at_k - (baseline?.score.precision_at_k ?? 0),
       recall_at_k: candidate.score.recall_at_k - (baseline?.score.recall_at_k ?? 0),
       mrr_at_k: candidate.score.mrr_at_k - (baseline?.score.mrr_at_k ?? 0),
+      ...(candidate.worst_suite_recall !== undefined || baseline?.worst_suite_recall !== undefined
+        ? {
+            worst_suite_recall_delta:
+              (candidate.worst_suite_recall ?? 0) - (baseline?.worst_suite_recall ?? 0)
+          }
+        : {}),
       ...(candidate.feedback_alignment !== undefined || baseline?.feedback_alignment !== undefined
         ? {
             feedback_alignment_delta:
@@ -378,7 +528,9 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
     }
   }));
 
-  const ranked = withDeltas.slice().sort(compareCandidateResults);
+  const ranked = withDeltas
+    .slice()
+    .sort((a, b) => compareCandidateResults(a, b, objective, useWorstSuiteObjective));
   const best = ranked[0];
   if (!best) throw new Error('Unable to select best tuning profile');
 
@@ -392,7 +544,14 @@ export function tuneRetrievalProfile(options: TuneRetrievalProfileOptions): Retr
   return {
     generated_at: new Date().toISOString(),
     mode,
+    objective,
     top_k: topK,
+    suite_count: suites.length,
+    suites: suites.map((entry) => ({
+      name: entry.name,
+      case_count: entry.suite.cases.length,
+      ...(entry.suite.metadata ? { metadata: entry.suite.metadata } : {})
+    })),
     candidate_count: ranked.length,
     best,
     candidates: ranked,

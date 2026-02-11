@@ -66,4 +66,48 @@ describe('check-retrieval-regression script', () => {
       ])
     ).rejects.toBeTruthy();
   });
+
+  it('passes when package recall meets required threshold', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-regression-threshold-pass-'));
+    const baselinePath = path.join(tmpRoot, 'baseline.json');
+    const reportPath = path.join(tmpRoot, 'report.json');
+    await fs.writeFile(baselinePath, JSON.stringify(buildReport(0.8), null, 2), 'utf8');
+    await fs.writeFile(reportPath, JSON.stringify(buildReport(0.82), null, 2), 'utf8');
+
+    await expect(
+      execFileAsync('node', [
+        'scripts/check-retrieval-regression.mjs',
+        '--baseline',
+        baselinePath,
+        '--report',
+        reportPath,
+        '--max-drop',
+        '0.03',
+        '--min-package-recall',
+        '0.8'
+      ])
+    ).resolves.toBeTruthy();
+  });
+
+  it('fails when package recall is below required threshold', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-regression-threshold-fail-'));
+    const baselinePath = path.join(tmpRoot, 'baseline.json');
+    const reportPath = path.join(tmpRoot, 'report.json');
+    await fs.writeFile(baselinePath, JSON.stringify(buildReport(0.8), null, 2), 'utf8');
+    await fs.writeFile(reportPath, JSON.stringify(buildReport(0.79), null, 2), 'utf8');
+
+    await expect(
+      execFileAsync('node', [
+        'scripts/check-retrieval-regression.mjs',
+        '--baseline',
+        baselinePath,
+        '--report',
+        reportPath,
+        '--max-drop',
+        '0.03',
+        '--min-package-recall',
+        '0.8'
+      ])
+    ).rejects.toBeTruthy();
+  });
 });

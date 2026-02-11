@@ -35,6 +35,10 @@ Packaging is verified in CI by `npm run pack:verify` (implemented by `scripts/ve
 2. **Update `CHANGELOG.md`**
 
    Add an entry for the new version and date.
+   For behavior-changing minor releases, include:
+   - a migration notes section,
+   - compatibility fallback instructions,
+   - release evidence metrics from retrieval gates.
 
 3. **Bump the version**
 
@@ -42,18 +46,18 @@ Packaging is verified in CI by `npm run pack:verify` (implemented by `scripts/ve
    - Manual edit (recommended for explicit control), or
    - `npm version patch|minor|major` (creates a git commit + tag; use only if you want that behavior)
 
-4. **Run the full gate locally (optional but recommended)**
+4. **Run the full gate locally (required for release candidates)**
 
    ```powershell
-   npm ci
-   npm run format:check
-   npm run lint
-   npm run build
-   node dist/cli.js check
-   npm test
-   npm run vscode:build
-   npm run test:coverage
+   npm run local:verify
+   npm run retrieval:gate:recall
+   npm run pack:verify
    ```
+
+   Record package recall metrics for:
+   - `core`,
+   - `solo-workflows`,
+   - `productivity`.
 
 5. **Commit and push**
 
@@ -75,6 +79,10 @@ Packaging is verified in CI by `npm run pack:verify` (implemented by `scripts/ve
    - run the pack verification smoke tests,
    - publish to npm using `NPM_TOKEN`,
    - create a GitHub Release with generated notes.
+
+8. **Add curated migration section to GitHub Release**
+
+   Copy the migration/evidence bullets from `CHANGELOG.md` into the GitHub Release description so generated notes include explicit operator guidance.
 
 ## If npm publish fails due to a name conflict
 

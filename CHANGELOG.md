@@ -7,6 +7,10 @@ changes as the CLI and SDK stabilize.
 
 ## [Unreleased]
 
+- No entries yet.
+
+## [0.4.0] - 2026-02-11
+
 Acceleration-track additions (solo-workflow + retrieval intelligence):
 
 - Added proactive context suggestion pipeline and store:
@@ -16,10 +20,12 @@ Acceleration-track additions (solo-workflow + retrieval intelligence):
   - JSON Schema artifact `schemas/context-suggestion.schema.json`
   - CLI commands: `cad ctx suggest`, `cad ctx suggest list/apply/dismiss`
 - Added retrieval strategy expansion:
-  - `buildContextPackage` now supports `strategy: legacy|hybrid-v2`
+  - `buildContextPackage` now supports `strategy: legacy|hybrid-v2|adaptive-v1`
   - `hybrid-v2` scoring uses lexical rarity and related-proximity boosts
-  - profile schema supports `package.strategy` and `package.hybrid_v2.*`
+  - profile schema supports `package.strategy`, `package.hybrid_v2.*`, and tune objective schema (`macro|worst_suite_recall`)
   - `cad ctx package` adds `--strategy`, `--hybrid-lexical-rarity`, `--hybrid-related-proximity`
+  - default package retrieval now uses tuned settings (`hybrid-v2`, budget `6000`, tuned weights) while preserving legacy compatibility via explicit `legacy` strategy/profile
+  - retrieval scoring now includes deterministic token canonicalization, phrase-aware boosts, and generic-core down-weighting when stronger anchors exist
 - Added retrieval feedback loop:
   - runtime store `src/runtime/feedbackStore.ts` (`.cad/feedback/events.jsonl`)
   - CLI commands: `cad ctx feedback add`, `cad ctx feedback summary`
@@ -32,7 +38,8 @@ Acceleration-track additions (solo-workflow + retrieval intelligence):
   - VS Code commands: generate/apply suggestion and record retrieval feedback
 - Expanded benchmarking/evaluation assets:
   - new suite `docs/eval/suites/retrieval-solo-workflows.yml` (40 cases)
-  - CI/release workflows now run eval + regression checks for both core and solo suites
+  - CI/release workflows now run all-suite eval + per-suite package recall gates (`>= 0.80`)
+  - `cad ctx tune` now supports multi-suite optimization with worst-suite recall objective and per-suite scorecards
   - perf bench now includes `ctx_package_hybrid_v2`
 - Expanded SDK surface:
   - `ContextProvider.suggestContext()`
@@ -40,6 +47,25 @@ Acceleration-track additions (solo-workflow + retrieval intelligence):
   - `ContextProvider.recordRetrievalFeedback()`
   - `ContextProvider.runContextDoctor()`
   - new re-exports for suggestion/feedback/doctor helpers and types
+
+Migration notes:
+
+- Default package retrieval behavior now favors tuned high-recall settings (`hybrid-v2`, higher package budget, tuned weights).
+- To preserve historical behavior envelopes, use explicit legacy compatibility:
+  - `cad ctx package --strategy legacy ...`
+  - `cad ctx package --profile legacy-default ...`
+- `cad ctx tune` now supports multi-suite tuning and explicit objective control:
+  - `cad ctx tune --suite <core> <solo> <productivity> --objective worst_suite_recall ...`
+- Retrieval regression checks now support minimum-threshold gating:
+  - `--min-package-recall <n>`
+  - `--min-semsearch-recall <n>`
+
+Release evidence snapshot (from `npm run retrieval:gate:recall` on 2026-02-11):
+
+- Core package recall@10: `0.977273`
+- Solo-workflows package recall@10: `0.925000`
+- Productivity package recall@10: `0.843750`
+- All suites meet release gate threshold `>= 0.80`.
 
 ## [0.3.0] - 2026-02-10
 

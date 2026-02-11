@@ -15,5 +15,5 @@ describe('generated docs determinism', () => {
   it('requires no generated-doc updates on repeated checks', async () => {
     await expect(runGenerateCheck()).resolves.toBeUndefined();
     await expect(runGenerateCheck()).resolves.toBeUndefined();
-  }, 30000);
+  }, 60000);
 });

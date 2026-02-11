@@ -62,6 +62,15 @@ Full local gate:
 npm run local:verify
 ```
 
+## Retrieval Improvement Cadence (Long Sessions)
+
+For long Codex-heavy sessions (8-9 hour blocks), use a repeatable retrieval loop:
+
+1. Start block (about 30 minutes): run `npm run ctx:eval:all` and review current package recall by suite.
+2. Deep block A (about 3 hours): implement one retrieval/tuning slice only.
+3. Deep block B (about 3 hours): run eval/tests, capture accepted/rejected IDs with `cad ctx feedback add`, and rerun `npm run ctx:tune:all`.
+4. Close block (about 60-90 minutes): run `npm run retrieval:gate:recall`, record outcomes, and update docs/artifacts if thresholds changed.
+
 ## Documentation Workflow
 
 Generated/hybrid docs use marker-bounded sections:

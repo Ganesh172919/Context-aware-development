@@ -96,6 +96,39 @@ describe('CLI profile/perf integration', () => {
     expect(json.operations.some((item) => item.name === 'ctx_package')).toBe(true);
   }, 20_000);
 
+  it('supports multi-suite tuning with worst-suite objective', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-cli-tune-multi-'));
+    try {
+      const outPath = path.join(tempDir, 'tune-multi.json');
+      const res = await runCli([
+        'ctx',
+        'tune',
+        '--suite',
+        'docs/eval/suites/retrieval-core.yml',
+        'docs/eval/suites/retrieval-productivity.yml',
+        '--mode',
+        'package',
+        '--objective',
+        'worst_suite_recall',
+        '--top-k',
+        '10',
+        '--out',
+        outPath,
+        '--json'
+      ]);
+      const json = JSON.parse(res.stdout) as {
+        objective: string;
+        suite_count: number;
+        best: { suite_scores: Record<string, { recall_at_k: number }> };
+      };
+      expect(json.objective).toBe('worst_suite_recall');
+      expect(json.suite_count).toBe(2);
+      expect(Object.keys(json.best.suite_scores).length).toBe(2);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   it('emits structured JSON errors for invalid profile/suite inputs', async () => {
     const profileErr = await runCliExpectFailure(
       ['ctx', 'package', '--task', 'goal alignment', '--profile', 'missing-profile', '--json'],

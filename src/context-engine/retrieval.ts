@@ -5,7 +5,7 @@
  * context units for a task while enforcing a character budget and max unit cap.
  *
  * Strategies:
- * - `legacy`: current layered scoring behavior (default, non-breaking)
+ * - `legacy`: compatibility behavior equivalent to pre-0.4 defaults
  * - `hybrid-v2`: legacy plus lexical-rarity and related-proximity boosts
  * - `adaptive-v1`: deterministic task-family adaptation of layer, component anchors, and weights
  */
@@ -27,12 +27,21 @@ export type RetrievalWeights = {
   related: number;
 };
 
-export const DEFAULT_RETRIEVAL_WEIGHTS: RetrievalWeights = {
+export const LEGACY_RETRIEVAL_WEIGHTS: RetrievalWeights = {
   core_type: 100,
   core_applies: 60,
   goal: 90,
   component: 70,
   task_token: 10,
+  related: 30
+};
+
+export const DEFAULT_RETRIEVAL_WEIGHTS: RetrievalWeights = {
+  core_type: 90,
+  core_applies: 50,
+  goal: 95,
+  component: 70,
+  task_token: 30,
   related: 30
 };
 
@@ -62,9 +71,35 @@ export type HybridV2Settings = {
   related_proximity_boost: number;
 };
 
-export const DEFAULT_HYBRID_V2_SETTINGS: HybridV2Settings = {
+export const LEGACY_HYBRID_V2_SETTINGS: HybridV2Settings = {
   lexical_rarity_boost: 1.5,
   related_proximity_boost: 1.1
+};
+
+export const DEFAULT_HYBRID_V2_SETTINGS: HybridV2Settings = {
+  lexical_rarity_boost: 1.8,
+  related_proximity_boost: 1.3
+};
+
+export type RetrievalDefaults = {
+  layer: number;
+  budgetChars: number;
+  maxUnits: number;
+  strategy: RetrievalStrategy;
+};
+
+export const LEGACY_RETRIEVAL_DEFAULTS: RetrievalDefaults = {
+  layer: 3,
+  budgetChars: 4000,
+  maxUnits: 20,
+  strategy: 'legacy'
+};
+
+export const DEFAULT_RETRIEVAL_DEFAULTS: RetrievalDefaults = {
+  layer: 3,
+  budgetChars: 6000,
+  maxUnits: 20,
+  strategy: 'hybrid-v2'
 };
 
 export type ContextPackageScoreContribution = {
@@ -195,13 +230,58 @@ export function precomputeRetrievalHaystacks(units: ParsedContextUnit[]): Retrie
   return cache;
 }
 
-function extractTokens(text: string): string[] {
-  const tokens = text
+function splitTokens(text: string): string[] {
+  return text
     .toLowerCase()
     .split(/[^a-z0-9_-]+/g)
     .map((t) => t.trim())
     .filter((t) => t.length >= 3);
-  return [...new Set(tokens)];
+}
+
+function canonicalizeToken(token: string): string {
+  let t = token.trim().toLowerCase();
+  if (t.length < 3) return '';
+
+  if (t.endsWith('ies') && t.length > 5) t = `${t.slice(0, -3)}y`;
+  else if (t.endsWith('ing') && t.length > 6) t = t.slice(0, -3);
+  else if (t.endsWith('ed') && t.length > 5) t = t.slice(0, -2);
+  else if (t.endsWith('es') && t.length > 5) t = t.slice(0, -2);
+  else if (t.endsWith('s') && t.length > 4) t = t.slice(0, -1);
+
+  if (t === 'behaviour') return 'behavior';
+  if (t === 'optimise') return 'optimize';
+  if (t === 'optimised') return 'optimize';
+  if (t === 'optimisation') return 'optimization';
+  if (t === 'vscode') return 'extension';
+  if (t === 'sdk') return 'provider';
+  return t;
+}
+
+function extractOrderedCanonicalTokens(text: string): string[] {
+  return splitTokens(text)
+    .map((token) => canonicalizeToken(token))
+    .filter((token) => token.length >= 3);
+}
+
+function extractTokens(text: string): string[] {
+  return [...new Set(extractOrderedCanonicalTokens(text))];
+}
+
+function canonicalizeTextForMatching(text: string): string {
+  return extractOrderedCanonicalTokens(text).join(' ');
+}
+
+function buildTaskPhrases(tokens: string[]): string[] {
+  if (tokens.length < 2) return [];
+  const phrases = new Set<string>();
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const a = tokens[i];
+    const b = tokens[i + 1];
+    if (a && b) phrases.add(`${a} ${b}`);
+    const c = tokens[i + 2];
+    if (a && b && c) phrases.add(`${a} ${b} ${c}`);
+  }
+  return [...phrases];
 }
 
 function addContribution(candidate: Candidate, delta: number, reason: string): void {
@@ -255,7 +335,7 @@ function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights
 }
 
 function resolveStrategy(strategy?: string): RetrievalStrategy {
-  const value = (strategy ?? 'legacy').trim().toLowerCase();
+  const value = (strategy ?? DEFAULT_RETRIEVAL_DEFAULTS.strategy).trim().toLowerCase();
   if (value === 'legacy' || value === 'hybrid-v2' || value === 'adaptive-v1') return value;
   throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2|adaptive-v1`);
 }
@@ -454,17 +534,17 @@ function normalizeBreakdown(breakdown: Map<string, number>): ContextPackageScore
 }
 
 export function buildContextPackage(options: BuildContextPackageOptions): ContextPackage {
-  const layer = options.layer ?? 3;
+  const layer = options.layer ?? DEFAULT_RETRIEVAL_DEFAULTS.layer;
   if (![1, 2, 3, 4].includes(layer)) {
     throw new Error(`Invalid layer ${layer}; expected 1..4`);
   }
 
-  const budgetChars = options.budgetChars ?? 4000;
+  const budgetChars = options.budgetChars ?? DEFAULT_RETRIEVAL_DEFAULTS.budgetChars;
   if (!Number.isFinite(budgetChars) || budgetChars <= 0) {
     throw new Error(`Invalid budgetChars ${budgetChars}; expected a positive number`);
   }
 
-  const maxUnits = options.maxUnits ?? 20;
+  const maxUnits = options.maxUnits ?? DEFAULT_RETRIEVAL_DEFAULTS.maxUnits;
   if (!Number.isFinite(maxUnits) || maxUnits <= 0) {
     throw new Error(`Invalid maxUnits ${maxUnits}; expected a positive number`);
   }
@@ -496,10 +576,28 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const missingContextIds: string[] = [];
   const candidates = new Map<string, Candidate>();
   const haystackCache = options.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
+  const canonicalHaystackCache = new Map<string, string>();
+  const haystackTokenSetCache = new Map<string, Set<string>>();
+  const getCanonicalHaystack = (unitId: string, haystack: string): string => {
+    const cached = canonicalHaystackCache.get(unitId);
+    if (cached !== undefined) return cached;
+    const canonical = canonicalizeTextForMatching(haystack);
+    canonicalHaystackCache.set(unitId, canonical);
+    return canonical;
+  };
+  const getHaystackTokenSet = (unitId: string, haystack: string): Set<string> => {
+    const cached = haystackTokenSetCache.get(unitId);
+    if (cached) return cached;
+    const tokens = new Set(extractTokens(haystack));
+    haystackTokenSetCache.set(unitId, tokens);
+    return tokens;
+  };
   let effectiveLayer = layer;
   let effectiveComponents = components.slice();
   let adaptiveDiagnostics: AdaptiveV1Diagnostics | undefined;
-  const taskTokens = task ? extractTokens(task) : [];
+  const orderedTaskTokens = task ? extractOrderedCanonicalTokens(task) : [];
+  const taskTokens = [...new Set(orderedTaskTokens)];
+  const taskPhrases = buildTaskPhrases(orderedTaskTokens);
 
   if (strategy === 'adaptive-v1' && taskTokens.length > 0) {
     const family = inferAdaptiveTaskFamily(taskTokens);
@@ -567,15 +665,34 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   if (effectiveLayer >= 3 && taskTokens.length > 0) {
     for (const unit of eligibleUnits) {
       const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
-      const matched = taskTokens.filter((token) => haystack.includes(token));
-      if (matched.length === 0) continue;
-      upsertCandidate(
-        candidates,
-        unit,
-        matched.length * weights.task_token,
-        `task:${matched.slice(0, 5).join(',')}`,
-        { markAnchor: true, taskTokens: matched }
-      );
+      const haystackTokenSet = getHaystackTokenSet(unit.id, haystack);
+      const matchedTokens = taskTokens.filter((token) => haystackTokenSet.has(token));
+      const canonicalHaystack = getCanonicalHaystack(unit.id, haystack);
+      const matchedPhrases = taskPhrases.filter((phrase) => canonicalHaystack.includes(phrase));
+      if (matchedTokens.length === 0 && matchedPhrases.length === 0) continue;
+
+      if (matchedTokens.length > 0) {
+        upsertCandidate(
+          candidates,
+          unit,
+          matchedTokens.length * weights.task_token,
+          `task:${matchedTokens.slice(0, 5).join(',')}`,
+          { markAnchor: true, taskTokens: matchedTokens }
+        );
+      }
+      if (matchedPhrases.length > 0) {
+        const phraseReason = matchedPhrases
+          .slice(0, 3)
+          .map((phrase) => phrase.replaceAll(' ', '_'))
+          .join('|');
+        upsertCandidate(
+          candidates,
+          unit,
+          matchedPhrases.length * weights.task_token * 1.4,
+          `task_phrase:${phraseReason}`,
+          { markAnchor: true, taskTokens: matchedTokens }
+        );
+      }
     }
   }
 
@@ -629,6 +746,28 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
         if (delta <= 0) continue;
         addContribution(candidate, delta, `hybrid:related_proximity:d${distance}`);
       }
+    }
+  }
+
+  const hasStrongAnchors =
+    taskTokens.length > 0 || goals.length > 0 || effectiveComponents.length > 0;
+  if (hasStrongAnchors && candidates.size > 0) {
+    const penalty = Math.max(1, weights.task_token * 0.75);
+    for (const candidate of candidates.values()) {
+      const reasons = [...candidate.why];
+      const hasAnchorSignal = reasons.some(
+        (reason) =>
+          reason.startsWith('goal:') ||
+          reason.startsWith('component:') ||
+          reason.startsWith('adaptive:component_infer:') ||
+          reason.startsWith('task:') ||
+          reason.startsWith('task_phrase:') ||
+          reason.startsWith('related:') ||
+          reason.startsWith('hybrid:lexical_rarity')
+      );
+      if (hasAnchorSignal) continue;
+      if (!reasons.some((reason) => reason.startsWith('core:'))) continue;
+      addContribution(candidate, -penalty, 'penalty:generic_core');
     }
   }
 

@@ -129,13 +129,15 @@ cad ctx list
 cad ctx validate
 cad ctx index
 cad ctx package --task "Add invariant check" --format summary
-cad ctx package --task "Tune retrieval" --strategy hybrid-v2 --diagnostics --json
+cad ctx package --task "Tune retrieval" --diagnostics --json
 cad ctx semsearch "goal alignment" --limit 10
-cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --out docs/eval/latest/retrieval-report.json
-cad ctx eval --suite docs/eval/suites/retrieval-solo-workflows.yml --mode both --top-k 10 --out docs/eval/latest/retrieval-report.solo.json
+cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.json
+cad ctx eval --suite docs/eval/suites/retrieval-solo-workflows.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.solo.json
+cad ctx eval --suite docs/eval/suites/retrieval-productivity.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.productivity.json
+cad ctx tune --suite docs/eval/suites/retrieval-core.yml docs/eval/suites/retrieval-solo-workflows.yml docs/eval/suites/retrieval-productivity.yml --mode package --objective worst_suite_recall --top-k 10 --out docs/eval/latest/retrieval-tune.multi.json
 cad ctx suggest --from-diff
 cad ctx suggest list --status open
-cad ctx feedback add --task "Refactor retrieval" --accepted CTX-012 --rejected CTX-004 --strategy legacy
+cad ctx feedback add --task "Refactor retrieval" --accepted CTX-012 --rejected CTX-004 --strategy hybrid-v2
 cad ctx doctor --json
 
 # goals / decisions / invariants / components

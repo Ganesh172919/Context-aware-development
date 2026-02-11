@@ -56,23 +56,20 @@ jobs:
         continue-on-error: true
         run: npm run docs:check
 
-      - name: Retrieval Eval
-        run: npm run ctx:eval
+      - name: Retrieval Eval (All Suites)
+        run: npm run ctx:eval:all
 
-      - name: Eval Compare
-        run: npm run eval:compare
+      - name: Retrieval Quality Gate (Per-Suite Recall)
+        run: npm run retrieval:gate:recall
 
-      - name: Retrieval Eval (Solo Workflows)
-        run: npm run ctx:eval:solo
+      - name: Profiled Retrieval Eval
+        run: npm run ctx:eval:profile
 
-      - name: Eval Compare (Solo Workflows)
-        run: npm run retrieval:regression:solo
+      - name: Retrieval Tune
+        run: npm run ctx:tune
 
-      - name: Retrieval Eval (Productivity)
-        run: npm run ctx:eval:productivity
-
-      - name: Eval Compare (Productivity)
-        run: npm run retrieval:regression:productivity
+      - name: Retrieval Tune (Multi-Suite)
+        run: npm run ctx:tune:all
 
       - name: Pack Verification
         run: npm run pack:verify
