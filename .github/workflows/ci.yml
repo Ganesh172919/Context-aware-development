@@ -87,6 +87,10 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run perf:bench
 
+      - name: Scale Smoke (Size 1000)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: node scripts/ops/scale-bench.mjs --sizes 1000 --iterations 6 --warmup 2 --workdir .cad/scale-smoke --out docs/eval/latest/scale-bench.smoke.json
+
       - name: Pack Verification
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run pack:verify

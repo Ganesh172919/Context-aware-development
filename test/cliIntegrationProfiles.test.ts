@@ -82,7 +82,7 @@ describe('CLI profile/perf integration', () => {
       operations: Array<{ name: string; stats: { p95_ms: number } }>;
     };
     expect(json.operations.length).toBeGreaterThan(0);
-    expect(json.operations.some((item) => item.name === 'ctx_package')).toBe(true);
+    expect(json.operations.some((item) => item.name === 'ctx_package_hybrid_v2')).toBe(true);
   }, 20_000);
 
   it('supports multi-suite tuning with worst-suite objective', async () => {

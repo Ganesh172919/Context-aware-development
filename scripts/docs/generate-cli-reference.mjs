@@ -17,7 +17,9 @@ const HELP_COMMANDS = [
   ['iter'],
   ['metrics'],
   ['perf'],
-  ['bundle']
+  ['bundle'],
+  ['task'],
+  ['init']
 ];
 
 function labelFor(parts) {

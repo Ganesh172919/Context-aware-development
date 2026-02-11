@@ -134,7 +134,13 @@ function defaultDraftFromSignals(
   const today = todayDateString();
   const componentId = options?.componentId;
   const references = options?.references?.slice(0, 8) ?? [];
-  const components = componentId ? [componentId] : ['COMP-003'];
+  const fallbackComponents = signal.touched_components.slice(0, 3);
+  const components =
+    componentId !== undefined
+      ? [componentId]
+      : fallbackComponents.length > 0
+        ? fallbackComponents
+        : ['project'];
   return {
     type: 'decision',
     scope: {

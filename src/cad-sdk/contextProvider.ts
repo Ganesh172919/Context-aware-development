@@ -37,6 +37,7 @@ import {
   type ContextDoctorReport
 } from '../context-engine/contextDoctor.js';
 import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
+import { ComponentStore } from '../component-registry/componentStore.js';
 import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import {
@@ -159,6 +160,7 @@ export class ContextProvider {
   private readonly projectRoot: string;
   private readonly contextRootDir: string;
   private readonly goalsRegistryPath: string;
+  private readonly componentRegistryPath: string;
 
   constructor(options?: ContextProviderOptions) {
     this.projectRoot = options?.projectRoot ? path.resolve(options.projectRoot) : process.cwd();
@@ -166,6 +168,10 @@ export class ContextProvider {
     this.goalsRegistryPath = resolveFromRoot(
       this.projectRoot,
       options?.goalsRegistryPath ?? 'agent-cognition-research/registries/goals_registry.md'
+    );
+    this.componentRegistryPath = resolveFromRoot(
+      this.projectRoot,
+      'agent-cognition-research/registries/component_registry.md'
     );
   }
 
@@ -196,11 +202,22 @@ export class ContextProvider {
 
     const task = options?.task?.trim();
     const components = options?.components?.map((c) => c.trim()).filter(Boolean) ?? [];
+    let componentCatalog = [] as Awaited<ReturnType<ComponentStore['list']>>;
+    if (options?.strategy === 'adaptive-v1') {
+      try {
+        componentCatalog = await new ComponentStore({
+          registryPath: this.componentRegistryPath
+        }).list();
+      } catch {
+        componentCatalog = [];
+      }
+    }
 
     const packageOptions: Parameters<typeof buildContextPackage>[0] = {
       units,
       goals: selectedGoals,
-      components
+      components,
+      ...(options?.strategy === 'adaptive-v1' ? { componentCatalog } : {})
     };
     if (task && task.length > 0) packageOptions.task = task;
     if (options?.layer !== undefined) packageOptions.layer = options.layer;

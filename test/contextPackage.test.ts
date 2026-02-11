@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedContextUnit } from '../src/context-engine/io.js';
+import type { ComponentEntry } from '../src/component-registry/componentSchema.js';
 import {
   buildContextPackage,
   DEFAULT_HYBRID_V2_SETTINGS,
@@ -372,6 +373,50 @@ describe('buildContextPackage', () => {
         }
       })
     ];
+    const componentCatalog: ComponentEntry[] = [
+      {
+        id: 'COMP-009',
+        name: 'VS Code Extension',
+        type: 'editor/extension',
+        status: 'active',
+        stability: 'alpha',
+        location: { path: '/context-ide/vscode/', module: 'editor' },
+        purpose: {
+          description: 'Editor command surface and integration hooks.',
+          intent: 'Expose ContextOS workflows in VS Code.'
+        },
+        interfaces: { provides: [], requires: [] },
+        relationships: { dependencies: [], dependents: [], related: [] },
+        history: {
+          created: '2026-02-11',
+          created_by: 'DEC-009',
+          last_modified: '2026-02-11',
+          modification_count: 1
+        },
+        metadata: { tags: ['extension', 'editor'], owner: 'editor', notes: 'test fixture' }
+      },
+      {
+        id: 'COMP-012',
+        name: 'SDK Provider Runtime',
+        type: 'runtime/sdk',
+        status: 'active',
+        stability: 'alpha',
+        location: { path: '/src/cad-sdk/', module: 'runtime' },
+        purpose: {
+          description: 'Programmatic runtime provider for SDK integrations.',
+          intent: 'Support deterministic package retrieval from code.'
+        },
+        interfaces: { provides: [], requires: [] },
+        relationships: { dependencies: [], dependents: [], related: [] },
+        history: {
+          created: '2026-02-11',
+          created_by: 'DEC-012',
+          last_modified: '2026-02-11',
+          modification_count: 1
+        },
+        metadata: { tags: ['sdk', 'provider', 'runtime'], owner: 'sdk', notes: 'test fixture' }
+      }
+    ];
 
     const pkg = buildContextPackage({
       units,
@@ -380,6 +425,7 @@ describe('buildContextPackage', () => {
       strategy: 'adaptive-v1',
       diagnostics: true,
       explain: true,
+      componentCatalog,
       budgetChars: 10_000,
       maxUnits: 10
     });

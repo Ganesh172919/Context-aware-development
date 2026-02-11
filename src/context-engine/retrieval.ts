@@ -11,6 +11,7 @@
  */
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
+import type { ComponentEntry } from '../component-registry/componentSchema.js';
 
 export type ContextPackageGoal = {
   id: string;
@@ -174,11 +175,19 @@ type Candidate = {
 
 export type RetrievalHaystackCache = Map<string, string>;
 
+export type RetrievalCorpusCaches = {
+  haystackCache: RetrievalHaystackCache;
+  token_df: Map<string, number>;
+  related_graph: Map<string, string[]>;
+  cost_chars_by_id: Map<string, number>;
+};
+
 export type BuildContextPackageOptions = {
   units: ParsedContextUnit[];
   task?: string;
   goals?: ContextPackageGoal[];
   components?: string[];
+  componentCatalog?: ComponentEntry[];
   layer?: number;
   budgetChars?: number;
   maxUnits?: number;
@@ -189,6 +198,9 @@ export type BuildContextPackageOptions = {
   diagnostics?: boolean;
   explain?: boolean;
   haystackCache?: RetrievalHaystackCache;
+  tokenDocumentFrequency?: Map<string, number>;
+  relatedGraph?: Map<string, string[]>;
+  costCharsById?: Map<string, number>;
 };
 
 const KNOWN_ID_TOKEN_PREFIXES = new Set([
@@ -422,35 +434,6 @@ function computeTokenDocumentFrequency(
   return df;
 }
 
-const ADAPTIVE_COMPONENT_HINTS: Record<string, string[]> = {
-  vscode: ['COMP-009'],
-  extension: ['COMP-009'],
-  editor: ['COMP-009'],
-  sdk: ['COMP-012'],
-  provider: ['COMP-012'],
-  runtime: ['COMP-012'],
-  programmatic: ['COMP-012'],
-  metrics: ['COMP-010'],
-  observability: ['COMP-010'],
-  analytics: ['COMP-010'],
-  bundle: ['COMP-011'],
-  sharing: ['COMP-011'],
-  import: ['COMP-011'],
-  export: ['COMP-011'],
-  handoff: ['COMP-011'],
-  invariant: ['COMP-006'],
-  drift: ['COMP-006'],
-  iteration: ['COMP-008'],
-  continuity: ['COMP-008'],
-  goal: ['COMP-004', 'COMP-005'],
-  decision: ['COMP-005'],
-  component: ['COMP-007'],
-  dependency: ['COMP-007'],
-  retrieval: ['COMP-002', 'COMP-003'],
-  package: ['COMP-002', 'COMP-003'],
-  semsearch: ['COMP-002', 'COMP-003']
-};
-
 function inferAdaptiveTaskFamily(taskTokens: string[]): AdaptiveTaskFamily {
   const hasAny = (...tokens: string[]): boolean =>
     tokens.some((token) => taskTokens.includes(token));
@@ -467,17 +450,46 @@ function inferAdaptiveTaskFamily(taskTokens: string[]): AdaptiveTaskFamily {
   return 'general';
 }
 
-function inferAdaptiveComponents(taskTokens: string[]): {
-  inferred: string[];
-  viaTokens: string[];
-} {
+export function inferComponentsFromCatalog(
+  taskTokens: string[],
+  componentCatalog: ComponentEntry[],
+  options?: { limit?: number }
+): { inferred: string[]; viaTokens: string[] } {
+  if (taskTokens.length === 0 || componentCatalog.length === 0) {
+    return { inferred: [], viaTokens: [] };
+  }
+  const limit = Math.max(1, options?.limit ?? 3);
   const inferred = new Set<string>();
   const viaTokens = new Set<string>();
-  for (const token of taskTokens) {
-    const mapped = ADAPTIVE_COMPONENT_HINTS[token];
-    if (!mapped) continue;
-    viaTokens.add(token);
-    for (const componentId of mapped) inferred.add(componentId);
+  const ranked = componentCatalog
+    .map((component) => {
+      const haystack = [
+        component.id,
+        component.name,
+        component.type,
+        component.location.module,
+        component.location.path,
+        component.purpose.description,
+        component.purpose.intent,
+        ...component.metadata.tags
+      ].join('\n');
+      const tokens = new Set(extractTokens(haystack));
+      const matched = taskTokens.filter((token) => tokens.has(token));
+      return {
+        id: component.id,
+        matched,
+        score: matched.length
+      };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+    .slice(0, limit);
+
+  for (const item of ranked) {
+    inferred.add(item.id);
+    for (const token of item.matched) {
+      viaTokens.add(token);
+    }
   }
   return {
     inferred: [...inferred].sort((a, b) => a.localeCompare(b)),
@@ -535,6 +547,29 @@ function buildRelatedGraph(units: ParsedContextUnit[]): Map<string, string[]> {
     );
   }
   return out;
+}
+
+export function precomputeRetrievalCorpusCaches(
+  units: ParsedContextUnit[],
+  options?: { includeDeprecated?: boolean }
+): RetrievalCorpusCaches {
+  const includeDeprecated = options?.includeDeprecated ?? false;
+  const eligibleUnits = includeDeprecated
+    ? units
+    : units.filter((unit) => unit.validity.state !== 'deprecated');
+  const haystackCache = precomputeRetrievalHaystacks(eligibleUnits);
+  const tokenDf = computeTokenDocumentFrequency(eligibleUnits, haystackCache);
+  const relatedGraph = buildRelatedGraph(eligibleUnits);
+  const costCharsById = new Map<string, number>();
+  for (const unit of eligibleUnits) {
+    costCharsById.set(unit.id, formatContextUnitAsYaml(unit).length);
+  }
+  return {
+    haystackCache: haystackCache,
+    token_df: tokenDf,
+    related_graph: relatedGraph,
+    cost_chars_by_id: costCharsById
+  };
 }
 
 function minDistanceToAnchors(
@@ -638,7 +673,9 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   if (strategy === 'adaptive-v1' && taskTokens.length > 0) {
     const family = inferAdaptiveTaskFamily(taskTokens);
-    const inferred = inferAdaptiveComponents(taskTokens);
+    const inferred = inferComponentsFromCatalog(taskTokens, options.componentCatalog ?? [], {
+      limit: 3
+    });
     const deltas = adaptiveWeightDeltas(family);
     weights = {
       core_type: weights.core_type + (deltas.core_type ?? 0),
@@ -746,7 +783,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   if (strategy === 'hybrid-v2' && candidates.size > 0) {
     if (taskTokens.length > 0) {
-      const df = computeTokenDocumentFrequency(eligibleUnits, haystackCache);
+      const df = options.tokenDocumentFrequency ?? computeTokenDocumentFrequency(eligibleUnits, haystackCache);
       const docCount = Math.max(1, eligibleUnits.length);
       let maxIdf = 0;
       const idfCache = new Map<string, number>();
@@ -770,7 +807,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
       }
     }
 
-    const graph = buildRelatedGraph(eligibleUnits);
+    const graph = options.relatedGraph ?? buildRelatedGraph(eligibleUnits);
     const anchorIds = new Set(
       [...candidates.values()].filter((entry) => entry.anchor).map((entry) => entry.unit.id)
     );
@@ -817,7 +854,8 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   }
 
   const scoredUnits: ContextPackageUnit[] = [...candidates.values()].map((candidate) => {
-    const costChars = formatContextUnitAsYaml(candidate.unit).length;
+    const costChars =
+      options.costCharsById?.get(candidate.unit.id) ?? formatContextUnitAsYaml(candidate.unit).length;
     const base: ContextPackageUnit = {
       unit: candidate.unit,
       summary: summarizeStatement(candidate.unit.statement, 140),

@@ -68,14 +68,42 @@ function renderInvariantsRegistry(): string {
 `;
 }
 
-function renderComponentRegistry(): string {
+function renderComponentRegistry(date: string): string {
   return `# Component Registry
 
 ### Active Components
 
 <!-- CAD:BEGIN components-active -->
 \`\`\`yaml
-[]
+- id: COMP-001
+  name: ContextOS Bootstrap Baseline
+  type: infrastructure/core
+  status: active
+  stability: alpha
+  location:
+    path: /Context/
+    module: contextos
+  purpose:
+    description: Maintain a valid local-first baseline for ContextOS stores and checks.
+    intent: Ensure cad init produces a deterministic repository state that passes cad check.
+  interfaces:
+    provides:
+      - baseline scaffolding
+      - deterministic local validation
+    requires: []
+  relationships:
+    dependencies: []
+    dependents: []
+    related: []
+  history:
+    created: ${date}
+    created_by: DEC-000
+    last_modified: ${date}
+    modification_count: 1
+  metadata:
+    tags: [bootstrap, contextos, scaffolding]
+    owner: project
+    notes: Seeded by cad init.
 \`\`\`
 <!-- CAD:END components-active -->
 
@@ -103,7 +131,7 @@ id: CTX-001
 type: purpose
 scope:
   level: system
-  components: [project]
+  components: [COMP-001]
   applies_to: [bootstrap, governance]
   temporal: always
 statement: Maintain a local-first, deterministic ContextOS baseline.
@@ -216,7 +244,7 @@ async function initializeScaffolding(projectRoot: string, options?: { noIndex?: 
         'registries',
         'component_registry.md'
       ),
-      content: renderComponentRegistry()
+      content: renderComponentRegistry(date)
     }
   ];
 
@@ -266,4 +294,3 @@ export function createInitCommands(): Command {
 
   return cmd;
 }
-

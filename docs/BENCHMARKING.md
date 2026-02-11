@@ -50,7 +50,8 @@ node dist/cli.js perf bench --iterations 20 --warmup 5 --assert-p95 300 --json
 
 Current local policy target for this repo size:
 
-- p95 < 300ms per benchmarked operation (`ctx list`, `ctx package`, `ctx_package_hybrid_v2`, `ctx semsearch`, `metrics`, `check`)
+- p95 < 300ms for warm compute-oriented operations (`context_units_iterate`, package/semsearch variants, `metrics`, `check`)
+- treat `store_snapshot_load` and `store_snapshot_refresh` as IO-inclusive signals (track trends, not absolute SLOs)
 
 ## PowerShell timing (Windows)
 

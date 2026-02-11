@@ -133,11 +133,13 @@ async function main() {
   if (Array.isArray(perf?.operations)) {
     const opByName = Object.fromEntries(perf.operations.map((op) => [op?.name, op]));
     const check = opByName.check?.stats?.p95_ms;
-    const pkg = opByName.ctx_package?.stats?.p95_ms;
+    const pkg = opByName.ctx_package_hybrid_v2?.stats?.p95_ms;
+    const adaptivePkg = opByName.ctx_package_adaptive_v1?.stats?.p95_ms;
     lines.push('### Perf Bench (p95)');
     lines.push('');
     lines.push(`- check: \`${formatNum(check)}ms\``);
-    lines.push(`- ctx_package: \`${formatNum(pkg)}ms\``);
+    lines.push(`- ctx_package_hybrid_v2: \`${formatNum(pkg)}ms\``);
+    lines.push(`- ctx_package_adaptive_v1: \`${formatNum(adaptivePkg)}ms\``);
     lines.push('');
   }
 
@@ -153,4 +155,3 @@ main().catch((error) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });
-

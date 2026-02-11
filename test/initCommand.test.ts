@@ -4,6 +4,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
+import { ContextStore } from '../src/context-engine/contextStore.js';
+import { ComponentStore } from '../src/component-registry/componentStore.js';
 
 describe.sequential('cad init', () => {
   it('bootstraps required scaffolding and passes invariant checks', async () => {
@@ -38,6 +40,20 @@ describe.sequential('cad init', () => {
       for (const relPath of requiredFiles) {
         await fs.access(path.join(tmpRoot, relPath));
       }
+
+      const components = await new ComponentStore({
+        registryPath: path.join(
+          tmpRoot,
+          'agent-cognition-research',
+          'registries',
+          'component_registry.md'
+        )
+      }).list();
+      expect(components.some((entry) => entry.id === 'COMP-001')).toBe(true);
+
+      const contextUnits = await new ContextStore({ rootDir: path.join(tmpRoot, 'Context') }).list();
+      const seed = contextUnits.find((unit) => unit.id === 'CTX-001');
+      expect(seed?.scope.components).toEqual(['COMP-001']);
 
       const check = await runCad(['check', '--json']);
       const checkJson = JSON.parse(check.stdout) as { ok?: boolean };

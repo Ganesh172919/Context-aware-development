@@ -21,11 +21,13 @@ import { IterationSchema, type IterationDraft, type IterationRecord } from './it
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
 import { renderIterationIndexMarkdown } from './indexRenderer.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { mapWithConcurrency } from '../shared/concurrency.js';
 
 export type IterationValidationResult = { ok: boolean; errors: string[] };
 
 export class IterationStore {
   readonly rootDir: string;
+  private readonly listConcurrency = 16;
 
   constructor(options?: { rootDir?: string }) {
     this.rootDir = path.resolve(process.cwd(), options?.rootDir ?? 'Iterations');
@@ -37,12 +39,10 @@ export class IterationStore {
 
   async list(): Promise<IterationRecord[]> {
     const files = await this.findIterationFiles();
-    const records: IterationRecord[] = [];
-    for (const file of files) {
+    const records = await mapWithConcurrency(files, this.listConcurrency, async (file) => {
       const raw = await readYamlDocumentFile(file);
-      const parsed = IterationSchema.parse(raw);
-      records.push(parsed);
-    }
+      return IterationSchema.parse(raw);
+    });
     const ids = new Set<string>();
     for (const r of records) {
       if (ids.has(r.id)) throw new Error(`Duplicate iteration id: ${r.id}`);

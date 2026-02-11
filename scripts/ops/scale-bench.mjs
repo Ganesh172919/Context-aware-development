@@ -135,7 +135,15 @@ async function runScenario(options) {
   const perfReport = JSON.parse(perfReportRaw);
 
   const ops = indexOperations(perfReport);
-  const selectedNames = ['ctx_package', 'ctx_semsearch', 'check'];
+  const selectedNames = [
+    'store_snapshot_load',
+    'store_snapshot_refresh',
+    'ctx_package_legacy',
+    'ctx_package_hybrid_v2',
+    'ctx_package_adaptive_v1',
+    'ctx_semsearch',
+    'check'
+  ];
   const selectedOperations = {};
   for (const name of selectedNames) {
     const operation = ops.get(name);

@@ -2,7 +2,10 @@ import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { buildContextPackage, precomputeRetrievalHaystacks } from '../context-engine/retrieval.js';
+import {
+  buildContextPackage,
+  precomputeRetrievalCorpusCaches
+} from '../context-engine/retrieval.js';
 import {
   precomputeSemanticEmbeddings,
   semanticSearchContextUnits
@@ -153,18 +156,43 @@ export function createPerfCommands(): Command {
             related_context: goal.related_context
           }));
 
-        const haystackCache = precomputeRetrievalHaystacks(payload.context_units);
+        const retrievalCaches = precomputeRetrievalCorpusCaches(payload.context_units);
         const embeddingCache = precomputeSemanticEmbeddings(payload.context_units, 512);
+        const componentCatalog = payload.components;
+        let contextIterChecksum = 0;
 
         const operations: Array<{ name: string; fn: () => void | Promise<void> }> = [
           {
-            name: 'ctx_list',
-            fn: () => {
-              void payload.context_units.length;
+            name: 'store_snapshot_load',
+            fn: async () => {
+              await loadStoreSnapshot();
             }
           },
           {
-            name: 'ctx_package',
+            name: 'store_snapshot_refresh',
+            fn: async () => {
+              await loadStoreSnapshot({ forceRefresh: true });
+            }
+          },
+          {
+            name: 'context_units_iterate',
+            fn: () => {
+              let checksum = 0;
+              for (const unit of payload.context_units) {
+                checksum +=
+                  unit.id.length +
+                  unit.type.length +
+                  unit.scope.level.length +
+                  unit.scope.components.length +
+                  unit.scope.applies_to.length +
+                  unit.related.length +
+                  unit.statement.length;
+              }
+              contextIterChecksum = checksum;
+            }
+          },
+          {
+            name: 'ctx_package_legacy',
             fn: () => {
               buildContextPackage({
                 units: payload.context_units,
@@ -173,7 +201,11 @@ export function createPerfCommands(): Command {
                 layer: 3,
                 budgetChars: 4000,
                 maxUnits: 20,
-                haystackCache
+                strategy: 'legacy',
+                haystackCache: retrievalCaches.haystackCache,
+                tokenDocumentFrequency: retrievalCaches.token_df,
+                relatedGraph: retrievalCaches.related_graph,
+                costCharsById: retrievalCaches.cost_chars_by_id
               });
             }
           },
@@ -188,7 +220,29 @@ export function createPerfCommands(): Command {
                 budgetChars: 4000,
                 maxUnits: 20,
                 strategy: 'hybrid-v2',
-                haystackCache
+                haystackCache: retrievalCaches.haystackCache,
+                tokenDocumentFrequency: retrievalCaches.token_df,
+                relatedGraph: retrievalCaches.related_graph,
+                costCharsById: retrievalCaches.cost_chars_by_id
+              });
+            }
+          },
+          {
+            name: 'ctx_package_adaptive_v1',
+            fn: () => {
+              buildContextPackage({
+                units: payload.context_units,
+                task: 'benchmark adaptive retrieval strategy',
+                goals: activeGoals,
+                layer: 3,
+                budgetChars: 4000,
+                maxUnits: 20,
+                strategy: 'adaptive-v1',
+                componentCatalog,
+                haystackCache: retrievalCaches.haystackCache,
+                tokenDocumentFrequency: retrievalCaches.token_df,
+                relatedGraph: retrievalCaches.related_graph,
+                costCharsById: retrievalCaches.cost_chars_by_id
               });
             }
           },
@@ -227,6 +281,7 @@ export function createPerfCommands(): Command {
         for (const op of operations) {
           reports.push(await benchmarkOperation(op.name, op.fn, iterations, warmup));
         }
+        void contextIterChecksum;
 
         const report: BenchReport = {
           generated_at: new Date().toISOString(),

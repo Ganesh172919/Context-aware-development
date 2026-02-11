@@ -34,6 +34,9 @@ Commands:
 - `iter` / `iteration` - iteration memory records + index
 - `metrics` / `stats` - local analytics summary
 - `bundle` / `share` - export/import portable JSON bundle
+- `perf` - local benchmark harness for scale/retrieval workflows
+- `task` - task session workflow automation
+- `init` - bootstrap ContextOS scaffolding in a repository
 - `check` - shortcut for `cad inv check`
 
 ## `cad ctx`

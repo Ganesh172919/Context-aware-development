@@ -620,12 +620,21 @@ export function createContextCommands(): Command {
         const task = taskRaw && taskRaw.length > 0 ? taskRaw : undefined;
         const includeDeprecated =
           options.includeDeprecated ?? profile?.package?.include_deprecated ?? false;
+        let componentCatalog = [] as Awaited<ReturnType<ComponentStore['list']>>;
+        if (strategy === 'adaptive-v1') {
+          try {
+            componentCatalog = await new ComponentStore().list();
+          } catch {
+            componentCatalog = [];
+          }
+        }
 
         const pkg = buildContextPackage({
           units,
           ...(task ? { task } : {}),
           goals: selectedGoals,
           components: options.component,
+          ...(strategy === 'adaptive-v1' ? { componentCatalog } : {}),
           layer,
           budgetChars,
           maxUnits,

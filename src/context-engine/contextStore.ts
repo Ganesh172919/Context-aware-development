@@ -24,6 +24,7 @@ import { ContextUnitSchema, type ContextUnitDraft } from './contextUnitSchema.js
 import { parseContextUnitsFromFile, type ParsedContextUnit } from './io.js';
 import { formatContextUnitAsYaml } from './serialize.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { mapWithConcurrency } from '../shared/concurrency.js';
 
 export type ContextValidationResult = {
   ok: boolean;
@@ -32,6 +33,7 @@ export type ContextValidationResult = {
 
 export class ContextStore {
   private readonly rootDir: string;
+  private readonly listConcurrency = 16;
 
   constructor(options: { rootDir: string }) {
     this.rootDir = options.rootDir;
@@ -39,11 +41,10 @@ export class ContextStore {
 
   async list(): Promise<ParsedContextUnit[]> {
     const files = await this.findContextFiles();
-    const all: ParsedContextUnit[] = [];
-    for (const file of files) {
-      const units = await parseContextUnitsFromFile(file);
-      all.push(...units);
-    }
+    const parsedByFile = await mapWithConcurrency(files, this.listConcurrency, (file) =>
+      parseContextUnitsFromFile(file)
+    );
+    const all = parsedByFile.flat();
     const byId = new Map<string, ParsedContextUnit>();
     for (const unit of all) {
       const existing = byId.get(unit.id);
