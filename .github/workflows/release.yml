@@ -37,6 +37,9 @@ jobs:
       - name: Invariant Check
         run: node dist/cli.js check
 
+      - name: Docs Generate
+        run: npm run docs:generate
+
       - name: Tests
         run: npm test
 
@@ -48,9 +51,6 @@ jobs:
 
       - name: Coverage
         run: npm run test:coverage
-
-      - name: Docs Generate
-        run: npm run docs:generate
 
       - name: Docs Check (Sprint A Advisory)
         continue-on-error: true

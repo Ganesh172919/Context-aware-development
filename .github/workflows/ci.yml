@@ -38,6 +38,10 @@ jobs:
       - name: Invariant Check
         run: node dist/cli.js check
 
+      - name: Docs Generate
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run docs:generate
+
       - name: Tests
         run: npm test
 
@@ -47,10 +51,6 @@ jobs:
       - name: Coverage
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run test:coverage
-
-      - name: Docs Generate
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: npm run docs:generate
 
       - name: Docs Check (Sprint A Advisory)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
