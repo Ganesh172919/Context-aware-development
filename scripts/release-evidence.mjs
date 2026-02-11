@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+/**
+ * Release evidence generator (ops artifact).
+ *
+ * Aggregates the latest "quality gate" outputs (docs checks, adoption checks,
+ * retrieval eval scorecards, perf benchmarks, pack verification, etc.) into a
+ * structured JSON + Markdown report used during release review.
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -23,7 +30,8 @@ async function readJson(filePath) {
 function parseArgs(argv) {
   const out = {
     outJson: 'docs/eval/latest/release-evidence.json',
-    outMd: 'docs/eval/latest/release-evidence.md'
+    outMd: 'docs/eval/latest/release-evidence.md',
+    topK: 10
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -39,6 +47,14 @@ function parseArgs(argv) {
       i += 1;
       continue;
     }
+    if (token === '--top-k') {
+      out.topK = Number.parseInt(argv[i + 1] ?? '', 10);
+      i += 1;
+      continue;
+    }
+  }
+  if (!Number.isFinite(out.topK) || out.topK <= 0) {
+    throw new Error(`Invalid --top-k ${String(out.topK)}; expected a positive integer`);
   }
   return out;
 }
@@ -104,7 +120,7 @@ async function main() {
   ]);
   const adoption = JSON.parse(adoptionCheck.stdout);
 
-  await runNode(['scripts/run-retrieval-evals.mjs', '--mode', 'both', '--top-k', '10']);
+  await runNode(['scripts/run-retrieval-evals.mjs', '--mode', 'both', '--top-k', String(args.topK)]);
   await runNode([
     'scripts/check-retrieval-regression.mjs',
     '--baseline',
@@ -205,7 +221,8 @@ async function main() {
         }
       },
       max_drop: 0.03,
-      min_package_recall: 0.8
+      min_package_recall: 0.8,
+      top_k: args.topK
     },
     docs: {
       frontmatter_findings: Array.isArray(frontmatter.findings) ? frontmatter.findings.length : -1

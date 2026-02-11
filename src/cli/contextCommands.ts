@@ -22,7 +22,10 @@ import path from 'node:path';
 import process from 'node:process';
 import { ContextStore } from '../context-engine/contextStore.js';
 import { ContextUnitDraftSchema } from '../context-engine/contextUnitSchema.js';
-import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
+import {
+  renderContextIndexJson,
+  renderContextIndexMarkdown
+} from '../context-engine/indexRenderer.js';
 import {
   buildContextPackage,
   DEFAULT_RETRIEVAL_DEFAULTS,
@@ -32,6 +35,7 @@ import {
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
 import {
+  precomputeSemanticEmbeddings,
   semanticSearchContextUnits,
   countSemanticSearchTokens
 } from '../context-engine/semanticSearch.js';
@@ -66,6 +70,18 @@ import {
   readRetrievalFeedbackEvents,
   recordRetrievalFeedback
 } from '../runtime/feedbackStore.js';
+import {
+  clearContextCachesForKey,
+  getOrCreateRetrievalCorpusCache,
+  getRetrievalCorpusCacheStatus,
+  getSemsearchEmbeddingCacheStatus,
+  loadSemsearchEmbeddingCache,
+  resolveContextCacheKey,
+  warmRetrievalCorpusCache,
+  warmSemsearchEmbeddingCache
+} from '../runtime/contextCache.js';
+import { loadStoreSnapshot, type StoreSnapshot } from '../runtime/storeCache.js';
+import type { ParsedContextUnit } from '../context-engine/io.js';
 import { readYamlDocumentFile } from '../shared/yamlFile.js';
 
 function resolveStoreRoot(providedRoot?: string): string {
@@ -150,12 +166,77 @@ async function requireRetrievalProfile(
   return profile;
 }
 
-async function writeIndex(storeRoot: string): Promise<void> {
+type ContextIndexMode = 'markdown' | 'json' | 'both';
+
+function parseContextIndexMode(raw: string): ContextIndexMode {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'markdown' || normalized === 'json' || normalized === 'both') {
+    return normalized;
+  }
+  throw new Error(`Invalid --mode ${raw}; expected markdown|json|both`);
+}
+
+function isDefaultContextRoot(storeRoot: string): boolean {
+  return path.resolve(storeRoot) === path.resolve(process.cwd(), 'Context');
+}
+
+type LoadedContextRuntime = {
+  units: ParsedContextUnit[];
+  snapshot?: StoreSnapshot;
+  cacheKey?: string;
+  projectRoot: string;
+};
+
+async function loadContextRuntime(storeRoot: string): Promise<LoadedContextRuntime> {
+  const projectRoot = process.cwd();
+  if (isDefaultContextRoot(storeRoot)) {
+    try {
+      const snapshotResult = await loadStoreSnapshot();
+      const key = resolveContextCacheKey(snapshotResult.snapshot.fingerprints);
+      return {
+        units: snapshotResult.snapshot.payload.context_units,
+        snapshot: snapshotResult.snapshot,
+        cacheKey: key,
+        projectRoot
+      };
+    } catch {
+      // Fall back to direct context-store load.
+    }
+  }
+
+  const store = new ContextStore({ rootDir: storeRoot });
+  return {
+    units: await store.list(),
+    projectRoot
+  };
+}
+
+async function writeIndex(
+  storeRoot: string,
+  options?: { mode?: ContextIndexMode }
+): Promise<{ markdownPath?: string; jsonPath?: string }> {
+  const mode = options?.mode ?? 'markdown';
   const store = new ContextStore({ rootDir: storeRoot });
   const units = await store.list();
-  const indexPath = path.join(storeRoot, 'index.md');
-  const markdown = renderContextIndexMarkdown(units, { rootDir: storeRoot });
-  await store.writeFile(indexPath, markdown);
+  let markdownPath: string | undefined;
+  let jsonPath: string | undefined;
+
+  if (mode === 'markdown' || mode === 'both') {
+    markdownPath = path.join(storeRoot, 'index.md');
+    const markdown = renderContextIndexMarkdown(units, { rootDir: storeRoot });
+    await store.writeFile(markdownPath, markdown);
+  }
+
+  if (mode === 'json' || mode === 'both') {
+    jsonPath = path.join(storeRoot, 'context-index.v1.json');
+    const payload = renderContextIndexJson(units, { rootDir: storeRoot });
+    await store.writeFile(jsonPath, `${JSON.stringify(payload, null, 2)}\n`);
+  }
+
+  return {
+    ...(markdownPath ? { markdownPath } : {}),
+    ...(jsonPath ? { jsonPath } : {})
+  };
 }
 
 export function createContextCommands(): Command {
@@ -253,6 +334,7 @@ export function createContextCommands(): Command {
     )
     .option('--include-deprecated', 'Include deprecated context units')
     .option('--diagnostics', 'Include semantic search diagnostics')
+    .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option('--json', 'Output as JSON')
     .action(
       async (
@@ -265,11 +347,13 @@ export function createContextCommands(): Command {
           profileFile?: string;
           includeDeprecated?: boolean;
           diagnostics?: boolean;
+          cache?: boolean;
           json?: boolean;
         }
       ) => {
-        const store = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
-        const units = await store.list();
+        const storeRoot = resolveStoreRoot(options.root);
+        const runtime = await loadContextRuntime(storeRoot);
+        const units = runtime.units;
         let profile: RetrievalProfile | undefined;
         if (options.profile) {
           profile = await requireRetrievalProfile(options.profile, options.profileFile);
@@ -288,12 +372,38 @@ export function createContextCommands(): Command {
         }
         const includeDeprecated =
           options.includeDeprecated ?? profile?.semsearch?.include_deprecated ?? false;
+        const cacheEnabled = options.cache !== false;
+
+        let embeddingCache:
+          | ReturnType<typeof precomputeSemanticEmbeddings>
+          | undefined;
+        let embeddingCacheHit: boolean | undefined;
+        if (cacheEnabled && runtime.cacheKey) {
+          const loaded = await loadSemsearchEmbeddingCache({
+            key: runtime.cacheKey,
+            dims,
+            includeDeprecated,
+            projectRoot: runtime.projectRoot
+          });
+          if (loaded.cacheHit) {
+            embeddingCache = loaded.cache;
+            embeddingCacheHit = true;
+          }
+        }
+        if (!embeddingCache && cacheEnabled) {
+          const eligibleUnits = includeDeprecated
+            ? units
+            : units.filter((unit) => unit.validity.state !== 'deprecated');
+          embeddingCache = precomputeSemanticEmbeddings(eligibleUnits, dims);
+          embeddingCacheHit = false;
+        }
 
         const results = semanticSearchContextUnits(units, query, {
           limit,
           dims,
           includeDeprecated,
-          diagnostics: options.diagnostics ?? false
+          diagnostics: options.diagnostics ?? false,
+          ...(embeddingCache ? { embeddingCache } : {})
         });
 
         if (options.json) {
@@ -305,6 +415,15 @@ export function createContextCommands(): Command {
                   query_token_count: countSemanticSearchTokens(query),
                   dims,
                   limit,
+                  ...(runtime.cacheKey
+                    ? {
+                        cache: {
+                          key: runtime.cacheKey,
+                          enabled: cacheEnabled,
+                          embedding_cache_hit: embeddingCacheHit ?? null
+                        }
+                      }
+                    : {}),
                   ...(profile ? { profile: profile.name } : {}),
                   results
                 },
@@ -319,7 +438,7 @@ export function createContextCommands(): Command {
         }
         if (options.diagnostics) {
           process.stdout.write(
-            `Diagnostics: query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}\n`
+            `Diagnostics: query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}${runtime.cacheKey ? `, cache=${cacheEnabled ? (embeddingCacheHit ? 'embedding-hit' : 'embedding-miss') : 'disabled'}` : ''}\n`
           );
         }
         for (const r of results) {
@@ -432,12 +551,204 @@ export function createContextCommands(): Command {
     .command('index')
     .description('Regenerate Context/index.md from stored context units')
     .option('--root <path>', 'Context store root (default: ./Context)')
-    .action(async (options: { root?: string }) => {
+    .option('--mode <mode>', 'Index output mode: markdown|json|both', 'markdown')
+    .action(async (options: { root?: string; mode: string }) => {
       const storeRoot = resolveStoreRoot(options.root);
-      await writeIndex(storeRoot);
-      process.stdout.write(
-        `Wrote ${path.relative(process.cwd(), path.join(storeRoot, 'index.md'))}\n`
-      );
+      const mode = parseContextIndexMode(options.mode);
+      const wrote = await writeIndex(storeRoot, { mode });
+      if (wrote.markdownPath) {
+        process.stdout.write(`Wrote ${path.relative(process.cwd(), wrote.markdownPath)}\n`);
+      }
+      if (wrote.jsonPath) {
+        process.stdout.write(`Wrote ${path.relative(process.cwd(), wrote.jsonPath)}\n`);
+      }
+    });
+
+  const cacheCmd = cmd
+    .command('cache')
+    .description('Manage persistent retrieval/search caches for Context commands');
+
+  cacheCmd
+    .command('warm')
+    .description('Warm retrieval caches for the current store fingerprint')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--include-deprecated', 'Build caches including deprecated units')
+    .option('--embeddings', 'Also warm semsearch embedding cache')
+    .option('--dims <n>', 'Embedding dimensions for semsearch cache', '512')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        root?: string;
+        includeDeprecated?: boolean;
+        embeddings?: boolean;
+        dims: string;
+        json?: boolean;
+      }) => {
+        const storeRoot = resolveStoreRoot(options.root);
+        const runtime = await loadContextRuntime(storeRoot);
+        if (!runtime.snapshot || !runtime.cacheKey) {
+          throw new Error(
+            'ctx cache warm currently requires the default Context store (run from project root without --root overrides)'
+          );
+        }
+        const includeDeprecated = options.includeDeprecated ?? false;
+        const dims = parsePositiveIntOrThrow(options.dims, '--dims');
+        const retrieval = await warmRetrievalCorpusCache({
+          units: runtime.units,
+          fingerprints: runtime.snapshot.fingerprints,
+          includeDeprecated,
+          projectRoot: runtime.projectRoot
+        });
+
+        let embeddings:
+          | {
+              key: string;
+              cachePath: string;
+              dims: number;
+              units_count: number;
+              include_deprecated: boolean;
+            }
+          | undefined;
+        if (options.embeddings) {
+          embeddings = await warmSemsearchEmbeddingCache({
+            units: runtime.units,
+            fingerprints: runtime.snapshot.fingerprints,
+            dims,
+            includeDeprecated,
+            projectRoot: runtime.projectRoot
+          });
+        }
+
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                key: runtime.cacheKey,
+                retrieval: {
+                  cache_path: path.relative(process.cwd(), retrieval.cachePath).replaceAll('\\', '/'),
+                  units_count: retrieval.units_count,
+                  include_deprecated: retrieval.include_deprecated
+                },
+                ...(embeddings
+                  ? {
+                      semsearch: {
+                        cache_path: path
+                          .relative(process.cwd(), embeddings.cachePath)
+                          .replaceAll('\\', '/'),
+                        dims: embeddings.dims,
+                        units_count: embeddings.units_count,
+                        include_deprecated: embeddings.include_deprecated
+                      }
+                    }
+                  : {})
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        process.stdout.write(`Cache key: ${runtime.cacheKey}\n`);
+        process.stdout.write(
+          `Wrote retrieval cache: ${path.relative(process.cwd(), retrieval.cachePath).replaceAll('\\', '/')}\n`
+        );
+        if (embeddings) {
+          process.stdout.write(
+            `Wrote semsearch cache: ${path.relative(process.cwd(), embeddings.cachePath).replaceAll('\\', '/')} (dims=${embeddings.dims})\n`
+          );
+        }
+      }
+    );
+
+  cacheCmd
+    .command('status')
+    .description('Show cache status for the current store fingerprint')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--include-deprecated', 'Inspect cache status for include-deprecated mode')
+    .option('--dims <n>', 'Embedding dimensions for semsearch cache status', '512')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        root?: string;
+        includeDeprecated?: boolean;
+        dims: string;
+        json?: boolean;
+      }) => {
+        const storeRoot = resolveStoreRoot(options.root);
+        const runtime = await loadContextRuntime(storeRoot);
+        if (!runtime.snapshot || !runtime.cacheKey) {
+          throw new Error(
+            'ctx cache status currently requires the default Context store (run from project root without --root overrides)'
+          );
+        }
+        const includeDeprecated = options.includeDeprecated ?? false;
+        const dims = parsePositiveIntOrThrow(options.dims, '--dims');
+        const retrieval = await getRetrievalCorpusCacheStatus({
+          key: runtime.cacheKey,
+          includeDeprecated,
+          projectRoot: runtime.projectRoot
+        });
+        const semsearch = await getSemsearchEmbeddingCacheStatus({
+          key: runtime.cacheKey,
+          dims,
+          includeDeprecated,
+          projectRoot: runtime.projectRoot
+        });
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                key: runtime.cacheKey,
+                retrieval,
+                semsearch
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        process.stdout.write(`Cache key: ${runtime.cacheKey}\n`);
+        process.stdout.write(
+          `Retrieval: ${retrieval.exists ? 'HIT' : 'MISS'} (${retrieval.cache_path})\n`
+        );
+        process.stdout.write(
+          `Semsearch(dims=${dims}): ${semsearch.exists ? 'HIT' : 'MISS'} (${semsearch.cache_path})\n`
+        );
+      }
+    );
+
+  cacheCmd
+    .command('clear')
+    .description('Clear all context cache artifacts for the current store fingerprint')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { root?: string; json?: boolean }) => {
+      const storeRoot = resolveStoreRoot(options.root);
+      const runtime = await loadContextRuntime(storeRoot);
+      if (!runtime.snapshot || !runtime.cacheKey) {
+        throw new Error(
+          'ctx cache clear currently requires the default Context store (run from project root without --root overrides)'
+        );
+      }
+      const removed = await clearContextCachesForKey({
+        key: runtime.cacheKey,
+        projectRoot: runtime.projectRoot
+      });
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify({ key: runtime.cacheKey, removed }, null, 2)}\n`);
+        return;
+      }
+      process.stdout.write(`Cache key: ${runtime.cacheKey}\n`);
+      if (removed.length === 0) {
+        process.stdout.write('No cache artifacts removed.\n');
+        return;
+      }
+      for (const item of removed) {
+        process.stdout.write(`Removed ${item}\n`);
+      }
     });
 
   cmd
@@ -484,6 +795,7 @@ export function createContextCommands(): Command {
     )
     .option('--format <fmt>', 'Output format: summary|ids|yaml', 'summary')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option('--json', 'Output as JSON')
     .action(
       async (
@@ -512,12 +824,13 @@ export function createContextCommands(): Command {
           explain?: boolean;
           format: string;
           root?: string;
+          cache?: boolean;
           json?: boolean;
         }
       ) => {
         const storeRoot = resolveStoreRoot(options.root);
-        const ctxStore = new ContextStore({ rootDir: storeRoot });
-        const units = await ctxStore.list();
+        const runtime = await loadContextRuntime(storeRoot);
+        const units = runtime.units;
         let profile: RetrievalProfile | undefined;
         if (options.profile) {
           profile = await requireRetrievalProfile(options.profile, options.profileFile);
@@ -526,13 +839,17 @@ export function createContextCommands(): Command {
           }
         }
 
-        const goalStore = new GoalStore(
-          options.goalFile ? { registryPath: options.goalFile } : undefined
-        );
+        const canUseSnapshotGoals = !options.goalFile && runtime.snapshot !== undefined;
+        const snapshotGoalById = runtime.snapshot
+          ? new Map(runtime.snapshot.payload.goals.map((goal) => [goal.id, goal]))
+          : undefined;
+        const goalStore = canUseSnapshotGoals
+          ? undefined
+          : new GoalStore(options.goalFile ? { registryPath: options.goalFile } : undefined);
         let selectedGoals: ContextPackageGoal[] = [];
         if (options.goal.length > 0) {
           for (const goalId of options.goal) {
-            const goal = await goalStore.get(goalId);
+            const goal = snapshotGoalById?.get(goalId) ?? (goalStore ? await goalStore.get(goalId) : undefined);
             if (!goal) {
               throw new Error(`Goal not found: ${goalId}`);
             }
@@ -543,7 +860,14 @@ export function createContextCommands(): Command {
             });
           }
         } else {
-          const allGoals = await goalStore.list();
+          let allGoals: Awaited<ReturnType<GoalStore['list']>>;
+          if (canUseSnapshotGoals && runtime.snapshot) {
+            allGoals = runtime.snapshot.payload.goals;
+          } else {
+            const liveGoalStore =
+              goalStore ?? new GoalStore(options.goalFile ? { registryPath: options.goalFile } : undefined);
+            allGoals = await liveGoalStore.list();
+          }
           selectedGoals = allGoals
             .filter((g) => g.status === 'active')
             .map((g) => ({ id: g.id, statement: g.statement, related_context: g.related_context }));
@@ -620,14 +944,29 @@ export function createContextCommands(): Command {
         const task = taskRaw && taskRaw.length > 0 ? taskRaw : undefined;
         const includeDeprecated =
           options.includeDeprecated ?? profile?.package?.include_deprecated ?? false;
+        const cacheEnabled = options.cache !== false;
         let componentCatalog = [] as Awaited<ReturnType<ComponentStore['list']>>;
         if (strategy === 'adaptive-v1') {
-          try {
-            componentCatalog = await new ComponentStore().list();
-          } catch {
-            componentCatalog = [];
+          if (runtime.snapshot) {
+            componentCatalog = runtime.snapshot.payload.components;
+          } else {
+            try {
+              componentCatalog = await new ComponentStore().list();
+            } catch {
+              componentCatalog = [];
+            }
           }
         }
+
+        const retrievalCaches =
+          cacheEnabled && runtime.cacheKey
+            ? await getOrCreateRetrievalCorpusCache({
+                units,
+                key: runtime.cacheKey,
+                includeDeprecated,
+                projectRoot: runtime.projectRoot
+              })
+            : undefined;
 
         const pkg = buildContextPackage({
           units,
@@ -643,7 +982,15 @@ export function createContextCommands(): Command {
           ...(hasWeightOverrides ? { weights } : {}),
           ...(hasHybridOverrides ? { hybridV2 } : {}),
           ...(options.diagnostics ? { diagnostics: true } : {}),
-          ...(options.explain ? { explain: true } : {})
+          ...(options.explain ? { explain: true } : {}),
+          ...(retrievalCaches
+            ? {
+                haystackCache: retrievalCaches.caches.haystackCache,
+                tokenDocumentFrequency: retrievalCaches.caches.token_df,
+                relatedGraph: retrievalCaches.caches.related_graph,
+                costCharsById: retrievalCaches.caches.cost_chars_by_id
+              }
+            : {})
         });
 
         if (pkg.missing_context_ids.length > 0) {
@@ -657,6 +1004,15 @@ export function createContextCommands(): Command {
             `${JSON.stringify(
               {
                 ...(profile ? { profile: profile.name } : {}),
+                ...(runtime.cacheKey
+                  ? {
+                      cache: {
+                        key: runtime.cacheKey,
+                        enabled: cacheEnabled,
+                        retrieval_cache_hit: retrievalCaches?.cacheHit ?? null
+                      }
+                    }
+                  : {}),
                 ...pkg
               },
               null,
@@ -1032,6 +1388,7 @@ export function createContextCommands(): Command {
     )
     .option('--goal-file <path>', 'Goals registry path')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option('--json', 'Output as JSON')
     .option('--out <file>', 'Write JSON report to file')
     .action(
@@ -1044,6 +1401,7 @@ export function createContextCommands(): Command {
         profileFile?: string;
         goalFile?: string;
         root?: string;
+        cache?: boolean;
         json?: boolean;
         out?: string;
       }) => {
@@ -1056,14 +1414,18 @@ export function createContextCommands(): Command {
         const loadedSuite = await loadEvalSuiteFromPath(options.suite);
         const suitePath = loadedSuite.suitePath;
         const suite = loadedSuite.suite;
+        const storeRoot = resolveStoreRoot(options.root);
+        const runtime = await loadContextRuntime(storeRoot);
+        const units = runtime.units;
+        const cacheEnabled = options.cache !== false;
 
-        const ctxStore = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
-        const units = await ctxStore.list();
-
-        const goalStore = new GoalStore(
-          options.goalFile ? { registryPath: options.goalFile } : undefined
-        );
-        const goals = (await goalStore.list()).map(
+        const goalsSource =
+          !options.goalFile && runtime.snapshot
+            ? runtime.snapshot.payload.goals
+            : await new GoalStore(
+                options.goalFile ? { registryPath: options.goalFile } : undefined
+              ).list();
+        const goals = goalsSource.map(
           (goal): RetrievalEvalGoal => ({
             id: goal.id,
             statement: goal.statement,
@@ -1095,6 +1457,33 @@ export function createContextCommands(): Command {
         const packageProfileWeights = packageProfile
           ? profileWeightsToRetrievalWeights(packageProfile)
           : undefined;
+        const packageIncludeDeprecated = packageProfile?.package?.include_deprecated ?? false;
+        const semsearchIncludeDeprecated = semsearchProfile?.semsearch?.include_deprecated ?? false;
+        const semsearchDims = semsearchProfile?.semsearch?.dims ?? 512;
+        const packageModeEnabled = mode === 'package' || mode === 'both';
+        const semsearchModeEnabled = mode === 'semsearch' || mode === 'both';
+        const packageProfileConfig = packageProfile?.package;
+        const semsearchProfileConfig = semsearchProfile?.semsearch;
+
+        const retrievalCaches =
+          cacheEnabled && runtime.cacheKey && packageModeEnabled
+            ? await getOrCreateRetrievalCorpusCache({
+                units,
+                key: runtime.cacheKey,
+                includeDeprecated: packageIncludeDeprecated,
+                projectRoot: runtime.projectRoot
+              })
+            : undefined;
+
+        const semsearchEmbedding =
+          cacheEnabled && runtime.cacheKey && semsearchModeEnabled
+            ? await loadSemsearchEmbeddingCache({
+                key: runtime.cacheKey,
+                dims: semsearchDims,
+                includeDeprecated: semsearchIncludeDeprecated,
+                projectRoot: runtime.projectRoot
+              })
+            : undefined;
 
         const report = evaluateRetrievalSuite({
           suite,
@@ -1102,57 +1491,67 @@ export function createContextCommands(): Command {
           goals,
           mode: mode as RetrievalEvalMode,
           topK,
-          ...(packageProfile?.package
+          ...(packageModeEnabled
             ? {
                 packageOptions: {
-                  ...(packageProfile.package.layer !== undefined
-                    ? { layer: packageProfile.package.layer }
+                  ...(packageProfileConfig?.layer !== undefined
+                    ? { layer: packageProfileConfig.layer }
                     : {}),
-                  ...(packageProfile.package.budget_chars !== undefined
-                    ? { budgetChars: packageProfile.package.budget_chars }
+                  ...(packageProfileConfig?.budget_chars !== undefined
+                    ? { budgetChars: packageProfileConfig.budget_chars }
                     : {}),
-                  ...(packageProfile.package.max_units !== undefined
-                    ? { maxUnits: packageProfile.package.max_units }
+                  ...(packageProfileConfig?.max_units !== undefined
+                    ? { maxUnits: packageProfileConfig.max_units }
                     : {}),
-                  ...(packageProfile.package.include_deprecated !== undefined
-                    ? { includeDeprecated: packageProfile.package.include_deprecated }
+                  ...(packageProfileConfig?.include_deprecated !== undefined
+                    ? { includeDeprecated: packageProfileConfig.include_deprecated }
                     : {}),
-                  ...(packageProfile.package.strategy !== undefined
-                    ? { strategy: packageProfile.package.strategy }
+                  ...(packageProfileConfig?.strategy !== undefined
+                    ? { strategy: packageProfileConfig.strategy }
                     : {}),
-                  ...(packageProfile.package.hybrid_v2 !== undefined
+                  ...(packageProfileConfig?.hybrid_v2 !== undefined
                     ? {
                         hybridV2: {
-                          ...(packageProfile.package.hybrid_v2.lexical_rarity_boost !== undefined
+                          ...(packageProfileConfig.hybrid_v2.lexical_rarity_boost !== undefined
                             ? {
-                                lexical_rarity_boost:
-                                  packageProfile.package.hybrid_v2.lexical_rarity_boost
+                                lexical_rarity_boost: packageProfileConfig.hybrid_v2.lexical_rarity_boost
                               }
                             : {}),
-                          ...(packageProfile.package.hybrid_v2.related_proximity_boost !== undefined
+                          ...(packageProfileConfig.hybrid_v2.related_proximity_boost !== undefined
                             ? {
                                 related_proximity_boost:
-                                  packageProfile.package.hybrid_v2.related_proximity_boost
+                                  packageProfileConfig.hybrid_v2.related_proximity_boost
                               }
                             : {})
                         }
                       }
                     : {}),
-                  ...(packageProfileWeights ? { weights: packageProfileWeights } : {})
+                  ...(packageProfileWeights ? { weights: packageProfileWeights } : {}),
+                  ...(retrievalCaches
+                    ? {
+                        haystackCache: retrievalCaches.caches.haystackCache,
+                        tokenDocumentFrequency: retrievalCaches.caches.token_df,
+                        relatedGraph: retrievalCaches.caches.related_graph,
+                        costCharsById: retrievalCaches.caches.cost_chars_by_id
+                      }
+                    : {})
                 }
               }
             : {}),
-          ...(semsearchProfile?.semsearch
+          ...(semsearchModeEnabled
             ? {
                 semsearchOptions: {
-                  ...(semsearchProfile.semsearch.limit !== undefined
-                    ? { limit: semsearchProfile.semsearch.limit }
+                  ...(semsearchProfileConfig?.limit !== undefined
+                    ? { limit: semsearchProfileConfig.limit }
                     : {}),
-                  ...(semsearchProfile.semsearch.dims !== undefined
-                    ? { dims: semsearchProfile.semsearch.dims }
+                  ...(semsearchProfileConfig?.dims !== undefined
+                    ? { dims: semsearchProfileConfig.dims }
                     : {}),
-                  ...(semsearchProfile.semsearch.include_deprecated !== undefined
-                    ? { includeDeprecated: semsearchProfile.semsearch.include_deprecated }
+                  ...(semsearchProfileConfig?.include_deprecated !== undefined
+                    ? { includeDeprecated: semsearchProfileConfig.include_deprecated }
+                    : {}),
+                  ...(semsearchEmbedding?.cacheHit
+                    ? { embeddingCache: semsearchEmbedding.cache }
                     : {})
                 }
               }
@@ -1171,6 +1570,17 @@ export function createContextCommands(): Command {
               {
                 ...(packageProfile ? { package_profile: packageProfile.name } : {}),
                 ...(semsearchProfile ? { semsearch_profile: semsearchProfile.name } : {}),
+                ...(runtime.cacheKey
+                  ? {
+                      cache: {
+                        key: runtime.cacheKey,
+                        enabled: cacheEnabled,
+                        retrieval_cache_hit: retrievalCaches?.cacheHit ?? null,
+                        semsearch_embedding_cache_hit:
+                          semsearchEmbedding?.cacheHit ?? null
+                      }
+                    }
+                  : {}),
                 ...report
               },
               null,

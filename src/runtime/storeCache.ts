@@ -15,6 +15,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Dirent } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { ContextStore } from '../context-engine/contextStore.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
@@ -32,7 +33,7 @@ import { atomicWriteFile } from '../shared/atomicWrite.js';
 const CACHE_VERSION = 1;
 const DEFAULT_CACHE_PATH = '.cad/cache/store-snapshot.json';
 
-type FileFingerprint = {
+export type FileFingerprint = {
   path: string;
   size: number;
   mtime_ms: number;
@@ -166,6 +167,19 @@ async function computeStoreFingerprints(projectRoot: string): Promise<FileFinger
     [...files].sort().map((filePath) => fingerprintFile(projectRoot, filePath))
   );
   return fingerprints.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export function hashStoreFingerprints(fingerprints: FileFingerprint[]): string {
+  const hash = createHash('sha256');
+  for (const entry of fingerprints) {
+    hash.update(entry.path);
+    hash.update('\0');
+    hash.update(String(entry.size));
+    hash.update('\0');
+    hash.update(String(entry.mtime_ms));
+    hash.update('\0');
+  }
+  return hash.digest('hex');
 }
 
 function defaultCachePath(projectRoot: string, override?: string): string {

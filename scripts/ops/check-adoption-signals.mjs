@@ -1,3 +1,12 @@
+/**
+ * Adoption signals checker (ops/release gate).
+ *
+ * Validates that the repository's local usage signals (iterations, task sessions,
+ * retrieval feedback, productivity events) meet minimum thresholds, and can
+ * compare against a baseline snapshot to detect regressions.
+ *
+ * Used by: `npm run adoption:check`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

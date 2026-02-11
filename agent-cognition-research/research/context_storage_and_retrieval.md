@@ -14,6 +14,23 @@ The core premise is unchanged:
 
 ---
 
+## Repository Snapshot (2026-02-11)
+
+Current posture for this repository:
+
+- Production-leaning and deterministic.
+- Local-first by default.
+- Schema-validated stores and outputs.
+- CI uses concrete gates and release evidence artifacts.
+
+Observed current state:
+
+- Retrieval quality is already strong at top-k=10 (suite recall roughly 0.94-1.00; MRR varies by suite).
+- Warm performance is low-latency at current repository scale (tens of ms for `cad check` and `ctx package`; sub-ms semsearch in microbenchmarks).
+- Scale risk remains architectural because many commands still rely on "load full store -> derive features" unless a pre-warmed cache path is used.
+
+---
+
 ## Definitions
 
 ### Context Unit
@@ -154,6 +171,88 @@ Use when:
 
 - Goals are explicit and stable
 - Work is strongly goal-driven
+
+---
+
+## Scale Bottlenecks and Root Causes
+
+### Bottleneck 1: repeated expensive derivations
+
+- Token DF stats recomputed frequently.
+- Related graph recomputed frequently.
+- Cost sizing recomputed frequently.
+- Embeddings can be recomputed without persistent cache.
+
+### Bottleneck 2: missing default compiled index path
+
+- Markdown/YAML are good canonical sources.
+- Without compiled derived index, fast partial loading is difficult.
+- Many paths still parse large store surfaces to answer small queries.
+
+### Bottleneck 3: operator-heavy evidence refresh
+
+- Multiple artifacts can drift when regenerated independently.
+- Evidence needs one canonical refresh flow with one manifest.
+
+---
+
+## Target Storage and Retrieval Architecture
+
+### Canonical vs derived
+
+Canonical sources remain:
+
+- Markdown and YAML context stores.
+
+Derived first-class artifacts:
+
+- Compiled context index (`context-index.v1`).
+- Retrieval corpus caches (`retrieval-corpus.v1`).
+- Optional semsearch embedding caches (`semsearch-embeddings.v1`).
+- Evidence manifest for coherence checks.
+
+### Compiled index and cache lifecycle
+
+Required behavior:
+
+- `cad ctx index --mode markdown|json|both` produces stable index output.
+- `cad ctx cache warm|status|clear` manages persistent derived data.
+- `cad ctx package`, `cad ctx semsearch`, and `cad ctx eval` prefer cache/index by default.
+- `--no-cache` remains available for debugging.
+
+Safety requirements:
+
+- Key artifacts by stable store fingerprint.
+- Version every cache artifact explicitly.
+- Auto-invalidate on fingerprint/version mismatch.
+- Fall back to recompute on cache read failure.
+
+### Partial-loading requirement
+
+The JSON compiled index should map IDs to file/doc offsets so retrieval can load only selected docs/units instead of parsing the entire store.
+
+---
+
+## Search Hardening Plan
+
+Upgrade `cad ctx search` from contains-only behavior to:
+
+- `--mode contains|bm25`
+- `--limit`
+- `--diagnostics`
+- `--json`
+
+Determinism requirements:
+
+- rank by score descending
+- break ties by ID ascending
+- stable tokenization/normalization shared with retrieval path
+
+Diagnostics should report:
+
+- matched terms
+- IDF contribution summary
+- tie-break explanation
 
 ---
 
@@ -351,6 +450,20 @@ staleness_rate = stale_units / retrieved_units
 coverage_rate = tasks_with_required_context / total_tasks
 ```
 
+Add scale and quality gates:
+
+```
+package_p95_ms_1k < 250
+semsearch_p95_ms_1k < 75
+cad_check_p95_ms_1k < 300
+package_p95_ms_10k < 900
+semsearch_p95_ms_10k < 300
+retrieval_recall_floor >= baseline
+zero_hit_delta <= 0
+```
+
+Benchmark harness reference: `scripts/ops/scale-bench.mjs`.
+
 ---
 
 ## Implementation Notes
@@ -359,6 +472,9 @@ coverage_rate = tasks_with_required_context / total_tasks
 - Maintain a lightweight index for quick retrieval.
 - Require updates on significant changes.
 - Enforce single-source-of-truth per topic.
+- Use one shared tokenizer across retrieval and search.
+- Prefer warm persistent caches for user-facing commands.
+- Keep embedding cache opt-in when disk footprint is a concern.
 
 ---
 

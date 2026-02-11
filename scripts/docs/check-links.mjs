@@ -1,3 +1,11 @@
+/**
+ * Internal docs link checker.
+ *
+ * Ensures Markdown links between repository docs resolve to existing files and
+ * (when present) valid heading anchors.
+ *
+ * Used by: `npm run docs:check` / `npm run docs:verify` (phase-dependent).
+ */
 import {
   extractMarkdownLinks,
   isExternalOrAnchorLink,

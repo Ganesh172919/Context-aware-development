@@ -1,3 +1,13 @@
+/**
+ * Documentation checks orchestrator.
+ *
+ * Runs a configured subset of docs checks (links, anchors, frontmatter,
+ * traceability, generated-block drift, unicode hygiene) depending on phase.
+ *
+ * Used by:
+ * - `npm run docs:check`
+ * - `npm run docs:verify`
+ */
 import { parseArgs } from './common.mjs';
 import { pathToFileURL } from 'node:url';
 import { runCheckLinks } from './check-links.mjs';

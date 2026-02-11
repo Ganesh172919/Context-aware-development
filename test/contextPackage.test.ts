@@ -1,3 +1,8 @@
+/**
+ * Tests for context package retrieval (`buildContextPackage`).
+ *
+ * Covers scoring, budgets, truncation behavior, and deterministic ordering.
+ */
 import { describe, expect, it } from 'vitest';
 import type { ParsedContextUnit } from '../src/context-engine/io.js';
 import type { ComponentEntry } from '../src/component-registry/componentSchema.js';

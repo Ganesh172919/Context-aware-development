@@ -1,3 +1,8 @@
+/**
+ * Docs link integrity tests.
+ *
+ * A lightweight guardrail that mirrors the link checker used in docs CI gates.
+ */
 import { describe, expect, it } from 'vitest';
 import { runNode as runNodeHelper } from './helpers/exec.js';
 

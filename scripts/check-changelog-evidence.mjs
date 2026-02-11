@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+/**
+ * Release evidence template gate for `CHANGELOG.md`.
+ *
+ * Ensures the most recent release section contains the required evidence keys
+ * (adoption signals, retrieval eval signals, docs signals, pack verification).
+ *
+ * Used by: `npm run changelog:evidence:check`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

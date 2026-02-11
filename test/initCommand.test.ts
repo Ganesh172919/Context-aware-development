@@ -1,3 +1,8 @@
+/**
+ * Tests for `cad init` scaffolding behavior.
+ *
+ * Guards "no overwrite" semantics and that the generated scaffold passes validation.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

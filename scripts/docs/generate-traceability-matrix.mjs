@@ -1,3 +1,11 @@
+/**
+ * Generate the traceability matrix (`docs/traceability/TRACEABILITY_MATRIX.md`).
+ *
+ * The matrix links research concepts/claims to operational surfaces (commands,
+ * metrics, checks) so reviewers can audit "why a thing exists" end-to-end.
+ *
+ * Used by: `npm run docs:generate`
+ */
 import YAML from 'yaml';
 import { pathToFileURL } from 'node:url';
 import { fileExists, parseArgs, readText, writeGeneratedBlock, writeText } from './common.mjs';

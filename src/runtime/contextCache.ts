@@ -1,0 +1,594 @@
+/**
+ * Persistent retrieval/search caches keyed by store fingerprints.
+ *
+ * Cache artifacts are derived, disposable accelerators under `.cad/cache/context`.
+ * They are safe to delete and will be recomputed on demand.
+ */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+import type { Dirent } from 'node:fs';
+import type { ParsedContextUnit } from '../context-engine/io.js';
+import {
+  precomputeRetrievalCorpusCaches,
+  type RetrievalCorpusCaches
+} from '../context-engine/retrieval.js';
+import {
+  precomputeSemanticEmbeddings,
+  type SemanticEmbeddingCache
+} from '../context-engine/semanticSearch.js';
+import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { hashStoreFingerprints, type FileFingerprint } from './storeCache.js';
+
+const CONTEXT_CACHE_ROOT = '.cad/cache/context';
+
+export const RETRIEVAL_CORPUS_CACHE_VERSION = 'retrieval-corpus.v1';
+export const SEMSEARCH_EMBEDDING_CACHE_VERSION = 'semsearch-embeddings.v1';
+
+type RetrievalCorpusCacheFile = {
+  version: string;
+  key: string;
+  include_deprecated: boolean;
+  generated_at: string;
+  units_count: number;
+  haystack_by_id: Record<string, string>;
+  token_df: Record<string, number>;
+  related_graph: Record<string, string[]>;
+  cost_chars_by_id: Record<string, number>;
+};
+
+type SemsearchEmbeddingCacheFile = {
+  version: string;
+  key: string;
+  include_deprecated: boolean;
+  dims: number;
+  generated_at: string;
+  units_count: number;
+  vectors_by_id: Record<string, string>;
+};
+
+export type RetrievalCorpusCacheStatus = {
+  cache_path: string;
+  exists: boolean;
+  key: string;
+  include_deprecated: boolean;
+  version?: string;
+  generated_at?: string;
+  units_count?: number;
+};
+
+export type SemsearchEmbeddingCacheStatus = {
+  cache_path: string;
+  exists: boolean;
+  key: string;
+  include_deprecated: boolean;
+  dims: number;
+  version?: string;
+  generated_at?: string;
+  units_count?: number;
+};
+
+function resolveProjectRoot(projectRoot?: string): string {
+  return path.resolve(projectRoot ?? process.cwd());
+}
+
+function toPosixPath(input: string): string {
+  return input.replaceAll('\\', '/');
+}
+
+function cacheRootDir(projectRoot: string): string {
+  return path.resolve(projectRoot, CONTEXT_CACHE_ROOT);
+}
+
+function retrievalCachePath(
+  projectRoot: string,
+  key: string,
+  includeDeprecated: boolean
+): string {
+  const scope = includeDeprecated ? 'all' : 'active';
+  return path.join(
+    cacheRootDir(projectRoot),
+    `${RETRIEVAL_CORPUS_CACHE_VERSION}.${scope}.${key}.json`
+  );
+}
+
+function semsearchCachePath(
+  projectRoot: string,
+  key: string,
+  dims: number,
+  includeDeprecated: boolean
+): string {
+  const scope = includeDeprecated ? 'all' : 'active';
+  return path.join(
+    cacheRootDir(projectRoot),
+    `${SEMSEARCH_EMBEDDING_CACHE_VERSION}.${dims}.${scope}.${key}.json`
+  );
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
+}
+
+function toSortedRecordString(map: Map<string, string>): Record<string, string> {
+  return Object.fromEntries([...map.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+}
+
+function toSortedRecordNumber(map: Map<string, number>): Record<string, number> {
+  return Object.fromEntries([...map.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+}
+
+function toSortedRecordStringArray(map: Map<string, string[]>): Record<string, string[]> {
+  return Object.fromEntries(
+    [...map.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([id, values]) => [id, values.slice().sort((a, b) => a.localeCompare(b))])
+  );
+}
+
+function fromRecordString(record: Record<string, unknown>): Map<string, string> | undefined {
+  const entries: Array<[string, string]> = [];
+  for (const key of Object.keys(record).sort((a, b) => a.localeCompare(b))) {
+    const value = record[key];
+    if (typeof value !== 'string') return undefined;
+    entries.push([key, value]);
+  }
+  return new Map(entries);
+}
+
+function fromRecordNumber(record: Record<string, unknown>): Map<string, number> | undefined {
+  const entries: Array<[string, number]> = [];
+  for (const key of Object.keys(record).sort((a, b) => a.localeCompare(b))) {
+    const value = record[key];
+    if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+    entries.push([key, value]);
+  }
+  return new Map(entries);
+}
+
+function fromRecordStringArray(record: Record<string, unknown>): Map<string, string[]> | undefined {
+  const entries: Array<[string, string[]]> = [];
+  for (const key of Object.keys(record).sort((a, b) => a.localeCompare(b))) {
+    const value = record[key];
+    if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return undefined;
+    entries.push([key, [...value].sort((a, b) => a.localeCompare(b))]);
+  }
+  return new Map(entries);
+}
+
+function encodeVectorToBase64(vector: Float32Array): string {
+  const bytes = Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength);
+  return bytes.toString('base64');
+}
+
+function decodeVectorFromBase64(raw: string, dims: number): Float32Array | undefined {
+  const decoded = Buffer.from(raw, 'base64');
+  if (decoded.byteLength !== dims * 4) return undefined;
+  const view = new Float32Array(decoded.buffer, decoded.byteOffset, dims);
+  return new Float32Array(view);
+}
+
+async function readJson(filePath: string): Promise<unknown> {
+  try {
+    const raw = await fs.readFile(filePath, 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+function buildRetrievalCacheFile(
+  key: string,
+  includeDeprecated: boolean,
+  caches: RetrievalCorpusCaches,
+  unitsCount: number
+): RetrievalCorpusCacheFile {
+  return {
+    version: RETRIEVAL_CORPUS_CACHE_VERSION,
+    key,
+    include_deprecated: includeDeprecated,
+    generated_at: new Date().toISOString(),
+    units_count: unitsCount,
+    haystack_by_id: toSortedRecordString(caches.haystackCache),
+    token_df: toSortedRecordNumber(caches.token_df),
+    related_graph: toSortedRecordStringArray(caches.related_graph),
+    cost_chars_by_id: toSortedRecordNumber(caches.cost_chars_by_id)
+  };
+}
+
+function parseRetrievalCacheFile(
+  raw: unknown,
+  expected: { key: string; includeDeprecated: boolean }
+): RetrievalCorpusCacheFile | undefined {
+  const obj = asRecord(raw);
+  if (!obj) return undefined;
+  if (obj.version !== RETRIEVAL_CORPUS_CACHE_VERSION) return undefined;
+  if (obj.key !== expected.key) return undefined;
+  if (obj.include_deprecated !== expected.includeDeprecated) return undefined;
+  if (typeof obj.generated_at !== 'string') return undefined;
+  if (typeof obj.units_count !== 'number' || !Number.isFinite(obj.units_count)) return undefined;
+  const haystackById = asRecord(obj.haystack_by_id);
+  const tokenDf = asRecord(obj.token_df);
+  const relatedGraph = asRecord(obj.related_graph);
+  const costCharsById = asRecord(obj.cost_chars_by_id);
+  if (!haystackById || !tokenDf || !relatedGraph || !costCharsById) return undefined;
+
+  const parsedHaystack = fromRecordString(haystackById);
+  const parsedTokenDf = fromRecordNumber(tokenDf);
+  const parsedRelatedGraph = fromRecordStringArray(relatedGraph);
+  const parsedCostChars = fromRecordNumber(costCharsById);
+  if (!parsedHaystack || !parsedTokenDf || !parsedRelatedGraph || !parsedCostChars) {
+    return undefined;
+  }
+  return {
+    version: RETRIEVAL_CORPUS_CACHE_VERSION,
+    key: expected.key,
+    include_deprecated: expected.includeDeprecated,
+    generated_at: obj.generated_at,
+    units_count: obj.units_count,
+    haystack_by_id: toSortedRecordString(parsedHaystack),
+    token_df: toSortedRecordNumber(parsedTokenDf),
+    related_graph: toSortedRecordStringArray(parsedRelatedGraph),
+    cost_chars_by_id: toSortedRecordNumber(parsedCostChars)
+  };
+}
+
+function buildSemsearchCacheFile(
+  key: string,
+  includeDeprecated: boolean,
+  dims: number,
+  embeddings: SemanticEmbeddingCache,
+  unitsCount: number
+): SemsearchEmbeddingCacheFile {
+  const vectorsById = Object.fromEntries(
+    [...embeddings.vectors.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([id, vector]) => [id, encodeVectorToBase64(vector)])
+  );
+  return {
+    version: SEMSEARCH_EMBEDDING_CACHE_VERSION,
+    key,
+    include_deprecated: includeDeprecated,
+    dims,
+    generated_at: new Date().toISOString(),
+    units_count: unitsCount,
+    vectors_by_id: vectorsById
+  };
+}
+
+function parseSemsearchCacheFile(
+  raw: unknown,
+  expected: { key: string; includeDeprecated: boolean; dims: number }
+): SemsearchEmbeddingCacheFile | undefined {
+  const obj = asRecord(raw);
+  if (!obj) return undefined;
+  if (obj.version !== SEMSEARCH_EMBEDDING_CACHE_VERSION) return undefined;
+  if (obj.key !== expected.key) return undefined;
+  if (obj.include_deprecated !== expected.includeDeprecated) return undefined;
+  if (obj.dims !== expected.dims) return undefined;
+  if (typeof obj.generated_at !== 'string') return undefined;
+  if (typeof obj.units_count !== 'number' || !Number.isFinite(obj.units_count)) return undefined;
+  const vectorsById = asRecord(obj.vectors_by_id);
+  if (!vectorsById) return undefined;
+  for (const value of Object.values(vectorsById)) {
+    if (typeof value !== 'string') return undefined;
+  }
+  return {
+    version: SEMSEARCH_EMBEDDING_CACHE_VERSION,
+    key: expected.key,
+    include_deprecated: expected.includeDeprecated,
+    dims: expected.dims,
+    generated_at: obj.generated_at,
+    units_count: obj.units_count,
+    vectors_by_id: Object.fromEntries(
+      Object.keys(vectorsById)
+        .sort((a, b) => a.localeCompare(b))
+        .map((id) => [id, String(vectorsById[id])])
+    )
+  };
+}
+
+async function writeJson(cachePath: string, payload: unknown): Promise<void> {
+  await fs.mkdir(path.dirname(cachePath), { recursive: true });
+  await atomicWriteFile(cachePath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8' });
+}
+
+export function resolveContextCacheKey(fingerprints: FileFingerprint[]): string {
+  const sorted = fingerprints.slice().sort((a, b) => a.path.localeCompare(b.path));
+  return hashStoreFingerprints(sorted);
+}
+
+export async function loadRetrievalCorpusCache(options: {
+  key: string;
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<
+  | {
+      cacheHit: true;
+      cachePath: string;
+      caches: RetrievalCorpusCaches;
+      generated_at: string;
+      units_count: number;
+    }
+  | {
+      cacheHit: false;
+      cachePath: string;
+    }
+> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePath = retrievalCachePath(projectRoot, options.key, includeDeprecated);
+  const raw = await readJson(cachePath);
+  const parsed = parseRetrievalCacheFile(raw, { key: options.key, includeDeprecated });
+  if (!parsed) {
+    return { cacheHit: false, cachePath };
+  }
+
+  const haystackCache = fromRecordString(parsed.haystack_by_id);
+  const tokenDf = fromRecordNumber(parsed.token_df);
+  const relatedGraph = fromRecordStringArray(parsed.related_graph);
+  const costCharsById = fromRecordNumber(parsed.cost_chars_by_id);
+  if (!haystackCache || !tokenDf || !relatedGraph || !costCharsById) {
+    return { cacheHit: false, cachePath };
+  }
+
+  return {
+    cacheHit: true,
+    cachePath,
+    caches: {
+      haystackCache,
+      token_df: tokenDf,
+      related_graph: relatedGraph,
+      cost_chars_by_id: costCharsById
+    },
+    generated_at: parsed.generated_at,
+    units_count: parsed.units_count
+  };
+}
+
+export async function getOrCreateRetrievalCorpusCache(options: {
+  units: ParsedContextUnit[];
+  key: string;
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<{
+  cacheHit: boolean;
+  cachePath: string;
+  caches: RetrievalCorpusCaches;
+  units_count: number;
+}> {
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const loaded = await loadRetrievalCorpusCache({
+    key: options.key,
+    includeDeprecated,
+    ...(options.projectRoot ? { projectRoot: options.projectRoot } : {})
+  });
+  if (loaded.cacheHit) {
+    return {
+      cacheHit: true,
+      cachePath: loaded.cachePath,
+      caches: loaded.caches,
+      units_count: loaded.units_count
+    };
+  }
+
+  const computed = precomputeRetrievalCorpusCaches(options.units, { includeDeprecated });
+  const filePayload = buildRetrievalCacheFile(
+    options.key,
+    includeDeprecated,
+    computed,
+    options.units.length
+  );
+  try {
+    await writeJson(loaded.cachePath, filePayload);
+  } catch {
+    // Non-fatal: callers still get computed caches.
+  }
+  return {
+    cacheHit: false,
+    cachePath: loaded.cachePath,
+    caches: computed,
+    units_count: options.units.length
+  };
+}
+
+export async function warmRetrievalCorpusCache(options: {
+  units: ParsedContextUnit[];
+  fingerprints: FileFingerprint[];
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<{
+  key: string;
+  cachePath: string;
+  units_count: number;
+  include_deprecated: boolean;
+}> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const key = resolveContextCacheKey(options.fingerprints);
+  const cachePath = retrievalCachePath(projectRoot, key, includeDeprecated);
+  const computed = precomputeRetrievalCorpusCaches(options.units, { includeDeprecated });
+  const payload = buildRetrievalCacheFile(key, includeDeprecated, computed, options.units.length);
+  await writeJson(cachePath, payload);
+  return {
+    key,
+    cachePath,
+    units_count: options.units.length,
+    include_deprecated: includeDeprecated
+  };
+}
+
+export async function loadSemsearchEmbeddingCache(options: {
+  key: string;
+  dims: number;
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<
+  | {
+      cacheHit: true;
+      cachePath: string;
+      cache: SemanticEmbeddingCache;
+      generated_at: string;
+      units_count: number;
+    }
+  | {
+      cacheHit: false;
+      cachePath: string;
+    }
+> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePath = semsearchCachePath(projectRoot, options.key, options.dims, includeDeprecated);
+  const raw = await readJson(cachePath);
+  const parsed = parseSemsearchCacheFile(raw, {
+    key: options.key,
+    dims: options.dims,
+    includeDeprecated
+  });
+  if (!parsed) {
+    return { cacheHit: false, cachePath };
+  }
+
+  const vectors = new Map<string, Float32Array>();
+  for (const id of Object.keys(parsed.vectors_by_id).sort((a, b) => a.localeCompare(b))) {
+    const encoded = parsed.vectors_by_id[id];
+    if (encoded === undefined) return { cacheHit: false, cachePath };
+    const decoded = decodeVectorFromBase64(encoded, parsed.dims);
+    if (!decoded) return { cacheHit: false, cachePath };
+    vectors.set(id, decoded);
+  }
+
+  return {
+    cacheHit: true,
+    cachePath,
+    cache: { dims: parsed.dims, vectors },
+    generated_at: parsed.generated_at,
+    units_count: parsed.units_count
+  };
+}
+
+export async function warmSemsearchEmbeddingCache(options: {
+  units: ParsedContextUnit[];
+  fingerprints: FileFingerprint[];
+  dims: number;
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<{
+  key: string;
+  cachePath: string;
+  dims: number;
+  units_count: number;
+  include_deprecated: boolean;
+}> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const key = resolveContextCacheKey(options.fingerprints);
+  const cachePath = semsearchCachePath(projectRoot, key, options.dims, includeDeprecated);
+  const eligibleUnits = includeDeprecated
+    ? options.units
+    : options.units.filter((unit) => unit.validity.state !== 'deprecated');
+  const embeddings = precomputeSemanticEmbeddings(eligibleUnits, options.dims);
+  const payload = buildSemsearchCacheFile(
+    key,
+    includeDeprecated,
+    options.dims,
+    embeddings,
+    eligibleUnits.length
+  );
+  await writeJson(cachePath, payload);
+  return {
+    key,
+    cachePath,
+    dims: options.dims,
+    units_count: eligibleUnits.length,
+    include_deprecated: includeDeprecated
+  };
+}
+
+export async function getRetrievalCorpusCacheStatus(options: {
+  key: string;
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<RetrievalCorpusCacheStatus> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePath = retrievalCachePath(projectRoot, options.key, includeDeprecated);
+  const raw = await readJson(cachePath);
+  const parsed = parseRetrievalCacheFile(raw, { key: options.key, includeDeprecated });
+  if (!parsed) {
+    return {
+      cache_path: toPosixPath(path.relative(projectRoot, cachePath)),
+      exists: false,
+      key: options.key,
+      include_deprecated: includeDeprecated
+    };
+  }
+  return {
+    cache_path: toPosixPath(path.relative(projectRoot, cachePath)),
+    exists: true,
+    key: options.key,
+    include_deprecated: includeDeprecated,
+    version: parsed.version,
+    generated_at: parsed.generated_at,
+    units_count: parsed.units_count
+  };
+}
+
+export async function getSemsearchEmbeddingCacheStatus(options: {
+  key: string;
+  dims: number;
+  includeDeprecated?: boolean;
+  projectRoot?: string;
+}): Promise<SemsearchEmbeddingCacheStatus> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePath = semsearchCachePath(projectRoot, options.key, options.dims, includeDeprecated);
+  const raw = await readJson(cachePath);
+  const parsed = parseSemsearchCacheFile(raw, {
+    key: options.key,
+    dims: options.dims,
+    includeDeprecated
+  });
+  if (!parsed) {
+    return {
+      cache_path: toPosixPath(path.relative(projectRoot, cachePath)),
+      exists: false,
+      key: options.key,
+      dims: options.dims,
+      include_deprecated: includeDeprecated
+    };
+  }
+  return {
+    cache_path: toPosixPath(path.relative(projectRoot, cachePath)),
+    exists: true,
+    key: options.key,
+    dims: options.dims,
+    include_deprecated: includeDeprecated,
+    version: parsed.version,
+    generated_at: parsed.generated_at,
+    units_count: parsed.units_count
+  };
+}
+
+export async function clearContextCachesForKey(options: {
+  key: string;
+  projectRoot?: string;
+}): Promise<string[]> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const root = cacheRootDir(projectRoot);
+  let entries: Dirent[] = [];
+  try {
+    entries = await fs.readdir(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const removed: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    if (!entry.name.endsWith(`.${options.key}.json`)) continue;
+    const fullPath = path.join(root, entry.name);
+    await fs.rm(fullPath, { force: true });
+    removed.push(toPosixPath(path.relative(projectRoot, fullPath)));
+  }
+  return removed.sort((a, b) => a.localeCompare(b));
+}

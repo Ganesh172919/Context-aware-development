@@ -1,3 +1,12 @@
+/**
+ * `npm pack` verification script.
+ *
+ * Ensures the published tarball contains the expected files (dist + schemas),
+ * can be installed into a clean temp project, and that the SDK can be imported
+ * by TypeScript without type errors.
+ *
+ * Used by: `npm run pack:verify`
+ */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';

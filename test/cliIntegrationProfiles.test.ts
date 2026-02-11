@@ -1,3 +1,8 @@
+/**
+ * CLI integration tests for profiled retrieval workflows.
+ *
+ * Covers profile file parsing + passing profile flags through the CLI surface.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -84,6 +89,50 @@ describe('CLI profile/perf integration', () => {
     expect(json.operations.length).toBeGreaterThan(0);
     expect(json.operations.some((item) => item.name === 'ctx_package_hybrid_v2')).toBe(true);
   }, 20_000);
+
+  it('supports ctx cache lifecycle and compiled index output', async () => {
+    const warm = await runCli(['ctx', 'cache', 'warm', '--json']);
+    const warmJson = JSON.parse(warm.stdout) as {
+      key: string;
+      retrieval: { cache_path: string };
+    };
+    expect(typeof warmJson.key).toBe('string');
+    expect(warmJson.retrieval.cache_path).toContain('retrieval-corpus.v1');
+
+    const status = await runCli(['ctx', 'cache', 'status', '--json']);
+    const statusJson = JSON.parse(status.stdout) as {
+      key: string;
+      retrieval: { exists: boolean };
+    };
+    expect(statusJson.key).toBe(warmJson.key);
+    expect(statusJson.retrieval.exists).toBe(true);
+
+    const clear = await runCli(['ctx', 'cache', 'clear', '--json']);
+    const clearJson = JSON.parse(clear.stdout) as { key: string; removed: string[] };
+    expect(clearJson.key).toBe(warmJson.key);
+    expect(Array.isArray(clearJson.removed)).toBe(true);
+
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-index-both-'));
+    try {
+      const contextRoot = path.join(tempDir, 'Context');
+      await fs.cp(path.resolve(process.cwd(), 'Context'), contextRoot, { recursive: true });
+      await runCli(['ctx', 'index', '--mode', 'both', '--root', contextRoot]);
+
+      const compiledIndexPath = path.join(contextRoot, 'context-index.v1.json');
+      const raw = await fs.readFile(compiledIndexPath, 'utf8');
+      const parsed = JSON.parse(raw) as {
+        version: string;
+        unit_count: number;
+        units: Array<{ derived: { cost_chars: number; tokens: string[] } }>;
+      };
+      expect(parsed.version).toBe('context-index.v1');
+      expect(parsed.unit_count).toBeGreaterThan(0);
+      expect(parsed.units[0]?.derived.cost_chars).toBeGreaterThan(0);
+      expect(Array.isArray(parsed.units[0]?.derived.tokens)).toBe(true);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  }, 35_000);
 
   it('supports multi-suite tuning with worst-suite objective', async () => {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-cli-tune-multi-'));

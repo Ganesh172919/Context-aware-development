@@ -1,3 +1,11 @@
+/**
+ * Generate `docs/ops/docs-health.md` (docs health scorecard).
+ *
+ * Aggregates non-blocking docs checks + baseline reports into a single, readable
+ * scorecard that can be tracked over time.
+ *
+ * Used by: `npm run docs:generate` / `npm run docs:report`
+ */
 import { fileExists, writeText, writeGeneratedBlock } from './common.mjs';
 import { generateDocsBaselineReport } from './report-baseline.mjs';
 import { runCheckFrontmatter } from './check-frontmatter.mjs';

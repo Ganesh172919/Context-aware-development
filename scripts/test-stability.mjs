@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+/**
+ * Test stability runner.
+ *
+ * Runs one or more tests repeatedly and records timing + pass/fail rates,
+ * then compares against a baseline to catch flaky tests or runtime regressions.
+ *
+ * Used by: `npm run test:stability`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

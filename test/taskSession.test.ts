@@ -1,3 +1,6 @@
+/**
+ * Tests for task session storage + productivity events.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

@@ -1,3 +1,8 @@
+/**
+ * Docs generation determinism tests.
+ *
+ * Guards that running docs generators is idempotent on identical repo state.
+ */
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
 

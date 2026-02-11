@@ -31,6 +31,10 @@ Use this path for architecture, implementation surfaces, and verification workfl
 9. `docs/VSCODE_EXTENSION.md`
 10. `docs/FILE_CATALOG.md`
 
+## Supplemental Navigation
+
+- `docs/FILE_INVENTORY.md` (generated) - complete file index with editability status and summaries.
+
 ## Verification Commands
 
 ```powershell

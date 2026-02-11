@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/**
+ * Benchmark `npm run local:verify` (ops artifact).
+ *
+ * Runs the full local verification workflow multiple times and records timing
+ * samples to establish a baseline for CI/regression monitoring.
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -141,4 +147,3 @@ main().catch((error) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });
-

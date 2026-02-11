@@ -1,4 +1,14 @@
 #!/usr/bin/env node
+/**
+ * Baseline dashboard generator (ops artifact).
+ *
+ * Aggregates the latest evaluation artifacts (retrieval, perf, docs health,
+ * adoption checks) into a single JSON + Markdown "dashboard" for quick review.
+ *
+ * Typical output:
+ * - `docs/eval/latest/baseline-dashboard.json`
+ * - `docs/eval/latest/baseline-dashboard.md`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -269,4 +279,3 @@ main().catch((error) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });
-

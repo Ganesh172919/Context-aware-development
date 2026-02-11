@@ -1,3 +1,6 @@
+/**
+ * Integration tests for the `cad metrics` CLI surface.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

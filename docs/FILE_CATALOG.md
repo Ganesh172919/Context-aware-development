@@ -21,6 +21,9 @@ It focuses on:
 - safe editing rules (so you don’t break `cad check`),
 - where to look for deeper references.
 
+If you want a complete, generated inventory of files (including build outputs and local-state
+artifacts), see `docs/FILE_INVENTORY.md`.
+
 If you want a narrative overview, read `docs/REPO_TOUR.md` first.
 
 ---

@@ -1,3 +1,8 @@
+/**
+ * Tests for retrieval profile tuning.
+ *
+ * Guards deterministic candidate generation and objective scoring.
+ */
 import { describe, expect, it } from 'vitest';
 import { RetrievalEvalSuiteSchema } from '../src/context-engine/evalSchema.js';
 import type { ParsedContextUnit } from '../src/context-engine/io.js';

@@ -1,3 +1,6 @@
+/**
+ * Tests for invariant check caching / store snapshot behavior.
+ */
 import { describe, expect, it } from 'vitest';
 import { collectInvariantCheckResults } from '../src/cli/invariantCommands.js';
 

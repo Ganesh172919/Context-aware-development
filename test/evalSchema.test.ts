@@ -1,3 +1,6 @@
+/**
+ * Tests for retrieval evaluation schemas.
+ */
 import { describe, expect, it } from 'vitest';
 import { RetrievalEvalSuiteSchema } from '../src/context-engine/evalSchema.js';
 

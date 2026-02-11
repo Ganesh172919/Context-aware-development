@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+/**
+ * Evidence refresh orchestrator.
+ *
+ * Runs the release-evidence command chain in a single workflow and writes
+ * `docs/eval/latest/evidence-manifest.json` linking artifacts to one git HEAD.
+ */
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+function parseArgs(argv) {
+  const out = {
+    out: 'docs/eval/latest/evidence-manifest.json',
+    topK: 10,
+    perfIterations: 15,
+    perfWarmup: 5,
+    includeChangelogCheck: false,
+    quick: false
+  };
+  let perfIterationsProvided = false;
+  let perfWarmupProvided = false;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token) continue;
+    if (token === '--out') {
+      out.out = argv[i + 1] ?? out.out;
+      i += 1;
+      continue;
+    }
+    if (token === '--top-k') {
+      out.topK = Number.parseInt(argv[i + 1] ?? '', 10);
+      i += 1;
+      continue;
+    }
+    if (token === '--perf-iterations') {
+      out.perfIterations = Number.parseInt(argv[i + 1] ?? '', 10);
+      perfIterationsProvided = true;
+      i += 1;
+      continue;
+    }
+    if (token === '--perf-warmup') {
+      out.perfWarmup = Number.parseInt(argv[i + 1] ?? '', 10);
+      perfWarmupProvided = true;
+      i += 1;
+      continue;
+    }
+    if (token === '--include-changelog-check') {
+      out.includeChangelogCheck = true;
+      continue;
+    }
+    if (token === '--quick') {
+      out.quick = true;
+      continue;
+    }
+  }
+  if (out.quick) {
+    if (!perfIterationsProvided) out.perfIterations = 3;
+    if (!perfWarmupProvided) out.perfWarmup = 1;
+  }
+  if (!Number.isFinite(out.topK) || out.topK <= 0) {
+    throw new Error(`Invalid --top-k ${String(out.topK)}; expected a positive integer`);
+  }
+  if (!Number.isFinite(out.perfIterations) || out.perfIterations <= 0) {
+    throw new Error(
+      `Invalid --perf-iterations ${String(out.perfIterations)}; expected a positive integer`
+    );
+  }
+  if (!Number.isFinite(out.perfWarmup) || out.perfWarmup < 0) {
+    throw new Error(
+      `Invalid --perf-warmup ${String(out.perfWarmup)}; expected a non-negative integer`
+    );
+  }
+  return out;
+}
+
+async function runNpm(args) {
+  const result = await execFileAsync(npmCmd, args, {
+    cwd: process.cwd(),
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, CI: '1' }
+  });
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+}
+
+async function runNode(args, options = {}) {
+  const result = await execFileAsync(process.execPath, args, {
+    cwd: process.cwd(),
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, CI: '1' },
+    ...options
+  });
+  if (!options.silent) {
+    if (result.stdout) process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+  }
+  return result;
+}
+
+async function runCad(args, options = {}) {
+  return runNode(['dist/cli.js', ...args], options);
+}
+
+async function runGit(args) {
+  try {
+    const res = await execFileAsync('git', args, {
+      cwd: process.cwd(),
+      maxBuffer: 8 * 1024 * 1024
+    });
+    return res.stdout.trim();
+  } catch {
+    return '';
+  }
+}
+
+async function readGeneratedAtIfAny(absolutePath) {
+  if (!absolutePath.toLowerCase().endsWith('.json')) return undefined;
+  try {
+    const raw = await fs.readFile(absolutePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && typeof parsed.generated_at === 'string') {
+      return parsed.generated_at;
+    }
+  } catch {
+    // Ignore parse issues.
+  }
+  return undefined;
+}
+
+async function collectArtifactMetadata(repoRoot, relPath) {
+  const abs = path.resolve(repoRoot, relPath);
+  const stat = await fs.stat(abs);
+  const generatedAt = await readGeneratedAtIfAny(abs);
+  return {
+    path: relPath.replaceAll('\\', '/'),
+    ...(generatedAt ? { generated_at: generatedAt } : {}),
+    modified_at: stat.mtime.toISOString(),
+    size_bytes: stat.size
+  };
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const repoRoot = process.cwd();
+  const checkOut = 'docs/eval/latest/check-summary.json';
+  const commandLog = [];
+
+  const pushCommand = (entry) => {
+    commandLog.push({
+      id: entry.id,
+      command: entry.command,
+      args: entry.args,
+      artifacts: entry.artifacts
+    });
+  };
+
+  process.stdout.write('==> npm run build\n');
+  await runNpm(['run', 'build']);
+  pushCommand({
+    id: 'build',
+    command: 'npm run build',
+    args: {},
+    artifacts: []
+  });
+
+  process.stdout.write('==> node dist/cli.js check --json\n');
+  const checkResult = await runNode(['dist/cli.js', 'check', '--json'], { silent: true });
+  await fs.mkdir(path.resolve(repoRoot, 'docs/eval/latest'), { recursive: true });
+  await fs.writeFile(path.resolve(repoRoot, checkOut), `${checkResult.stdout.trim()}\n`, 'utf8');
+  pushCommand({
+    id: 'check',
+    command: 'node dist/cli.js check --json',
+    args: {},
+    artifacts: [checkOut]
+  });
+
+  process.stdout.write('==> npm run docs:verify\n');
+  await runNpm(['run', 'docs:verify']);
+  pushCommand({
+    id: 'docs_verify',
+    command: 'npm run docs:verify',
+    args: {},
+    artifacts: []
+  });
+
+  process.stdout.write(`==> node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}\n`);
+  await runNode(['scripts/run-retrieval-evals.mjs', '--mode', 'both', '--top-k', String(args.topK)]);
+  pushCommand({
+    id: 'ctx_eval_all',
+    command: `node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}`,
+    args: {
+      mode: 'both',
+      top_k: args.topK
+    },
+    artifacts: [
+      'docs/eval/latest/retrieval-report.json',
+      'docs/eval/latest/retrieval-report.solo.json',
+      'docs/eval/latest/retrieval-report.productivity.json',
+      'docs/eval/latest/retrieval-report.failure.json'
+    ]
+  });
+
+  process.stdout.write('==> npm run retrieval:gate:recall\n');
+  await runNpm(['run', 'retrieval:gate:recall']);
+  pushCommand({
+    id: 'retrieval_gate_recall',
+    command: 'npm run retrieval:gate:recall',
+    args: {
+      max_drop: 0.03,
+      min_package_recall: 0.8
+    },
+    artifacts: [
+      'docs/eval/latest/retrieval-scorecard.core.json',
+      'docs/eval/latest/retrieval-scorecard.solo.json',
+      'docs/eval/latest/retrieval-scorecard.productivity.json',
+      'docs/eval/latest/retrieval-scorecard.failure.json'
+    ]
+  });
+
+  process.stdout.write(
+    `==> node dist/cli.js perf bench --iterations ${args.perfIterations} --warmup ${args.perfWarmup} --assert-p95 300 --json --out docs/eval/latest/perf-bench.json\n`
+  );
+  await runCad([
+    'perf',
+    'bench',
+    '--iterations',
+    String(args.perfIterations),
+    '--warmup',
+    String(args.perfWarmup),
+    '--assert-p95',
+    '300',
+    '--json',
+    '--out',
+    'docs/eval/latest/perf-bench.json'
+  ]);
+  pushCommand({
+    id: 'perf_bench',
+    command: `node dist/cli.js perf bench --iterations ${args.perfIterations} --warmup ${args.perfWarmup} --assert-p95 300 --json --out docs/eval/latest/perf-bench.json`,
+    args: {
+      iterations: args.perfIterations,
+      warmup: args.perfWarmup,
+      assert_p95: 300
+    },
+    artifacts: ['docs/eval/latest/perf-bench.json']
+  });
+
+  process.stdout.write('==> npm run adoption:snapshot\n');
+  await runNpm(['run', 'adoption:snapshot']);
+  pushCommand({
+    id: 'adoption_snapshot',
+    command: 'npm run adoption:snapshot',
+    args: {},
+    artifacts: ['docs/eval/latest/adoption-snapshot.v1.json']
+  });
+
+  process.stdout.write('==> npm run baseline:dashboard\n');
+  await runNpm(['run', 'baseline:dashboard']);
+  pushCommand({
+    id: 'baseline_dashboard',
+    command: 'npm run baseline:dashboard',
+    args: {},
+    artifacts: [
+      'docs/eval/latest/baseline-dashboard.json',
+      'docs/eval/latest/baseline-dashboard.md'
+    ]
+  });
+
+  process.stdout.write(`==> node scripts/release-evidence.mjs --top-k ${args.topK}\n`);
+  await runNode(['scripts/release-evidence.mjs', '--top-k', String(args.topK)]);
+  pushCommand({
+    id: 'release_evidence',
+    command: `node scripts/release-evidence.mjs --top-k ${args.topK}`,
+    args: {
+      top_k: args.topK
+    },
+    artifacts: [
+      'docs/eval/latest/release-evidence.json',
+      'docs/eval/latest/release-evidence.md'
+    ]
+  });
+
+  if (args.includeChangelogCheck) {
+    process.stdout.write('==> npm run changelog:evidence:check\n');
+    await runNpm(['run', 'changelog:evidence:check']);
+    pushCommand({
+      id: 'changelog_evidence_check',
+      command: 'npm run changelog:evidence:check',
+      args: {},
+      artifacts: []
+    });
+  }
+
+  const head = await runGit(['rev-parse', 'HEAD']);
+  const dirty = Boolean(await runGit(['status', '--porcelain']));
+  if (!head) {
+    throw new Error('Unable to resolve git HEAD for evidence manifest.');
+  }
+
+  const artifactPaths = Array.from(
+    new Set(commandLog.flatMap((entry) => entry.artifacts))
+  ).sort((a, b) => a.localeCompare(b));
+  const artifacts = [];
+  for (const relPath of artifactPaths) {
+    artifacts.push(await collectArtifactMetadata(repoRoot, relPath));
+  }
+
+  const manifest = {
+    version: 'evidence-manifest.v1',
+    generated_at: new Date().toISOString(),
+    git: {
+      head,
+      dirty
+    },
+    environment: {
+      node: process.version,
+      platform: process.platform,
+      release: os.release(),
+      arch: process.arch
+    },
+    commands: commandLog,
+    artifacts
+  };
+
+  const outPath = path.resolve(repoRoot, args.out);
+  await fs.mkdir(path.dirname(outPath), { recursive: true });
+  await fs.writeFile(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  process.stdout.write(`Wrote ${path.relative(repoRoot, outPath).replaceAll('\\', '/')}\n`);
+}
+
+main().catch((error) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+});

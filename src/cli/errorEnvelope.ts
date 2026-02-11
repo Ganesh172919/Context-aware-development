@@ -1,3 +1,23 @@
+/**
+ * CLI error envelope (human + machine-friendly).
+ *
+ * ContextOS commands are used by both:
+ * - humans (reading stderr), and
+ * - tooling (e.g. the VS Code extension) that needs structured errors.
+ *
+ * This module provides:
+ * - a typed `CliError` class with a stable error `code`,
+ * - `toCliError()` to normalize unknown throwables, and
+ * - `writeCliError()` to emit either a human line or a JSON envelope.
+ *
+ * Practical usage:
+ * - Set `CAD_ERROR_FORMAT=json` (or pass `--json` where supported) so callers can
+ *   reliably parse failures.
+ *
+ * Edge case:
+ * - `toCliError()` is heuristic when classifying plain `Error` messages; when an
+ *   error code matters, throw `new CliError(...)` directly.
+ */
 import process from 'node:process';
 
 export type CliErrorCode =

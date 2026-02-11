@@ -1,3 +1,6 @@
+/**
+ * Tests for deterministic semantic-ish search (feature hashing).
+ */
 import { describe, expect, it } from 'vitest';
 import type { ParsedContextUnit } from '../src/context-engine/io.js';
 import { semanticSearchContextUnits } from '../src/context-engine/semanticSearch.js';

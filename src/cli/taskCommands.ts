@@ -1,3 +1,26 @@
+/**
+ * `cad task` commands (task-session workflow automation).
+ *
+ * This CLI surface ties together multiple ContextOS primitives into a workflow
+ * that is convenient during day-to-day development:
+ * - build a context package for the task (retrieval),
+ * - run invariant checks (`cad check`) and include a summary,
+ * - start/checkpoint/close a task session stored in `.cad/task-sessions/`,
+ * - create and maintain a paired iteration record in `Iterations/`,
+ * - optionally append productivity events to `.cad/analytics/events.jsonl`.
+ *
+ * Why it exists:
+ * - Make "doing the right thing" (capturing goals, packages, rationale) cheap.
+ * - Produce structured traces that can be used for tuning and adoption checks.
+ *
+ * Edge cases:
+ * - Only one in-progress iteration is allowed; this module enforces that before
+ *   starting a new session/iteration pair.
+ * - Git-derived signals degrade gracefully when git metadata is unavailable.
+ *
+ * Primary dependency:
+ * - `src/runtime/taskSession.ts` (on-disk task session + productivity schemas).
+ */
 import { Command } from 'commander';
 import process from 'node:process';
 import path from 'node:path';

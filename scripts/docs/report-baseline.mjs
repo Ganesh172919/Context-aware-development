@@ -1,3 +1,14 @@
+/**
+ * Documentation baseline report generator.
+ *
+ * Produces structured JSON artifacts used to track docs hygiene over time:
+ * - cross-reference heatmap
+ * - orphan docs detection
+ * - stale claim register
+ * - doc metadata rollups
+ *
+ * Used by: `npm run docs:report` and docs health scorecard generation.
+ */
 import { collectLinkGraph, graphToSummary } from './check-links.mjs';
 import { readText, writeText } from './common.mjs';
 import { pathToFileURL } from 'node:url';

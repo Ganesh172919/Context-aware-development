@@ -1,3 +1,15 @@
+/**
+ * Shared helpers for docs generation + docs checks.
+ *
+ * This module centralizes deterministic primitives used across `scripts/docs/*`:
+ * - listing files, reading/writing text, and path normalization,
+ * - parsing/stringifying frontmatter,
+ * - extracting links/headings and resolving anchors,
+ * - upserting marker-bounded generated blocks,
+ * - running the `cad` CLI for `--help` snapshots (in-process when possible).
+ *
+ * Prefer importing from here instead of re-implementing traversal/parsing logic.
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

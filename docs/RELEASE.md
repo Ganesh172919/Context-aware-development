@@ -85,13 +85,22 @@ Primary targets:
 
    ```powershell
    npm run local:verify
-   npm run release:evidence
-   npm run changelog:evidence:check
+   npm run evidence:refresh -- --include-changelog-check
+   cad ops evidence verify --manifest docs/eval/latest/evidence-manifest.json
    ```
 
-   `release:evidence` writes a single bundle:
+   `evidence:refresh` orchestrates the evidence pipeline and writes:
+   - `docs/eval/latest/evidence-manifest.json`
+   - `docs/eval/latest/check-summary.json`
+   - retrieval reports + scorecards in `docs/eval/latest/`
+   - baseline dashboard + release evidence bundles
+
+   `release:evidence` (invoked by the refresh pipeline) writes:
    - `docs/eval/latest/release-evidence.json`
    - `docs/eval/latest/release-evidence.md`
+
+   Operational checklist:
+   - `docs/ops/maintainer-evidence-checklist.md`
 
    This bundle includes:
    - adoption snapshot checks,

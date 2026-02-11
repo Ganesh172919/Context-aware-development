@@ -1,3 +1,6 @@
+/**
+ * Tests for retrieval suite evaluation (`cad ctx eval` core logic).
+ */
 import { describe, expect, it } from 'vitest';
 import { evaluateRetrievalSuite } from '../src/context-engine/evaluation.js';
 import { RetrievalEvalSuiteSchema } from '../src/context-engine/evalSchema.js';

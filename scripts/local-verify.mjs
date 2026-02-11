@@ -1,4 +1,13 @@
 #!/usr/bin/env node
+/**
+ * Local "full verification" runner.
+ *
+ * Runs the repository's local quality gates in a CI-like sequence and reports
+ * timing per stage. This is the implementation behind `npm run local:verify`.
+ *
+ * Flags:
+ * - `--no-cache`: disable caching for steps that support it (slower but cleaner).
+ */
 import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';

@@ -6,6 +6,69 @@ This document defines the research agenda for studying how AI agents can maintai
 
 ---
 
+## Current Architecture Posture (2026-02-11)
+
+### Operating posture
+
+- Deterministic, local-first pipeline.
+- Schema-validated stores and outputs.
+- Concrete gates in CI (`cad check`, docs verify, retrieval regression, perf bench).
+- Evidence artifacts are required for release decisions.
+
+### Current strengths
+
+- Retrieval and evaluation are deterministic with stable ordering and repeatable outputs.
+- Local-first operation avoids network dependency and works in restricted CI.
+- Core module boundaries are mostly clean (core logic is not CLI-bound).
+- Artifact-driven governance exists (docs, eval outputs, and baselines).
+
+### Current gaps blocking scale and product UX
+
+- Derived data lifecycle is not first-class on all hot paths.
+- Several user-facing workflows still use full-store load and recompute patterns.
+- Search UX is not scale-ready (contains-only search lacks rank, diagnostics, explainability).
+- Evidence artifacts can drift when refreshed piecemeal.
+- Bundle conflict workflow detects issues but lacks actionable diff-first resolution.
+- Project-root behavior is incomplete for monorepo/subdirectory execution.
+
+### Root causes
+
+- Repeated expensive derivations (DF stats, related graph, cost sizing, embeddings).
+- No always-on persistent compiled index for partial loading.
+- No single canonical evidence refresh flow tied to one run manifest.
+
+### Evolution theme
+
+Scale foundations + coherent evidence + search UX hardening, while preserving:
+
+- local-first determinism
+- minimal dependencies and transparent derived artifacts
+- CLI as source of truth, with thin editor wrappers
+
+### Gateable success metrics
+
+Scale SLOs (synthetic stores, warm persistent caches, `scripts/ops/scale-bench.mjs`):
+
+- 1k units: `cad ctx package` p95 < 250ms, `cad ctx semsearch` p95 < 75ms, `cad check` p95 < 300ms.
+- 10k units: `cad ctx package` p95 < 900ms, `cad ctx semsearch` p95 < 300ms.
+
+Quality invariants:
+
+- Keep retrieval suite recall floors stable against baselines.
+- Do not increase zero-hit retrieval cases.
+
+Operator UX:
+
+- One command refreshes release/evidence outputs and emits a manifest.
+- Verifier checks manifest validity + artifact existence in < 100ms on warm filesystem.
+
+Bundle UX:
+
+- No silent overwrite by default.
+- Conflict policy is explicit (`error`/`skip`) with actionable diffs.
+
+---
+
 ## Research Domain
 
 **Primary Focus**: Long-horizon agent reasoning in software development
@@ -442,6 +505,118 @@ METRIC_COLLECTION:
 - Generalization boundaries
 - Domain-specific adaptations
 - Scaling guidelines
+
+---
+
+## Repository Execution Epics (Directly Executable)
+
+### EPIC 1 (P0): Evidence refresh pipeline + manifest coherence
+
+Objective:
+
+- Make evidence reproducible and internally consistent across docs/eval/release outputs.
+
+Deliverables:
+
+- Canonical orchestrator (`scripts/refresh-evidence.mjs`) and `npm run evidence:refresh`.
+- Manifest schema/types (`src/runtime/evidenceManifest.ts`) and tests (`test/evidenceManifest.test.ts`).
+- CLI verifier surface (`cad ops evidence verify --manifest <path>`).
+
+Manifest minimum fields:
+
+- git HEAD and dirty flag
+- environment (node/platform/arch)
+- executed command list with args actually passed
+- artifact list with existence, size, and timestamps
+
+Acceptance:
+
+- `npm run evidence:refresh` emits manifest that verifier accepts.
+- Verifier fails deterministically on missing or mismatched artifacts.
+
+### EPIC 2 (P0): Compiled context index + persistent cache lifecycle
+
+Objective:
+
+- Eliminate default per-command recomputation and stabilize scale behavior.
+
+Deliverables:
+
+- Standardized compiled index (`cad ctx index --mode markdown|json|both`).
+- Persistent caches for retrieval corpus features + optional embeddings.
+- Lifecycle commands (`cad ctx cache warm|status|clear`) with broader coverage.
+- Default cache-aware path for package/search/eval with `--no-cache` escape hatch.
+
+Engineering constraints:
+
+- Fingerprint-keyed caches (store snapshot hash).
+- Explicit cache versions (`retrieval-corpus.v1`, `semsearch-embeddings.v1`, `context-index.v1`).
+- Safe fallback to compute on read failure or version mismatch.
+
+Acceptance:
+
+- Measurable p95 improvement at 1k+ units in `scripts/ops/scale-bench.mjs`.
+- Tests for cache roundtrip, invalidation on unit mutation, and result stability with/without cache (`test/contextCache.test.ts`).
+
+### EPIC 3 (P1): Ranked search (BM25) + unified tokenization
+
+Objective:
+
+- Make `cad ctx search` useful at 1k-10k units and tokenization-consistent across retrieval/search.
+
+Deliverables:
+
+- Shared tokenizer/normalizer module.
+- `cad ctx search --mode contains|bm25 --limit --diagnostics --json`.
+- Deterministic ranking with lexical tie-break (`score desc`, `id asc`).
+- Diagnostics containing matched terms and IDF contribution summary.
+
+Acceptance:
+
+- Fixture tests assert deterministic top-N ordering.
+- Warm-cache scale SLOs are met for 1k/10k stores.
+
+### EPIC 4 (P1): Bundle conflict diffs + non-destructive conflict policy
+
+Objective:
+
+- Convert conflict detection into safe, actionable workflows.
+
+Deliverables:
+
+- `cad bundle import --conflict-report <file> --on-conflict error|skip` (default `error`).
+- `cad bundle diff --from <file> [--json]` with deterministic per-item summary.
+- Documentation playbook (diff -> choose policy -> import).
+
+Acceptance:
+
+- Deterministic conflict report schema and ordering in tests.
+- Import never silently overwrites by default.
+
+### EPIC 5 (P1/P2): Project-root ergonomics (monorepo/subdir-safe)
+
+Objective:
+
+- Ensure stores, caches, and outputs resolve consistently from any working directory.
+
+Deliverables:
+
+- Global `--project-root <path>` and `CAD_PROJECT_ROOT`.
+- Shared runtime resolver used by CLI + SDK.
+- Project-root keyed cache/index/evidence paths.
+
+Acceptance:
+
+- Tests verify `cad` execution from subdirectories still resolves/writes under intended root.
+
+---
+
+## Release Slicing
+
+- v0.6.0: EPIC 1 hardening + EPIC 2 cache/index default-safe adoption.
+- v0.6.1: EPIC 3 BM25 behind mode flag + tokenizer unification.
+- v0.6.2: EPIC 4 bundle diff/conflict policy UX.
+- v0.6.3: EPIC 5 project-root ergonomics (pull forward if monorepo pressure increases).
 
 ---
 

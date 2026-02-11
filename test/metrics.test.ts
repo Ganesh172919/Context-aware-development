@@ -1,3 +1,6 @@
+/**
+ * Unit tests for repository metrics computation.
+ */
 import { describe, expect, it } from 'vitest';
 import type { ComponentEntry } from '../src/component-registry/componentSchema.js';
 import type { ContextUnit } from '../src/context-engine/contextUnitSchema.js';

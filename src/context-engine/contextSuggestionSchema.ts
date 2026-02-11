@@ -1,3 +1,22 @@
+/**
+ * Context suggestion schemas.
+ *
+ * A "context suggestion" is a proposed Context Unit derived from change signals
+ * (git status/diff, component/registry touches, working-tree summaries).
+ *
+ * Suggestions are stored as local runtime state (typically under `.cad/suggestions/`)
+ * and have an explicit lifecycle:
+ *
+ *   open -> applied (creates a real Context Unit) OR dismissed (records rationale)
+ *
+ * This file defines strict Zod schemas for:
+ * - `ContextSuggestion` (single suggestion record)
+ * - `ContextSuggestionBatch` (batch generated from a single change-signal capture)
+ *
+ * Where it is used:
+ * - `src/context-engine/contextSuggestion.ts` (generation + apply/dismiss + listing)
+ * - `cad ctx suggest ...` commands (see `src/cli/contextCommands.ts`)
+ */
 import { z } from 'zod';
 import { ContextUnitDraftSchema } from './contextUnitSchema.js';
 

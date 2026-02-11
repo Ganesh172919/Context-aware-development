@@ -1,3 +1,11 @@
+/**
+ * Documentation frontmatter validator.
+ *
+ * Validates that active docs include required metadata keys and that values
+ * conform to the doc metadata contract (see `schemas/doc-metadata.schema.json`).
+ *
+ * Used by: `npm run docs:check` / `npm run docs:verify` (phase-dependent).
+ */
 import { listMarkdownFiles, parseArgs, parseFrontmatter, readText } from './common.mjs';
 import { pathToFileURL } from 'node:url';
 

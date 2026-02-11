@@ -1,3 +1,11 @@
+/**
+ * Anchor link checker for Markdown docs.
+ *
+ * Verifies that internal Markdown links with `#anchors` point to real headings
+ * in the target document (using GitHub-style slug rules).
+ *
+ * Used by: `npm run docs:check` / `npm run docs:verify` (phase-dependent).
+ */
 import {
   extractHeadingAnchors,
   extractMarkdownLinks,

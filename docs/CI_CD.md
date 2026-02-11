@@ -54,9 +54,14 @@ Single command:
 
 ```powershell
 npm run local:verify
-npm run release:evidence
-npm run changelog:evidence:check
+npm run evidence:refresh -- --include-changelog-check
+cad ops evidence verify --manifest docs/eval/latest/evidence-manifest.json
 ```
+
+`evidence:refresh` is the canonical maintainer workflow for coherent release artifacts. It writes:
+
+- `docs/eval/latest/evidence-manifest.json` (git/environment + command + artifact manifest)
+- `docs/eval/latest/release-evidence.json` and `docs/eval/latest/release-evidence.md`
 
 Equivalent expanded sequence:
 

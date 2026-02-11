@@ -1,3 +1,12 @@
+/**
+ * Generate `docs/SCHEMA_REFERENCE.md`.
+ *
+ * Produces a hybrid doc that documents the canonical data model (Context Units,
+ * Iterations, registries) and includes generated blocks derived from the
+ * authoritative Zod schemas and JSON Schema artifacts.
+ *
+ * Used by: `npm run docs:generate`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -1,3 +1,31 @@
+/**
+ * Task sessions + productivity event storage (local-first runtime state).
+ *
+ * A Task Session is a lightweight, persistent record that connects "work in
+ * progress" to ContextOS primitives:
+ * - the task text and retrieval strategy,
+ * - linked goal ids and packaged context ids,
+ * - checkpoint history (including suggestion ids),
+ * - closing metadata (success, decisions made, context created/updated).
+ *
+ * Storage model:
+ * - Sessions are JSON files under `.cad/task-sessions/` (one file per session).
+ * - Productivity events are append-only JSONL under `.cad/analytics/events.jsonl`
+ *   (optional; can be disabled by callers).
+ *
+ * Design goals:
+ * - deterministic IDs and stable ordering for reproducible analytics,
+ * - atomic writes (see `src/shared/atomicWrite.ts`) to avoid store corruption.
+ *
+ * Where it is used:
+ * - `cad task ...` commands (see `src/cli/taskCommands.ts`),
+ * - adoption snapshot generation (see `src/analytics/adoptionSnapshot.ts`).
+ *
+ * Edge cases:
+ * - Callers can override paths or disable analytics in restricted environments.
+ * - This is designed for single-process usage; concurrent writers are not
+ *   strongly coordinated (add locking if you need multi-writer guarantees).
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

@@ -38,6 +38,7 @@ import { createBundleCommands } from './cli/bundleCommands.js';
 import { createPerfCommands } from './cli/perfCommands.js';
 import { createTaskCommands } from './cli/taskCommands.js';
 import { createInitCommands } from './cli/initCommands.js';
+import { createOpsCommands } from './cli/opsCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 
 async function readPackageVersion(): Promise<string> {
@@ -71,6 +72,7 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createPerfCommands());
   program.addCommand(createTaskCommands());
   program.addCommand(createInitCommands());
+  program.addCommand(createOpsCommands());
 
   program
     .command('check')

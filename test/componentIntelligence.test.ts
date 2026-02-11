@@ -1,3 +1,9 @@
+/**
+ * Tests for component intelligence helpers.
+ *
+ * Covers component coverage audit and dependency graph rendering helpers used
+ * by `cad comp audit` / `cad comp graph`.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

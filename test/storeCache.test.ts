@@ -1,3 +1,6 @@
+/**
+ * Tests for store snapshot caching (`src/runtime/storeCache.ts`).
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

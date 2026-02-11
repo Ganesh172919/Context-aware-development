@@ -37,6 +37,7 @@ Commands:
 - `perf` - local benchmark harness for scale/retrieval workflows
 - `task` - task session workflow automation
 - `init` - bootstrap ContextOS scaffolding in a repository
+- `ops` - maintainer operations and evidence tooling
 - `check` - shortcut for `cad inv check`
 
 ## `cad ctx`
@@ -416,6 +417,21 @@ Options:
 - `--dry-run` print changes without writing
 - `--no-index` do not regenerate `Context/index.md` or `Iterations/index.md`
 
+## `cad ops`
+
+Maintainer operations for release/CI evidence workflows.
+
+### `cad ops evidence verify`
+
+Verify evidence manifest schema and artifact references.
+
+Options:
+
+- `--manifest <path>` (required)
+- `--project-root <path>` artifact resolution root (default: current working directory)
+- `--no-artifact-check` skip on-disk artifact existence checks
+- `--json`
+
 ## Troubleshooting
 
 ### "Not found" IDs
@@ -460,6 +476,7 @@ Commands:
   perf                     Performance tools for local benchmarking
   task                     Task-session workflow automation for productivity
   init [options]           Bootstrap ContextOS scaffolding for a repository
+  ops                      Maintainer operations and evidence tooling
   check [options]          Shortcut for `cad inv check`
   help [command]           display help for command
 ```
@@ -488,6 +505,8 @@ Commands:
   deprecate [options] <id>     Mark a context unit as deprecated
   index [options]              Regenerate Context/index.md from stored context
                                units
+  cache                        Manage persistent retrieval/search caches for
+                               Context commands
   package [options] [task]     Build a minimal, budgeted context package for a
                                task/goal
   suggest [options]            Generate proactive context suggestions from
@@ -549,6 +568,7 @@ Options:
   --format <fmt>                  Output format: summary|ids|yaml (default:
                                   "summary")
   --root <path>                   Context store root (default: ./Context)
+  --no-cache                      Disable persistent cache lookup for this run
   --json                          Output as JSON
   -h, --help                      display help for command
 ```
@@ -635,6 +655,7 @@ Options:
                               docs/eval/profiles/retrieval-profiles.yml)
   --goal-file <path>          Goals registry path
   --root <path>               Context store root (default: ./Context)
+  --no-cache                  Disable persistent cache lookup for this run
   --json                      Output as JSON
   --out <file>                Write JSON report to file
   -h, --help                  display help for command
@@ -840,6 +861,77 @@ Commands:
   export [options]  Export local registries to a portable JSON bundle
   import [options]  Import a JSON bundle (adds missing entries; detects
                     conflicts)
+  help [command]    display help for command
+```
+
+### Help: task
+
+Command: `cad task --help`
+
+```text
+Usage: cad task [options] [command]
+
+Task-session workflow automation for productivity
+
+Options:
+  -h, --help                 display help for command
+
+Commands:
+  start [options]            Start a task session with package, invariant
+                             summary, and iteration capture
+  checkpoint [options] [id]  Checkpoint a task session and capture proactive
+                             context suggestions
+  close [options] [id]       Close a task session and finalize the linked
+                             iteration
+  status [options] [id]      Show one task session or list task sessions
+  help [command]             display help for command
+```
+
+### Help: init
+
+Command: `cad init --help`
+
+```text
+Usage: cad init [options]
+
+Bootstrap ContextOS scaffolding for a repository
+
+Options:
+  --no-index  Do not generate Context/index.md and Iterations/index.md
+  -h, --help  display help for command
+```
+
+### Help: ops
+
+Command: `cad ops --help`
+
+```text
+Usage: cad ops [options] [command]
+
+Maintainer operations and evidence tooling
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  evidence        Evidence manifest workflows
+  help [command]  display help for command
+```
+
+### Help: ops evidence
+
+Command: `cad ops evidence --help`
+
+```text
+Usage: cad ops evidence [options] [command]
+
+Evidence manifest workflows
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  verify [options]  Verify evidence manifest schema and artifact references
   help [command]    display help for command
 ```
 

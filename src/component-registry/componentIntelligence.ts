@@ -1,3 +1,25 @@
+/**
+ * Component intelligence helpers.
+ *
+ * The Component Registry is the repository's "living architecture map". This file
+ * adds a small amount of automation around it:
+ *
+ * - `auditComponentCoverage()` detects likely component candidates in the repo
+ *   and checks whether registry `location.path` entries cover them.
+ * - `buildComponentDependencyGraph()` constructs a dependency graph from
+ *   `relationships.dependencies`.
+ * - `renderComponentDependencyMermaid()` emits a Mermaid diagram for docs and
+ *   visualization workflows.
+ *
+ * Where it is used:
+ * - `cad comp audit` and `cad comp graph` (see `src/cli/componentCommands.ts`).
+ * - `cad check` includes coverage as a guardrail (see `src/cli/invariantCommands.ts`).
+ *
+ * Edge cases / design notes:
+ * - Candidate detection is intentionally heuristic (directory-based); treat it as
+ *   a "smoke detector", not a formal proof.
+ * - Registry paths are normalized to avoid duplicates like `src/cli.ts` vs `src/cli/`.
+ */
 import fs from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';

@@ -7,9 +7,11 @@
  */
 import {
   buildContextPackage,
+  precomputeRetrievalCorpusCaches,
   precomputeRetrievalHaystacks,
   type HybridV2Settings,
   type ContextPackageGoal,
+  type RetrievalCorpusCaches,
   type RetrievalHaystackCache,
   type RetrievalStrategy,
   type RetrievalWeights
@@ -103,6 +105,9 @@ export type EvaluateRetrievalSuiteOptions = {
     strategy?: RetrievalStrategy;
     hybridV2?: Partial<HybridV2Settings>;
     haystackCache?: RetrievalHaystackCache;
+    tokenDocumentFrequency?: Map<string, number>;
+    relatedGraph?: Map<string, string[]>;
+    costCharsById?: Map<string, number>;
   };
   semsearchOptions?: {
     dims?: number;
@@ -197,7 +202,12 @@ function buildPackageCaseReport(
   entry: RetrievalEvalCase,
   options: EvaluateRetrievalSuiteOptions,
   topK: number,
-  haystackCache: RetrievalHaystackCache
+  caches: {
+    haystackCache: RetrievalHaystackCache;
+    tokenDocumentFrequency: Map<string, number>;
+    relatedGraph: Map<string, string[]>;
+    costCharsById: Map<string, number>;
+  }
 ): RetrievalEvalCaseReport {
   const task = entry.task?.trim();
   const pkg = buildContextPackage({
@@ -224,7 +234,10 @@ function buildPackageCaseReport(
     ...(options.packageOptions?.weights !== undefined
       ? { weights: options.packageOptions.weights }
       : {}),
-    haystackCache
+    haystackCache: caches.haystackCache,
+    tokenDocumentFrequency: caches.tokenDocumentFrequency,
+    relatedGraph: caches.relatedGraph,
+    costCharsById: caches.costCharsById
   });
 
   const retrievedIds = pkg.units.map((unit) => unit.unit.id);
@@ -381,10 +394,33 @@ export function evaluateRetrievalSuite(
   };
 
   if (mode === 'package' || mode === 'both') {
-    const haystackCache =
-      options.packageOptions?.haystackCache ?? precomputeRetrievalHaystacks(options.units);
+    let corpusCaches: RetrievalCorpusCaches | undefined;
+    const hasAllProvidedCaches =
+      options.packageOptions?.haystackCache !== undefined &&
+      options.packageOptions.tokenDocumentFrequency !== undefined &&
+      options.packageOptions.relatedGraph !== undefined &&
+      options.packageOptions.costCharsById !== undefined;
+    if (!hasAllProvidedCaches) {
+      corpusCaches = precomputeRetrievalCorpusCaches(options.units, {
+        includeDeprecated: options.packageOptions?.includeDeprecated ?? false
+      });
+    }
+    const retrievalCaches = {
+      haystackCache:
+        options.packageOptions?.haystackCache ??
+        corpusCaches?.haystackCache ??
+        precomputeRetrievalHaystacks(options.units),
+      tokenDocumentFrequency:
+        options.packageOptions?.tokenDocumentFrequency ??
+        corpusCaches?.token_df ??
+        new Map<string, number>(),
+      relatedGraph:
+        options.packageOptions?.relatedGraph ?? corpusCaches?.related_graph ?? new Map<string, string[]>(),
+      costCharsById:
+        options.packageOptions?.costCharsById ?? corpusCaches?.cost_chars_by_id ?? new Map<string, number>()
+    };
     const pkgCases = options.suite.cases.map((entry) =>
-      buildPackageCaseReport(entry, options, topK, haystackCache)
+      buildPackageCaseReport(entry, options, topK, retrievalCaches)
     );
     report.package = buildMethodReport(topK, pkgCases);
   }

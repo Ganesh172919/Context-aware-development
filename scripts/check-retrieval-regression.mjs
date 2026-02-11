@@ -1,4 +1,13 @@
 #!/usr/bin/env node
+/**
+ * Retrieval regression gate (baseline comparison).
+ *
+ * Compares a retrieval evaluation report against a baseline and fails if key
+ * metrics regress beyond configured thresholds. Optionally writes a compact
+ * JSON scorecard for CI dashboards.
+ *
+ * Used by: `npm run retrieval:regression*`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

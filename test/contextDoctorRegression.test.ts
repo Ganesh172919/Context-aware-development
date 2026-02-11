@@ -1,3 +1,6 @@
+/**
+ * Regression tests for context doctor findings and report stability.
+ */
 import { describe, expect, it } from 'vitest';
 import { runContextDoctor } from '../src/context-engine/contextDoctor.js';
 

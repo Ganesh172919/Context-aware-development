@@ -1,3 +1,25 @@
+/**
+ * `cad perf` commands (local benchmarking).
+ *
+ * This module provides deterministic, local micro-benchmarks for common
+ * ContextOS hot paths, including:
+ * - store snapshot load/refresh,
+ * - context package building (multiple retrieval strategies),
+ * - deterministic semantic-ish search (feature hashing),
+ * - metrics summary computation.
+ *
+ * Why it exists:
+ * - Catch performance regressions in `npm run local:verify` without relying on
+ *   hosted infrastructure or non-deterministic benchmarks.
+ *
+ * Practical tips:
+ * - Use warmup iterations to reduce cold-start noise.
+ * - Prefer `--assert-p95` as a coarse regression gate (numbers vary by machine).
+ *
+ * See also:
+ * - `scripts/ops/baseline-dashboard.mjs` and `docs/BENCHMARKING.md` for how perf
+ *   artifacts are used in release readiness workflows.
+ */
 import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import path from 'node:path';

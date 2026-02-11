@@ -8,6 +8,15 @@ context can be treated as a managed asset rather than an ever-growing log.
 
 ---
 
+## Production Operating Assumptions (2026-02-11)
+
+- Pipeline is deterministic and local-first.
+- Canonical truth remains Markdown/YAML.
+- Derived artifacts (indexes, caches, manifests) are regeneratable and schema-validated.
+- CI decisions should be evidence-backed, not intuition-backed.
+
+---
+
 ## The Context Value Chain
 
 ```
@@ -60,6 +69,23 @@ Interpretation:
 - High-impact decisions justify higher context overhead.
 - Low-impact decisions should use minimal context.
 
+For this repository, include derived artifact economics:
+
+```
+value(derived_artifact) =
+  avoided_recompute_cost
+  + latency_reduction_benefit
+  + determinism_benefit
+  - storage_cost
+  - invalidation_maintenance_cost
+  - stale_artifact_risk
+```
+
+Implication:
+
+- Compiled index and retrieval caches usually produce positive net value at 1k+ context units.
+- Embedding cache should stay optional until disk and lifecycle policy are mature.
+
 ---
 
 ## Decay Model
@@ -88,6 +114,12 @@ Interpretation:
 - Fast-changing domains have small half-life.
 - Stable domains can tolerate longer review intervals.
 
+Apply decay to derived artifacts as well:
+
+- Canonical context can remain valid while derived cache becomes invalid.
+- Derived artifact freshness is determined by fingerprint/version match, not wall-clock age alone.
+- Mismatch must trigger auto-invalidate and recompute fallback.
+
 ---
 
 ## Cost-Benefit Heuristics
@@ -111,6 +143,13 @@ Interpretation:
 - Architectural intent: review quarterly
 - Operational constraints: review monthly
 
+Derived artifact cadence:
+
+- Context index: refresh on content fingerprint change.
+- Retrieval corpus cache: refresh on content fingerprint or tokenizer version change.
+- Embedding cache: refresh on fingerprint or embedding version change.
+- Evidence manifest: regenerate as one coherent run, not piecemeal.
+
 ---
 
 ## Measurement Framework
@@ -125,12 +164,30 @@ update_cost = time_spent_maintaining_context / total_time
 staleness_rate = stale_units / retrieved_units
 ```
 
+Production gate additions:
+
+```
+manifest_validity = valid_manifests / total_manifests
+artifact_existence_rate = existing_referenced_artifacts / referenced_artifacts
+cache_hit_rate = cache_hits / cache_eligible_reads
+cache_fallback_rate = fallback_recomputes / cache_eligible_reads
+evidence_coherence_rate = coherent_refresh_runs / total_refresh_runs
+```
+
 ### Secondary Metrics
 
 ```
 conflict_rate = conflicting_units / retrieved_units
 redundancy_rate = duplicated_units / total_units
 compression_gain = (units_before - units_after) / units_before
+```
+
+Operator friction metrics:
+
+```
+evidence_refresh_time = end_to_end_refresh_duration
+verify_time_ms = manifest_verify_duration_ms
+conflict_resolution_time = diff_to_policy_apply_duration
 ```
 
 ---
@@ -213,6 +270,12 @@ Expected result:
 - Set explicit review intervals per context type.
 - Use value and decay metrics to decide what to keep.
 - Design retrieval to minimize confusion cost.
+
+Repository-specific implications:
+
+- A missing derived artifact should not break core correctness by default; recompute fallback must preserve behavior.
+- Missing or incoherent evidence artifacts should fail release-quality gates.
+- "One command refreshes all evidence" should be the default operator path.
 
 ---
 

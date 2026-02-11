@@ -1,3 +1,8 @@
+/**
+ * Tests for the SDK `ContextProvider`.
+ *
+ * Verifies it mirrors CLI retrieval behavior while remaining dependency-light.
+ */
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';

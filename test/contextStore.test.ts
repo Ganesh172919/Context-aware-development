@@ -1,3 +1,9 @@
+/**
+ * Tests for Context Store CRUD + indexing.
+ *
+ * Context Units are machine-parsed YAML documents; these tests guard round-trips
+ * and schema validation behavior.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+/**
+ * Unicode hygiene checker (docs guardrail).
+ *
+ * Detects common mojibake patterns in tracked Markdown files (e.g. UTF-8 bytes
+ * interpreted as Latin-1), which often show up as sequences like `â€œ`.
+ *
+ * Used by: `npm run docs:check` (phase-dependent).
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

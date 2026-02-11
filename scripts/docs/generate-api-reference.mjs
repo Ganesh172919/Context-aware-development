@@ -1,3 +1,11 @@
+/**
+ * Generate `docs/API_REFERENCE.md`.
+ *
+ * Produces a hybrid doc that describes the SDK surface and includes a generated
+ * export inventory table derived from built `dist/` output.
+ *
+ * Used by: `npm run docs:generate`
+ */
 import { parseArgs, readText, writeGeneratedBlock } from './common.mjs';
 import { pathToFileURL } from 'node:url';
 

@@ -1,3 +1,6 @@
+/**
+ * Tests for Goal Store (registry parsing + validation).
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

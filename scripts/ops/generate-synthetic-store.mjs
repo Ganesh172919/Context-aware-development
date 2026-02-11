@@ -1,4 +1,14 @@
 #!/usr/bin/env node
+/**
+ * Generate a synthetic ContextOS store for scale/performance testing.
+ *
+ * Produces a deterministic, schema-valid set of Context Units, registries, and
+ * iteration records under a target directory (often under `.cad/scale/`).
+ *
+ * Used by:
+ * - `scripts/ops/scale-bench.mjs`
+ * - local experiments in `docs/BENCHMARKING.md`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

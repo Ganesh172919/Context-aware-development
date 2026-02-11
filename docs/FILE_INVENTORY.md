@@ -1,0 +1,981 @@
+---
+doc_id: DOC-FILE-INVENTORY
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+  - contributor
+status: active
+last_verified: 2026-02-11
+review_cycle_days: 30
+source_of_truth: hybrid
+depends_on:
+  - docs/FILE_CATALOG.md
+  - docs/REPO_TOUR.md
+  - docs/DOCS_STANDARDS.md
+  - scripts/docs/generate-file-inventory.mjs
+---
+
+# File Inventory (Generated)
+
+This document is a **generated, repo-wide index of files** meant to answer a practical question quickly:
+
+> "Where is the thing I should read or edit?"
+
+It complements `docs/FILE_CATALOG.md`:
+
+- `docs/FILE_CATALOG.md` is a **curated narrative map** with safe-editing rules and intent.
+- This file is a **complete inventory** (with lightweight, heuristic summaries).
+
+## How to use this doc (fast)
+
+1. Find a file or feature by **searching** for a keyword (e.g. `retrieval`, `invariant`, `suggest`, `bundle`).
+2. Use the **Status** column to decide whether to edit:
+   - `source`: safe to edit (code/docs/config).
+   - `machine-parsed`: format-sensitive; edits should follow the safe rules in `docs/EDGE_CASES.md`.
+   - `generated` / `build-output`: do not hand-edit; regenerate via documented commands.
+   - `local-state`: runtime caches and captured artifacts; treat as disposable.
+3. Open the file and read its module/doc header comment first (most modules explain their intent there).
+
+## Status cheat-sheet (mental model)
+
+```text
+source        = human-authored; edit directly
+machine-parsed= human-authored but parsed; edit carefully + validate
+generated     = deterministic output; regenerate (cad/docs/scripts)
+build-output  = compiled output; regenerate (tsc/vscode build)
+local-state   = runtime cache/state; typically disposable
+artifact      = packaged output (e.g. .tgz); treat as read-only
+```
+
+## Real-world navigation examples
+
+- "I want to understand _how context packages are selected_"
+  - Start with `src/context-engine/retrieval.ts` (core retrieval + scoring).
+  - Then read `src/cli/contextCommands.ts` (CLI surface and flags).
+  - Cross-check with `docs/ARCHITECTURE.md` + `docs/EDGE_CASES.md`.
+
+- "I want to know what `cad check` actually does"
+  - Start with `src/cli/invariantCommands.ts` (the health gate implementation).
+  - Follow to the schema/store modules referenced by that file.
+
+- "I want to add a new generated doc block"
+  - Start with `scripts/docs/` and `docs/DOCS_STANDARDS.md`.
+  - Look at existing generators like `scripts/docs/generate-cli-reference.mjs`.
+
+## Inventory
+
+<!-- BEGIN GENERATED:file-inventory -->
+
+Files indexed: **832**
+
+_Note: `node_modules/` and `.git/` are intentionally excluded to keep this inventory focused on repository intent._
+
+### (root) (22)
+
+| Path                                  | Kind        | Status      | Summary                                              |
+| ------------------------------------- | ----------- | ----------- | ---------------------------------------------------- |
+| `.editorconfig`                       | `file`      | `source`    | editor formatting consistency rules                  |
+| `.gitattributes`                      | `file`      | `source`    |                                                      |
+| `.gitignore`                          | `gitignore` | `source`    |                                                      |
+| `.prettierignore`                     | `file`      | `source`    |                                                      |
+| `.prettierrc.json`                    | `json`      | `source`    | JSON configuration/data file                         |
+| `CHANGELOG.md`                        | `md`        | `source`    | release notes and version history                    |
+| `CODE_OF_CONDUCT.md`                  | `md`        | `source`    | community standards and enforcement                  |
+| `context-aware-development-0.1.0.tgz` | `tgz`       | `artifact`  | binary artifact                                      |
+| `context-aware-development-0.2.0.tgz` | `tgz`       | `artifact`  | binary artifact                                      |
+| `context-aware-development-0.3.0.tgz` | `tgz`       | `artifact`  | binary artifact                                      |
+| `context-aware-development-0.4.0.tgz` | `tgz`       | `artifact`  | binary artifact                                      |
+| `context-aware-development-0.5.0.tgz` | `tgz`       | `artifact`  | binary artifact                                      |
+| `CONTRIBUTING.md`                     | `md`        | `source`    | contribution workflow and expectations               |
+| `eslint.config.js`                    | `js`        | `source`    | eslint configuration (repo-wide)                     |
+| `LICENSE`                             | `file`      | `source`    | project license                                      |
+| `package-lock.json`                   | `json`      | `generated` | npm lockfile (generated by npm)                      |
+| `package.json`                        | `json`      | `source`    | npm package manifest (scripts, deps, metadata)       |
+| `README.md`                           | `md`        | `source`    | repo entrypoint (overview + quickstart + navigation) |
+| `SECURITY.md`                         | `md`        | `source`    | security policy and reporting process                |
+| `tsconfig.eslint.json`                | `json`      | `source`    | JSON configuration/data file                         |
+| `tsconfig.json`                       | `json`      | `source`    | JSON configuration/data file                         |
+| `vitest.config.ts`                    | `ts`        | `source`    |                                                      |
+
+### src (57)
+
+| Path                                              | Kind | Status   | Summary                                                                       |
+| ------------------------------------------------- | ---- | -------- | ----------------------------------------------------------------------------- |
+| `src/analytics/adoptionSnapshot.ts`               | `ts` | `source` | Adoption snapshot schema + builder (privacy-preserving analytics).            |
+| `src/analytics/metrics.ts`                        | `ts` | `source` | Repository metrics and health signals.                                        |
+| `src/architecture/moduleBoundaryCheck.ts`         | `ts` | `source` | Core module boundary check (architecture invariant).                          |
+| `src/bundle/bundleSchema.ts`                      | `ts` | `source` | Bundle schema + stable normalization helpers.                                 |
+| `src/cad-sdk/contextProvider.ts`                  | `ts` | `source` | `cad-sdk` — programmatic ContextOS retrieval.                                 |
+| `src/cad-sdk/index.ts`                            | `ts` | `source` | `cad-sdk` public export surface.                                              |
+| `src/cli.ts`                                      | `ts` | `source` | ContextOS CLI entrypoint.                                                     |
+| `src/cli/bundleCommands.ts`                       | `ts` | `source` | `cad bundle\|share` — Portable export/import for multi-agent handoff.         |
+| `src/cli/componentCommands.ts`                    | `ts` | `source` | `cad comp\|component` — Component Registry commands.                          |
+| `src/cli/contextCommands.ts`                      | `ts` | `source` | `cad ctx` — Context Store commands.                                           |
+| `src/cli/decisionCommands.ts`                     | `ts` | `source` | `cad decision\|dec` — Decision Recorder commands.                             |
+| `src/cli/errorEnvelope.ts`                        | `ts` | `source` | CLI error envelope (human + machine-friendly).                                |
+| `src/cli/goalCommands.ts`                         | `ts` | `source` | `cad goal` — Goal Tracker commands.                                           |
+| `src/cli/initCommands.ts`                         | `ts` | `source` | `cad init` command (bootstrap scaffolding).                                   |
+| `src/cli/invariantCommands.ts`                    | `ts` | `source` | Invariant Guardian CLI implementation (see module docstring below).           |
+| `src/cli/iterationCommands.ts`                    | `ts` | `source` | `cad iter\|iteration` — Iteration Memory commands.                            |
+| `src/cli/metricsCommands.ts`                      | `ts` | `source` | `cad metrics\|stats` — Local observability and “repo health” reporting.       |
+| `src/cli/opsCommands.ts`                          | `ts` | `source` | `cad ops` command surface for maintainer workflows.                           |
+| `src/cli/perfCommands.ts`                         | `ts` | `source` | `cad perf` commands (local benchmarking).                                     |
+| `src/cli/taskCommands.ts`                         | `ts` | `source` | `cad task` commands (task-session workflow automation).                       |
+| `src/component-registry/componentIntelligence.ts` | `ts` | `source` | Component intelligence helpers.                                               |
+| `src/component-registry/componentSchema.ts`       | `ts` | `source` | Component Registry schema (Zod).                                              |
+| `src/component-registry/componentStore.ts`        | `ts` | `source` | Component Registry store (Markdown + YAML code fences).                       |
+| `src/context-engine/changeSignals.ts`             | `ts` | `source` | Change-signal collection for proactive context suggestions.                   |
+| `src/context-engine/contextDoctor.ts`             | `ts` | `source` | Context quality diagnostics.                                                  |
+| `src/context-engine/contextStore.ts`              | `ts` | `source` | Context Store (file-backed).                                                  |
+| `src/context-engine/contextSuggestion.ts`         | `ts` | `source` | Proactive context suggestion engine and local suggestion store.               |
+| `src/context-engine/contextSuggestionSchema.ts`   | `ts` | `source` | Context suggestion schemas.                                                   |
+| `src/context-engine/contextUnitSchema.ts`         | `ts` | `source` | Context Unit schema (Zod).                                                    |
+| `src/context-engine/evalSchema.ts`                | `ts` | `source` | Retrieval evaluation suite schema (Zod).                                      |
+| `src/context-engine/evaluation.ts`                | `ts` | `source` | Retrieval evaluation harness.                                                 |
+| `src/context-engine/indexRenderer.ts`             | `ts` | `source` | Context index renderer.                                                       |
+| `src/context-engine/io.ts`                        | `ts` | `source` | Context Store I/O primitives.                                                 |
+| `src/context-engine/retrieval.ts`                 | `ts` | `source` | Context package retrieval (budgeted selection).                               |
+| `src/context-engine/retrievalProfileSchema.ts`    | `ts` | `source` | Retrieval profile schema and helpers.                                         |
+| `src/context-engine/retrievalTuning.ts`           | `ts` | `source` | Deterministic retrieval profile tuning.                                       |
+| `src/context-engine/semanticSearch.ts`            | `ts` | `source` | Deterministic “semantic-ish” search using feature hashing.                    |
+| `src/context-engine/serialize.ts`                 | `ts` | `source` | YAML serialization helpers for context units.                                 |
+| `src/decision-recorder/decisionHistoryStore.ts`   | `ts` | `source` | Decision History store (Markdown + YAML code fence).                          |
+| `src/decision-recorder/decisionSchema.ts`         | `ts` | `source` | Decision schema (Zod).                                                        |
+| `src/goal-tracker/goalSchema.ts`                  | `ts` | `source` | Goal schema (Zod).                                                            |
+| `src/goal-tracker/goalStore.ts`                   | `ts` | `source` | Goals Registry store (Markdown + YAML code fence).                            |
+| `src/invariant-guardian/invariantSchema.ts`       | `ts` | `source` | Invariant schema (Zod).                                                       |
+| `src/invariant-guardian/invariantStore.ts`        | `ts` | `source` | Invariants registry store (Markdown + YAML code fence).                       |
+| `src/iteration-memory/indexRenderer.ts`           | `ts` | `source` | Iteration index renderer.                                                     |
+| `src/iteration-memory/iterationSchema.ts`         | `ts` | `source` | Iteration record schema (Zod).                                                |
+| `src/iteration-memory/iterationStore.ts`          | `ts` | `source` | Iteration store (file-backed).                                                |
+| `src/runtime/contextCache.ts`                     | `ts` | `source` | Persistent retrieval/search caches keyed by store fingerprints.               |
+| `src/runtime/evidenceManifest.ts`                 | `ts` | `source` | Evidence manifest schema + validation helpers.                                |
+| `src/runtime/feedbackStore.ts`                    | `ts` | `source` | Local retrieval feedback event store.                                         |
+| `src/runtime/storeCache.ts`                       | `ts` | `source` | Cross-process store snapshot cache.                                           |
+| `src/runtime/taskSession.ts`                      | `ts` | `source` | Task sessions + productivity event storage (local-first runtime state).       |
+| `src/shared/atomicWrite.ts`                       | `ts` | `source` | Atomically write a file by writing to a temp file in the same directory, then |
+| `src/shared/concurrency.ts`                       | `ts` | `source` | Deterministic bounded-concurrency mapper for async workloads.                 |
+| `src/shared/git.ts`                               | `ts` | `source` | Optional git metadata helpers.                                                |
+| `src/shared/markdownCodeFence.ts`                 | `ts` | `source` | Markdown code fence helpers (format-sensitive).                               |
+| `src/shared/yamlFile.ts`                          | `ts` | `source` | YAML file helpers (single-document and stable stringify).                     |
+
+### scripts (31)
+
+| Path                                            | Kind  | Status   | Summary                                                                        |
+| ----------------------------------------------- | ----- | -------- | ------------------------------------------------------------------------------ |
+| `scripts/check-changelog-evidence.mjs`          | `mjs` | `source` | Release evidence template gate for `CHANGELOG.md`.                             |
+| `scripts/check-retrieval-regression.mjs`        | `mjs` | `source` | Retrieval regression gate (baseline comparison).                               |
+| `scripts/docs/check-all.mjs`                    | `mjs` | `source` | Documentation checks orchestrator.                                             |
+| `scripts/docs/check-anchors.mjs`                | `mjs` | `source` | Anchor link checker for Markdown docs.                                         |
+| `scripts/docs/check-frontmatter.mjs`            | `mjs` | `source` | Documentation frontmatter validator.                                           |
+| `scripts/docs/check-generated-drift.mjs`        | `mjs` | `source` | Generated-block drift check.                                                   |
+| `scripts/docs/check-links.mjs`                  | `mjs` | `source` | Internal docs link checker.                                                    |
+| `scripts/docs/check-traceability-coverage.mjs`  | `mjs` | `source` | Traceability coverage checker.                                                 |
+| `scripts/docs/common.mjs`                       | `mjs` | `source` | Shared helpers for docs generation + docs checks.                              |
+| `scripts/docs/generate-all.mjs`                 | `mjs` | `source` | Run all documentation generators.                                              |
+| `scripts/docs/generate-api-reference.mjs`       | `mjs` | `source` | Generate `docs/API_REFERENCE.md`.                                              |
+| `scripts/docs/generate-cli-reference.mjs`       | `mjs` | `source` | Generate `docs/CLI_REFERENCE.md`.                                              |
+| `scripts/docs/generate-docs-health.mjs`         | `mjs` | `source` | Generate `docs/ops/docs-health.md` (docs health scorecard).                    |
+| `scripts/docs/generate-file-inventory.mjs`      | `mjs` | `source` | Generate `docs/FILE_INVENTORY.md`.                                             |
+| `scripts/docs/generate-schema-reference.mjs`    | `mjs` | `source` | Generate `docs/SCHEMA_REFERENCE.md`.                                           |
+| `scripts/docs/generate-traceability-matrix.mjs` | `mjs` | `source` | Generate the traceability matrix (`docs/traceability/TRACEABILITY_MATRIX.md`). |
+| `scripts/docs/report-all.mjs`                   | `mjs` | `source` | Documentation reporting orchestrator.                                          |
+| `scripts/docs/report-baseline.mjs`              | `mjs` | `source` | Documentation baseline report generator.                                       |
+| `scripts/local-verify.mjs`                      | `mjs` | `source` | Local "full verification" runner.                                              |
+| `scripts/ops/baseline-dashboard.mjs`            | `mjs` | `source` | Baseline dashboard generator (ops artifact).                                   |
+| `scripts/ops/bench-local-verify.mjs`            | `mjs` | `source` | Benchmark `npm run local:verify` (ops artifact).                               |
+| `scripts/ops/check-adoption-signals.mjs`        | `mjs` | `source` | Adoption signals checker (ops/release gate).                                   |
+| `scripts/ops/check-unicode-hygiene.mjs`         | `mjs` | `source` | Unicode hygiene checker (docs guardrail).                                      |
+| `scripts/ops/generate-synthetic-store.mjs`      | `mjs` | `source` | Generate a synthetic ContextOS store for scale/performance testing.            |
+| `scripts/ops/scale-bench.mjs`                   | `mjs` | `source` | Scale benchmark runner.                                                        |
+| `scripts/ops/write-ci-summary.mjs`              | `mjs` | `source` | CI summary writer (GitHub Actions friendly).                                   |
+| `scripts/refresh-evidence.mjs`                  | `mjs` | `source` | Evidence refresh orchestrator.                                                 |
+| `scripts/release-evidence.mjs`                  | `mjs` | `source` | Release evidence generator (ops artifact).                                     |
+| `scripts/run-retrieval-evals.mjs`               | `mjs` | `source` | Run retrieval evaluation suites (offline, deterministic).                      |
+| `scripts/test-stability.mjs`                    | `mjs` | `source` | Test stability runner.                                                         |
+| `scripts/verify-pack.mjs`                       | `mjs` | `source` | `npm pack` verification script.                                                |
+
+### docs (106)
+
+| Path                                                       | Kind        | Status      | Summary                                                                         |
+| ---------------------------------------------------------- | ----------- | ----------- | ------------------------------------------------------------------------------- |
+| `docs/API_REFERENCE.md`                                    | `md`        | `source`    | API Reference (cad-sdk) (DOC-API-REFERENCE)                                     |
+| `docs/ARCHITECTURE.md`                                     | `md`        | `source`    | Architecture (ContextOS / cad) (DOC-ARCHITECTURE)                               |
+| `docs/archive/README_legacy_2026-01-30.md`                 | `md`        | `source`    | Legacy Root README (Archived)                                                   |
+| `docs/BENCHMARKING.md`                                     | `md`        | `source`    | Benchmarking (ContextOS) (DOC-BENCHMARKING)                                     |
+| `docs/BOOTSTRAP.md`                                        | `md`        | `source`    | Bootstrapping ContextOS in a New Repository (DOC-BOOTSTRAP)                     |
+| `docs/CI_CD.md`                                            | `md`        | `source`    | CI / CD Guide (ContextOS) (DOC-CI-CD)                                           |
+| `docs/CLI_REFERENCE.md`                                    | `md`        | `source`    | `cad` CLI Reference (ContextOS) (DOC-CLI-REFERENCE)                             |
+| `docs/CONFIGURATION.md`                                    | `md`        | `source`    | Configuration Manual (ContextOS) (DOC-CONFIGURATION)                            |
+| `docs/DEPLOYMENT.md`                                       | `md`        | `source`    | Deployment & Release Strategy (ContextOS) (DOC-DEPLOYMENT)                      |
+| `docs/DEVELOPER_GUIDE.md`                                  | `md`        | `source`    | Developer Guide (ContextOS) (DOC-DEVELOPER-GUIDE)                               |
+| `docs/DOCS_GOVERNANCE.md`                                  | `md`        | `source`    | Documentation Governance (ContextOS) (DOC-DOCS-GOVERNANCE)                      |
+| `docs/DOCS_STANDARDS.md`                                   | `md`        | `source`    | Documentation Standards (ContextOS) (DOC-DOCS-STANDARDS)                        |
+| `docs/EDGE_CASES.md`                                       | `md`        | `source`    | Edge Cases & Failure Modes (ContextOS / cad) (DOC-EDGE-CASES)                   |
+| `docs/eval/adoption/adoption-snapshot.v1.json`             | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/baselines/retrieval-baseline.json`              | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/baselines/retrieval-failure-baseline.json`      | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/baselines/retrieval-productivity-baseline.json` | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/baselines/retrieval-solo-baseline.json`         | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/baselines/stability-baseline.json`              | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/fixtures/analytics/events.sample.jsonl`         | `jsonl`     | `source`    | append-only JSONL event log                                                     |
+| `docs/eval/fixtures/feedback/events.sample.jsonl`          | `jsonl`     | `source`    | append-only JSONL event log                                                     |
+| `docs/eval/fixtures/task-sessions/TSK-AAAABBBB.json`       | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/fixtures/task-sessions/TSK-CCCCDDDD.json`       | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/fixtures/task-sessions/TSK-EEEFFFFF.json`       | `json`      | `source`    | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/.gitignore`                              | `gitignore` | `generated` |                                                                                 |
+| `docs/eval/latest/adoption-check.json`                     | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/adoption-snapshot.v1.json`               | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/baseline-dashboard.json`                 | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/baseline-dashboard.md`                   | `md`        | `generated` | Baseline Dashboard                                                              |
+| `docs/eval/latest/perf-bench.json`                         | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/release-evidence.json`                   | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/release-evidence.md`                     | `md`        | `generated` | Release Evidence Bundle                                                         |
+| `docs/eval/latest/retrieval-report.failure.json`           | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-report.hybrid-solo.json`       | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-report.json`                   | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-report.productivity.json`      | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-report.profiled.json`          | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-report.solo.json`              | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-scorecard.core.json`           | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-scorecard.failure.json`        | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-scorecard.productivity.json`   | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-scorecard.solo.json`           | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-tune.json`                     | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/retrieval-tune.multi.json`               | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/stability-baseline.json`                 | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/latest/stability-smoke.json`                    | `json`      | `generated` | evaluation output/config (see docs/eval/README.md)                              |
+| `docs/eval/profiles/retrieval-profiles.yml`                | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/eval/README.md`                                      | `md`        | `source`    | Retrieval Evaluation Artifacts (DOC-EVAL-README)                                |
+| `docs/eval/suites/retrieval-core.yml`                      | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/eval/suites/retrieval-failure-modes.yml`             | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/eval/suites/retrieval-productivity.yml`              | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/eval/suites/retrieval-solo-workflows.yml`            | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/bundle.json`                                | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/bundle-export.json`                     | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/check-summary.json`                     | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/component-audit.json`                   | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/ctx-doctor.json`                        | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/ctx-eval-package.json`                  | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/ctx-feedback-summary.json`              | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/ctx-suggest-list.json`                  | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/decision-list.json`                     | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/goal-list.json`                         | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/inv-check.json`                         | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/iteration-list.json`                    | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/metrics-summary.json`                   | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/cli/perf-bench-snippet.json`                | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/component.yml`                              | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/context-unit.yml`                           | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/decision.yml`                               | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/goal.yml`                                   | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/iteration.yml`                              | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/schemas/context-suggestion.invalid.json`    | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/schemas/context-suggestion.valid.json`      | `json`      | `source`    | JSON configuration/data file                                                    |
+| `docs/examples/schemas/context-unit.invalid.yml`           | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/schemas/context-unit.valid.yml`             | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/schemas/goal.invalid.yml`                   | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/examples/schemas/goal.valid.yml`                     | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/experiment-logs/2026-02-07_baseline.md`              | `md`        | `source`    | Baseline Snapshot - 2026-02-07 (DOC-EXPERIMENT-LOG-2026-02-07)                  |
+| `docs/experiment-logs/README.md`                           | `md`        | `source`    | Experiment Logs (DOC-EXPERIMENT-LOGS-INDEX)                                     |
+| `docs/EXPERIMENTS.md`                                      | `md`        | `source`    | Experiments & Research Workflow (ContextOS) (DOC-EXPERIMENTS)                   |
+| `docs/FILE_CATALOG.md`                                     | `md`        | `source`    | File & Folder Catalog (ContextOS) (DOC-FILE-CATALOG)                            |
+| `docs/FILE_INVENTORY.md`                                   | `md`        | `source`    | File Inventory (Generated) (DOC-FILE-INVENTORY)                                 |
+| `docs/GLOSSARY.md`                                         | `md`        | `source`    | Glossary (ContextOS) (DOC-GLOSSARY)                                             |
+| `docs/hubs/engineers.md`                                   | `md`        | `source`    | Engineer Hub (DOC-HUB-ENGINEERS)                                                |
+| `docs/hubs/researchers.md`                                 | `md`        | `source`    | Researcher Hub (DOC-HUB-RESEARCHERS)                                            |
+| `docs/hubs/stakeholders.md`                                | `md`        | `source`    | Stakeholder Hub (DOC-HUB-STAKEHOLDERS)                                          |
+| `docs/LEARNING_PATH.md`                                    | `md`        | `source`    | Learning Path (ContextOS as an Educational Repo) (DOC-LEARNING-PATH)            |
+| `docs/ops/docs-baseline-2026-02.json`                      | `json`      | `generated` | JSON configuration/data file                                                    |
+| `docs/ops/docs-health.md`                                  | `md`        | `source`    | Documentation Health Scorecard (DOC-OPS-HEALTH)                                 |
+| `docs/ops/maintainer-evidence-checklist.md`                | `md`        | `source`    | Maintainer Evidence Checklist (One-Page) (DOC-OPS-EVIDENCE-CHECKLIST)           |
+| `docs/ops/release-rc-checklist.md`                         | `md`        | `source`    | Release Candidate Checklist (Template) (DOC-RELEASE-RC-CHECKLIST)               |
+| `docs/QUALITY_REVIEW.md`                                   | `md`        | `source`    | Quality Review (ContextOS) (DOC-QUALITY-REVIEW)                                 |
+| `docs/README.md`                                           | `md`        | `source`    | Documentation Index (ContextOS) (DOC-INDEX)                                     |
+| `docs/RELEASE.md`                                          | `md`        | `source`    | Release Guide (Maintainers) (DOC-RELEASE)                                       |
+| `docs/REPO_TOUR.md`                                        | `md`        | `source`    | Repository Tour (ContextOS / Context-Aware Development) (DOC-REPO-TOUR)         |
+| `docs/REPRODUCIBILITY.md`                                  | `md`        | `source`    | Reproducibility Report (ContextOS) (DOC-REPRODUCIBILITY)                        |
+| `docs/ROADMAP.md`                                          | `md`        | `source`    | Roadmap (Research + Product) — ContextOS (DOC-ROADMAP)                          |
+| `docs/SCHEMA_REFERENCE.md`                                 | `md`        | `source`    | Schema & Storage Reference (ContextOS) (DOC-SCHEMA-REFERENCE)                   |
+| `docs/THEORY_OVERVIEW.md`                                  | `md`        | `source`    | Theory Overview (Agent Cognition Research Infrastructure) (DOC-THEORY-OVERVIEW) |
+| `docs/THEORY_TO_PRACTICE.md`                               | `md`        | `source`    | Theory → Practice Mapping (ContextOS) (DOC-THEORY-TO-PRACTICE)                  |
+| `docs/traceability/README.md`                              | `md`        | `source`    | Traceability Inputs and Outputs (DOC-TRACEABILITY-README)                       |
+| `docs/traceability/research-metrics-to-observables.yml`    | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/traceability/theory-to-cad-map.yml`                  | `yml`       | `source`    | YAML configuration/data file                                                    |
+| `docs/traceability/TRACEABILITY_MATRIX.md`                 | `md`        | `source`    | Traceability Matrix (DOC-TRACEABILITY-MATRIX)                                   |
+| `docs/TROUBLESHOOTING.md`                                  | `md`        | `source`    | Troubleshooting (ContextOS / cad) (DOC-TROUBLESHOOTING)                         |
+| `docs/VSCODE_EXTENSION.md`                                 | `md`        | `source`    | VS Code Extension Scaffold (ContextOS) (DOC-VSCODE-EXTENSION)                   |
+
+### agent-cognition-research (22)
+
+| Path                                                                 | Kind | Status           | Summary                                                                                               |
+| -------------------------------------------------------------------- | ---- | ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `agent-cognition-research/core-concepts/context_fundamentals.md`     | `md` | `source`         | Context Fundamentals for Agentic Systems                                                              |
+| `agent-cognition-research/core-concepts/goal_context_interaction.md` | `md` | `source`         | Goal-Context Interaction Framework                                                                    |
+| `agent-cognition-research/core-concepts/goal_system.md`              | `md` | `source`         | Goal System Specification for Agentic Development                                                     |
+| `agent-cognition-research/prompts/context_prompt_styles.md`          | `md` | `source`         | Context Prompt Styles                                                                                 |
+| `agent-cognition-research/prompts/MASTER_PROMPT.md`                  | `md` | `source`         | MASTER PROMPT: Context-Aware Development — Research Expansion, Tool Integration & Product Development |
+| `agent-cognition-research/protocols/agent_protocols.md`              | `md` | `source`         | Agent Protocols for Cognitive Infrastructure                                                          |
+| `agent-cognition-research/protocols/agent_self_tracking.md`          | `md` | `source`         | Agent Self-Tracking Framework                                                                         |
+| `agent-cognition-research/protocols/context_capture_protocol.md`     | `md` | `source`         | Context Capture Protocol                                                                              |
+| `agent-cognition-research/protocols/iterative_memory.md`             | `md` | `source`         | Iterative Development Memory                                                                          |
+| `agent-cognition-research/README.md`                                 | `md` | `source`         | Agent Cognition Research Infrastructure                                                               |
+| `agent-cognition-research/registries/component_registry.md`          | `md` | `machine-parsed` | Component Registry                                                                                    |
+| `agent-cognition-research/registries/decision_history.md`            | `md` | `machine-parsed` | Decision History                                                                                      |
+| `agent-cognition-research/registries/goals_registry.md`              | `md` | `machine-parsed` | Goals Registry                                                                                        |
+| `agent-cognition-research/registries/invariants_registry.md`         | `md` | `machine-parsed` | Invariants Registry                                                                                   |
+| `agent-cognition-research/research/context_granularity.md`           | `md` | `source`         | Context Granularity Rules                                                                             |
+| `agent-cognition-research/research/context_storage_and_retrieval.md` | `md` | `source`         | Context Storage and Retrieval for Agentic Development                                                 |
+| `agent-cognition-research/research/context_value_and_decay.md`       | `md` | `source`         | Context Value and Decay                                                                               |
+| `agent-cognition-research/research/research_agenda.md`               | `md` | `source`         | Research Agenda: Agent Cognition and Context-Aware Development                                        |
+| `agent-cognition-research/templates/component_template.md`           | `md` | `source`         | Component Registry Entry Template                                                                     |
+| `agent-cognition-research/templates/constraint_template.md`          | `md` | `source`         | Constraint Definition Template                                                                        |
+| `agent-cognition-research/templates/context_unit_template.md`        | `md` | `source`         | Context Unit Template                                                                                 |
+| `agent-cognition-research/templates/decision_template.md`            | `md` | `source`         | Decision Record Template                                                                              |
+
+### Context (15)
+
+| Path                       | Kind | Status           | Summary                  |
+| -------------------------- | ---- | ---------------- | ------------------------ |
+| `Context/index.md`         | `md` | `generated`      | Context Index            |
+| `Context/README.md`        | `md` | `source`         | Context Folder           |
+| `Context/seed_context.md`  | `md` | `machine-parsed` | Seed Context             |
+| `Context/units/CTX-007.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-008.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-009.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-010.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-011.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-012.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-013.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-014.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-015.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-016.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-017.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+| `Context/units/CTX-018.md` | `md` | `machine-parsed` | Context Unit (ContextOS) |
+
+### Iterations (5)
+
+| Path                           | Kind | Status           | Summary           |
+| ------------------------------ | ---- | ---------------- | ----------------- |
+| `Iterations/index.md`          | `md` | `generated`      | Iteration Index   |
+| `Iterations/README.md`         | `md` | `source`         | Iterations Folder |
+| `Iterations/units/ITER-001.md` | `md` | `machine-parsed` |                   |
+| `Iterations/units/ITER-002.md` | `md` | `machine-parsed` |                   |
+| `Iterations/units/ITER-003.md` | `md` | `machine-parsed` |                   |
+
+### context-ide (9)
+
+| Path                                       | Kind   | Status         | Summary                                 |
+| ------------------------------------------ | ------ | -------------- | --------------------------------------- |
+| `context-ide/vscode/out/cliInterop.js`     | `js`   | `build-output` |                                         |
+| `context-ide/vscode/out/cliInterop.js.map` | `map`  | `build-output` | sourcemap (generated)                   |
+| `context-ide/vscode/out/extension.js`      | `js`   | `build-output` | ContextOS VS Code extension (scaffold). |
+| `context-ide/vscode/out/extension.js.map`  | `map`  | `build-output` | sourcemap (generated)                   |
+| `context-ide/vscode/package.json`          | `json` | `source`       | JSON configuration/data file            |
+| `context-ide/vscode/README.md`             | `md`   | `source`       | ContextOS (VS Code) - Scaffold          |
+| `context-ide/vscode/src/cliInterop.ts`     | `ts`   | `source`       | VS Code extension CLI interop helpers.  |
+| `context-ide/vscode/src/extension.ts`      | `ts`   | `source`       | ContextOS VS Code extension (scaffold). |
+| `context-ide/vscode/tsconfig.json`         | `json` | `source`       | JSON configuration/data file            |
+
+### schemas (8)
+
+| Path                                       | Kind   | Status     | Summary                                          |
+| ------------------------------------------ | ------ | ---------- | ------------------------------------------------ |
+| `schemas/adoption-snapshot.schema.json`    | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/context-suggestion.schema.json`   | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/context-unit.schema.json`         | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/doc-metadata.schema.json`         | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/doc-traceability.schema.json`     | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/productivity-event.schema.json`   | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/retrieval-eval-suite.schema.json` | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/task-session.schema.json`         | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+
+### .github (6)
+
+| Path                                      | Kind  | Status   | Summary                                 |
+| ----------------------------------------- | ----- | -------- | --------------------------------------- |
+| `.github/dependabot.yml`                  | `yml` | `source` | YAML configuration/data file            |
+| `.github/pull_request_template.md`        | `md`  | `source` |                                         |
+| `.github/workflows/ci.yml`                | `yml` | `source` | CI workflow definition (GitHub Actions) |
+| `.github/workflows/nightly-scale.yml`     | `yml` | `source` | CI workflow definition (GitHub Actions) |
+| `.github/workflows/nightly-stability.yml` | `yml` | `source` | CI workflow definition (GitHub Actions) |
+| `.github/workflows/release.yml`           | `yml` | `source` | CI workflow definition (GitHub Actions) |
+
+### .vscode (2)
+
+| Path                  | Kind   | Status   | Summary                         |
+| --------------------- | ------ | -------- | ------------------------------- |
+| `.vscode/launch.json` | `json` | `source` | VS Code workspace configuration |
+| `.vscode/tasks.json`  | `json` | `source` | VS Code workspace configuration |
+
+### .cad (161)
+
+| Path                                                                                                                  | Kind   | Status        | Summary                                     |
+| --------------------------------------------------------------------------------------------------------------------- | ------ | ------------- | ------------------------------------------- |
+| `.cad/cache/context/retrieval-corpus.v1.active.427c8c33aaa2b5a928f88a4196bd9c88b646094602a6edbfb36362a27b30cff9.json` | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/cache/retrieval-eval-cache.json`                                                                                | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/cache/store-snapshot.json`                                                                                      | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/scale-smoke/store-25/.cad/cache/store-snapshot.json`                                                            | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/scale-smoke/store-25/.cad/perf-scale-25.json`                                                                   | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/scale-smoke/store-25/agent-cognition-research/registries/component_registry.md`                                 | `md`   | `local-state` | Component Registry                          |
+| `.cad/scale-smoke/store-25/agent-cognition-research/registries/decision_history.md`                                   | `md`   | `local-state` | Decision History                            |
+| `.cad/scale-smoke/store-25/agent-cognition-research/registries/goals_registry.md`                                     | `md`   | `local-state` | Goals Registry                              |
+| `.cad/scale-smoke/store-25/agent-cognition-research/registries/invariants_registry.md`                                | `md`   | `local-state` | Invariants Registry                         |
+| `.cad/scale-smoke/store-25/Context/index.md`                                                                          | `md`   | `local-state` | Context Index                               |
+| `.cad/scale-smoke/store-25/Context/README.md`                                                                         | `md`   | `local-state` | Context Store                               |
+| `.cad/scale-smoke/store-25/Context/seed_context.md`                                                                   | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-002.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-003.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-004.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-005.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-006.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-007.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-008.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-009.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-010.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-011.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-012.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-013.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-014.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-015.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-016.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-017.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-018.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-019.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-020.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-021.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-022.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-023.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-024.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Context/units/CTX-025.md`                                                                  | `md`   | `local-state` |                                             |
+| `.cad/scale-smoke/store-25/Iterations/index.md`                                                                       | `md`   | `local-state` | Iteration Index                             |
+| `.cad/scale-smoke/store-25/Iterations/README.md`                                                                      | `md`   | `local-state` | Iterations Store                            |
+| `.cad/scale/smoke-store/agent-cognition-research/registries/component_registry.md`                                    | `md`   | `local-state` | Component Registry                          |
+| `.cad/scale/smoke-store/agent-cognition-research/registries/decision_history.md`                                      | `md`   | `local-state` | Decision History                            |
+| `.cad/scale/smoke-store/agent-cognition-research/registries/goals_registry.md`                                        | `md`   | `local-state` | Goals Registry                              |
+| `.cad/scale/smoke-store/agent-cognition-research/registries/invariants_registry.md`                                   | `md`   | `local-state` | Invariants Registry                         |
+| `.cad/scale/smoke-store/Context/index.md`                                                                             | `md`   | `local-state` | Context Index                               |
+| `.cad/scale/smoke-store/Context/README.md`                                                                            | `md`   | `local-state` | Context Store                               |
+| `.cad/scale/smoke-store/Context/seed_context.md`                                                                      | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-002.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-003.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-004.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-005.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-006.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-007.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-008.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-009.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-010.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-011.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-012.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-013.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-014.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-015.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-016.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-017.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-018.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-019.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-020.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-021.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-022.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-023.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-024.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Context/units/CTX-025.md`                                                                     | `md`   | `local-state` |                                             |
+| `.cad/scale/smoke-store/Iterations/index.md`                                                                          | `md`   | `local-state` | Iteration Index                             |
+| `.cad/scale/smoke-store/Iterations/README.md`                                                                         | `md`   | `local-state` | Iterations Store                            |
+| `.cad/suggestions/SUG-01F044E6.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-114ACED4.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-12BB0DFE.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-16617B44.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-17A53C84.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-228B06B9.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-23377DFA.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-294F937F.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-2A78EB61.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3226E63B.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-32EFD706.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-36908F17.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-36F48D71.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-38239E57.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3931507B.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3A592314.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3C4439F1.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3C752FA9.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3D04D761.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3F84ACE4.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-40BC49B5.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-418DABDA.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-4401C95B.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-46D75432.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-47058B1D.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-471E8D8B.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-47F6EF24.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-49257237.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-49E69AF0.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-516778F5.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-52E38F7A.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-54C7B3F4.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-56D5AD38.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-58DC7770.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-5D889DB7.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-5DB045EA.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-5F9AC438.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-62F80369.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-669D1902.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-681FA105.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-69EE09E5.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-7094DCA7.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-70AD6C9D.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-72E33693.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-7631C35E.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-7848E8BE.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-790ACFA5.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-7B4447CE.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-7B556AFF.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-7E695C50.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-8155E5C8.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-82429DA1.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-854F001F.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-86DB7E5A.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-910AE6BF.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9572795B.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-95A0F3A0.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-99ADFE66.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-99BB205B.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9ADF21E1.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9B3D3A2A.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9B9E7001.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9D49D9CB.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9F9390F8.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-A15672D5.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-A78285FE.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-AB2ABE9C.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-AC9117EA.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-AEDBBF75.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-B69D51D0.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-B833D11D.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C2BE5EE3.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C3C3AEC9.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C43B94EC.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C74A9012.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C7E437D4.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C87FBAA9.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C8EA8D65.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-CD6BE2C3.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-CE39B704.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-D22369A2.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-D2C8D1A1.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-D4D31101.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-D8C8B3A3.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-DA483E1D.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-DD63C465.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-EE1E86C8.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-EF22EB0A.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-FE492A91.json`                                                                                  | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/tmp-unicode-hygiene.json`                                                                                       | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+
+### dist (228)
+
+| Path                                                     | Kind  | Status         | Summary                                                                       |
+| -------------------------------------------------------- | ----- | -------------- | ----------------------------------------------------------------------------- |
+| `dist/analytics/adoptionSnapshot.d.ts`                   | `ts`  | `build-output` |                                                                               |
+| `dist/analytics/adoptionSnapshot.d.ts.map`               | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/analytics/adoptionSnapshot.js`                     | `js`  | `build-output` | Adoption snapshot schema + builder (privacy-preserving analytics).            |
+| `dist/analytics/adoptionSnapshot.js.map`                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/analytics/metrics.d.ts`                            | `ts`  | `build-output` | Repository metrics and health signals.                                        |
+| `dist/analytics/metrics.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/analytics/metrics.js`                              | `js`  | `build-output` |                                                                               |
+| `dist/analytics/metrics.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/architecture/moduleBoundaryCheck.d.ts`             | `ts`  | `build-output` |                                                                               |
+| `dist/architecture/moduleBoundaryCheck.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/architecture/moduleBoundaryCheck.js`               | `js`  | `build-output` | Core module boundary check (architecture invariant).                          |
+| `dist/architecture/moduleBoundaryCheck.js.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/bundle/bundleSchema.d.ts`                          | `ts`  | `build-output` | Bundle schema + stable normalization helpers.                                 |
+| `dist/bundle/bundleSchema.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/bundle/bundleSchema.js`                            | `js`  | `build-output` | Bundle schema + stable normalization helpers.                                 |
+| `dist/bundle/bundleSchema.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cad-sdk/contextProvider.d.ts`                      | `ts`  | `build-output` |                                                                               |
+| `dist/cad-sdk/contextProvider.d.ts.map`                  | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cad-sdk/contextProvider.js`                        | `js`  | `build-output` | `cad-sdk` — programmatic ContextOS retrieval.                                 |
+| `dist/cad-sdk/contextProvider.js.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cad-sdk/index.d.ts`                                | `ts`  | `build-output` | `cad-sdk` public export surface.                                              |
+| `dist/cad-sdk/index.d.ts.map`                            | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cad-sdk/index.js`                                  | `js`  | `build-output` | `cad-sdk` public export surface.                                              |
+| `dist/cad-sdk/index.js.map`                              | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli.d.ts`                                          | `ts`  | `build-output` | ContextOS CLI entrypoint.                                                     |
+| `dist/cli.d.ts.map`                                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli.js`                                            | `js`  | `build-output` | ContextOS CLI entrypoint.                                                     |
+| `dist/cli.js.map`                                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/bundleCommands.d.ts`                           | `ts`  | `build-output` | `cad bundle\|share` — Portable export/import for multi-agent handoff.         |
+| `dist/cli/bundleCommands.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/bundleCommands.js`                             | `js`  | `build-output` | `cad bundle\|share` — Portable export/import for multi-agent handoff.         |
+| `dist/cli/bundleCommands.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/componentCommands.d.ts`                        | `ts`  | `build-output` | `cad comp\|component` — Component Registry commands.                          |
+| `dist/cli/componentCommands.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/componentCommands.js`                          | `js`  | `build-output` | `cad comp\|component` — Component Registry commands.                          |
+| `dist/cli/componentCommands.js.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/contextCommands.d.ts`                          | `ts`  | `build-output` | `cad ctx` — Context Store commands.                                           |
+| `dist/cli/contextCommands.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/contextCommands.js`                            | `js`  | `build-output` | `cad ctx` — Context Store commands.                                           |
+| `dist/cli/contextCommands.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/decisionCommands.d.ts`                         | `ts`  | `build-output` | `cad decision\|dec` — Decision Recorder commands.                             |
+| `dist/cli/decisionCommands.d.ts.map`                     | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/decisionCommands.js`                           | `js`  | `build-output` | `cad decision\|dec` — Decision Recorder commands.                             |
+| `dist/cli/decisionCommands.js.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/errorEnvelope.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cli/errorEnvelope.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/errorEnvelope.js`                              | `js`  | `build-output` | CLI error envelope (human + machine-friendly).                                |
+| `dist/cli/errorEnvelope.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/goalCommands.d.ts`                             | `ts`  | `build-output` | `cad goal` — Goal Tracker commands.                                           |
+| `dist/cli/goalCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/goalCommands.js`                               | `js`  | `build-output` | `cad goal` — Goal Tracker commands.                                           |
+| `dist/cli/goalCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/initCommands.d.ts`                             | `ts`  | `build-output` | `cad init` command (bootstrap scaffolding).                                   |
+| `dist/cli/initCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/initCommands.js`                               | `js`  | `build-output` | `cad init` command (bootstrap scaffolding).                                   |
+| `dist/cli/initCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/invariantCommands.d.ts`                        | `ts`  | `build-output` | `cad inv` + `cad check` — Invariant Guardian.                                 |
+| `dist/cli/invariantCommands.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/invariantCommands.js`                          | `js`  | `build-output` | Invariant Guardian CLI implementation (see module docstring below).           |
+| `dist/cli/invariantCommands.js.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/iterationCommands.d.ts`                        | `ts`  | `build-output` | `cad iter\|iteration` — Iteration Memory commands.                            |
+| `dist/cli/iterationCommands.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/iterationCommands.js`                          | `js`  | `build-output` | `cad iter\|iteration` — Iteration Memory commands.                            |
+| `dist/cli/iterationCommands.js.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/metricsCommands.d.ts`                          | `ts`  | `build-output` | `cad metrics\|stats` — Local observability and “repo health” reporting.       |
+| `dist/cli/metricsCommands.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/metricsCommands.js`                            | `js`  | `build-output` | `cad metrics\|stats` — Local observability and “repo health” reporting.       |
+| `dist/cli/metricsCommands.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/opsCommands.d.ts`                              | `ts`  | `build-output` | `cad ops` command surface for maintainer workflows.                           |
+| `dist/cli/opsCommands.d.ts.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/opsCommands.js`                                | `js`  | `build-output` | `cad ops` command surface for maintainer workflows.                           |
+| `dist/cli/opsCommands.js.map`                            | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/perfCommands.d.ts`                             | `ts`  | `build-output` | `cad perf` commands (local benchmarking).                                     |
+| `dist/cli/perfCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/perfCommands.js`                               | `js`  | `build-output` | `cad perf` commands (local benchmarking).                                     |
+| `dist/cli/perfCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/taskCommands.d.ts`                             | `ts`  | `build-output` | `cad task` commands (task-session workflow automation).                       |
+| `dist/cli/taskCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/taskCommands.js`                               | `js`  | `build-output` | `cad task` commands (task-session workflow automation).                       |
+| `dist/cli/taskCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/component-registry/componentIntelligence.d.ts`     | `ts`  | `build-output` |                                                                               |
+| `dist/component-registry/componentIntelligence.d.ts.map` | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/component-registry/componentIntelligence.js`       | `js`  | `build-output` | Component intelligence helpers.                                               |
+| `dist/component-registry/componentIntelligence.js.map`   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/component-registry/componentSchema.d.ts`           | `ts`  | `build-output` | Component Registry schema (Zod).                                              |
+| `dist/component-registry/componentSchema.d.ts.map`       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/component-registry/componentSchema.js`             | `js`  | `build-output` | Component Registry schema (Zod).                                              |
+| `dist/component-registry/componentSchema.js.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/component-registry/componentStore.d.ts`            | `ts`  | `build-output` |                                                                               |
+| `dist/component-registry/componentStore.d.ts.map`        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/component-registry/componentStore.js`              | `js`  | `build-output` | Component Registry store (Markdown + YAML code fences).                       |
+| `dist/component-registry/componentStore.js.map`          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/changeSignals.d.ts`                 | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/changeSignals.d.ts.map`             | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/changeSignals.js`                   | `js`  | `build-output` | Change-signal collection for proactive context suggestions.                   |
+| `dist/context-engine/changeSignals.js.map`               | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextDoctor.d.ts`                 | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/contextDoctor.d.ts.map`             | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextDoctor.js`                   | `js`  | `build-output` | Context quality diagnostics.                                                  |
+| `dist/context-engine/contextDoctor.js.map`               | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextStore.d.ts`                  | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/contextStore.d.ts.map`              | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextStore.js`                    | `js`  | `build-output` | Context Store (file-backed).                                                  |
+| `dist/context-engine/contextStore.js.map`                | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextSuggestion.d.ts`             | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/contextSuggestion.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextSuggestion.js`               | `js`  | `build-output` | Proactive context suggestion engine and local suggestion store.               |
+| `dist/context-engine/contextSuggestion.js.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextSuggestionSchema.d.ts`       | `ts`  | `build-output` | Context suggestion schemas.                                                   |
+| `dist/context-engine/contextSuggestionSchema.d.ts.map`   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextSuggestionSchema.js`         | `js`  | `build-output` | Context suggestion schemas.                                                   |
+| `dist/context-engine/contextSuggestionSchema.js.map`     | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextUnitSchema.d.ts`             | `ts`  | `build-output` | Context Unit schema (Zod).                                                    |
+| `dist/context-engine/contextUnitSchema.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/contextUnitSchema.js`               | `js`  | `build-output` | Context Unit schema (Zod).                                                    |
+| `dist/context-engine/contextUnitSchema.js.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/evalSchema.d.ts`                    | `ts`  | `build-output` | Retrieval evaluation suite schema (Zod).                                      |
+| `dist/context-engine/evalSchema.d.ts.map`                | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/evalSchema.js`                      | `js`  | `build-output` | Retrieval evaluation suite schema (Zod).                                      |
+| `dist/context-engine/evalSchema.js.map`                  | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/evaluation.d.ts`                    | `ts`  | `build-output` | Retrieval evaluation harness.                                                 |
+| `dist/context-engine/evaluation.d.ts.map`                | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/evaluation.js`                      | `js`  | `build-output` | Retrieval evaluation harness.                                                 |
+| `dist/context-engine/evaluation.js.map`                  | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/indexRenderer.d.ts`                 | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/indexRenderer.d.ts.map`             | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/indexRenderer.js`                   | `js`  | `build-output` | Context index renderer.                                                       |
+| `dist/context-engine/indexRenderer.js.map`               | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/io.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/io.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/io.js`                              | `js`  | `build-output` | Context Store I/O primitives.                                                 |
+| `dist/context-engine/io.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/retrieval.d.ts`                     | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/retrieval.d.ts.map`                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/retrieval.js`                       | `js`  | `build-output` | Context package retrieval (budgeted selection).                               |
+| `dist/context-engine/retrieval.js.map`                   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/retrievalProfileSchema.d.ts`        | `ts`  | `build-output` | Retrieval profile schema and helpers.                                         |
+| `dist/context-engine/retrievalProfileSchema.d.ts.map`    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/retrievalProfileSchema.js`          | `js`  | `build-output` | Retrieval profile schema and helpers.                                         |
+| `dist/context-engine/retrievalProfileSchema.js.map`      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/retrievalTuning.d.ts`               | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/retrievalTuning.d.ts.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/retrievalTuning.js`                 | `js`  | `build-output` | Deterministic retrieval profile tuning.                                       |
+| `dist/context-engine/retrievalTuning.js.map`             | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/semanticSearch.d.ts`                | `ts`  | `build-output` | Deterministic “semantic-ish” search using feature hashing.                    |
+| `dist/context-engine/semanticSearch.d.ts.map`            | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/semanticSearch.js`                  | `js`  | `build-output` |                                                                               |
+| `dist/context-engine/semanticSearch.js.map`              | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/serialize.d.ts`                     | `ts`  | `build-output` |                                                                               |
+| `dist/context-engine/serialize.d.ts.map`                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/context-engine/serialize.js`                       | `js`  | `build-output` | YAML serialization helpers for context units.                                 |
+| `dist/context-engine/serialize.js.map`                   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/decision-recorder/decisionHistoryStore.d.ts`       | `ts`  | `build-output` |                                                                               |
+| `dist/decision-recorder/decisionHistoryStore.d.ts.map`   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/decision-recorder/decisionHistoryStore.js`         | `js`  | `build-output` | Decision History store (Markdown + YAML code fence).                          |
+| `dist/decision-recorder/decisionHistoryStore.js.map`     | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/decision-recorder/decisionSchema.d.ts`             | `ts`  | `build-output` | Decision schema (Zod).                                                        |
+| `dist/decision-recorder/decisionSchema.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/decision-recorder/decisionSchema.js`               | `js`  | `build-output` | Decision schema (Zod).                                                        |
+| `dist/decision-recorder/decisionSchema.js.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/goal-tracker/goalSchema.d.ts`                      | `ts`  | `build-output` | Goal schema (Zod).                                                            |
+| `dist/goal-tracker/goalSchema.d.ts.map`                  | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/goal-tracker/goalSchema.js`                        | `js`  | `build-output` | Goal schema (Zod).                                                            |
+| `dist/goal-tracker/goalSchema.js.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/goal-tracker/goalStore.d.ts`                       | `ts`  | `build-output` |                                                                               |
+| `dist/goal-tracker/goalStore.d.ts.map`                   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/goal-tracker/goalStore.js`                         | `js`  | `build-output` | Goals Registry store (Markdown + YAML code fence).                            |
+| `dist/goal-tracker/goalStore.js.map`                     | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/invariant-guardian/invariantSchema.d.ts`           | `ts`  | `build-output` | Invariant schema (Zod).                                                       |
+| `dist/invariant-guardian/invariantSchema.d.ts.map`       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/invariant-guardian/invariantSchema.js`             | `js`  | `build-output` | Invariant schema (Zod).                                                       |
+| `dist/invariant-guardian/invariantSchema.js.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/invariant-guardian/invariantStore.d.ts`            | `ts`  | `build-output` |                                                                               |
+| `dist/invariant-guardian/invariantStore.d.ts.map`        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/invariant-guardian/invariantStore.js`              | `js`  | `build-output` | Invariants registry store (Markdown + YAML code fence).                       |
+| `dist/invariant-guardian/invariantStore.js.map`          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/iteration-memory/indexRenderer.d.ts`               | `ts`  | `build-output` |                                                                               |
+| `dist/iteration-memory/indexRenderer.d.ts.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/iteration-memory/indexRenderer.js`                 | `js`  | `build-output` | Iteration index renderer.                                                     |
+| `dist/iteration-memory/indexRenderer.js.map`             | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/iteration-memory/iterationSchema.d.ts`             | `ts`  | `build-output` | Iteration record schema (Zod).                                                |
+| `dist/iteration-memory/iterationSchema.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/iteration-memory/iterationSchema.js`               | `js`  | `build-output` | Iteration record schema (Zod).                                                |
+| `dist/iteration-memory/iterationSchema.js.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/iteration-memory/iterationStore.d.ts`              | `ts`  | `build-output` |                                                                               |
+| `dist/iteration-memory/iterationStore.d.ts.map`          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/iteration-memory/iterationStore.js`                | `js`  | `build-output` | Iteration store (file-backed).                                                |
+| `dist/iteration-memory/iterationStore.js.map`            | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/contextCache.d.ts`                         | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/contextCache.d.ts.map`                     | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/contextCache.js`                           | `js`  | `build-output` | Persistent retrieval/search caches keyed by store fingerprints.               |
+| `dist/runtime/contextCache.js.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/evidenceManifest.d.ts`                     | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/evidenceManifest.d.ts.map`                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/evidenceManifest.js`                       | `js`  | `build-output` | Evidence manifest schema + validation helpers.                                |
+| `dist/runtime/evidenceManifest.js.map`                   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/feedbackStore.d.ts`                        | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/feedbackStore.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/feedbackStore.js`                          | `js`  | `build-output` | Local retrieval feedback event store.                                         |
+| `dist/runtime/feedbackStore.js.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/storeCache.d.ts`                           | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/storeCache.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/storeCache.js`                             | `js`  | `build-output` | Cross-process store snapshot cache.                                           |
+| `dist/runtime/storeCache.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/taskSession.d.ts`                          | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/taskSession.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/taskSession.js`                            | `js`  | `build-output` | Task sessions + productivity event storage (local-first runtime state).       |
+| `dist/runtime/taskSession.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/atomicWrite.d.ts`                           | `ts`  | `build-output` | Atomically write a file by writing to a temp file in the same directory, then |
+| `dist/shared/atomicWrite.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/atomicWrite.js`                             | `js`  | `build-output` | Atomically write a file by writing to a temp file in the same directory, then |
+| `dist/shared/atomicWrite.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/concurrency.d.ts`                           | `ts`  | `build-output` | Deterministic bounded-concurrency mapper for async workloads.                 |
+| `dist/shared/concurrency.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/concurrency.js`                             | `js`  | `build-output` | Deterministic bounded-concurrency mapper for async workloads.                 |
+| `dist/shared/concurrency.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/git.d.ts`                                   | `ts`  | `build-output` |                                                                               |
+| `dist/shared/git.d.ts.map`                               | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/git.js`                                     | `js`  | `build-output` | Optional git metadata helpers.                                                |
+| `dist/shared/git.js.map`                                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/markdownCodeFence.d.ts`                     | `ts`  | `build-output` | Markdown code fence helpers (format-sensitive).                               |
+| `dist/shared/markdownCodeFence.d.ts.map`                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/markdownCodeFence.js`                       | `js`  | `build-output` |                                                                               |
+| `dist/shared/markdownCodeFence.js.map`                   | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/yamlFile.d.ts`                              | `ts`  | `build-output` |                                                                               |
+| `dist/shared/yamlFile.d.ts.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/yamlFile.js`                                | `js`  | `build-output` | YAML file helpers (single-document and stable stringify).                     |
+| `dist/shared/yamlFile.js.map`                            | `map` | `build-output` | sourcemap (generated)                                                         |
+
+### coverage (119)
+
+| Path                                                                    | Kind   | Status         | Summary         |
+| ----------------------------------------------------------------------- | ------ | -------------- | --------------- |
+| `coverage/analytics/adoptionSnapshot.ts.html`                           | `html` | `build-output` |                 |
+| `coverage/analytics/index.html`                                         | `html` | `build-output` |                 |
+| `coverage/analytics/metrics.ts.html`                                    | `html` | `build-output` |                 |
+| `coverage/architecture/index.html`                                      | `html` | `build-output` |                 |
+| `coverage/architecture/moduleBoundaryCheck.ts.html`                     | `html` | `build-output` |                 |
+| `coverage/base.css`                                                     | `css`  | `build-output` |                 |
+| `coverage/block-navigation.js`                                          | `js`   | `build-output` |                 |
+| `coverage/bundle/bundleSchema.ts.html`                                  | `html` | `build-output` |                 |
+| `coverage/bundle/index.html`                                            | `html` | `build-output` |                 |
+| `coverage/cad-sdk/contextProvider.ts.html`                              | `html` | `build-output` |                 |
+| `coverage/cad-sdk/index.html`                                           | `html` | `build-output` |                 |
+| `coverage/cad-sdk/index.ts.html`                                        | `html` | `build-output` |                 |
+| `coverage/component-registry/componentIntelligence.ts.html`             | `html` | `build-output` |                 |
+| `coverage/component-registry/componentSchema.ts.html`                   | `html` | `build-output` |                 |
+| `coverage/component-registry/componentStore.ts.html`                    | `html` | `build-output` |                 |
+| `coverage/component-registry/index.html`                                | `html` | `build-output` |                 |
+| `coverage/context-engine/changeSignals.ts.html`                         | `html` | `build-output` |                 |
+| `coverage/context-engine/contextDoctor.ts.html`                         | `html` | `build-output` |                 |
+| `coverage/context-engine/contextStore.ts.html`                          | `html` | `build-output` |                 |
+| `coverage/context-engine/contextSuggestion.ts.html`                     | `html` | `build-output` |                 |
+| `coverage/context-engine/contextSuggestionSchema.ts.html`               | `html` | `build-output` |                 |
+| `coverage/context-engine/contextUnitSchema.ts.html`                     | `html` | `build-output` |                 |
+| `coverage/context-engine/evalSchema.ts.html`                            | `html` | `build-output` |                 |
+| `coverage/context-engine/evaluation.ts.html`                            | `html` | `build-output` |                 |
+| `coverage/context-engine/index.html`                                    | `html` | `build-output` |                 |
+| `coverage/context-engine/indexRenderer.ts.html`                         | `html` | `build-output` |                 |
+| `coverage/context-engine/io.ts.html`                                    | `html` | `build-output` |                 |
+| `coverage/context-engine/retrieval.ts.html`                             | `html` | `build-output` |                 |
+| `coverage/context-engine/retrievalProfileSchema.ts.html`                | `html` | `build-output` |                 |
+| `coverage/context-engine/retrievalTuning.ts.html`                       | `html` | `build-output` |                 |
+| `coverage/context-engine/semanticSearch.ts.html`                        | `html` | `build-output` |                 |
+| `coverage/context-engine/serialize.ts.html`                             | `html` | `build-output` |                 |
+| `coverage/decision-recorder/decisionHistoryStore.ts.html`               | `html` | `build-output` |                 |
+| `coverage/decision-recorder/decisionSchema.ts.html`                     | `html` | `build-output` |                 |
+| `coverage/decision-recorder/index.html`                                 | `html` | `build-output` |                 |
+| `coverage/favicon.png`                                                  | `png`  | `build-output` | binary artifact |
+| `coverage/goal-tracker/goalSchema.ts.html`                              | `html` | `build-output` |                 |
+| `coverage/goal-tracker/goalStore.ts.html`                               | `html` | `build-output` |                 |
+| `coverage/goal-tracker/index.html`                                      | `html` | `build-output` |                 |
+| `coverage/index.html`                                                   | `html` | `build-output` |                 |
+| `coverage/invariant-guardian/index.html`                                | `html` | `build-output` |                 |
+| `coverage/invariant-guardian/invariantSchema.ts.html`                   | `html` | `build-output` |                 |
+| `coverage/invariant-guardian/invariantStore.ts.html`                    | `html` | `build-output` |                 |
+| `coverage/iteration-memory/index.html`                                  | `html` | `build-output` |                 |
+| `coverage/iteration-memory/indexRenderer.ts.html`                       | `html` | `build-output` |                 |
+| `coverage/iteration-memory/iterationSchema.ts.html`                     | `html` | `build-output` |                 |
+| `coverage/iteration-memory/iterationStore.ts.html`                      | `html` | `build-output` |                 |
+| `coverage/lcov-report/analytics/adoptionSnapshot.ts.html`               | `html` | `build-output` |                 |
+| `coverage/lcov-report/analytics/index.html`                             | `html` | `build-output` |                 |
+| `coverage/lcov-report/analytics/metrics.ts.html`                        | `html` | `build-output` |                 |
+| `coverage/lcov-report/architecture/index.html`                          | `html` | `build-output` |                 |
+| `coverage/lcov-report/architecture/moduleBoundaryCheck.ts.html`         | `html` | `build-output` |                 |
+| `coverage/lcov-report/base.css`                                         | `css`  | `build-output` |                 |
+| `coverage/lcov-report/block-navigation.js`                              | `js`   | `build-output` |                 |
+| `coverage/lcov-report/bundle/bundleSchema.ts.html`                      | `html` | `build-output` |                 |
+| `coverage/lcov-report/bundle/index.html`                                | `html` | `build-output` |                 |
+| `coverage/lcov-report/cad-sdk/contextProvider.ts.html`                  | `html` | `build-output` |                 |
+| `coverage/lcov-report/cad-sdk/index.html`                               | `html` | `build-output` |                 |
+| `coverage/lcov-report/cad-sdk/index.ts.html`                            | `html` | `build-output` |                 |
+| `coverage/lcov-report/component-registry/componentIntelligence.ts.html` | `html` | `build-output` |                 |
+| `coverage/lcov-report/component-registry/componentSchema.ts.html`       | `html` | `build-output` |                 |
+| `coverage/lcov-report/component-registry/componentStore.ts.html`        | `html` | `build-output` |                 |
+| `coverage/lcov-report/component-registry/index.html`                    | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/changeSignals.ts.html`             | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/contextDoctor.ts.html`             | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/contextStore.ts.html`              | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/contextSuggestion.ts.html`         | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/contextSuggestionSchema.ts.html`   | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/contextUnitSchema.ts.html`         | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/evalSchema.ts.html`                | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/evaluation.ts.html`                | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/index.html`                        | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/indexRenderer.ts.html`             | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/io.ts.html`                        | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/retrieval.ts.html`                 | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/retrievalProfileSchema.ts.html`    | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/retrievalTuning.ts.html`           | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/semanticSearch.ts.html`            | `html` | `build-output` |                 |
+| `coverage/lcov-report/context-engine/serialize.ts.html`                 | `html` | `build-output` |                 |
+| `coverage/lcov-report/decision-recorder/decisionHistoryStore.ts.html`   | `html` | `build-output` |                 |
+| `coverage/lcov-report/decision-recorder/decisionSchema.ts.html`         | `html` | `build-output` |                 |
+| `coverage/lcov-report/decision-recorder/index.html`                     | `html` | `build-output` |                 |
+| `coverage/lcov-report/favicon.png`                                      | `png`  | `build-output` | binary artifact |
+| `coverage/lcov-report/goal-tracker/goalSchema.ts.html`                  | `html` | `build-output` |                 |
+| `coverage/lcov-report/goal-tracker/goalStore.ts.html`                   | `html` | `build-output` |                 |
+| `coverage/lcov-report/goal-tracker/index.html`                          | `html` | `build-output` |                 |
+| `coverage/lcov-report/index.html`                                       | `html` | `build-output` |                 |
+| `coverage/lcov-report/invariant-guardian/index.html`                    | `html` | `build-output` |                 |
+| `coverage/lcov-report/invariant-guardian/invariantSchema.ts.html`       | `html` | `build-output` |                 |
+| `coverage/lcov-report/invariant-guardian/invariantStore.ts.html`        | `html` | `build-output` |                 |
+| `coverage/lcov-report/iteration-memory/index.html`                      | `html` | `build-output` |                 |
+| `coverage/lcov-report/iteration-memory/indexRenderer.ts.html`           | `html` | `build-output` |                 |
+| `coverage/lcov-report/iteration-memory/iterationSchema.ts.html`         | `html` | `build-output` |                 |
+| `coverage/lcov-report/iteration-memory/iterationStore.ts.html`          | `html` | `build-output` |                 |
+| `coverage/lcov-report/prettify.css`                                     | `css`  | `build-output` |                 |
+| `coverage/lcov-report/prettify.js`                                      | `js`   | `build-output` |                 |
+| `coverage/lcov-report/runtime/feedbackStore.ts.html`                    | `html` | `build-output` |                 |
+| `coverage/lcov-report/runtime/index.html`                               | `html` | `build-output` |                 |
+| `coverage/lcov-report/runtime/storeCache.ts.html`                       | `html` | `build-output` |                 |
+| `coverage/lcov-report/runtime/taskSession.ts.html`                      | `html` | `build-output` |                 |
+| `coverage/lcov-report/shared/atomicWrite.ts.html`                       | `html` | `build-output` |                 |
+| `coverage/lcov-report/shared/index.html`                                | `html` | `build-output` |                 |
+| `coverage/lcov-report/shared/markdownCodeFence.ts.html`                 | `html` | `build-output` |                 |
+| `coverage/lcov-report/shared/yamlFile.ts.html`                          | `html` | `build-output` |                 |
+| `coverage/lcov-report/sort-arrow-sprite.png`                            | `png`  | `build-output` | binary artifact |
+| `coverage/lcov-report/sorter.js`                                        | `js`   | `build-output` |                 |
+| `coverage/lcov.info`                                                    | `info` | `build-output` |                 |
+| `coverage/prettify.css`                                                 | `css`  | `build-output` |                 |
+| `coverage/prettify.js`                                                  | `js`   | `build-output` |                 |
+| `coverage/runtime/feedbackStore.ts.html`                                | `html` | `build-output` |                 |
+| `coverage/runtime/index.html`                                           | `html` | `build-output` |                 |
+| `coverage/runtime/storeCache.ts.html`                                   | `html` | `build-output` |                 |
+| `coverage/runtime/taskSession.ts.html`                                  | `html` | `build-output` |                 |
+| `coverage/shared/atomicWrite.ts.html`                                   | `html` | `build-output` |                 |
+| `coverage/shared/index.html`                                            | `html` | `build-output` |                 |
+| `coverage/shared/markdownCodeFence.ts.html`                             | `html` | `build-output` |                 |
+| `coverage/shared/yamlFile.ts.html`                                      | `html` | `build-output` |                 |
+| `coverage/sort-arrow-sprite.png`                                        | `png`  | `build-output` | binary artifact |
+| `coverage/sorter.js`                                                    | `js`   | `build-output` |                 |
+
+### test (41)
+
+| Path                                     | Kind | Status   | Summary                                                                               |
+| ---------------------------------------- | ---- | -------- | ------------------------------------------------------------------------------------- |
+| `test/adoptionCheckScript.test.ts`       | `ts` | `source` | Integration-ish tests for the adoption signals checker script.                        |
+| `test/cadSdkExports.test.ts`             | `ts` | `source` | Tests for the published SDK surface.                                                  |
+| `test/cliIntegrationProfiles.test.ts`    | `ts` | `source` | CLI integration tests for profiled retrieval workflows.                               |
+| `test/componentIntelligence.test.ts`     | `ts` | `source` | Tests for component intelligence helpers.                                             |
+| `test/componentStore.test.ts`            | `ts` | `source` | Tests for the Component Store (registry parsing + validation).                        |
+| `test/contextCache.test.ts`              | `ts` | `source` | Tests for persistent context retrieval/search caches (`src/runtime/contextCache.ts`). |
+| `test/contextDoctor.test.ts`             | `ts` | `source` | Tests for `runContextDoctor()` diagnostics.                                           |
+| `test/contextDoctorRegression.test.ts`   | `ts` | `source` | Regression tests for context doctor findings and report stability.                    |
+| `test/contextPackage.test.ts`            | `ts` | `source` | Tests for context package retrieval (`buildContextPackage`).                          |
+| `test/contextProvider.test.ts`           | `ts` | `source` | Tests for the SDK `ContextProvider`.                                                  |
+| `test/contextStore.test.ts`              | `ts` | `source` | Tests for Context Store CRUD + indexing.                                              |
+| `test/contextSuggestion.test.ts`         | `ts` | `source` | Tests for context suggestion lifecycle.                                               |
+| `test/decisionHistoryStore.test.ts`      | `ts` | `source` | Tests for Decision History Store (registry parsing + validation).                     |
+| `test/docsExamples.test.ts`              | `ts` | `source` | Docs examples validity tests.                                                         |
+| `test/docsGenerationDeterminism.test.ts` | `ts` | `source` | Docs generation determinism tests.                                                    |
+| `test/docsLinkIntegrity.test.ts`         | `ts` | `source` | Docs link integrity tests.                                                            |
+| `test/docsTraceability.test.ts`          | `ts` | `source` | Tests for traceability matrix generation and invariants.                              |
+| `test/errorEnvelope.test.ts`             | `ts` | `source` | Tests for CLI error envelope formatting.                                              |
+| `test/evalSchema.test.ts`                | `ts` | `source` | Tests for retrieval evaluation schemas.                                               |
+| `test/evidenceManifest.test.ts`          | `ts` | `source` | Tests for evidence manifest schema + artifact reference validation.                   |
+| `test/feedbackStore.test.ts`             | `ts` | `source` | Tests for retrieval feedback storage + aggregation.                                   |
+| `test/goalStore.test.ts`                 | `ts` | `source` | Tests for Goal Store (registry parsing + validation).                                 |
+| `test/helpers/exec.ts`                   | `ts` | `source` | Test helper for executing CLI and Node scripts.                                       |
+| `test/initCommand.test.ts`               | `ts` | `source` | Tests for `cad init` scaffolding behavior.                                            |
+| `test/invariantCheckCache.test.ts`       | `ts` | `source` | Tests for invariant check caching / store snapshot behavior.                          |
+| `test/invariantStore.test.ts`            | `ts` | `source` | Tests for Invariant Store (registry parsing + validation).                            |
+| `test/iterationStore.test.ts`            | `ts` | `source` | Tests for Iteration Store CRUD + index generation.                                    |
+| `test/metrics.test.ts`                   | `ts` | `source` | Unit tests for repository metrics computation.                                        |
+| `test/metricsCliIntegration.test.ts`     | `ts` | `source` | Integration tests for the `cad metrics` CLI surface.                                  |
+| `test/moduleBoundaryCheck.test.ts`       | `ts` | `source` | Tests for the core module boundary checker invariant.                                 |
+| `test/opsEvidenceVerify.test.ts`         | `ts` | `source` | CLI integration tests for `cad ops evidence verify`.                                  |
+| `test/README.md`                         | `md` | `source` | Test Suite (Vitest)                                                                   |
+| `test/retrievalAdaptiveCatalog.test.ts`  | `ts` | `source` | Tests for adaptive retrieval behavior.                                                |
+| `test/retrievalEvaluation.test.ts`       | `ts` | `source` | Tests for retrieval suite evaluation (`cad ctx eval` core logic).                     |
+| `test/retrievalProfileSchema.test.ts`    | `ts` | `source` | Tests for retrieval profile schema parsing and validation.                            |
+| `test/retrievalRegressionScript.test.ts` | `ts` | `source` | Tests for the retrieval regression script (`scripts/check-retrieval-regression.mjs`). |
+| `test/retrievalTuning.test.ts`           | `ts` | `source` | Tests for retrieval profile tuning.                                                   |
+| `test/semanticSearch.test.ts`            | `ts` | `source` | Tests for deterministic semantic-ish search (feature hashing).                        |
+| `test/storeCache.test.ts`                | `ts` | `source` | Tests for store snapshot caching (`src/runtime/storeCache.ts`).                       |
+| `test/taskSession.test.ts`               | `ts` | `source` | Tests for task session storage + productivity events.                                 |
+| `test/vscodeCliInterop.test.ts`          | `ts` | `source` | Tests for VS Code extension CLI argument builders.                                    |
+
+<!-- END GENERATED:file-inventory -->

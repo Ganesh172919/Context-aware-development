@@ -1,3 +1,6 @@
+/**
+ * Tests for Invariant Store (registry parsing + validation).
+ */
 import { describe, expect, it } from 'vitest';
 import { InvariantStore } from '../src/invariant-guardian/invariantStore.js';
 

@@ -1,9 +1,16 @@
+/**
+ * Run all documentation generators.
+ *
+ * This is the single entrypoint for updating marker-bounded generated blocks in
+ * hybrid docs. It is used by `npm run docs:generate` and by drift checks.
+ */
 import { parseArgs } from './common.mjs';
 import { pathToFileURL } from 'node:url';
 import { generateCliReference } from './generate-cli-reference.mjs';
 import { generateApiReference } from './generate-api-reference.mjs';
 import { generateSchemaReference } from './generate-schema-reference.mjs';
 import { generateTraceabilityMatrix } from './generate-traceability-matrix.mjs';
+import { generateFileInventory } from './generate-file-inventory.mjs';
 
 export async function runGenerateAll(options = {}) {
   const checkOnly = Boolean(options.checkOnly);
@@ -13,7 +20,8 @@ export async function runGenerateAll(options = {}) {
     await generateCliReference({ checkOnly }),
     await generateApiReference({ checkOnly }),
     await generateSchemaReference({ checkOnly }),
-    await generateTraceabilityMatrix({ checkOnly })
+    await generateTraceabilityMatrix({ checkOnly }),
+    await generateFileInventory({ checkOnly })
   );
 
   return {

@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+/**
+ * Run retrieval evaluation suites (offline, deterministic).
+ *
+ * Executes one or more `cad ctx eval` suites (core/solo/productivity/failure-modes),
+ * optionally caching intermediate results to speed up repeated runs.
+ *
+ * Used by: `npm run ctx:eval:all`
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

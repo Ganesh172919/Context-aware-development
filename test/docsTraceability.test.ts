@@ -1,3 +1,6 @@
+/**
+ * Tests for traceability matrix generation and invariants.
+ */
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
 

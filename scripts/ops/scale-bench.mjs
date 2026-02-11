@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+/**
+ * Scale benchmark runner.
+ *
+ * Generates synthetic stores at multiple sizes and runs perf/eval commands to
+ * understand how retrieval/search performance scales with corpus size.
+ *
+ * Output is written under `.cad/scale/` and/or `docs/eval/latest/` depending on flags.
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

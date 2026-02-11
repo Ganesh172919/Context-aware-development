@@ -320,6 +320,14 @@ function canonicalizeTextForMatching(text: string): string {
   return extractOrderedCanonicalTokens(text).join(' ');
 }
 
+export function tokenizeRetrievalText(text: string): string[] {
+  return extractTokens(text);
+}
+
+export function canonicalizeRetrievalText(text: string): string {
+  return canonicalizeTextForMatching(text);
+}
+
 function buildTaskPhrases(tokens: string[]): string[] {
   if (tokens.length < 2) return [];
   const phrases = new Set<string>();

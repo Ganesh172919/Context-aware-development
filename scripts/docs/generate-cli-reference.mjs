@@ -1,3 +1,11 @@
+/**
+ * Generate `docs/CLI_REFERENCE.md`.
+ *
+ * Captures deterministic `cad ... --help` snapshots into marker-bounded
+ * generated blocks so the CLI surface is documented and reviewable.
+ *
+ * Used by: `npm run docs:generate`
+ */
 import { parseArgs, runCadCommand, writeGeneratedBlock } from './common.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -19,7 +27,9 @@ const HELP_COMMANDS = [
   ['perf'],
   ['bundle'],
   ['task'],
-  ['init']
+  ['init'],
+  ['ops'],
+  ['ops', 'evidence']
 ];
 
 function labelFor(parts) {

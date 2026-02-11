@@ -1,3 +1,9 @@
+/**
+ * Integration-ish tests for the adoption signals checker script.
+ *
+ * Exercises `scripts/ops/check-adoption-signals.mjs` behavior and output shape,
+ * since it is used as an ops/release gate in `npm run adoption:check`.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

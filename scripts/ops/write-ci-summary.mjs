@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+/**
+ * CI summary writer (GitHub Actions friendly).
+ *
+ * Reads key artifacts from `docs/eval/latest/` and prints a concise Markdown
+ * summary for CI logs and/or for writing to `$GITHUB_STEP_SUMMARY`.
+ *
+ * Intended for use in `.github/workflows/*`.
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

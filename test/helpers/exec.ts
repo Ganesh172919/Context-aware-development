@@ -1,3 +1,9 @@
+/**
+ * Test helper for executing CLI and Node scripts.
+ *
+ * Centralizes process execution so integration-style tests can capture stdout/stderr
+ * consistently and produce clearer failure messages.
+ */
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';

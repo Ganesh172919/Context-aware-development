@@ -1,3 +1,26 @@
+/**
+ * Adoption snapshot schema + builder (privacy-preserving analytics).
+ *
+ * This module produces an "adoption snapshot" JSON document that summarizes
+ * how ContextOS is being used in a repository (iterations, task sessions,
+ * retrieval feedback, productivity events) without leaking raw IDs or paths.
+ *
+ * Where it is used:
+ * - `cad metrics --snapshot ...` writes a snapshot for later comparison
+ *   (see `src/cli/metricsCommands.ts`).
+ * - `scripts/ops/check-adoption-signals.mjs` validates adoption signals against
+ *   a baseline snapshot during ops/release workflows.
+ *
+ * Determinism + safety:
+ * - IDs are anonymized to stable `ANON-XXXXXXXX` tokens via hashing.
+ * - Inputs are explicitly sorted before hashing so identical repo state yields
+ *   identical snapshot output.
+ *
+ * When editing:
+ * - If you add fields to the underlying stores (task sessions, feedback, etc),
+ *   update both the Zod schema and the fingerprint inputs so adoption checks
+ *   remain meaningful and stable.
+ */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';

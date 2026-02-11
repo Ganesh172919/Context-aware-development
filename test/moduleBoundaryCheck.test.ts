@@ -1,3 +1,6 @@
+/**
+ * Tests for the core module boundary checker invariant.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

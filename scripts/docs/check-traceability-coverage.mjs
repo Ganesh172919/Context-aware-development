@@ -1,3 +1,11 @@
+/**
+ * Traceability coverage checker.
+ *
+ * Ensures that a minimum fraction of documentation is represented in the
+ * traceability graph/matrix (concept/metric/operation linkage).
+ *
+ * Used by: `npm run docs:check` / `npm run docs:verify` (phase-dependent).
+ */
 import YAML from 'yaml';
 import { parseArgs, readText } from './common.mjs';
 import { pathToFileURL } from 'node:url';

@@ -245,6 +245,7 @@ Navigation / learning:
 
 - `docs/REPO_TOUR.md`
 - `docs/FILE_CATALOG.md`
+- `docs/FILE_INVENTORY.md`
 - `docs/LEARNING_PATH.md`
 - `docs/TROUBLESHOOTING.md`
 

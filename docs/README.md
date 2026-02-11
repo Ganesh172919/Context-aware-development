@@ -80,6 +80,7 @@ Validated and runnable examples:
 
 - `docs/REPO_TOUR.md` - narrative repo walkthrough.
 - `docs/FILE_CATALOG.md` - path-level reference plus safe editing rules.
+- `docs/FILE_INVENTORY.md` - generated repo-wide index of files (editability status + summaries).
 - `docs/THEORY_TO_PRACTICE.md` - research concepts mapped to `cad` workflows.
 - `docs/LEARNING_PATH.md` - step-by-step learning modules.
 - `docs/EDGE_CASES.md` - failure modes and format-sensitive pitfalls.

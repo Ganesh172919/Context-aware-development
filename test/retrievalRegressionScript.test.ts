@@ -1,3 +1,6 @@
+/**
+ * Tests for the retrieval regression script (`scripts/check-retrieval-regression.mjs`).
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

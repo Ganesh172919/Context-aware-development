@@ -63,6 +63,7 @@
     "baseline:local-verify": "node scripts/ops/bench-local-verify.mjs --runs 3 --warmup 1 --out docs/eval/latest/bench-local-verify.json",
     "baseline:dashboard": "node scripts/ops/baseline-dashboard.mjs",
     "release:evidence": "node scripts/release-evidence.mjs",
+    "evidence:refresh": "node scripts/refresh-evidence.mjs",
     "changelog:evidence:check": "node scripts/check-changelog-evidence.mjs",
     "vscode:build": "tsc -p context-ide/vscode/tsconfig.json",
     "lint": "eslint .",

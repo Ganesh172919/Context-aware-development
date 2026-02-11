@@ -1,3 +1,21 @@
+/**
+ * Core module boundary check (architecture invariant).
+ *
+ * ContextOS treats the "core modules" under `src/<module>/` as intentionally decoupled.
+ * This check scans TypeScript source files and flags relative imports that cross
+ * core-module boundaries (or reach into `src/cli` / `src/cad-sdk`), which helps:
+ *
+ * - keep dependency direction clear,
+ * - avoid accidental tight coupling,
+ * - make future extraction / packaging easier.
+ *
+ * Where it is used:
+ * - `cad inv check` / `cad check` (see `src/cli/invariantCommands.ts`).
+ *
+ * Implementation note:
+ * - Import detection is regex-based (fast, deterministic). It can technically
+ *   false-positive on strings/comments, but it is sufficient as a repo guardrail.
+ */
 import fs from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';

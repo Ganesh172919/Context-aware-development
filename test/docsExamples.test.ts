@@ -1,3 +1,8 @@
+/**
+ * Docs examples validity tests.
+ *
+ * Ensures examples under `docs/examples/` stay schema-valid and runnable.
+ */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

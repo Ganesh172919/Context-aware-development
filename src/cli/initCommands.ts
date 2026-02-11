@@ -1,3 +1,20 @@
+/**
+ * `cad init` command (bootstrap scaffolding).
+ *
+ * This command seeds a repository with a minimal, schema-valid ContextOS setup:
+ * - `Context/` store skeleton + a seed context unit,
+ * - `Iterations/` store skeleton,
+ * - registry files under `agent-cognition-research/registries/`,
+ * - optional generated indexes (`Context/index.md`, `Iterations/index.md`).
+ *
+ * Safety / intent:
+ * - Never overwrites existing files: it only writes missing paths.
+ * - Index generation is deterministic and can be skipped via `--no-index`.
+ *
+ * Learning path:
+ * - Run `cad init`, then `cad check`, then open the generated/seeded files and
+ *   compare them with the schemas and docs referenced by `cad check`.
+ */
 import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import path from 'node:path';

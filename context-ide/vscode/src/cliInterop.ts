@@ -1,3 +1,11 @@
+/**
+ * VS Code extension CLI interop helpers.
+ *
+ * Provides small, typed utilities for building `cad` command argument arrays and
+ * for sharing default suite/report paths between the extension UI and the CLI.
+ *
+ * Used by: `context-ide/vscode/src/extension.ts`
+ */
 export type ProcessResult = { stdout: string; stderr: string; exitCode: number };
 
 export type CadErrorEnvelope = {

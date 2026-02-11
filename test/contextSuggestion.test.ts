@@ -1,3 +1,8 @@
+/**
+ * Tests for context suggestion lifecycle.
+ *
+ * Covers generating suggestions from change signals and applying/dismissing them.
+ */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

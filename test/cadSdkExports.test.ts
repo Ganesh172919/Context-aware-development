@@ -1,3 +1,9 @@
+/**
+ * Tests for the published SDK surface.
+ *
+ * Ensures `src/cad-sdk/index.ts` re-exports the expected values/types so the
+ * package remains stable for downstream integrations.
+ */
 import { describe, expect, it } from 'vitest';
 import * as sdk from '../src/cad-sdk/index.js';
 

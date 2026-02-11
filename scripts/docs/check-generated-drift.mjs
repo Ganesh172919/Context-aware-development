@@ -1,3 +1,12 @@
+/**
+ * Generated-block drift check.
+ *
+ * Runs all docs generators in "check-only" mode and fails if any marker-bounded
+ * generated blocks would change. This keeps hybrid docs deterministic and
+ * prevents accidental manual edits inside generated regions.
+ *
+ * Used by: `npm run docs:check` / `npm run docs:verify` (phase-dependent).
+ */
 import { parseArgs } from './common.mjs';
 import { runGenerateAll } from './generate-all.mjs';
 import { pathToFileURL } from 'node:url';

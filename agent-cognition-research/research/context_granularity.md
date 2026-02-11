@@ -12,6 +12,16 @@ This document defines rules for how context should be structured, stored, and re
 
 ---
 
+## Production Extension (2026-02-11)
+
+For this repository, granularity applies to both canonical context units and derived retrieval artifacts.
+
+- Canonical units (Markdown/YAML) remain source of truth.
+- Derived artifacts (index/cache/manifest) are first-class and regeneratable.
+- Granularity must support deterministic behavior and partial loading at 1k-10k units.
+
+---
+
 ## Granularity Spectrum
 
 ```
@@ -501,6 +511,81 @@ TARGET: 1.0 (always clear)
 ```
 redundancy_score = unique_facts / total_facts
 TARGET: 1.0 (no redundancy)
+```
+
+---
+
+## Scale-Ready Granularity Extensions
+
+### Derived Artifact Levels
+
+```yaml
+DERIVED_GRANULARITY_LEVELS:
+  INDEX_ENTRY_LEVEL:
+    scope: one context unit id mapped to source file/doc location
+    purpose: direct lookup and partial loading
+
+  CORPUS_FEATURE_LEVEL:
+    scope: token DF, haystack text, related graph, cost sizing
+    purpose: deterministic retrieval/search ranking
+
+  EMBEDDING_LEVEL:
+    scope: one context unit id to embedding/hash vector
+    purpose: semsearch acceleration
+
+  EVIDENCE_MANIFEST_LEVEL:
+    scope: one coherent refresh run + artifact set
+    purpose: CI/release evidence coherence
+```
+
+### Derived Artifact Structure
+
+```yaml
+derived_artifact:
+  kind: <context_index|retrieval_corpus|embedding_cache|evidence_manifest>
+  version: <schema_version>
+  fingerprint: <content_hash>
+  generated_at: <timestamp>
+  source_roots: [<project_root_scoped_paths>]
+```
+
+### Deterministic Ranking Rules
+
+```yaml
+RANKING_RULES:
+  primary_sort: score_desc
+  tie_break: id_asc
+  tokenizer: shared_canonical_rules
+  diagnostics: [matched_terms, idf_summary, tie_break_reason]
+```
+
+### Scale Decision Checks
+
+```
+Q: Can this query be answered without full-store parse?
+  Yes -> keep/add index-entry artifact
+  No  -> split artifact until partial load is possible
+
+Q: Does this data recompute each invocation?
+  Yes -> promote to persistent cache keyed by fingerprint/version
+  No  -> keep current lifecycle
+
+Q: Are identical queries stable across runs?
+  No  -> enforce deterministic tie-break + shared tokenizer
+  Yes -> keep ranking policy
+```
+
+### Additional Metrics
+
+```
+partial_load_ratio = partial_load_retrievals / total_retrievals
+TARGET: trending to 1.0 as store size grows
+
+derived_recompute_rate = derived_recomputes / cache_eligible_invocations
+TARGET: trending down with warm caches
+
+ranking_stability = identical_result_sets / repeated_identical_queries
+TARGET: 1.0
 ```
 
 ---
