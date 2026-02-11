@@ -407,6 +407,7 @@ See `docs/SCHEMA_REFERENCE.md` for exact file/heading requirements.
 ## Generated CLI Help Snapshots
 
 <!-- BEGIN GENERATED:cli-help-snapshots -->
+
 This section is generated directly from current CLI help output.
 
 ### Global CLI Help
@@ -804,4 +805,5 @@ Commands:
                     conflicts)
   help [command]    display help for command
 ```
+
 <!-- END GENERATED:cli-help-snapshots -->

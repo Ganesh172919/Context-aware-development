@@ -9,12 +9,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ganesh172919/Context-aware-development-.git"
+    "url": "git+https://github.com/Ganesh172919/Context-aware-development.git"
   },
   "bugs": {
-    "url": "https://github.com/Ganesh172919/Context-aware-development-/issues"
+    "url": "https://github.com/Ganesh172919/Context-aware-development/issues"
   },
-  "homepage": "https://github.com/Ganesh172919/Context-aware-development-#readme",
+  "homepage": "https://github.com/Ganesh172919/Context-aware-development#readme",
   "bin": {
     "cad": "dist/cli.js"
   },

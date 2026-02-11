@@ -73,7 +73,10 @@ Behavior:
 ### `buildPackageText(options?)`
 
 ```ts
-const text = await provider.buildPackageText({ task: 'Add invariant check', format: 'summary' });
+const text = await provider.buildPackageText({
+  task: 'Add invariant check',
+  format: 'summary'
+});
 ```
 
 `format`:
@@ -254,109 +257,111 @@ Guidance:
 ## Generated SDK Export Table
 
 <!-- BEGIN GENERATED:sdk-export-table -->
+
 Export snapshot from `src/cad-sdk/index.ts`: **35 value exports**, **66 type exports**.
 
-| Kind | Exported Symbol | Source Module | Alias |
-| --- | --- | --- | --- |
-| type | `AdaptiveTaskFamily` | `../context-engine/retrieval.js` | - |
-| type | `AdaptiveV1Diagnostics` | `../context-engine/retrieval.js` | - |
-| type | `ApplySuggestionOptions` | `./contextProvider.js` | - |
-| type | `BuildContextPackageOptions` | `../context-engine/retrieval.js` | - |
-| type | `BuildPackageOptions` | `./contextProvider.js` | - |
-| type | `BuildPackageTextOptions` | `./contextProvider.js` | - |
-| type | `CheckpointTaskSessionInput` | `../runtime/taskSession.js` | - |
-| type | `CheckpointTaskSessionOptions` | `./contextProvider.js` | - |
-| type | `CheckpointTaskSessionResult` | `./contextProvider.js` | - |
-| type | `CloseTaskSessionInput` | `../runtime/taskSession.js` | - |
-| type | `CloseTaskSessionOptions` | `./contextProvider.js` | - |
-| type | `CloseTaskSessionResult` | `./contextProvider.js` | - |
-| type | `ContextDoctorCategory` | `../context-engine/contextDoctor.js` | - |
-| type | `ContextDoctorFinding` | `../context-engine/contextDoctor.js` | - |
-| type | `ContextDoctorReport` | `../context-engine/contextDoctor.js` | - |
-| type | `ContextDoctorSeverity` | `../context-engine/contextDoctor.js` | - |
-| type | `ContextPackage` | `../context-engine/retrieval.js` | - |
-| type | `ContextPackageDiagnostics` | `../context-engine/retrieval.js` | - |
-| type | `ContextPackageExclusion` | `../context-engine/retrieval.js` | - |
-| type | `ContextPackageExplanation` | `../context-engine/retrieval.js` | - |
-| type | `ContextPackageExplanationUnit` | `../context-engine/retrieval.js` | - |
-| type | `ContextPackageScoreContribution` | `../context-engine/retrieval.js` | - |
-| type | `ContextPackageUnit` | `../context-engine/retrieval.js` | - |
-| type | `ContextProviderOptions` | `./contextProvider.js` | - |
-| type | `ContextSuggestion` | `../context-engine/contextSuggestionSchema.js` | - |
-| type | `ContextSuggestionBatch` | `../context-engine/contextSuggestionSchema.js` | - |
-| type | `ContextSuggestionReason` | `../context-engine/contextSuggestionSchema.js` | - |
-| type | `ContextSuggestionStatus` | `../context-engine/contextSuggestionSchema.js` | - |
-| type | `EngineRunContextDoctorOptions` | `../context-engine/contextDoctor.js` | `RunContextDoctorOptions` |
-| type | `EvaluateRetrievalSuiteOptions` | `../context-engine/evaluation.js` | - |
-| type | `ExplainPackageOptions` | `./contextProvider.js` | - |
-| type | `FeedbackAggregateMetrics` | `../runtime/feedbackStore.js` | - |
-| type | `FeedbackStoreOptions` | `../runtime/feedbackStore.js` | - |
-| type | `HybridV2Settings` | `../context-engine/retrieval.js` | - |
-| type | `ProductivityEvent` | `../runtime/taskSession.js` | - |
-| type | `ProductivityStoreOptions` | `../runtime/taskSession.js` | - |
-| type | `RecordRetrievalFeedbackOptions` | `./contextProvider.js` | - |
-| type | `RetrievalEvalCaseMetrics` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalCaseReport` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalGoal` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalHardestCase` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalMethodReport` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalMode` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalReport` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalEvalTagMacro` | `../context-engine/evaluation.js` | - |
-| type | `RetrievalFeedbackEvent` | `../runtime/feedbackStore.js` | - |
-| type | `RetrievalFeedbackInput` | `../runtime/feedbackStore.js` | - |
-| type | `RetrievalProfile` | `../context-engine/retrievalProfileSchema.js` | - |
-| type | `RetrievalProfileHybridV2` | `../context-engine/retrievalProfileSchema.js` | - |
-| type | `RetrievalProfilePackage` | `../context-engine/retrievalProfileSchema.js` | - |
-| type | `RetrievalProfilesDocument` | `../context-engine/retrievalProfileSchema.js` | - |
-| type | `RetrievalProfileSemsearch` | `../context-engine/retrievalProfileSchema.js` | - |
-| type | `RetrievalStrategy` | `../context-engine/retrieval.js` | - |
-| type | `RetrievalTuneCandidateResult` | `../context-engine/retrievalTuning.js` | - |
-| type | `RetrievalTuneResult` | `../context-engine/retrievalTuning.js` | - |
-| type | `RetrievalWeights` | `../context-engine/retrieval.js` | - |
-| type | `RunContextDoctorOptions` | `./contextProvider.js` | - |
-| type | `StartTaskSessionInput` | `../runtime/taskSession.js` | - |
-| type | `StartTaskSessionOptions` | `./contextProvider.js` | - |
-| type | `StartTaskSessionResult` | `./contextProvider.js` | - |
-| type | `SuggestContextOptions` | `./contextProvider.js` | - |
-| type | `TaskSession` | `../runtime/taskSession.js` | - |
-| type | `TaskSessionCheckpoint` | `../runtime/taskSession.js` | - |
-| type | `TaskSessionStatus` | `../runtime/taskSession.js` | - |
-| type | `TaskSessionStoreOptions` | `../runtime/taskSession.js` | - |
-| type | `TuneRetrievalProfileOptions` | `../context-engine/retrievalTuning.js` | - |
-| value | `applyContextSuggestion` | `../context-engine/contextSuggestion.js` | - |
-| value | `buildContextPackage` | `../context-engine/retrieval.js` | - |
-| value | `CadBundleSchema` | `../bundle/bundleSchema.js` | - |
-| value | `checkpointTaskSession` | `../runtime/taskSession.js` | - |
-| value | `closeTaskSession` | `../runtime/taskSession.js` | - |
-| value | `ComponentStore` | `../component-registry/componentStore.js` | - |
-| value | `computeFeedbackAggregateMetrics` | `../runtime/feedbackStore.js` | - |
-| value | `computeMetricsSummary` | `../analytics/metrics.js` | - |
-| value | `ContextProvider` | `./contextProvider.js` | - |
-| value | `ContextStore` | `../context-engine/contextStore.js` | - |
-| value | `DecisionHistoryStore` | `../decision-recorder/decisionHistoryStore.js` | - |
-| value | `DEFAULT_RETRIEVAL_WEIGHTS` | `../context-engine/retrieval.js` | - |
-| value | `dismissContextSuggestion` | `../context-engine/contextSuggestion.js` | - |
-| value | `evaluateRetrievalSuite` | `../context-engine/evaluation.js` | - |
-| value | `formatContextUnitAsYaml` | `../context-engine/serialize.js` | - |
-| value | `generateContextSuggestionBatch` | `../context-engine/contextSuggestion.js` | - |
-| value | `getTaskSession` | `../runtime/taskSession.js` | - |
-| value | `GoalStore` | `../goal-tracker/goalStore.js` | - |
-| value | `InvariantStore` | `../invariant-guardian/invariantStore.js` | - |
-| value | `IterationStore` | `../iteration-memory/iterationStore.js` | - |
-| value | `listContextSuggestions` | `../context-engine/contextSuggestion.js` | - |
-| value | `listTaskSessions` | `../runtime/taskSession.js` | - |
-| value | `ProductivityEventSchema` | `../runtime/taskSession.js` | - |
-| value | `readProductivityEvents` | `../runtime/taskSession.js` | - |
-| value | `readRetrievalFeedbackEvents` | `../runtime/feedbackStore.js` | - |
-| value | `recordProductivityEvent` | `../runtime/taskSession.js` | - |
-| value | `recordRetrievalFeedback` | `../runtime/feedbackStore.js` | - |
-| value | `runContextDoctor` | `../context-engine/contextDoctor.js` | - |
-| value | `semanticSearchContextUnits` | `../context-engine/semanticSearch.js` | - |
-| value | `stableStringify` | `../bundle/bundleSchema.js` | - |
-| value | `startTaskSession` | `../runtime/taskSession.js` | - |
-| value | `TaskSessionSchema` | `../runtime/taskSession.js` | - |
-| value | `TaskSessionStatusSchema` | `../runtime/taskSession.js` | - |
-| value | `toTaskSessionStrategy` | `../runtime/taskSession.js` | - |
-| value | `tuneRetrievalProfile` | `../context-engine/retrievalTuning.js` | - |
+| Kind  | Exported Symbol                   | Source Module                                  | Alias                     |
+| ----- | --------------------------------- | ---------------------------------------------- | ------------------------- |
+| type  | `AdaptiveTaskFamily`              | `../context-engine/retrieval.js`               | -                         |
+| type  | `AdaptiveV1Diagnostics`           | `../context-engine/retrieval.js`               | -                         |
+| type  | `ApplySuggestionOptions`          | `./contextProvider.js`                         | -                         |
+| type  | `BuildContextPackageOptions`      | `../context-engine/retrieval.js`               | -                         |
+| type  | `BuildPackageOptions`             | `./contextProvider.js`                         | -                         |
+| type  | `BuildPackageTextOptions`         | `./contextProvider.js`                         | -                         |
+| type  | `CheckpointTaskSessionInput`      | `../runtime/taskSession.js`                    | -                         |
+| type  | `CheckpointTaskSessionOptions`    | `./contextProvider.js`                         | -                         |
+| type  | `CheckpointTaskSessionResult`     | `./contextProvider.js`                         | -                         |
+| type  | `CloseTaskSessionInput`           | `../runtime/taskSession.js`                    | -                         |
+| type  | `CloseTaskSessionOptions`         | `./contextProvider.js`                         | -                         |
+| type  | `CloseTaskSessionResult`          | `./contextProvider.js`                         | -                         |
+| type  | `ContextDoctorCategory`           | `../context-engine/contextDoctor.js`           | -                         |
+| type  | `ContextDoctorFinding`            | `../context-engine/contextDoctor.js`           | -                         |
+| type  | `ContextDoctorReport`             | `../context-engine/contextDoctor.js`           | -                         |
+| type  | `ContextDoctorSeverity`           | `../context-engine/contextDoctor.js`           | -                         |
+| type  | `ContextPackage`                  | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPackageDiagnostics`       | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPackageExclusion`         | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPackageExplanation`       | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPackageExplanationUnit`   | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPackageScoreContribution` | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPackageUnit`              | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextProviderOptions`          | `./contextProvider.js`                         | -                         |
+| type  | `ContextSuggestion`               | `../context-engine/contextSuggestionSchema.js` | -                         |
+| type  | `ContextSuggestionBatch`          | `../context-engine/contextSuggestionSchema.js` | -                         |
+| type  | `ContextSuggestionReason`         | `../context-engine/contextSuggestionSchema.js` | -                         |
+| type  | `ContextSuggestionStatus`         | `../context-engine/contextSuggestionSchema.js` | -                         |
+| type  | `EngineRunContextDoctorOptions`   | `../context-engine/contextDoctor.js`           | `RunContextDoctorOptions` |
+| type  | `EvaluateRetrievalSuiteOptions`   | `../context-engine/evaluation.js`              | -                         |
+| type  | `ExplainPackageOptions`           | `./contextProvider.js`                         | -                         |
+| type  | `FeedbackAggregateMetrics`        | `../runtime/feedbackStore.js`                  | -                         |
+| type  | `FeedbackStoreOptions`            | `../runtime/feedbackStore.js`                  | -                         |
+| type  | `HybridV2Settings`                | `../context-engine/retrieval.js`               | -                         |
+| type  | `ProductivityEvent`               | `../runtime/taskSession.js`                    | -                         |
+| type  | `ProductivityStoreOptions`        | `../runtime/taskSession.js`                    | -                         |
+| type  | `RecordRetrievalFeedbackOptions`  | `./contextProvider.js`                         | -                         |
+| type  | `RetrievalEvalCaseMetrics`        | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalCaseReport`         | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalGoal`               | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalHardestCase`        | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalMethodReport`       | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalMode`               | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalReport`             | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalTagMacro`           | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalFeedbackEvent`          | `../runtime/feedbackStore.js`                  | -                         |
+| type  | `RetrievalFeedbackInput`          | `../runtime/feedbackStore.js`                  | -                         |
+| type  | `RetrievalProfile`                | `../context-engine/retrievalProfileSchema.js`  | -                         |
+| type  | `RetrievalProfileHybridV2`        | `../context-engine/retrievalProfileSchema.js`  | -                         |
+| type  | `RetrievalProfilePackage`         | `../context-engine/retrievalProfileSchema.js`  | -                         |
+| type  | `RetrievalProfilesDocument`       | `../context-engine/retrievalProfileSchema.js`  | -                         |
+| type  | `RetrievalProfileSemsearch`       | `../context-engine/retrievalProfileSchema.js`  | -                         |
+| type  | `RetrievalStrategy`               | `../context-engine/retrieval.js`               | -                         |
+| type  | `RetrievalTuneCandidateResult`    | `../context-engine/retrievalTuning.js`         | -                         |
+| type  | `RetrievalTuneResult`             | `../context-engine/retrievalTuning.js`         | -                         |
+| type  | `RetrievalWeights`                | `../context-engine/retrieval.js`               | -                         |
+| type  | `RunContextDoctorOptions`         | `./contextProvider.js`                         | -                         |
+| type  | `StartTaskSessionInput`           | `../runtime/taskSession.js`                    | -                         |
+| type  | `StartTaskSessionOptions`         | `./contextProvider.js`                         | -                         |
+| type  | `StartTaskSessionResult`          | `./contextProvider.js`                         | -                         |
+| type  | `SuggestContextOptions`           | `./contextProvider.js`                         | -                         |
+| type  | `TaskSession`                     | `../runtime/taskSession.js`                    | -                         |
+| type  | `TaskSessionCheckpoint`           | `../runtime/taskSession.js`                    | -                         |
+| type  | `TaskSessionStatus`               | `../runtime/taskSession.js`                    | -                         |
+| type  | `TaskSessionStoreOptions`         | `../runtime/taskSession.js`                    | -                         |
+| type  | `TuneRetrievalProfileOptions`     | `../context-engine/retrievalTuning.js`         | -                         |
+| value | `applyContextSuggestion`          | `../context-engine/contextSuggestion.js`       | -                         |
+| value | `buildContextPackage`             | `../context-engine/retrieval.js`               | -                         |
+| value | `CadBundleSchema`                 | `../bundle/bundleSchema.js`                    | -                         |
+| value | `checkpointTaskSession`           | `../runtime/taskSession.js`                    | -                         |
+| value | `closeTaskSession`                | `../runtime/taskSession.js`                    | -                         |
+| value | `ComponentStore`                  | `../component-registry/componentStore.js`      | -                         |
+| value | `computeFeedbackAggregateMetrics` | `../runtime/feedbackStore.js`                  | -                         |
+| value | `computeMetricsSummary`           | `../analytics/metrics.js`                      | -                         |
+| value | `ContextProvider`                 | `./contextProvider.js`                         | -                         |
+| value | `ContextStore`                    | `../context-engine/contextStore.js`            | -                         |
+| value | `DecisionHistoryStore`            | `../decision-recorder/decisionHistoryStore.js` | -                         |
+| value | `DEFAULT_RETRIEVAL_WEIGHTS`       | `../context-engine/retrieval.js`               | -                         |
+| value | `dismissContextSuggestion`        | `../context-engine/contextSuggestion.js`       | -                         |
+| value | `evaluateRetrievalSuite`          | `../context-engine/evaluation.js`              | -                         |
+| value | `formatContextUnitAsYaml`         | `../context-engine/serialize.js`               | -                         |
+| value | `generateContextSuggestionBatch`  | `../context-engine/contextSuggestion.js`       | -                         |
+| value | `getTaskSession`                  | `../runtime/taskSession.js`                    | -                         |
+| value | `GoalStore`                       | `../goal-tracker/goalStore.js`                 | -                         |
+| value | `InvariantStore`                  | `../invariant-guardian/invariantStore.js`      | -                         |
+| value | `IterationStore`                  | `../iteration-memory/iterationStore.js`        | -                         |
+| value | `listContextSuggestions`          | `../context-engine/contextSuggestion.js`       | -                         |
+| value | `listTaskSessions`                | `../runtime/taskSession.js`                    | -                         |
+| value | `ProductivityEventSchema`         | `../runtime/taskSession.js`                    | -                         |
+| value | `readProductivityEvents`          | `../runtime/taskSession.js`                    | -                         |
+| value | `readRetrievalFeedbackEvents`     | `../runtime/feedbackStore.js`                  | -                         |
+| value | `recordProductivityEvent`         | `../runtime/taskSession.js`                    | -                         |
+| value | `recordRetrievalFeedback`         | `../runtime/feedbackStore.js`                  | -                         |
+| value | `runContextDoctor`                | `../context-engine/contextDoctor.js`           | -                         |
+| value | `semanticSearchContextUnits`      | `../context-engine/semanticSearch.js`          | -                         |
+| value | `stableStringify`                 | `../bundle/bundleSchema.js`                    | -                         |
+| value | `startTaskSession`                | `../runtime/taskSession.js`                    | -                         |
+| value | `TaskSessionSchema`               | `../runtime/taskSession.js`                    | -                         |
+| value | `TaskSessionStatusSchema`         | `../runtime/taskSession.js`                    | -                         |
+| value | `toTaskSessionStrategy`           | `../runtime/taskSession.js`                    | -                         |
+| value | `tuneRetrievalProfile`            | `../context-engine/retrievalTuning.js`         | -                         |
+
 <!-- END GENERATED:sdk-export-table -->

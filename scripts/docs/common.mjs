@@ -4,6 +4,7 @@ import process from 'node:process';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import YAML from 'yaml';
+import prettier from 'prettier';
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
@@ -256,19 +257,26 @@ export function upsertGeneratedBlock(markdown, blockId, generatedContent, option
 export async function writeGeneratedBlock(fileRelPath, blockId, generatedContent, options = {}) {
   const current = await readText(fileRelPath);
   const updated = upsertGeneratedBlock(current, blockId, generatedContent, options);
+  const filePath = path.join(repoRoot, fileRelPath);
+  const prettierConfig = (await prettier.resolveConfig(filePath, { editorconfig: true })) ?? {};
+  const formatted = await prettier.format(updated.text, {
+    ...prettierConfig,
+    filepath: filePath
+  });
+  const next = ensureTrailingNewline(formatted);
 
   if (options.checkOnly) {
-    if (updated.changed) {
+    if (next !== current) {
       throw new Error(`Generated block out of date: ${fileRelPath} (${blockId})`);
     }
     return false;
   }
 
-  if (updated.changed) {
-    await writeText(fileRelPath, updated.text);
+  if (next !== current) {
+    await writeText(fileRelPath, next);
   }
 
-  return updated.changed;
+  return next !== current;
 }
 
 export function parseArgs(argv) {
