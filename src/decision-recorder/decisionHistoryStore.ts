@@ -18,6 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
 import {
+  findCodeFenceByMarker,
   findCodeFenceAfterHeading,
   getFenceContent,
   insertBeforeFenceEnd
@@ -29,6 +30,7 @@ import { atomicWriteFile } from '../shared/atomicWrite.js';
 export type DecisionValidationResult = { ok: boolean; errors: string[] };
 
 export class DecisionHistoryStore {
+  private static readonly DECISIONS_MARKER = 'decisions-current';
   private readonly historyPath: string;
 
   constructor(options?: { historyPath?: string }) {
@@ -108,10 +110,15 @@ export class DecisionHistoryStore {
     decisions: DecisionEntry[];
   }> {
     const markdown = await fs.readFile(this.historyPath, 'utf8');
-    const fence = findCodeFenceAfterHeading(markdown, {
-      heading: '## Current Decision History',
-      lang: 'yaml'
-    });
+    const fence =
+      findCodeFenceByMarker(markdown, {
+        marker: DecisionHistoryStore.DECISIONS_MARKER,
+        lang: 'yaml'
+      }) ??
+      findCodeFenceAfterHeading(markdown, {
+        heading: '## Current Decision History',
+        lang: 'yaml'
+      });
     const yamlText = getFenceContent(fence);
     const raw: unknown = YAML.parse(yamlText);
     const decisions = DecisionEntrySchema.array().parse(raw);

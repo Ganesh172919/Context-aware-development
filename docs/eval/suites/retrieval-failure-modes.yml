@@ -72,7 +72,7 @@ cases:
   - id: FAIL-XCOMP-003
     task: Need proactive suggestion workflow and validated context indexing after edits.
     semsearch_query: validated context store schema index cad ctx
-    expected_ids: [CTX-007]
+    expected_ids: [CTX-018]
     tags: [failure_mode, cross_component_intent, guardrails]
     family: failure-mode
     difficulty: medium

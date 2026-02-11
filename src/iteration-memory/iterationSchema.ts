@@ -39,7 +39,7 @@ export const IterationSchema = z
     goals_served: z.array(z.string().regex(/^GOAL-\d{3}$/)),
     decisions_created: z.array(z.string().regex(/^DEC-\d{3}$/)),
     components_touched: z.array(z.string().regex(/^COMP-\d{3}$/)),
-    context_updated: z.array(z.string().regex(/^CTX-\d{3}$/)),
+    context_updated: z.array(z.string().regex(/^CTX-\d{3,}$/)),
 
     start_state: z
       .object({

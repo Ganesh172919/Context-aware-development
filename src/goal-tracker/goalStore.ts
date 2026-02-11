@@ -23,6 +23,7 @@ import path from 'node:path';
 import YAML from 'yaml';
 import { GoalEntrySchema, type GoalDraft, type GoalEntry } from './goalSchema.js';
 import {
+  findCodeFenceByMarker,
   findCodeFenceAfterHeading,
   getFenceContent,
   replaceFenceContent
@@ -33,6 +34,7 @@ import { atomicWriteFile } from '../shared/atomicWrite.js';
 export type GoalValidationResult = { ok: boolean; errors: string[] };
 
 export class GoalStore {
+  private static readonly GOALS_MARKER = 'goals-current';
   private readonly registryPath: string;
 
   constructor(options?: { registryPath?: string }) {
@@ -180,10 +182,12 @@ export class GoalStore {
     goals: GoalEntry[];
   }> {
     const markdown = await fs.readFile(this.registryPath, 'utf8');
-    const fence = findCodeFenceAfterHeading(markdown, {
-      heading: '## Current Goals',
-      lang: 'yaml'
-    });
+    const fence =
+      findCodeFenceByMarker(markdown, { marker: GoalStore.GOALS_MARKER, lang: 'yaml' }) ??
+      findCodeFenceAfterHeading(markdown, {
+        heading: '## Current Goals',
+        lang: 'yaml'
+      });
     const yamlText = getFenceContent(fence);
     const raw: unknown = YAML.parse(yamlText);
     const goals = GoalEntrySchema.array().parse(raw);

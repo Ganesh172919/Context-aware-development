@@ -17,7 +17,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## â€œHeading not found: â€¦â€ (registry parsing)
+## “Heading not found: …” (registry parsing)
 
 **Meaning:** The CLI could not find the exact anchor heading in a registry file.
 
@@ -32,7 +32,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## â€œCode fence not found after heading â€¦â€ (registry parsing)
+## “Code fence not found after heading …” (registry parsing)
 
 **Meaning:** The CLI found the heading but could not find a matching code fence like ```yaml after it.
 
@@ -50,7 +50,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## â€œInvalid context unit â€¦â€ (Context Store schema validation)
+## “Invalid context unit …” (Context Store schema validation)
 
 **Meaning:** A `Context/` YAML document failed schema validation.
 
@@ -67,7 +67,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## â€œContext index out of dateâ€ (index drift)
+## “Context index out of date” (index drift)
 
 **Meaning:** `Context/index.md` does not match current context units.
 
@@ -82,7 +82,7 @@ Do not manually edit `Context/index.md` (it is generated).
 
 ---
 
-## â€œIteration index out of dateâ€ (index drift)
+## “Iteration index out of date” (index drift)
 
 **Fix:**
 
@@ -93,13 +93,13 @@ node dist/cli.js check
 
 ---
 
-## â€œAt most one in_progress iteration â€¦â€ (iteration invariant)
+## “At most one in_progress iteration …” (iteration invariant)
 
 **Meaning:** You have multiple iteration records marked `in_progress`.
 
 **Fix:**
 
-- End the previous iteration (or manually update one recordâ€™s `status` to a terminal state), then rerun:
+- End the previous iteration (or manually update one record’s `status` to a terminal state), then rerun:
 
 ```powershell
 node dist/cli.js iter validate
@@ -107,7 +107,7 @@ node dist/cli.js iter validate
 
 ---
 
-## CLI flags â€œdisappearâ€ when using `npm run`
+## CLI flags “disappear” when using `npm run`
 
 Some npm versions interpret `--flag` as npm config and strip it from the underlying command.
 
@@ -139,21 +139,21 @@ This validates schemas, registries, and generated index drift even without `vite
 
 ---
 
-## Weird characters like â€œÃ¢â‚¬Å“â€ in Windows PowerShell output
+## Weird characters like `\u00E2\u20AC\u0153` in Windows PowerShell output
 
-**Meaning:** Your terminal is decoding UTFâ€‘8 content as a legacy code page.
+**Meaning:** Your terminal is decoding UTF‑8 content as a legacy code page.
 
 **Fix:**
 
-- Use a UTFâ€‘8 capable terminal (Windows Terminal / VS Code terminal), or
-- In PowerShell, explicitly read files as UTFâ€‘8 (`Get-Content -Encoding UTF8 ...`), or
+- Use a UTF‑8 capable terminal (Windows Terminal / VS Code terminal), or
+- In PowerShell, explicitly read files as UTF‑8 (`Get-Content -Encoding UTF8 ...`), or
 - Temporarily switch code page: `chcp 65001`
 
-The repository files are intended to be UTFâ€‘8.
+The repository files are intended to be UTF‑8.
 
 ---
 
-## VS Code extension canâ€™t find `cad`
+## VS Code extension can’t find `cad`
 
 **Fix:**
 

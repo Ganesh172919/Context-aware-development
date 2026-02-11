@@ -158,9 +158,10 @@ STABILITY_LEVELS:
 
 ### Active Components
 
-> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
-> Do not rename this heading and do not insert another ```yaml fence above the active component list.
+> Tooling note: `cad` prefers the `components-active` CAD markers around the YAML list and falls back to this heading.  
+> Keep both marker comments and a stable heading for compatibility with older tooling.
 
+<!-- CAD:BEGIN components-active -->
 ```yaml
 # Example entry - replace with actual components
 
@@ -737,26 +738,31 @@ STABILITY_LEVELS:
     owner: project
     notes: Added for deterministic cache-backed local read optimization.
 ```
+<!-- CAD:END components-active -->
 
 ### Proposed Components
 
-> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
-> Do not rename this heading and do not insert another ```yaml fence above the proposed component list.
+> Tooling note: `cad` prefers the `components-proposed` CAD markers around the YAML list and falls back to this heading.  
+> Keep both marker comments and a stable heading for compatibility with older tooling.
 
+<!-- CAD:BEGIN components-proposed -->
 ```yaml
 # Components that are planned but not yet built
 # Add entries here when planning new components
 ```
+<!-- CAD:END components-proposed -->
 
 ### Deprecated Components
 
-> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
-> Do not rename this heading and do not insert another ```yaml fence above the deprecated component list.
+> Tooling note: `cad` prefers the `components-deprecated` CAD markers around the YAML list and falls back to this heading.  
+> Keep both marker comments and a stable heading for compatibility with older tooling.
 
+<!-- CAD:BEGIN components-deprecated -->
 ```yaml
 # Components scheduled for removal
 # Include migration path and removal date
 ```
+<!-- CAD:END components-deprecated -->
 
 ---
 
@@ -914,3 +920,5 @@ Generate with:
 ---
 
 *A component not in the registry might as well not exist. An agent that doesn't check the registry might rebuild what already exists.*
+
+

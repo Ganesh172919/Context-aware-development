@@ -58,4 +58,25 @@ describe('ComponentStore', () => {
     const list = await store.list();
     expect(list.some((c) => c.id === expectedId)).toBe(true);
   });
+
+  it('parses marker-anchored component sections when a heading is renamed', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-components-marker-'));
+    const registryPath = path.join(tmpRoot, 'component_registry.md');
+    await fs.copyFile(
+      path.resolve(process.cwd(), 'agent-cognition-research/registries/component_registry.md'),
+      registryPath
+    );
+
+    const content = await fs.readFile(registryPath, 'utf8');
+    await fs.writeFile(
+      registryPath,
+      content.replace('### Active Components', '### Active Components Snapshot'),
+      'utf8'
+    );
+
+    const store = new ComponentStore({ registryPath });
+    const list = await store.list();
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.some((component) => component.id === 'COMP-003')).toBe(true);
+  });
 });

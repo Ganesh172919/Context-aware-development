@@ -5,6 +5,7 @@ import { runCheckAnchors } from './check-anchors.mjs';
 import { runCheckFrontmatter } from './check-frontmatter.mjs';
 import { runCheckTraceabilityCoverage } from './check-traceability-coverage.mjs';
 import { runCheckGeneratedDrift } from './check-generated-drift.mjs';
+import { runCheckUnicodeHygiene } from '../ops/check-unicode-hygiene.mjs';
 
 const PHASES = {
   'sprint-a': {
@@ -12,21 +13,24 @@ const PHASES = {
     anchors: false,
     frontmatter: false,
     traceability: false,
-    generated: false
+    generated: false,
+    unicode: false
   },
   'sprint-b': {
     links: true,
     anchors: true,
     frontmatter: false,
     traceability: false,
-    generated: true
+    generated: true,
+    unicode: true
   },
   'sprint-c': {
     links: true,
     anchors: true,
     frontmatter: true,
     traceability: true,
-    generated: true
+    generated: true,
+    unicode: true
   }
 };
 
@@ -75,6 +79,10 @@ export async function runCheckAll(options = {}) {
 
   await run('check-generated-drift', config.generated, async () => {
     await runCheckGeneratedDrift({ enforce: config.generated });
+  });
+
+  await run('check-unicode-hygiene', config.unicode, async () => {
+    await runCheckUnicodeHygiene({ enforce: config.unicode, json: false });
   });
 
   process.stdout.write(`Documentation checks phase: ${phase}\n`);

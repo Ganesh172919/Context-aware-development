@@ -84,7 +84,7 @@ To keep benchmarks comparable:
 - report Node version and OS,
 - fix `--today` for metrics,
 - avoid mixing runs after changing store contents (or explicitly record changes),
-- run at least 10â€“30 iterations and report min/median/p95.
+- run at least 10–30 iterations and report min/median/p95.
 
 ## Interpreting results
 

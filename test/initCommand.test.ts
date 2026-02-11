@@ -1,0 +1,49 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { describe, expect, it } from 'vitest';
+import { runNode } from './helpers/exec.js';
+
+describe.sequential('cad init', () => {
+  it('bootstraps required scaffolding and passes invariant checks', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-init-'));
+    try {
+      const repoRoot = process.cwd();
+      const distCli = path.resolve(repoRoot, 'dist', 'cli.js');
+      const tsxCli = path.resolve(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+
+      const runCad = async (args: string[]) => {
+        try {
+          await fs.access(distCli);
+          return runNode([distCli, ...args], { cwd: tmpRoot });
+        } catch {
+          return runNode([tsxCli, 'src/cli.ts', ...args], { cwd: tmpRoot });
+        }
+      };
+
+      await runCad(['init']);
+
+      const requiredFiles = [
+        'Context/seed_context.md',
+        'Context/README.md',
+        'Context/index.md',
+        'Iterations/README.md',
+        'Iterations/index.md',
+        'agent-cognition-research/registries/goals_registry.md',
+        'agent-cognition-research/registries/decision_history.md',
+        'agent-cognition-research/registries/invariants_registry.md',
+        'agent-cognition-research/registries/component_registry.md'
+      ];
+      for (const relPath of requiredFiles) {
+        await fs.access(path.join(tmpRoot, relPath));
+      }
+
+      const check = await runCad(['check', '--json']);
+      const checkJson = JSON.parse(check.stdout) as { ok?: boolean };
+      expect(checkJson.ok).toBe(true);
+    } finally {
+      await fs.rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+});

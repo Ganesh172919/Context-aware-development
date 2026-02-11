@@ -28,7 +28,7 @@ function hashHex8(text: string): string {
   return fnv1a32(text).toString(16).toUpperCase().padStart(8, '0');
 }
 
-const ContextId = z.string().regex(/^CTX-\d{3}$/, 'Expected CTX-123 id');
+const ContextId = z.string().regex(/^CTX-\d{3,}$/, 'Expected CTX-123 id');
 const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);
 
 function validateFeedbackIds(

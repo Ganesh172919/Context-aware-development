@@ -456,6 +456,7 @@ Commands:
                            (JSON)
   perf                     Performance tools for local benchmarking
   task                     Task-session workflow automation for productivity
+  init [options]           Bootstrap ContextOS scaffolding for a repository
   check [options]          Shortcut for `cad inv check`
   help [command]           display help for command
 ```

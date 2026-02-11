@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-02-11T00:36:34.786Z",
+  "generated_at": "2026-02-11T09:55:11.058Z",
   "mode": "both",
   "top_k": 10,
   "suite": {
@@ -15,23 +15,39 @@
   "package": {
     "top_k": 10,
     "macro": {
-      "precision_at_k": 0.23083333333333345,
-      "recall_at_k": 0.925,
-      "mrr_at_k": 0.7625000000000001
+      "precision_at_k": 0.23583333333333342,
+      "recall_at_k": 0.9375,
+      "mrr_at_k": 0.7729166666666667
     },
     "cases": [
       {
         "case_id": "SOLO-001",
         "query": "Bootstrap local ContextOS workflow for a new solo coding session.",
-        "expected_ids": ["CTX-001", "CTX-007"],
-        "retrieved_ids": ["CTX-017", "CTX-015", "CTX-001", "CTX-016", "CTX-013"],
-        "hits": ["CTX-001"],
-        "misses": ["CTX-007"],
+        "expected_ids": [
+          "CTX-001",
+          "CTX-007"
+        ],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-015",
+          "CTX-001",
+          "CTX-016",
+          "CTX-013"
+        ],
+        "hits": [
+          "CTX-001"
+        ],
+        "misses": [
+          "CTX-007"
+        ],
         "precision_at_k": 0.2,
         "recall_at_k": 0.5,
         "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["setup", "onboarding"],
+          "tags": [
+            "setup",
+            "onboarding"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -39,15 +55,29 @@
       {
         "case_id": "SOLO-002",
         "query": "Find the principle that avoids rebuilding understanding each run.",
-        "expected_ids": ["CTX-002"],
-        "retrieved_ids": ["CTX-002", "CTX-006", "CTX-013", "CTX-001", "CTX-014", "CTX-003"],
-        "hits": ["CTX-002"],
+        "expected_ids": [
+          "CTX-002"
+        ],
+        "retrieved_ids": [
+          "CTX-002",
+          "CTX-006",
+          "CTX-013",
+          "CTX-001",
+          "CTX-014",
+          "CTX-003"
+        ],
+        "hits": [
+          "CTX-002"
+        ],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "principles"],
+          "tags": [
+            "setup",
+            "principles"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -55,15 +85,29 @@
       {
         "case_id": "SOLO-003",
         "query": "Locate the definition of context as high-signal compressed memory.",
-        "expected_ids": ["CTX-003"],
-        "retrieved_ids": ["CTX-003", "CTX-006", "CTX-001", "CTX-011", "CTX-005", "CTX-007"],
-        "hits": ["CTX-003"],
+        "expected_ids": [
+          "CTX-003"
+        ],
+        "retrieved_ids": [
+          "CTX-003",
+          "CTX-006",
+          "CTX-001",
+          "CTX-012",
+          "CTX-011",
+          "CTX-005"
+        ],
+        "hits": [
+          "CTX-003"
+        ],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "concepts"],
+          "tags": [
+            "setup",
+            "concepts"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -71,15 +115,28 @@
       {
         "case_id": "SOLO-004",
         "query": "Find command guidance for context validation and indexing.",
-        "expected_ids": ["CTX-007"],
-        "retrieved_ids": ["CTX-009", "CTX-007", "CTX-001", "CTX-016", "CTX-013"],
-        "hits": ["CTX-007"],
+        "expected_ids": [
+          "CTX-007"
+        ],
+        "retrieved_ids": [
+          "CTX-007",
+          "CTX-009",
+          "CTX-001",
+          "CTX-016",
+          "CTX-013"
+        ],
+        "hits": [
+          "CTX-007"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "tooling"],
+          "tags": [
+            "setup",
+            "tooling"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -87,15 +144,28 @@
       {
         "case_id": "SOLO-005",
         "query": "Find goal and decision registry management commands.",
-        "expected_ids": ["CTX-008"],
-        "retrieved_ids": ["CTX-008", "CTX-014", "CTX-009", "CTX-012", "CTX-010"],
-        "hits": ["CTX-008"],
+        "expected_ids": [
+          "CTX-008"
+        ],
+        "retrieved_ids": [
+          "CTX-008",
+          "CTX-014",
+          "CTX-009",
+          "CTX-012",
+          "CTX-010"
+        ],
+        "hits": [
+          "CTX-008"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "registry"],
+          "tags": [
+            "setup",
+            "registry"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -103,15 +173,28 @@
       {
         "case_id": "SOLO-006",
         "query": "Find invariant check workflow before making changes.",
-        "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-013", "CTX-008", "CTX-009", "CTX-010", "CTX-011"],
-        "hits": ["CTX-009"],
+        "expected_ids": [
+          "CTX-009"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-008",
+          "CTX-009",
+          "CTX-010",
+          "CTX-011"
+        ],
+        "hits": [
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["setup", "guardrails"],
+          "tags": [
+            "setup",
+            "guardrails"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -119,15 +202,28 @@
       {
         "case_id": "SOLO-007",
         "query": "Find component registry workflow for architecture awareness.",
-        "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-013", "CTX-010", "CTX-015", "CTX-012", "CTX-001"],
-        "hits": ["CTX-010"],
+        "expected_ids": [
+          "CTX-010"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-010",
+          "CTX-015",
+          "CTX-012",
+          "CTX-001"
+        ],
+        "hits": [
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["setup", "architecture"],
+          "tags": [
+            "setup",
+            "architecture"
+          ],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -135,15 +231,28 @@
       {
         "case_id": "SOLO-008",
         "query": "Find iteration memory commands for start and end logging.",
-        "expected_ids": ["CTX-011"],
-        "retrieved_ids": ["CTX-011", "CTX-006", "CTX-001", "CTX-014", "CTX-013"],
-        "hits": ["CTX-011"],
+        "expected_ids": [
+          "CTX-011"
+        ],
+        "retrieved_ids": [
+          "CTX-011",
+          "CTX-006",
+          "CTX-001",
+          "CTX-014",
+          "CTX-013"
+        ],
+        "hits": [
+          "CTX-011"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "continuity"],
+          "tags": [
+            "setup",
+            "continuity"
+          ],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -151,15 +260,31 @@
       {
         "case_id": "SOLO-009",
         "query": "Refactor retrieval scoring without losing package behavior.",
-        "expected_ids": ["CTX-012", "CTX-015"],
-        "retrieved_ids": ["CTX-017", "CTX-002", "CTX-015", "CTX-012", "CTX-013"],
-        "hits": ["CTX-015", "CTX-012"],
+        "expected_ids": [
+          "CTX-012",
+          "CTX-015"
+        ],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-003",
+          "CTX-002",
+          "CTX-015",
+          "CTX-012",
+          "CTX-006"
+        ],
+        "hits": [
+          "CTX-015",
+          "CTX-012"
+        ],
         "misses": [],
-        "precision_at_k": 0.4,
+        "precision_at_k": 0.3333333333333333,
         "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333,
+        "mrr_at_k": 0.25,
         "metadata": {
-          "tags": ["refactor", "retrieval"],
+          "tags": [
+            "refactor",
+            "retrieval"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -167,15 +292,30 @@
       {
         "case_id": "SOLO-010",
         "query": "Refactor SDK retrieval integration for programmatic agents.",
-        "expected_ids": ["CTX-017", "CTX-012"],
-        "retrieved_ids": ["CTX-017", "CTX-001", "CTX-013", "CTX-015", "CTX-002", "CTX-004"],
-        "hits": ["CTX-017"],
-        "misses": ["CTX-012"],
-        "precision_at_k": 0.16666666666666666,
-        "recall_at_k": 0.5,
+        "expected_ids": [
+          "CTX-017",
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-013",
+          "CTX-001",
+          "CTX-012",
+          "CTX-015"
+        ],
+        "hits": [
+          "CTX-017",
+          "CTX-012"
+        ],
+        "misses": [],
+        "precision_at_k": 0.4,
+        "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "sdk"],
+          "tags": [
+            "refactor",
+            "sdk"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -183,15 +323,28 @@
       {
         "case_id": "SOLO-011",
         "query": "Refactor metrics command output while preserving observability intent.",
-        "expected_ids": ["CTX-014"],
-        "retrieved_ids": ["CTX-016", "CTX-014", "CTX-013", "CTX-006", "CTX-015"],
-        "hits": ["CTX-014"],
+        "expected_ids": [
+          "CTX-014"
+        ],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-014",
+          "CTX-013",
+          "CTX-006",
+          "CTX-015"
+        ],
+        "hits": [
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["refactor", "analytics"],
+          "tags": [
+            "refactor",
+            "analytics"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -199,15 +352,29 @@
       {
         "case_id": "SOLO-012",
         "query": "Refactor bundle import conflict handling for local handoffs.",
-        "expected_ids": ["CTX-016"],
-        "retrieved_ids": ["CTX-016", "CTX-001", "CTX-015", "CTX-004", "CTX-009", "CTX-003"],
-        "hits": ["CTX-016"],
+        "expected_ids": [
+          "CTX-016"
+        ],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-001",
+          "CTX-015",
+          "CTX-004",
+          "CTX-011",
+          "CTX-003"
+        ],
+        "hits": [
+          "CTX-016"
+        ],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "sharing"],
+          "tags": [
+            "refactor",
+            "sharing"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -215,15 +382,28 @@
       {
         "case_id": "SOLO-013",
         "query": "Refactor VS Code command wrappers while keeping CLI as source of truth.",
-        "expected_ids": ["CTX-013"],
-        "retrieved_ids": ["CTX-015", "CTX-017", "CTX-013", "CTX-007", "CTX-006"],
-        "hits": ["CTX-013"],
+        "expected_ids": [
+          "CTX-013"
+        ],
+        "retrieved_ids": [
+          "CTX-015",
+          "CTX-017",
+          "CTX-013",
+          "CTX-007",
+          "CTX-006"
+        ],
+        "hits": [
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["refactor", "extension"],
+          "tags": [
+            "refactor",
+            "extension"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -231,15 +411,28 @@
       {
         "case_id": "SOLO-014",
         "query": "Refactor component graph checks tied to component registry.",
-        "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-010", "CTX-013", "CTX-008", "CTX-009", "CTX-012"],
-        "hits": ["CTX-010"],
+        "expected_ids": [
+          "CTX-010"
+        ],
+        "retrieved_ids": [
+          "CTX-010",
+          "CTX-013",
+          "CTX-008",
+          "CTX-009",
+          "CTX-012"
+        ],
+        "hits": [
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "architecture"],
+          "tags": [
+            "refactor",
+            "architecture"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -247,15 +440,28 @@
       {
         "case_id": "SOLO-015",
         "query": "Refactor invariant checks and keep registry/index drift guardrails.",
-        "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-013", "CTX-009", "CTX-008", "CTX-007", "CTX-017"],
-        "hits": ["CTX-009"],
+        "expected_ids": [
+          "CTX-009"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-009",
+          "CTX-008",
+          "CTX-007",
+          "CTX-017"
+        ],
+        "hits": [
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["refactor", "guardrails"],
+          "tags": [
+            "refactor",
+            "guardrails"
+          ],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -263,15 +469,28 @@
       {
         "case_id": "SOLO-016",
         "query": "Refactor context package defaults and tune for better recall.",
-        "expected_ids": ["CTX-012"],
-        "retrieved_ids": ["CTX-012", "CTX-001", "CTX-015", "CTX-013", "CTX-003"],
-        "hits": ["CTX-012"],
+        "expected_ids": [
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-012",
+          "CTX-001",
+          "CTX-015",
+          "CTX-013",
+          "CTX-003"
+        ],
+        "hits": [
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "retrieval"],
+          "tags": [
+            "refactor",
+            "retrieval"
+          ],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -279,15 +498,28 @@
       {
         "case_id": "SOLO-017",
         "query": "Debug missing context in package output for a task.",
-        "expected_ids": ["CTX-012"],
-        "retrieved_ids": ["CTX-012", "CTX-001", "CTX-015", "CTX-013", "CTX-014"],
-        "hits": ["CTX-012"],
+        "expected_ids": [
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-012",
+          "CTX-001",
+          "CTX-015",
+          "CTX-013",
+          "CTX-014"
+        ],
+        "hits": [
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "retrieval"],
+          "tags": [
+            "debugging",
+            "retrieval"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -295,15 +527,28 @@
       {
         "case_id": "SOLO-018",
         "query": "Debug why semantic search ranking feels off for short queries.",
-        "expected_ids": ["CTX-015"],
-        "retrieved_ids": ["CTX-015", "CTX-001", "CTX-012", "CTX-013", "CTX-011"],
-        "hits": ["CTX-015"],
+        "expected_ids": [
+          "CTX-015"
+        ],
+        "retrieved_ids": [
+          "CTX-015",
+          "CTX-001",
+          "CTX-012",
+          "CTX-013",
+          "CTX-011"
+        ],
+        "hits": [
+          "CTX-015"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "retrieval"],
+          "tags": [
+            "debugging",
+            "retrieval"
+          ],
           "family": "debugging",
           "difficulty": "hard"
         }
@@ -311,15 +556,28 @@
       {
         "case_id": "SOLO-019",
         "query": "Debug a failed invariant check in local workflow.",
-        "expected_ids": ["CTX-009"],
-        "retrieved_ids": ["CTX-013", "CTX-009", "CTX-008", "CTX-015", "CTX-017"],
-        "hits": ["CTX-009"],
+        "expected_ids": [
+          "CTX-009"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-009",
+          "CTX-008",
+          "CTX-015",
+          "CTX-010"
+        ],
+        "hits": [
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["debugging", "guardrails"],
+          "tags": [
+            "debugging",
+            "guardrails"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -327,15 +585,30 @@
       {
         "case_id": "SOLO-020",
         "query": "Debug goal linkage issues causing weak package relevance.",
-        "expected_ids": ["CTX-008", "CTX-012"],
-        "retrieved_ids": ["CTX-012", "CTX-013", "CTX-017", "CTX-008", "CTX-006"],
-        "hits": ["CTX-012", "CTX-008"],
+        "expected_ids": [
+          "CTX-008",
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-012",
+          "CTX-013",
+          "CTX-017",
+          "CTX-008",
+          "CTX-006"
+        ],
+        "hits": [
+          "CTX-012",
+          "CTX-008"
+        ],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "goal-alignment"],
+          "tags": [
+            "debugging",
+            "goal-alignment"
+          ],
           "family": "debugging",
           "difficulty": "hard"
         }
@@ -343,15 +616,28 @@
       {
         "case_id": "SOLO-021",
         "query": "Debug SDK integration when agent runtime cannot shell out.",
-        "expected_ids": ["CTX-017"],
-        "retrieved_ids": ["CTX-017", "CTX-013", "CTX-001", "CTX-002", "CTX-006", "CTX-003"],
-        "hits": ["CTX-017"],
+        "expected_ids": [
+          "CTX-017"
+        ],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-013",
+          "CTX-016",
+          "CTX-001",
+          "CTX-002"
+        ],
+        "hits": [
+          "CTX-017"
+        ],
         "misses": [],
-        "precision_at_k": 0.16666666666666666,
+        "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "sdk"],
+          "tags": [
+            "debugging",
+            "sdk"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -359,15 +645,28 @@
       {
         "case_id": "SOLO-022",
         "query": "Debug component ownership mismatches in registry.",
-        "expected_ids": ["CTX-010"],
-        "retrieved_ids": ["CTX-010", "CTX-012", "CTX-013", "CTX-014", "CTX-005"],
-        "hits": ["CTX-010"],
+        "expected_ids": [
+          "CTX-010"
+        ],
+        "retrieved_ids": [
+          "CTX-010",
+          "CTX-012",
+          "CTX-013",
+          "CTX-014",
+          "CTX-005"
+        ],
+        "hits": [
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "architecture"],
+          "tags": [
+            "debugging",
+            "architecture"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -375,15 +674,29 @@
       {
         "case_id": "SOLO-023",
         "query": "Debug stale review metrics and warning generation.",
-        "expected_ids": ["CTX-014"],
-        "retrieved_ids": ["CTX-014", "CTX-001", "CTX-002", "CTX-006", "CTX-013", "CTX-005"],
-        "hits": ["CTX-014"],
+        "expected_ids": [
+          "CTX-014"
+        ],
+        "retrieved_ids": [
+          "CTX-014",
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-013",
+          "CTX-005"
+        ],
+        "hits": [
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "analytics"],
+          "tags": [
+            "debugging",
+            "analytics"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -391,15 +704,28 @@
       {
         "case_id": "SOLO-024",
         "query": "Debug handoff import conflicts for exchanged bundles.",
-        "expected_ids": ["CTX-016"],
-        "retrieved_ids": ["CTX-016", "CTX-001", "CTX-012", "CTX-013", "CTX-015"],
-        "hits": ["CTX-016"],
+        "expected_ids": [
+          "CTX-016"
+        ],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-001",
+          "CTX-011",
+          "CTX-012",
+          "CTX-013"
+        ],
+        "hits": [
+          "CTX-016"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "sharing"],
+          "tags": [
+            "debugging",
+            "sharing"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -407,15 +733,32 @@
       {
         "case_id": "SOLO-025",
         "query": "Prepare release checklist for deterministic local verification.",
-        "expected_ids": ["CTX-007", "CTX-009"],
-        "retrieved_ids": ["CTX-015", "CTX-001", "CTX-004", "CTX-009", "CTX-014", "CTX-003"],
-        "hits": ["CTX-009"],
-        "misses": ["CTX-007"],
+        "expected_ids": [
+          "CTX-007",
+          "CTX-009"
+        ],
+        "retrieved_ids": [
+          "CTX-015",
+          "CTX-001",
+          "CTX-004",
+          "CTX-009",
+          "CTX-012",
+          "CTX-003"
+        ],
+        "hits": [
+          "CTX-009"
+        ],
+        "misses": [
+          "CTX-007"
+        ],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 0.5,
         "mrr_at_k": 0.25,
         "metadata": {
-          "tags": ["release", "reliability"],
+          "tags": [
+            "release",
+            "reliability"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -423,15 +766,32 @@
       {
         "case_id": "SOLO-026",
         "query": "Prepare release notes around retrieval and tuning capabilities.",
-        "expected_ids": ["CTX-012", "CTX-015"],
-        "retrieved_ids": ["CTX-007", "CTX-008", "CTX-001", "CTX-002", "CTX-006", "CTX-012"],
-        "hits": ["CTX-012"],
-        "misses": ["CTX-015"],
+        "expected_ids": [
+          "CTX-012",
+          "CTX-015"
+        ],
+        "retrieved_ids": [
+          "CTX-007",
+          "CTX-008",
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-012"
+        ],
+        "hits": [
+          "CTX-012"
+        ],
+        "misses": [
+          "CTX-015"
+        ],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 0.5,
         "mrr_at_k": 0.16666666666666666,
         "metadata": {
-          "tags": ["release", "retrieval"],
+          "tags": [
+            "release",
+            "retrieval"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -439,15 +799,28 @@
       {
         "case_id": "SOLO-027",
         "query": "Prepare release docs for SDK integration path.",
-        "expected_ids": ["CTX-017"],
-        "retrieved_ids": ["CTX-001", "CTX-017", "CTX-013", "CTX-012", "CTX-015"],
-        "hits": ["CTX-017"],
+        "expected_ids": [
+          "CTX-017"
+        ],
+        "retrieved_ids": [
+          "CTX-001",
+          "CTX-017",
+          "CTX-013",
+          "CTX-012",
+          "CTX-015"
+        ],
+        "hits": [
+          "CTX-017"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["release", "sdk"],
+          "tags": [
+            "release",
+            "sdk"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -455,15 +828,28 @@
       {
         "case_id": "SOLO-028",
         "query": "Prepare release docs for extension workflow.",
-        "expected_ids": ["CTX-013"],
-        "retrieved_ids": ["CTX-013", "CTX-001", "CTX-015", "CTX-017", "CTX-012"],
-        "hits": ["CTX-013"],
+        "expected_ids": [
+          "CTX-013"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-001",
+          "CTX-015",
+          "CTX-017",
+          "CTX-012"
+        ],
+        "hits": [
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "extension"],
+          "tags": [
+            "release",
+            "extension"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -471,15 +857,28 @@
       {
         "case_id": "SOLO-029",
         "query": "Prepare release docs for metrics and drift detection.",
-        "expected_ids": ["CTX-014"],
-        "retrieved_ids": ["CTX-014", "CTX-013", "CTX-001", "CTX-009", "CTX-016"],
-        "hits": ["CTX-014"],
+        "expected_ids": [
+          "CTX-014"
+        ],
+        "retrieved_ids": [
+          "CTX-014",
+          "CTX-013",
+          "CTX-001",
+          "CTX-009",
+          "CTX-016"
+        ],
+        "hits": [
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "analytics"],
+          "tags": [
+            "release",
+            "analytics"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -487,15 +886,28 @@
       {
         "case_id": "SOLO-030",
         "query": "Prepare release docs for bundle-based handoff.",
-        "expected_ids": ["CTX-016"],
-        "retrieved_ids": ["CTX-001", "CTX-016", "CTX-012", "CTX-013", "CTX-015"],
-        "hits": ["CTX-016"],
+        "expected_ids": [
+          "CTX-016"
+        ],
+        "retrieved_ids": [
+          "CTX-001",
+          "CTX-016",
+          "CTX-011",
+          "CTX-012",
+          "CTX-013"
+        ],
+        "hits": [
+          "CTX-016"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["release", "sharing"],
+          "tags": [
+            "release",
+            "sharing"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -503,15 +915,30 @@
       {
         "case_id": "SOLO-031",
         "query": "Prepare release docs for invariant and component checks.",
-        "expected_ids": ["CTX-009", "CTX-010"],
-        "retrieved_ids": ["CTX-013", "CTX-001", "CTX-008", "CTX-009", "CTX-010"],
-        "hits": ["CTX-009", "CTX-010"],
+        "expected_ids": [
+          "CTX-009",
+          "CTX-010"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-001",
+          "CTX-008",
+          "CTX-009",
+          "CTX-010"
+        ],
+        "hits": [
+          "CTX-009",
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
-          "tags": ["release", "guardrails"],
+          "tags": [
+            "release",
+            "guardrails"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -519,15 +946,29 @@
       {
         "case_id": "SOLO-032",
         "query": "Prepare release docs for iteration memory continuity.",
-        "expected_ids": ["CTX-011"],
-        "retrieved_ids": ["CTX-011", "CTX-006", "CTX-003", "CTX-002", "CTX-001", "CTX-014"],
-        "hits": ["CTX-011"],
+        "expected_ids": [
+          "CTX-011"
+        ],
+        "retrieved_ids": [
+          "CTX-011",
+          "CTX-006",
+          "CTX-003",
+          "CTX-002",
+          "CTX-001",
+          "CTX-014"
+        ],
+        "hits": [
+          "CTX-011"
+        ],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "continuity"],
+          "tags": [
+            "release",
+            "continuity"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -535,15 +976,30 @@
       {
         "case_id": "SOLO-033",
         "query": "Use extension to run invariant check before coding.",
-        "expected_ids": ["CTX-013", "CTX-009"],
-        "retrieved_ids": ["CTX-013", "CTX-008", "CTX-009", "CTX-010", "CTX-012"],
-        "hits": ["CTX-013", "CTX-009"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-009"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-008",
+          "CTX-009",
+          "CTX-010",
+          "CTX-012"
+        ],
+        "hits": [
+          "CTX-013",
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "setup"],
+          "tags": [
+            "extension",
+            "setup"
+          ],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -551,15 +1007,31 @@
       {
         "case_id": "SOLO-034",
         "query": "Use extension to search context and open units.",
-        "expected_ids": ["CTX-013", "CTX-007"],
-        "retrieved_ids": ["CTX-001", "CTX-013", "CTX-015", "CTX-012", "CTX-016"],
-        "hits": ["CTX-013"],
-        "misses": ["CTX-007"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-007"
+        ],
+        "retrieved_ids": [
+          "CTX-001",
+          "CTX-013",
+          "CTX-015",
+          "CTX-012",
+          "CTX-016"
+        ],
+        "hits": [
+          "CTX-013"
+        ],
+        "misses": [
+          "CTX-007"
+        ],
         "precision_at_k": 0.2,
         "recall_at_k": 0.5,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -567,15 +1039,30 @@
       {
         "case_id": "SOLO-035",
         "query": "Use extension to build context package for active file.",
-        "expected_ids": ["CTX-013", "CTX-012"],
-        "retrieved_ids": ["CTX-013", "CTX-012", "CTX-001", "CTX-016", "CTX-015"],
-        "hits": ["CTX-013", "CTX-012"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-012",
+          "CTX-001",
+          "CTX-016",
+          "CTX-015"
+        ],
+        "hits": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -583,15 +1070,30 @@
       {
         "case_id": "SOLO-036",
         "query": "Use extension to run retrieval eval and inspect metrics.",
-        "expected_ids": ["CTX-013", "CTX-012"],
-        "retrieved_ids": ["CTX-013", "CTX-007", "CTX-008", "CTX-012", "CTX-001"],
-        "hits": ["CTX-013", "CTX-012"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-007",
+          "CTX-008",
+          "CTX-012",
+          "CTX-001"
+        ],
+        "hits": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "analytics"],
+          "tags": [
+            "extension",
+            "analytics"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -599,15 +1101,31 @@
       {
         "case_id": "SOLO-037",
         "query": "Use extension to run retrieval tuning and apply profile recommendations.",
-        "expected_ids": ["CTX-013", "CTX-012"],
-        "retrieved_ids": ["CTX-013", "CTX-012", "CTX-001", "CTX-002", "CTX-006", "CTX-008"],
-        "hits": ["CTX-013", "CTX-012"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-012"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-012",
+          "CTX-001",
+          "CTX-002",
+          "CTX-006",
+          "CTX-008"
+        ],
+        "hits": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.3333333333333333,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -615,15 +1133,31 @@
       {
         "case_id": "SOLO-038",
         "query": "Use extension to run local performance benchmark.",
-        "expected_ids": ["CTX-013", "CTX-014"],
-        "retrieved_ids": ["CTX-013", "CTX-016", "CTX-012", "CTX-009", "CTX-004"],
-        "hits": ["CTX-013"],
-        "misses": ["CTX-014"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-014"
+        ],
+        "retrieved_ids": [
+          "CTX-013",
+          "CTX-016",
+          "CTX-012",
+          "CTX-009",
+          "CTX-004"
+        ],
+        "hits": [
+          "CTX-013"
+        ],
+        "misses": [
+          "CTX-014"
+        ],
         "precision_at_k": 0.2,
         "recall_at_k": 0.5,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "analytics"],
+          "tags": [
+            "extension",
+            "analytics"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -631,15 +1165,28 @@
       {
         "case_id": "SOLO-039",
         "query": "Use extension while preserving CLI source-of-truth behavior.",
-        "expected_ids": ["CTX-013"],
-        "retrieved_ids": ["CTX-016", "CTX-013", "CTX-002", "CTX-006", "CTX-012"],
-        "hits": ["CTX-013"],
+        "expected_ids": [
+          "CTX-013"
+        ],
+        "retrieved_ids": [
+          "CTX-016",
+          "CTX-013",
+          "CTX-006",
+          "CTX-002",
+          "CTX-012"
+        ],
+        "hits": [
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["extension", "architecture"],
+          "tags": [
+            "extension",
+            "architecture"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -647,15 +1194,30 @@
       {
         "case_id": "SOLO-040",
         "query": "Use extension with SDK-backed integrations in a solo workflow.",
-        "expected_ids": ["CTX-013", "CTX-017"],
-        "retrieved_ids": ["CTX-013", "CTX-017", "CTX-015", "CTX-016", "CTX-004"],
-        "hits": ["CTX-013", "CTX-017"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-017"
+        ],
+        "retrieved_ids": [
+          "CTX-017",
+          "CTX-013",
+          "CTX-011",
+          "CTX-015",
+          "CTX-004"
+        ],
+        "hits": [
+          "CTX-017",
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "sdk"],
+          "tags": [
+            "extension",
+            "sdk"
+          ],
           "family": "extension",
           "difficulty": "hard"
         }
@@ -687,7 +1249,7 @@
         "case_count": 2
       },
       "debugging": {
-        "precision_at_k": 0.21666666666666667,
+        "precision_at_k": 0.22083333333333333,
         "recall_at_k": 1,
         "mrr_at_k": 0.9375,
         "case_count": 8
@@ -723,9 +1285,9 @@
         "case_count": 1
       },
       "refactor": {
-        "precision_at_k": 0.21666666666666665,
-        "recall_at_k": 0.9375,
-        "mrr_at_k": 0.7083333333333333,
+        "precision_at_k": 0.2375,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.6979166666666667,
         "case_count": 8
       },
       "registry": {
@@ -747,21 +1309,21 @@
         "case_count": 1
       },
       "retrieval": {
-        "precision_at_k": 0.2625,
+        "precision_at_k": 0.2541666666666667,
         "recall_at_k": 0.875,
-        "mrr_at_k": 0.75,
+        "mrr_at_k": 0.7395833333333333,
         "case_count": 8
       },
       "sdk": {
-        "precision_at_k": 0.23333333333333334,
-        "recall_at_k": 0.875,
+        "precision_at_k": 0.30000000000000004,
+        "recall_at_k": 1,
         "mrr_at_k": 0.875,
         "case_count": 4
       },
       "setup": {
         "precision_at_k": 0.2148148148148148,
         "recall_at_k": 0.9444444444444444,
-        "mrr_at_k": 0.7407407407407407,
+        "mrr_at_k": 0.7962962962962963,
         "case_count": 9
       },
       "sharing": {
@@ -773,7 +1335,7 @@
       "tooling": {
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 1,
         "case_count": 1
       }
     },
@@ -788,7 +1350,10 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": ["release", "retrieval"],
+          "tags": [
+            "release",
+            "retrieval"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -803,7 +1368,10 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": ["release", "reliability"],
+          "tags": [
+            "release",
+            "reliability"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -818,7 +1386,10 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": ["setup", "onboarding"],
+          "tags": [
+            "setup",
+            "onboarding"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -833,24 +1404,12 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "easy"
-        }
-      },
-      {
-        "case_id": "SOLO-010",
-        "query": "Refactor SDK retrieval integration for programmatic agents.",
-        "precision_at_k": 0.16666666666666666,
-        "recall_at_k": 0.5,
-        "mrr_at_k": 1,
-        "hit_count": 1,
-        "miss_count": 1,
-        "expected_count": 2,
-        "metadata": {
-          "tags": ["refactor", "sdk"],
-          "family": "refactor",
-          "difficulty": "medium"
         }
       },
       {
@@ -863,8 +1422,29 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": ["extension", "analytics"],
+          "tags": [
+            "extension",
+            "analytics"
+          ],
           "family": "extension",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "SOLO-009",
+        "query": "Refactor retrieval scoring without losing package behavior.",
+        "precision_at_k": 0.3333333333333333,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.25,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": [
+            "refactor",
+            "retrieval"
+          ],
+          "family": "refactor",
           "difficulty": "medium"
         }
       },
@@ -878,7 +1458,10 @@
         "miss_count": 0,
         "expected_count": 2,
         "metadata": {
-          "tags": ["release", "guardrails"],
+          "tags": [
+            "release",
+            "guardrails"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -893,7 +1476,10 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": ["setup", "guardrails"],
+          "tags": [
+            "setup",
+            "guardrails"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -908,23 +1494,29 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": ["refactor", "extension"],
+          "tags": [
+            "refactor",
+            "extension"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
       },
       {
-        "case_id": "SOLO-009",
-        "query": "Refactor retrieval scoring without losing package behavior.",
-        "precision_at_k": 0.4,
+        "case_id": "SOLO-007",
+        "query": "Find component registry workflow for architecture awareness.",
+        "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333,
-        "hit_count": 2,
+        "mrr_at_k": 0.5,
+        "hit_count": 1,
         "miss_count": 0,
-        "expected_count": 2,
+        "expected_count": 1,
         "metadata": {
-          "tags": ["refactor", "retrieval"],
-          "family": "refactor",
+          "tags": [
+            "setup",
+            "architecture"
+          ],
+          "family": "setup",
           "difficulty": "medium"
         }
       }
@@ -935,32 +1527,41 @@
     "macro": {
       "precision_at_k": 0.13250000000000006,
       "recall_at_k": 0.9875,
-      "mrr_at_k": 0.8479166666666667
+      "mrr_at_k": 0.8520833333333334
     },
     "cases": [
       {
         "case_id": "SOLO-001",
         "query": "local setup context workflow",
-        "expected_ids": ["CTX-001", "CTX-007"],
+        "expected_ids": [
+          "CTX-001",
+          "CTX-007"
+        ],
         "retrieved_ids": [
           "CTX-007",
-          "CTX-014",
+          "CTX-018",
           "CTX-003",
-          "CTX-004",
-          "CTX-012",
-          "CTX-009",
+          "CTX-014",
           "CTX-015",
-          "CTX-005",
           "CTX-001",
-          "CTX-016"
+          "CTX-012",
+          "CTX-004",
+          "CTX-013",
+          "CTX-009"
         ],
-        "hits": ["CTX-007", "CTX-001"],
+        "hits": [
+          "CTX-007",
+          "CTX-001"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "onboarding"],
+          "tags": [
+            "setup",
+            "onboarding"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -968,26 +1569,33 @@
       {
         "case_id": "SOLO-002",
         "query": "never rebuild understanding principle",
-        "expected_ids": ["CTX-002"],
+        "expected_ids": [
+          "CTX-002"
+        ],
         "retrieved_ids": [
           "CTX-002",
           "CTX-006",
-          "CTX-012",
+          "CTX-018",
           "CTX-009",
-          "CTX-013",
+          "CTX-012",
           "CTX-017",
+          "CTX-013",
           "CTX-001",
           "CTX-003",
-          "CTX-004",
-          "CTX-005"
+          "CTX-004"
         ],
-        "hits": ["CTX-002"],
+        "hits": [
+          "CTX-002"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "principles"],
+          "tags": [
+            "setup",
+            "principles"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -995,26 +1603,33 @@
       {
         "case_id": "SOLO-003",
         "query": "compressed high signal context definition",
-        "expected_ids": ["CTX-003"],
+        "expected_ids": [
+          "CTX-003"
+        ],
         "retrieved_ids": [
           "CTX-003",
           "CTX-007",
-          "CTX-016",
           "CTX-012",
-          "CTX-014",
-          "CTX-004",
-          "CTX-005",
+          "CTX-018",
+          "CTX-016",
           "CTX-001",
-          "CTX-009",
-          "CTX-010"
+          "CTX-013",
+          "CTX-014",
+          "CTX-015",
+          "CTX-004"
         ],
-        "hits": ["CTX-003"],
+        "hits": [
+          "CTX-003"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "concepts"],
+          "tags": [
+            "setup",
+            "concepts"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1022,26 +1637,33 @@
       {
         "case_id": "SOLO-004",
         "query": "cad ctx validate index",
-        "expected_ids": ["CTX-007"],
+        "expected_ids": [
+          "CTX-007"
+        ],
         "retrieved_ids": [
           "CTX-007",
           "CTX-009",
           "CTX-011",
           "CTX-008",
+          "CTX-017",
+          "CTX-018",
           "CTX-012",
           "CTX-015",
-          "CTX-017",
           "CTX-010",
-          "CTX-016",
-          "CTX-013"
+          "CTX-016"
         ],
-        "hits": ["CTX-007"],
+        "hits": [
+          "CTX-007"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "tooling"],
+          "tags": [
+            "setup",
+            "tooling"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1049,26 +1671,33 @@
       {
         "case_id": "SOLO-005",
         "query": "cad goal decision registry commands",
-        "expected_ids": ["CTX-008"],
+        "expected_ids": [
+          "CTX-008"
+        ],
         "retrieved_ids": [
-          "CTX-014",
           "CTX-008",
+          "CTX-014",
           "CTX-010",
           "CTX-012",
-          "CTX-007",
           "CTX-009",
+          "CTX-017",
           "CTX-011",
-          "CTX-004",
-          "CTX-005",
+          "CTX-018",
+          "CTX-007",
           "CTX-016"
         ],
-        "hits": ["CTX-008"],
+        "hits": [
+          "CTX-008"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "registry"],
+          "tags": [
+            "setup",
+            "registry"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1076,26 +1705,33 @@
       {
         "case_id": "SOLO-006",
         "query": "cad inv check drift",
-        "expected_ids": ["CTX-009"],
+        "expected_ids": [
+          "CTX-009"
+        ],
         "retrieved_ids": [
           "CTX-009",
           "CTX-008",
           "CTX-013",
           "CTX-007",
+          "CTX-017",
           "CTX-014",
-          "CTX-012",
+          "CTX-018",
           "CTX-011",
           "CTX-010",
-          "CTX-015",
-          "CTX-016"
+          "CTX-012"
         ],
-        "hits": ["CTX-009"],
+        "hits": [
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "guardrails"],
+          "tags": [
+            "setup",
+            "guardrails"
+          ],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1103,26 +1739,33 @@
       {
         "case_id": "SOLO-007",
         "query": "component registry dependency consistency",
-        "expected_ids": ["CTX-010"],
+        "expected_ids": [
+          "CTX-010"
+        ],
         "retrieved_ids": [
           "CTX-010",
+          "CTX-017",
           "CTX-004",
           "CTX-001",
+          "CTX-009",
           "CTX-008",
-          "CTX-017",
+          "CTX-015",
           "CTX-014",
-          "CTX-002",
-          "CTX-003",
-          "CTX-005",
-          "CTX-006"
+          "CTX-018",
+          "CTX-002"
         ],
-        "hits": ["CTX-010"],
+        "hits": [
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "architecture"],
+          "tags": [
+            "setup",
+            "architecture"
+          ],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -1130,26 +1773,33 @@
       {
         "case_id": "SOLO-008",
         "query": "cad iter start end index",
-        "expected_ids": ["CTX-011"],
+        "expected_ids": [
+          "CTX-011"
+        ],
         "retrieved_ids": [
-          "CTX-007",
           "CTX-011",
+          "CTX-007",
           "CTX-009",
           "CTX-008",
-          "CTX-013",
           "CTX-017",
-          "CTX-012",
+          "CTX-013",
+          "CTX-018",
           "CTX-010",
-          "CTX-015",
+          "CTX-012",
           "CTX-016"
         ],
-        "hits": ["CTX-011"],
+        "hits": [
+          "CTX-011"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 1,
         "metadata": {
-          "tags": ["setup", "continuity"],
+          "tags": [
+            "setup",
+            "continuity"
+          ],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -1157,26 +1807,35 @@
       {
         "case_id": "SOLO-009",
         "query": "context package retrieval scoring layers",
-        "expected_ids": ["CTX-012", "CTX-015"],
+        "expected_ids": [
+          "CTX-012",
+          "CTX-015"
+        ],
         "retrieved_ids": [
           "CTX-012",
           "CTX-007",
-          "CTX-015",
-          "CTX-006",
           "CTX-013",
           "CTX-003",
+          "CTX-015",
+          "CTX-018",
+          "CTX-001",
           "CTX-014",
-          "CTX-008",
-          "CTX-004",
-          "CTX-005"
+          "CTX-006",
+          "CTX-008"
         ],
-        "hits": ["CTX-012", "CTX-015"],
+        "hits": [
+          "CTX-012",
+          "CTX-015"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "retrieval"],
+          "tags": [
+            "refactor",
+            "retrieval"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1184,26 +1843,35 @@
       {
         "case_id": "SOLO-010",
         "query": "sdk context provider programmatic retrieval",
-        "expected_ids": ["CTX-017", "CTX-012"],
+        "expected_ids": [
+          "CTX-017",
+          "CTX-012"
+        ],
         "retrieved_ids": [
           "CTX-007",
+          "CTX-003",
           "CTX-017",
           "CTX-012",
-          "CTX-003",
           "CTX-015",
-          "CTX-014",
+          "CTX-018",
           "CTX-013",
-          "CTX-004",
-          "CTX-005",
-          "CTX-001"
+          "CTX-001",
+          "CTX-014",
+          "CTX-004"
         ],
-        "hits": ["CTX-017", "CTX-012"],
+        "hits": [
+          "CTX-017",
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["refactor", "sdk"],
+          "tags": [
+            "refactor",
+            "sdk"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1211,26 +1879,33 @@
       {
         "case_id": "SOLO-011",
         "query": "cad metrics observability warnings",
-        "expected_ids": ["CTX-014"],
+        "expected_ids": [
+          "CTX-014"
+        ],
         "retrieved_ids": [
           "CTX-014",
           "CTX-008",
           "CTX-012",
           "CTX-009",
+          "CTX-017",
+          "CTX-018",
           "CTX-007",
           "CTX-011",
           "CTX-010",
-          "CTX-015",
-          "CTX-016",
-          "CTX-013"
+          "CTX-016"
         ],
-        "hits": ["CTX-014"],
+        "hits": [
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "analytics"],
+          "tags": [
+            "refactor",
+            "analytics"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1238,7 +1913,9 @@
       {
         "case_id": "SOLO-012",
         "query": "bundle import conflict detection sharing",
-        "expected_ids": ["CTX-016"],
+        "expected_ids": [
+          "CTX-016"
+        ],
         "retrieved_ids": [
           "CTX-016",
           "CTX-003",
@@ -1251,13 +1928,18 @@
           "CTX-001",
           "CTX-002"
         ],
-        "hits": ["CTX-016"],
+        "hits": [
+          "CTX-016"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "sharing"],
+          "tags": [
+            "refactor",
+            "sharing"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1265,26 +1947,33 @@
       {
         "case_id": "SOLO-013",
         "query": "vscode extension shells out to cad",
-        "expected_ids": ["CTX-013"],
+        "expected_ids": [
+          "CTX-013"
+        ],
         "retrieved_ids": [
           "CTX-013",
           "CTX-017",
-          "CTX-008",
           "CTX-016",
+          "CTX-008",
+          "CTX-018",
           "CTX-009",
           "CTX-007",
-          "CTX-012",
           "CTX-011",
           "CTX-010",
-          "CTX-015"
+          "CTX-012"
         ],
-        "hits": ["CTX-013"],
+        "hits": [
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "extension"],
+          "tags": [
+            "refactor",
+            "extension"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1292,26 +1981,33 @@
       {
         "case_id": "SOLO-014",
         "query": "component dependency graph registry checks",
-        "expected_ids": ["CTX-010"],
+        "expected_ids": [
+          "CTX-010"
+        ],
         "retrieved_ids": [
           "CTX-010",
           "CTX-009",
+          "CTX-017",
           "CTX-013",
           "CTX-004",
           "CTX-001",
           "CTX-008",
-          "CTX-017",
+          "CTX-015",
           "CTX-014",
-          "CTX-002",
-          "CTX-003"
+          "CTX-018"
         ],
-        "hits": ["CTX-010"],
+        "hits": [
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "architecture"],
+          "tags": [
+            "refactor",
+            "architecture"
+          ],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1319,10 +2015,12 @@
       {
         "case_id": "SOLO-015",
         "query": "invariant checks index drift registry",
-        "expected_ids": ["CTX-009"],
+        "expected_ids": [
+          "CTX-009"
+        ],
         "retrieved_ids": [
-          "CTX-010",
           "CTX-009",
+          "CTX-010",
           "CTX-013",
           "CTX-007",
           "CTX-008",
@@ -1332,13 +2030,18 @@
           "CTX-001",
           "CTX-002"
         ],
-        "hits": ["CTX-009"],
+        "hits": [
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "guardrails"],
+          "tags": [
+            "refactor",
+            "guardrails"
+          ],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -1346,26 +2049,33 @@
       {
         "case_id": "SOLO-016",
         "query": "package defaults retrieval tuning recall",
-        "expected_ids": ["CTX-012"],
+        "expected_ids": [
+          "CTX-012"
+        ],
         "retrieved_ids": [
           "CTX-012",
           "CTX-008",
           "CTX-015",
+          "CTX-013",
+          "CTX-018",
           "CTX-007",
           "CTX-001",
+          "CTX-003",
           "CTX-016",
-          "CTX-013",
-          "CTX-017",
-          "CTX-002",
-          "CTX-003"
+          "CTX-017"
         ],
-        "hits": ["CTX-012"],
+        "hits": [
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["refactor", "retrieval"],
+          "tags": [
+            "refactor",
+            "retrieval"
+          ],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -1373,26 +2083,33 @@
       {
         "case_id": "SOLO-017",
         "query": "context package missing ids diagnostics",
-        "expected_ids": ["CTX-012"],
-        "retrieved_ids": [
-          "CTX-012",
-          "CTX-007",
-          "CTX-003",
-          "CTX-014",
-          "CTX-009",
-          "CTX-010",
-          "CTX-015",
-          "CTX-016",
-          "CTX-002",
-          "CTX-004"
+        "expected_ids": [
+          "CTX-012"
         ],
-        "hits": ["CTX-012"],
+        "retrieved_ids": [
+          "CTX-007",
+          "CTX-012",
+          "CTX-003",
+          "CTX-018",
+          "CTX-001",
+          "CTX-014",
+          "CTX-015",
+          "CTX-013",
+          "CTX-009",
+          "CTX-010"
+        ],
+        "hits": [
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 1,
+        "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["debugging", "retrieval"],
+          "tags": [
+            "debugging",
+            "retrieval"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1400,26 +2117,33 @@
       {
         "case_id": "SOLO-018",
         "query": "semantic search hashed vectors collisions",
-        "expected_ids": ["CTX-015"],
+        "expected_ids": [
+          "CTX-015"
+        ],
         "retrieved_ids": [
           "CTX-015",
-          "CTX-014",
           "CTX-008",
+          "CTX-014",
           "CTX-004",
           "CTX-005",
-          "CTX-003",
-          "CTX-012",
           "CTX-009",
+          "CTX-003",
           "CTX-011",
+          "CTX-012",
           "CTX-016"
         ],
-        "hits": ["CTX-015"],
+        "hits": [
+          "CTX-015"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "retrieval"],
+          "tags": [
+            "debugging",
+            "retrieval"
+          ],
           "family": "debugging",
           "difficulty": "hard"
         }
@@ -1427,26 +2151,33 @@
       {
         "case_id": "SOLO-019",
         "query": "invariant guard registry parse index drift",
-        "expected_ids": ["CTX-009"],
+        "expected_ids": [
+          "CTX-009"
+        ],
         "retrieved_ids": [
+          "CTX-009",
           "CTX-010",
           "CTX-007",
-          "CTX-009",
+          "CTX-013",
           "CTX-011",
           "CTX-008",
-          "CTX-013",
           "CTX-017",
           "CTX-004",
           "CTX-014",
           "CTX-001"
         ],
-        "hits": ["CTX-009"],
+        "hits": [
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.3333333333333333,
+        "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "guardrails"],
+          "tags": [
+            "debugging",
+            "guardrails"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1454,26 +2185,35 @@
       {
         "case_id": "SOLO-020",
         "query": "goals decisions related context links",
-        "expected_ids": ["CTX-008", "CTX-012"],
+        "expected_ids": [
+          "CTX-008",
+          "CTX-012"
+        ],
         "retrieved_ids": [
           "CTX-007",
           "CTX-003",
           "CTX-012",
+          "CTX-001",
+          "CTX-018",
           "CTX-008",
           "CTX-014",
-          "CTX-004",
           "CTX-016",
-          "CTX-001",
-          "CTX-011",
-          "CTX-002"
+          "CTX-004",
+          "CTX-013"
         ],
-        "hits": ["CTX-012", "CTX-008"],
+        "hits": [
+          "CTX-012",
+          "CTX-008"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["debugging", "goal-alignment"],
+          "tags": [
+            "debugging",
+            "goal-alignment"
+          ],
           "family": "debugging",
           "difficulty": "hard"
         }
@@ -1481,26 +2221,33 @@
       {
         "case_id": "SOLO-021",
         "query": "sdk no shelling out context provider",
-        "expected_ids": ["CTX-017"],
+        "expected_ids": [
+          "CTX-017"
+        ],
         "retrieved_ids": [
           "CTX-017",
           "CTX-007",
           "CTX-003",
           "CTX-013",
-          "CTX-014",
-          "CTX-012",
-          "CTX-004",
-          "CTX-005",
+          "CTX-018",
           "CTX-001",
-          "CTX-009"
+          "CTX-012",
+          "CTX-014",
+          "CTX-015",
+          "CTX-004"
         ],
-        "hits": ["CTX-017"],
+        "hits": [
+          "CTX-017"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "sdk"],
+          "tags": [
+            "debugging",
+            "sdk"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1508,26 +2255,33 @@
       {
         "case_id": "SOLO-022",
         "query": "component registry consistency dependencies",
-        "expected_ids": ["CTX-010"],
+        "expected_ids": [
+          "CTX-010"
+        ],
         "retrieved_ids": [
           "CTX-010",
           "CTX-004",
           "CTX-001",
+          "CTX-009",
           "CTX-008",
           "CTX-016",
           "CTX-014",
+          "CTX-018",
           "CTX-002",
-          "CTX-003",
-          "CTX-005",
-          "CTX-006"
+          "CTX-003"
         ],
-        "hits": ["CTX-010"],
+        "hits": [
+          "CTX-010"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "architecture"],
+          "tags": [
+            "debugging",
+            "architecture"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1535,26 +2289,33 @@
       {
         "case_id": "SOLO-023",
         "query": "metrics overdue context reviews warnings",
-        "expected_ids": ["CTX-014"],
+        "expected_ids": [
+          "CTX-014"
+        ],
         "retrieved_ids": [
           "CTX-014",
           "CTX-007",
-          "CTX-012",
-          "CTX-005",
-          "CTX-008",
           "CTX-003",
+          "CTX-012",
+          "CTX-008",
+          "CTX-005",
+          "CTX-018",
+          "CTX-001",
           "CTX-004",
-          "CTX-009",
-          "CTX-016",
-          "CTX-001"
+          "CTX-013"
         ],
-        "hits": ["CTX-014"],
+        "hits": [
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "analytics"],
+          "tags": [
+            "debugging",
+            "analytics"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1562,26 +2323,33 @@
       {
         "case_id": "SOLO-024",
         "query": "bundle import dry run conflicts",
-        "expected_ids": ["CTX-016"],
+        "expected_ids": [
+          "CTX-016"
+        ],
         "retrieved_ids": [
           "CTX-016",
           "CTX-003",
           "CTX-004",
           "CTX-005",
-          "CTX-012",
           "CTX-010",
-          "CTX-013",
+          "CTX-012",
           "CTX-017",
-          "CTX-001",
-          "CTX-002"
+          "CTX-013",
+          "CTX-018",
+          "CTX-001"
         ],
-        "hits": ["CTX-016"],
+        "hits": [
+          "CTX-016"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["debugging", "sharing"],
+          "tags": [
+            "debugging",
+            "sharing"
+          ],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1589,26 +2357,36 @@
       {
         "case_id": "SOLO-025",
         "query": "local verify reproducible checks",
-        "expected_ids": ["CTX-007", "CTX-009"],
+        "expected_ids": [
+          "CTX-007",
+          "CTX-009"
+        ],
         "retrieved_ids": [
           "CTX-009",
-          "CTX-010",
+          "CTX-018",
           "CTX-016",
+          "CTX-010",
+          "CTX-015",
           "CTX-013",
           "CTX-014",
           "CTX-004",
           "CTX-005",
-          "CTX-001",
-          "CTX-011",
-          "CTX-015"
+          "CTX-001"
         ],
-        "hits": ["CTX-009"],
-        "misses": ["CTX-007"],
+        "hits": [
+          "CTX-009"
+        ],
+        "misses": [
+          "CTX-007"
+        ],
         "precision_at_k": 0.1,
         "recall_at_k": 0.5,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "reliability"],
+          "tags": [
+            "release",
+            "reliability"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -1616,26 +2394,35 @@
       {
         "case_id": "SOLO-026",
         "query": "retrieval evaluation tuning profiles",
-        "expected_ids": ["CTX-012", "CTX-015"],
+        "expected_ids": [
+          "CTX-012",
+          "CTX-015"
+        ],
         "retrieved_ids": [
           "CTX-012",
           "CTX-015",
-          "CTX-008",
           "CTX-013",
+          "CTX-008",
           "CTX-017",
+          "CTX-003",
           "CTX-010",
+          "CTX-018",
           "CTX-007",
-          "CTX-001",
-          "CTX-002",
-          "CTX-003"
+          "CTX-001"
         ],
-        "hits": ["CTX-012", "CTX-015"],
+        "hits": [
+          "CTX-012",
+          "CTX-015"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "retrieval"],
+          "tags": [
+            "release",
+            "retrieval"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -1643,26 +2430,33 @@
       {
         "case_id": "SOLO-027",
         "query": "sdk api context provider",
-        "expected_ids": ["CTX-017"],
+        "expected_ids": [
+          "CTX-017"
+        ],
         "retrieved_ids": [
           "CTX-007",
-          "CTX-017",
           "CTX-003",
-          "CTX-014",
+          "CTX-017",
+          "CTX-018",
+          "CTX-001",
           "CTX-012",
           "CTX-015",
-          "CTX-004",
-          "CTX-005",
-          "CTX-001",
-          "CTX-009"
+          "CTX-013",
+          "CTX-014",
+          "CTX-004"
         ],
-        "hits": ["CTX-017"],
+        "hits": [
+          "CTX-017"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["release", "sdk"],
+          "tags": [
+            "release",
+            "sdk"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -1670,7 +2464,9 @@
       {
         "case_id": "SOLO-028",
         "query": "vscode extension commands contextos",
-        "expected_ids": ["CTX-013"],
+        "expected_ids": [
+          "CTX-013"
+        ],
         "retrieved_ids": [
           "CTX-013",
           "CTX-016",
@@ -1683,13 +2479,18 @@
           "CTX-006",
           "CTX-007"
         ],
-        "hits": ["CTX-013"],
+        "hits": [
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "extension"],
+          "tags": [
+            "release",
+            "extension"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -1697,26 +2498,33 @@
       {
         "case_id": "SOLO-029",
         "query": "observability metrics drift stale context",
-        "expected_ids": ["CTX-014"],
+        "expected_ids": [
+          "CTX-014"
+        ],
         "retrieved_ids": [
           "CTX-014",
           "CTX-007",
-          "CTX-012",
           "CTX-003",
+          "CTX-012",
           "CTX-009",
           "CTX-008",
+          "CTX-018",
+          "CTX-001",
           "CTX-013",
-          "CTX-004",
-          "CTX-005",
-          "CTX-001"
+          "CTX-015"
         ],
-        "hits": ["CTX-014"],
+        "hits": [
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "analytics"],
+          "tags": [
+            "release",
+            "analytics"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -1724,26 +2532,33 @@
       {
         "case_id": "SOLO-030",
         "query": "bundle export import handoff",
-        "expected_ids": ["CTX-016"],
+        "expected_ids": [
+          "CTX-016"
+        ],
         "retrieved_ids": [
           "CTX-016",
           "CTX-003",
           "CTX-005",
-          "CTX-012",
           "CTX-009",
           "CTX-010",
+          "CTX-012",
           "CTX-013",
           "CTX-001",
           "CTX-002",
           "CTX-004"
         ],
-        "hits": ["CTX-016"],
+        "hits": [
+          "CTX-016"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "sharing"],
+          "tags": [
+            "release",
+            "sharing"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -1751,7 +2566,10 @@
       {
         "case_id": "SOLO-031",
         "query": "invariants component registry checks",
-        "expected_ids": ["CTX-009", "CTX-010"],
+        "expected_ids": [
+          "CTX-009",
+          "CTX-010"
+        ],
         "retrieved_ids": [
           "CTX-010",
           "CTX-009",
@@ -1761,16 +2579,22 @@
           "CTX-003",
           "CTX-008",
           "CTX-014",
-          "CTX-002",
-          "CTX-005"
+          "CTX-018",
+          "CTX-002"
         ],
-        "hits": ["CTX-010", "CTX-009"],
+        "hits": [
+          "CTX-010",
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "guardrails"],
+          "tags": [
+            "release",
+            "guardrails"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -1778,7 +2602,9 @@
       {
         "case_id": "SOLO-032",
         "query": "iteration memory records continuity",
-        "expected_ids": ["CTX-011"],
+        "expected_ids": [
+          "CTX-011"
+        ],
         "retrieved_ids": [
           "CTX-011",
           "CTX-006",
@@ -1789,15 +2615,20 @@
           "CTX-012",
           "CTX-016",
           "CTX-014",
-          "CTX-001"
+          "CTX-018"
         ],
-        "hits": ["CTX-011"],
+        "hits": [
+          "CTX-011"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["release", "continuity"],
+          "tags": [
+            "release",
+            "continuity"
+          ],
           "family": "release",
           "difficulty": "easy"
         }
@@ -1805,7 +2636,10 @@
       {
         "case_id": "SOLO-033",
         "query": "extension run invariant check",
-        "expected_ids": ["CTX-013", "CTX-009"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-009"
+        ],
         "retrieved_ids": [
           "CTX-013",
           "CTX-009",
@@ -1818,13 +2652,19 @@
           "CTX-005",
           "CTX-006"
         ],
-        "hits": ["CTX-013", "CTX-009"],
+        "hits": [
+          "CTX-013",
+          "CTX-009"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "setup"],
+          "tags": [
+            "extension",
+            "setup"
+          ],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -1832,26 +2672,35 @@
       {
         "case_id": "SOLO-034",
         "query": "extension search context units",
-        "expected_ids": ["CTX-013", "CTX-007"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-007"
+        ],
         "retrieved_ids": [
           "CTX-007",
           "CTX-015",
           "CTX-003",
           "CTX-013",
+          "CTX-001",
+          "CTX-018",
           "CTX-004",
           "CTX-012",
-          "CTX-009",
           "CTX-014",
-          "CTX-005",
-          "CTX-016"
+          "CTX-009"
         ],
-        "hits": ["CTX-007", "CTX-013"],
+        "hits": [
+          "CTX-007",
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -1859,26 +2708,35 @@
       {
         "case_id": "SOLO-035",
         "query": "extension active file context package",
-        "expected_ids": ["CTX-013", "CTX-012"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "retrieved_ids": [
-          "CTX-012",
           "CTX-007",
+          "CTX-012",
           "CTX-003",
           "CTX-013",
-          "CTX-014",
-          "CTX-004",
-          "CTX-005",
+          "CTX-018",
           "CTX-001",
-          "CTX-009",
-          "CTX-015"
+          "CTX-014",
+          "CTX-015",
+          "CTX-004",
+          "CTX-005"
         ],
-        "hits": ["CTX-012", "CTX-013"],
+        "hits": [
+          "CTX-012",
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 1,
+        "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -1886,26 +2744,35 @@
       {
         "case_id": "SOLO-036",
         "query": "extension retrieval eval report",
-        "expected_ids": ["CTX-013", "CTX-012"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "retrieved_ids": [
           "CTX-015",
           "CTX-013",
           "CTX-012",
-          "CTX-017",
           "CTX-003",
+          "CTX-017",
           "CTX-008",
+          "CTX-018",
           "CTX-007",
           "CTX-001",
-          "CTX-002",
-          "CTX-004"
+          "CTX-002"
         ],
-        "hits": ["CTX-013", "CTX-012"],
+        "hits": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["extension", "analytics"],
+          "tags": [
+            "extension",
+            "analytics"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -1913,26 +2780,35 @@
       {
         "case_id": "SOLO-037",
         "query": "extension retrieval tune profile",
-        "expected_ids": ["CTX-013", "CTX-012"],
-        "retrieved_ids": [
+        "expected_ids": [
           "CTX-013",
+          "CTX-012"
+        ],
+        "retrieved_ids": [
           "CTX-006",
+          "CTX-013",
           "CTX-012",
           "CTX-015",
-          "CTX-008",
-          "CTX-007",
-          "CTX-014",
-          "CTX-001",
           "CTX-002",
-          "CTX-003"
+          "CTX-005",
+          "CTX-003",
+          "CTX-008",
+          "CTX-014",
+          "CTX-018"
         ],
-        "hits": ["CTX-013", "CTX-012"],
+        "hits": [
+          "CTX-013",
+          "CTX-012"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 1,
+        "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["extension", "retrieval"],
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -1940,26 +2816,35 @@
       {
         "case_id": "SOLO-038",
         "query": "extension local performance bench",
-        "expected_ids": ["CTX-013", "CTX-014"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-014"
+        ],
         "retrieved_ids": [
           "CTX-009",
+          "CTX-015",
           "CTX-013",
           "CTX-014",
           "CTX-004",
           "CTX-001",
-          "CTX-015",
+          "CTX-016",
+          "CTX-018",
           "CTX-002",
-          "CTX-003",
-          "CTX-005",
-          "CTX-006"
+          "CTX-003"
         ],
-        "hits": ["CTX-013", "CTX-014"],
+        "hits": [
+          "CTX-013",
+          "CTX-014"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": ["extension", "analytics"],
+          "tags": [
+            "extension",
+            "analytics"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -1967,7 +2852,9 @@
       {
         "case_id": "SOLO-039",
         "query": "thin wrapper no logic drift cli source of truth",
-        "expected_ids": ["CTX-013"],
+        "expected_ids": [
+          "CTX-013"
+        ],
         "retrieved_ids": [
           "CTX-009",
           "CTX-017",
@@ -1975,18 +2862,23 @@
           "CTX-013",
           "CTX-010",
           "CTX-007",
-          "CTX-012",
           "CTX-011",
+          "CTX-012",
           "CTX-016",
           "CTX-014"
         ],
-        "hits": ["CTX-013"],
+        "hits": [
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 0.25,
         "metadata": {
-          "tags": ["extension", "architecture"],
+          "tags": [
+            "extension",
+            "architecture"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
@@ -1994,26 +2886,35 @@
       {
         "case_id": "SOLO-040",
         "query": "extension with sdk and context provider",
-        "expected_ids": ["CTX-013", "CTX-017"],
+        "expected_ids": [
+          "CTX-013",
+          "CTX-017"
+        ],
         "retrieved_ids": [
           "CTX-007",
           "CTX-017",
-          "CTX-005",
           "CTX-013",
-          "CTX-015",
-          "CTX-014",
           "CTX-003",
+          "CTX-001",
+          "CTX-015",
+          "CTX-005",
+          "CTX-018",
           "CTX-012",
-          "CTX-004",
-          "CTX-011"
+          "CTX-014"
         ],
-        "hits": ["CTX-017", "CTX-013"],
+        "hits": [
+          "CTX-017",
+          "CTX-013"
+        ],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": ["extension", "sdk"],
+          "tags": [
+            "extension",
+            "sdk"
+          ],
           "family": "extension",
           "difficulty": "hard"
         }
@@ -2023,7 +2924,7 @@
       "analytics": {
         "precision_at_k": 0.13999999999999999,
         "recall_at_k": 1,
-        "mrr_at_k": 0.8,
+        "mrr_at_k": 0.7666666666666667,
         "case_count": 5
       },
       "architecture": {
@@ -2041,19 +2942,19 @@
       "continuity": {
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.75,
+        "mrr_at_k": 1,
         "case_count": 2
       },
       "debugging": {
         "precision_at_k": 0.11249999999999999,
         "recall_at_k": 1,
-        "mrr_at_k": 0.8333333333333334,
+        "mrr_at_k": 0.8541666666666667,
         "case_count": 8
       },
       "extension": {
         "precision_at_k": 0.16999999999999998,
         "recall_at_k": 1,
-        "mrr_at_k": 0.775,
+        "mrr_at_k": 0.6583333333333333,
         "case_count": 10
       },
       "goal-alignment": {
@@ -2065,7 +2966,7 @@
       "guardrails": {
         "precision_at_k": 0.125,
         "recall_at_k": 1,
-        "mrr_at_k": 0.7083333333333333,
+        "mrr_at_k": 1,
         "case_count": 4
       },
       "onboarding": {
@@ -2083,19 +2984,19 @@
       "refactor": {
         "precision_at_k": 0.12499999999999999,
         "recall_at_k": 1,
-        "mrr_at_k": 0.875,
+        "mrr_at_k": 0.9166666666666666,
         "case_count": 8
       },
       "registry": {
         "precision_at_k": 0.1,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
+        "mrr_at_k": 1,
         "case_count": 1
       },
       "release": {
         "precision_at_k": 0.12499999999999999,
         "recall_at_k": 0.9375,
-        "mrr_at_k": 0.9375,
+        "mrr_at_k": 0.9166666666666667,
         "case_count": 8
       },
       "reliability": {
@@ -2107,19 +3008,19 @@
       "retrieval": {
         "precision_at_k": 0.16249999999999998,
         "recall_at_k": 1,
-        "mrr_at_k": 1,
+        "mrr_at_k": 0.8125,
         "case_count": 8
       },
       "sdk": {
         "precision_at_k": 0.15000000000000002,
         "recall_at_k": 1,
-        "mrr_at_k": 0.625,
+        "mrr_at_k": 0.5416666666666666,
         "case_count": 4
       },
       "setup": {
         "precision_at_k": 0.1222222222222222,
         "recall_at_k": 1,
-        "mrr_at_k": 0.8888888888888888,
+        "mrr_at_k": 1,
         "case_count": 9
       },
       "sharing": {
@@ -2146,7 +3047,10 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": ["release", "reliability"],
+          "tags": [
+            "release",
+            "reliability"
+          ],
           "family": "release",
           "difficulty": "medium"
         }
@@ -2161,14 +3065,17 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": ["extension", "architecture"],
+          "tags": [
+            "extension",
+            "architecture"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }
       },
       {
-        "case_id": "SOLO-019",
-        "query": "invariant guard registry parse index drift",
+        "case_id": "SOLO-027",
+        "query": "sdk api context provider",
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 0.3333333333333333,
@@ -2176,8 +3083,29 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": ["debugging", "guardrails"],
-          "family": "debugging",
+          "tags": [
+            "release",
+            "sdk"
+          ],
+          "family": "release",
+          "difficulty": "easy"
+        }
+      },
+      {
+        "case_id": "SOLO-010",
+        "query": "sdk context provider programmatic retrieval",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": [
+            "refactor",
+            "sdk"
+          ],
+          "family": "refactor",
           "difficulty": "medium"
         }
       },
@@ -2191,44 +3119,35 @@
         "miss_count": 0,
         "expected_count": 2,
         "metadata": {
-          "tags": ["debugging", "goal-alignment"],
+          "tags": [
+            "debugging",
+            "goal-alignment"
+          ],
           "family": "debugging",
           "difficulty": "hard"
         }
       },
       {
-        "case_id": "SOLO-005",
-        "query": "cad goal decision registry commands",
-        "precision_at_k": 0.1,
+        "case_id": "SOLO-038",
+        "query": "extension local performance bench",
+        "precision_at_k": 0.2,
         "recall_at_k": 1,
-        "mrr_at_k": 0.5,
-        "hit_count": 1,
+        "mrr_at_k": 0.3333333333333333,
+        "hit_count": 2,
         "miss_count": 0,
-        "expected_count": 1,
+        "expected_count": 2,
         "metadata": {
-          "tags": ["setup", "registry"],
-          "family": "setup",
-          "difficulty": "easy"
-        }
-      },
-      {
-        "case_id": "SOLO-008",
-        "query": "cad iter start end index",
-        "precision_at_k": 0.1,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.5,
-        "hit_count": 1,
-        "miss_count": 0,
-        "expected_count": 1,
-        "metadata": {
-          "tags": ["setup", "continuity"],
-          "family": "setup",
+          "tags": [
+            "extension",
+            "analytics"
+          ],
+          "family": "extension",
           "difficulty": "medium"
         }
       },
       {
-        "case_id": "SOLO-015",
-        "query": "invariant checks index drift registry",
+        "case_id": "SOLO-017",
+        "query": "context package missing ids diagnostics",
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
@@ -2236,29 +3155,17 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": ["refactor", "guardrails"],
-          "family": "refactor",
-          "difficulty": "hard"
+          "tags": [
+            "debugging",
+            "retrieval"
+          ],
+          "family": "debugging",
+          "difficulty": "medium"
         }
       },
       {
-        "case_id": "SOLO-027",
-        "query": "sdk api context provider",
-        "precision_at_k": 0.1,
-        "recall_at_k": 1,
-        "mrr_at_k": 0.5,
-        "hit_count": 1,
-        "miss_count": 0,
-        "expected_count": 1,
-        "metadata": {
-          "tags": ["release", "sdk"],
-          "family": "release",
-          "difficulty": "easy"
-        }
-      },
-      {
-        "case_id": "SOLO-010",
-        "query": "sdk context provider programmatic retrieval",
+        "case_id": "SOLO-035",
+        "query": "extension active file context package",
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
@@ -2266,8 +3173,11 @@
         "miss_count": 0,
         "expected_count": 2,
         "metadata": {
-          "tags": ["refactor", "sdk"],
-          "family": "refactor",
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
+          "family": "extension",
           "difficulty": "medium"
         }
       },
@@ -2281,7 +3191,28 @@
         "miss_count": 0,
         "expected_count": 2,
         "metadata": {
-          "tags": ["extension", "analytics"],
+          "tags": [
+            "extension",
+            "analytics"
+          ],
+          "family": "extension",
+          "difficulty": "medium"
+        }
+      },
+      {
+        "case_id": "SOLO-037",
+        "query": "extension retrieval tune profile",
+        "precision_at_k": 0.2,
+        "recall_at_k": 1,
+        "mrr_at_k": 0.5,
+        "hit_count": 2,
+        "miss_count": 0,
+        "expected_count": 2,
+        "metadata": {
+          "tags": [
+            "extension",
+            "retrieval"
+          ],
           "family": "extension",
           "difficulty": "medium"
         }

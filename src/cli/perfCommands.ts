@@ -19,12 +19,22 @@ type PerfStats = {
   p95_ms: number;
 };
 
+type MemoryStats = {
+  min_mb: number;
+  max_mb: number;
+  avg_mb: number;
+  p50_mb: number;
+  p95_mb: number;
+};
+
 type BenchOperationReport = {
   name: string;
   iterations: number;
   warmup: number;
   stats: PerfStats;
   samples_ms: number[];
+  rss_mb: MemoryStats;
+  samples_rss_mb: number[];
 };
 
 type BenchReport = {
@@ -62,6 +72,18 @@ function summarize(samples: number[]): PerfStats {
   };
 }
 
+function summarizeMemory(samples: number[]): MemoryStats {
+  const sorted = samples.slice().sort((a, b) => a - b);
+  const sum = sorted.reduce((acc, value) => acc + value, 0);
+  return {
+    min_mb: sorted[0] ?? 0,
+    max_mb: sorted[sorted.length - 1] ?? 0,
+    avg_mb: sorted.length > 0 ? sum / sorted.length : 0,
+    p50_mb: percentile(sorted, 50),
+    p95_mb: percentile(sorted, 95)
+  };
+}
+
 async function benchmarkOperation(
   name: string,
   fn: () => void | Promise<void>,
@@ -73,11 +95,13 @@ async function benchmarkOperation(
   }
 
   const samples: number[] = [];
+  const rssSamples: number[] = [];
   for (let i = 0; i < iterations; i++) {
     const start = process.hrtime.bigint();
     await fn();
     const end = process.hrtime.bigint();
     samples.push(Number(end - start) / 1_000_000);
+    rssSamples.push(process.memoryUsage().rss / (1024 * 1024));
   }
 
   return {
@@ -85,7 +109,9 @@ async function benchmarkOperation(
     iterations,
     warmup,
     samples_ms: samples,
-    stats: summarize(samples)
+    stats: summarize(samples),
+    rss_mb: summarizeMemory(rssSamples),
+    samples_rss_mb: rssSamples
   };
 }
 
@@ -237,7 +263,7 @@ export function createPerfCommands(): Command {
         );
         for (const item of reports) {
           process.stdout.write(
-            `${item.name}\tavg=${item.stats.avg_ms.toFixed(2)}ms\tp95=${item.stats.p95_ms.toFixed(2)}ms\tmin=${item.stats.min_ms.toFixed(2)}ms\tmax=${item.stats.max_ms.toFixed(2)}ms\n`
+            `${item.name}\tavg=${item.stats.avg_ms.toFixed(2)}ms\tp95=${item.stats.p95_ms.toFixed(2)}ms\tmin=${item.stats.min_ms.toFixed(2)}ms\tmax=${item.stats.max_ms.toFixed(2)}ms\trss_p95=${item.rss_mb.p95_mb.toFixed(2)}MB\n`
           );
         }
         if (options.out) {

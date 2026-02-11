@@ -1,0 +1,36 @@
+name: Nightly Scale
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+jobs:
+  scale:
+    name: Nightly Scale Envelope
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Run Scale Bench
+        run: node scripts/ops/scale-bench.mjs --sizes 1000,5000,10000 --iterations 8 --warmup 2 --workdir .cad/scale-nightly --out docs/eval/latest/scale-bench.nightly.json
+
+      - name: Upload Scale Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-scale-bench
+          path: docs/eval/latest/scale-bench.nightly.json
+

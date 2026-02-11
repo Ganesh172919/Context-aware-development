@@ -18,11 +18,11 @@ This repository is designed to be read like:
 - a research notebook (`agent-cognition-research/`), and
 - a product prototype (`src/` + CLI workflows).
 
-This document offers a structured way to learn the system by **doing**, while staying aligned with the repoâ€™s actual invariants.
+This document offers a structured way to learn the system by **doing**, while staying aligned with the repo’s actual invariants.
 
 ---
 
-## Module 0 â€” Orientation (15 minutes)
+## Module 0 — Orientation (15 minutes)
 
 Read:
 
@@ -36,7 +36,7 @@ Goal:
 
 ---
 
-## Module 1 â€” Build and validate the repository (10 minutes)
+## Module 1 — Build and validate the repository (10 minutes)
 
 ```powershell
 npm ci
@@ -46,12 +46,12 @@ node dist/cli.js check
 
 What you learned:
 
-- there is a â€œhealth checkâ€ for the cognitive infrastructure,
+- there is a “health check” for the cognitive infrastructure,
 - indexes are regeneratable and checked for drift.
 
 ---
 
-## Module 2 â€” Read the â€œliving stateâ€ (20 minutes)
+## Module 2 — Read the “living state” (20 minutes)
 
 Run:
 
@@ -72,12 +72,12 @@ Then open:
 
 What you learned:
 
-- registries are â€œthe current map of intentâ€,
+- registries are “the current map of intent”,
 - they are format-sensitive and validated by tooling.
 
 ---
 
-## Module 3 â€” Add a context unit (hands-on, 20â€“30 minutes)
+## Module 3 — Add a context unit (hands-on, 20–30 minutes)
 
 1. Inspect the schema and examples:
 
@@ -101,11 +101,11 @@ node dist/cli.js ctx package --task "Summarize the new context unit" --format su
 What you learned:
 
 - context units are versioned and validated like code,
-- retrieval is an explicit, budgeted packaging step (not â€œread all docsâ€).
+- retrieval is an explicit, budgeted packaging step (not “read all docs”).
 
 ---
 
-## Module 4 â€” Use semantic-ish search (15 minutes)
+## Module 4 — Use semantic-ish search (15 minutes)
 
 ```powershell
 node dist/cli.js ctx search "invariant"
@@ -119,9 +119,9 @@ What you learned:
 
 ---
 
-## Module 5 â€” Record an iteration (optional, 30â€“45 minutes)
+## Module 5 — Record an iteration (optional, 30–45 minutes)
 
-This repo includes the machinery for â€œiteration memoryâ€.
+This repo includes the machinery for “iteration memory”.
 If `Iterations/units/` is empty, create one record via the CLI.
 
 Suggested flow:
@@ -139,12 +139,12 @@ node dist/cli.js check
 
 What you learned:
 
-- iteration records enforce â€œonly one in progressâ€,
+- iteration records enforce “only one in progress”,
 - index regeneration is part of the workflow.
 
 ---
 
-## Module 6 â€” Share state via bundle export/import (15 minutes)
+## Module 6 — Share state via bundle export/import (15 minutes)
 
 ```powershell
 node dist/cli.js bundle export --out cad-bundle.json
@@ -158,7 +158,7 @@ What you learned:
 
 ---
 
-## Module 7 â€” VS Code extension scaffold (optional, 30 minutes)
+## Module 7 — VS Code extension scaffold (optional, 30 minutes)
 
 ```powershell
 npm run vscode:build
@@ -167,7 +167,7 @@ npm run vscode:build
 Then in VS Code:
 
 - Run the debug configuration: **Run ContextOS VS Code Extension**
-- Try the commands in the Command Palette: â€œContextOS: â€¦â€
+- Try the commands in the Command Palette: “ContextOS: …”
 
 What you learned:
 
@@ -178,14 +178,14 @@ What you learned:
 
 ## Exercises (turn learning into mastery)
 
-### Exercise A â€” Add an invariant and enforce it
+### Exercise A — Add an invariant and enforce it
 
 1. Propose a new invariant in `agent-cognition-research/registries/invariants_registry.md`.
 2. Run `node dist/cli.js inv check`.
 3. If it fails, fix the registry entry until it validates.
 4. Record a decision in `decision_history.md` explaining why the invariant exists.
 
-### Exercise B â€” Improve retrieval quality without adding bloat
+### Exercise B — Improve retrieval quality without adding bloat
 
 Goal: get better `cad ctx package` output without adding long statements.
 
@@ -195,7 +195,7 @@ Ideas:
 - add `related:` links to allow targeted expansion,
 - tune `--layer` and `--budget` for your task.
 
-### Exercise C â€” Bundle as a â€œhandoff artifactâ€
+### Exercise C — Bundle as a “handoff artifact”
 
 1. Export a bundle.
 2. Pretend a second agent imports it in a clean repo.

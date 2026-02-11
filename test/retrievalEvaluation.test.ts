@@ -159,4 +159,42 @@ describe('retrieval evaluation harness', () => {
     expect(report.package?.zero_hit_case_ids).toContain('EVAL-TAG-002');
     expect(report.semsearch?.hardest_cases?.[0]?.case_id).toBeDefined();
   });
+
+  it('retrieves suggestion workflow context for productivity case PROD-002', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit(
+        'CTX-018',
+        'Suggestion flow captures missing context after edits via git diff and explicit apply or dismiss lifecycle.',
+        'COMP-003'
+      ),
+      makeUnit('CTX-001', 'General project purpose context.', 'COMP-001')
+    ];
+
+    const suite = RetrievalEvalSuiteSchema.parse({
+      version: 1,
+      metadata: { name: 'productivity-regression' },
+      cases: [
+        {
+          id: 'PROD-002',
+          task: 'Understand suggestion flow to capture missing context after edits.',
+          semsearch_query: 'context suggestion batch from git diff',
+          expected_ids: ['CTX-018'],
+          tags: ['workflow', 'suggestion'],
+          family: 'setup',
+          difficulty: 'medium'
+        }
+      ]
+    });
+
+    const report = evaluateRetrievalSuite({
+      suite,
+      units,
+      goals: [],
+      mode: 'both',
+      topK: 5
+    });
+
+    expect(report.package?.cases[0]?.hits).toContain('CTX-018');
+    expect(report.semsearch?.cases[0]?.hits).toContain('CTX-018');
+  });
 });

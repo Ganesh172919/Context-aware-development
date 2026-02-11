@@ -22,6 +22,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
 import {
+  findCodeFenceByMarker,
   findCodeFenceAfterHeading,
   getFenceContent,
   replaceFenceContent
@@ -40,6 +41,12 @@ const SECTION_HEADING: Record<SectionKey, string> = {
   active: '### Active Components',
   proposed: '### Proposed Components',
   deprecated: '### Deprecated Components'
+};
+
+const SECTION_MARKER: Record<SectionKey, string> = {
+  active: 'components-active',
+  proposed: 'components-proposed',
+  deprecated: 'components-deprecated'
 };
 
 export type ComponentValidationResult = { ok: boolean; errors: string[] };
@@ -248,10 +255,15 @@ export class ComponentStore {
   }
 
   private parseSection(markdown: string, key: SectionKey): ComponentEntry[] {
-    const fence = findCodeFenceAfterHeading(markdown, {
-      heading: SECTION_HEADING[key],
-      lang: 'yaml'
-    });
+    const fence =
+      findCodeFenceByMarker(markdown, {
+        marker: SECTION_MARKER[key],
+        lang: 'yaml'
+      }) ??
+      findCodeFenceAfterHeading(markdown, {
+        heading: SECTION_HEADING[key],
+        lang: 'yaml'
+      });
     const yamlText = getFenceContent(fence);
     const raw: unknown = YAML.parse(yamlText);
     const list = raw ?? [];
@@ -268,10 +280,15 @@ export class ComponentStore {
   ): Promise<void> {
     let markdown = sections.markdown;
     for (const key of ['active', 'proposed', 'deprecated'] as const) {
-      const fence = findCodeFenceAfterHeading(markdown, {
-        heading: SECTION_HEADING[key],
-        lang: 'yaml'
-      });
+      const fence =
+        findCodeFenceByMarker(markdown, {
+          marker: SECTION_MARKER[key],
+          lang: 'yaml'
+        }) ??
+        findCodeFenceAfterHeading(markdown, {
+          heading: SECTION_HEADING[key],
+          lang: 'yaml'
+        });
       markdown = replaceFenceContent(markdown, fence, stringifyYaml(sections[key]));
     }
     await atomicWriteFile(this.registryPath, markdown, { encoding: 'utf8' });

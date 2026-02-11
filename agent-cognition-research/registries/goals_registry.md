@@ -45,9 +45,10 @@ GOAL_ENTRY:
 
 ## Current Goals
 
-> Tooling note: `cad` parses the YAML list from the **first** `yaml` code fence after this heading.  
-> Do not rename this heading and do not insert another ```yaml fence above the actual goals list.
+> Tooling note: `cad` prefers the `goals-current` CAD markers around the YAML list and falls back to this heading.  
+> Keep both marker comments and a stable heading for compatibility with older tooling.
 
+<!-- CAD:BEGIN goals-current -->
 ```yaml
 - id: GOAL-001
   statement: Build and ship ContextOS (open source) MVP for persistent, validated agent context.
@@ -427,3 +428,4 @@ GOAL_ENTRY:
     owner: project
     tags: [release, compatibility, hardening, v0.5]
 ```
+<!-- CAD:END goals-current -->

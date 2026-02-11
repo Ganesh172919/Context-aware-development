@@ -25,7 +25,7 @@ Source:
 
 Published entrypoint:
 
-- `import { â€¦ } from 'context-aware-development'`
+- `import { … } from 'context-aware-development'`
 
 ## Primary API: `ContextProvider`
 

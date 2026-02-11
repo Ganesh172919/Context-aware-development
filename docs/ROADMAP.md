@@ -11,7 +11,7 @@ source_of_truth: narrative
 depends_on: []
 ---
 
-# Roadmap (Research + Product) â€” ContextOS
+# Roadmap (Research + Product) — ContextOS
 
 This roadmap is grounded in what exists today in this repository:
 
@@ -80,7 +80,7 @@ Implemented in the current acceleration wave:
   - `docs/eval/suites/retrieval-solo-workflows.yml`,
   - CI regression checks now cover both core and solo-workflow suites.
 
-## Phase 1 â€” Open-source hardening (0â€“2 months)
+## Phase 1 — Open-source hardening (0–2 months)
 
 ### Deliverables
 
@@ -97,14 +97,14 @@ Status:
 ### Validation strategy
 
 - CI passes on a clean checkout using `npm ci`, `npm run build`, `node dist/cli.js check`, `npm test`.
-- â€œDocs-as-testsâ€: ensure docs examples remain schema-valid (add a small test to parse `docs/examples/*`).
+- “Docs-as-tests”: ensure docs examples remain schema-valid (add a small test to parse `docs/examples/*`).
 
 ### Risks
 
 - License choice affects downstream adoption; select deliberately.
 - Tooling changes (formatting) can create large diffs; do in one isolated PR.
 
-## Phase 2 â€” Retrieval quality and evaluation (2â€“6 months)
+## Phase 2 — Retrieval quality and evaluation (2–6 months)
 
 ### Goals
 
@@ -116,7 +116,7 @@ Status:
   - define a small, curated set of tasks + expected context IDs (gold sets),
   - measure precision/recall for `cad ctx package` and `cad ctx semsearch`.
 - Add ablation switches for retrieval layers and scoring weights (still deterministic).
-- Add a â€œdiagnosticsâ€ output mode:
+- Add a “diagnostics” output mode:
   - show score breakdown per selected unit,
   - show why units were excluded (budget, deprecated, not eligible).
 
@@ -129,7 +129,7 @@ Status:
 
 - Overfitting to a small gold set; mitigate with multiple task families.
 
-## Phase 3 â€” Scale and robustness (6â€“12 months)
+## Phase 3 — Scale and robustness (6–12 months)
 
 ### Goals
 
@@ -139,7 +139,7 @@ Status:
 
 - Optional caching layer:
   - memoize parsed registries and context units across commands (e.g., in-process only).
-- Optional â€œcompiled indexâ€ artifact (generated, not canonical) for fast lookup:
+- Optional “compiled index” artifact (generated, not canonical) for fast lookup:
   - e.g., `Context/index.json` derived from store.
 - Improve bundle conflict reporting:
   - diff display for conflicts (stable normalized JSON diffs),
@@ -154,7 +154,7 @@ Status:
 
 - Caching introduces subtle staleness; keep caches opt-in or invalidated by mtime/hash.
 
-## Phase 4 â€” Integrations and real-world usage (12+ months)
+## Phase 4 — Integrations and real-world usage (12+ months)
 
 ### Integrations
 
@@ -207,7 +207,7 @@ To make the repo peer-review-ready:
 
 ### Product risks
 
-- Confusing â€œdocumentation vs cognition infrastructureâ€ boundary.
+- Confusing “documentation vs cognition infrastructure” boundary.
   - Mitigation: keep explicit docs (`docs/`) separate from cognitive stores and protocols.
 
 ## Ethics and compliance

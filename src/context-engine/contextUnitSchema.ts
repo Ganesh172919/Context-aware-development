@@ -7,7 +7,7 @@
  *
  * Two schemas are defined here:
  * - `ContextUnitDraftSchema`: used for `cad ctx add` input files (allows `id` to be absent or `CTX-XXX`)
- * - `ContextUnitSchema`: used for persisted units (requires real `CTX-###` id)
+ * - `ContextUnitSchema`: used for persisted units (requires real `CTX-<digits>` id)
  *
  * Notes:
  * - Schemas are `.strict()`: unknown keys are rejected to prevent silent drift.
@@ -79,14 +79,14 @@ const ContextUnitCoreSchema = z
 export const ContextUnitDraftSchema = ContextUnitCoreSchema.extend({
   id: z
     .string()
-    .regex(/^CTX-(?:\d{3}|XXX)$/, 'Expected CTX-XXX placeholder or CTX-123 id')
+    .regex(/^CTX-(?:\d{3,}|XXX)$/, 'Expected CTX-XXX placeholder or CTX-123 id')
     .optional()
 });
 
 export type ContextUnitDraft = z.infer<typeof ContextUnitDraftSchema>;
 
 export const ContextUnitSchema = ContextUnitCoreSchema.extend({
-  id: z.string().regex(/^CTX-\d{3}$/, 'Expected CTX-123 id'),
+  id: z.string().regex(/^CTX-\d{3,}$/, 'Expected CTX-123 id'),
   __meta: z
     .object({
       file: z.string(),

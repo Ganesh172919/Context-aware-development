@@ -9,7 +9,7 @@
 import { z } from 'zod';
 
 const DateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
-const ContextId = z.string().regex(/^CTX-\d{3}$/, 'Expected CTX-123 id');
+const ContextId = z.string().regex(/^CTX-\d{3,}$/, 'Expected CTX-123 id');
 const GoalId = z.string().regex(/^GOAL-\d{3}$/, 'Expected GOAL-123 id');
 const ComponentId = z.string().regex(/^COMP-\d{3}$/, 'Expected COMP-123 id');
 

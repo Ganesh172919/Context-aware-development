@@ -145,11 +145,12 @@ INVARIANT_ENTRY:
 
 ## Current Invariants
 
-> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
-> Do not rename this heading and do not insert another ```yaml fence above the invariant sections.
+> Tooling note: `cad` prefers the `invariants-current` CAD markers around the YAML list and falls back to this heading.  
+> Keep both marker comments and a stable heading for compatibility with older tooling.
 
 ### Core Research Infrastructure Invariants
 
+<!-- CAD:BEGIN invariants-current -->
 ```yaml
 - id: INV-001
   name: Context Signal Density
@@ -297,6 +298,7 @@ INVARIANT_ENTRY:
     why: "Structured data enables machine processing"
     origin: "Agent-parsable requirement"
 ```
+<!-- CAD:END invariants-current -->
 
 ---
 
@@ -489,3 +491,4 @@ SEVERITY_LEVELS:
 ---
 
 *An invariant is a promise to the future. Break it, and you break what depends on it.*
+

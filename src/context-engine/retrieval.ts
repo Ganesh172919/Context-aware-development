@@ -191,6 +191,19 @@ export type BuildContextPackageOptions = {
   haystackCache?: RetrievalHaystackCache;
 };
 
+const KNOWN_ID_TOKEN_PREFIXES = new Set([
+  'ctx',
+  'goal',
+  'dec',
+  'inv',
+  'comp',
+  'iter',
+  'sug',
+  'fdb',
+  'tsk',
+  'pev'
+]);
+
 function collapseWhitespace(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim();
 }
@@ -231,11 +244,35 @@ export function precomputeRetrievalHaystacks(units: ParsedContextUnit[]): Retrie
 }
 
 function splitTokens(text: string): string[] {
+  const parseTokenVariants = (rawToken: string): string[] => {
+    const token = rawToken.trim().toLowerCase();
+    if (token.length < 3) return [];
+
+    const variants = [token];
+    const hasCompositeDelimiter = token.includes('-') || token.includes('_');
+    if (!hasCompositeDelimiter || isKnownIdToken(token)) return variants;
+
+    for (const part of token.split(/[-_]+/g)) {
+      const normalizedPart = part.trim();
+      if (normalizedPart.length < 3) continue;
+      if (/^\d+$/.test(normalizedPart)) continue;
+      variants.push(normalizedPart);
+    }
+    return variants;
+  };
+
   return text
     .toLowerCase()
     .split(/[^a-z0-9_-]+/g)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 3);
+    .flatMap((token) => parseTokenVariants(token));
+}
+
+function isKnownIdToken(token: string): boolean {
+  const match = /^([a-z]+)-[a-z0-9]+(?:-\d+)?$/.exec(token);
+  if (!match) return false;
+  const prefix = match[1];
+  if (!prefix) return false;
+  return KNOWN_ID_TOKEN_PREFIXES.has(prefix);
 }
 
 function canonicalizeToken(token: string): string {

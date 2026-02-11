@@ -25,8 +25,8 @@ outcome:
   success: true
   unexpected_results: []
 timestamps:
-  started: 2026-02-24
-  completed: 2026-02-25
+  started: 2026-02-11
+  completed: 2026-02-11
 tags:
   - adoption
   - fixtures

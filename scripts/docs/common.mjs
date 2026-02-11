@@ -3,11 +3,13 @@ import path from 'node:path';
 import process from 'node:process';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 import YAML from 'yaml';
 import prettier from 'prettier';
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
+const COMMANDER_HELP_DISPLAYED = 'commander.helpDisplayed';
 
 export const repoRoot = process.cwd();
 export const docsRoot = path.join(repoRoot, 'docs');
@@ -193,28 +195,98 @@ export function resolveDocPath(sourceRelPath, linkPath) {
   return toPosix(path.relative(repoRoot, candidateAbs));
 }
 
+function isSpawnPermissionError(error) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'EPERM'
+  );
+}
+
+async function readPackageVersion() {
+  const raw = await readText('package.json');
+  const parsed = JSON.parse(raw);
+  if (typeof parsed.version === 'string' && parsed.version.trim().length > 0) {
+    return parsed.version.trim();
+  }
+  return '0.0.0';
+}
+
+async function runCadCommandInProcess(args) {
+  const distCli = path.join(repoRoot, 'dist', 'cli.js');
+  if (!(await fileExists(distCli))) {
+    throw new Error(
+      'Missing dist/cli.js for in-process docs command execution. Run `npm run build` first.'
+    );
+  }
+
+  const cliModule = await import(pathToFileURL(distCli).href);
+  if (typeof cliModule.createProgram !== 'function') {
+    throw new Error(
+      'dist/cli.js does not export createProgram. Run `npm run build` to refresh build output.'
+    );
+  }
+
+  const version = await readPackageVersion();
+  const program = cliModule.createProgram({ version });
+  if (args.at(-1) !== '--help') {
+    throw new Error(
+      'In-process docs command execution currently supports only `--help` snapshots.'
+    );
+  }
+
+  let command = program;
+  const segments = args.slice(0, -1);
+  for (const segment of segments) {
+    const next = command.commands.find(
+      (candidate) => candidate.name() === segment || candidate.aliases().includes(segment)
+    );
+    if (!next) {
+      throw new Error(`Unknown CLI command segment "${segment}" for docs generation.`);
+    }
+    command = next;
+  }
+
+  return command.helpInformation().trimEnd();
+}
+
 export async function runCadCommand(args) {
   const distCli = path.join(repoRoot, 'dist', 'cli.js');
   const tsxCli = path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 
-  const commandArgs = (await fileExists(distCli))
-    ? [distCli, ...args]
-    : (await fileExists(tsxCli))
-      ? [tsxCli, 'src/cli.ts', ...args]
-      : null;
+  if (await fileExists(distCli)) {
+    try {
+      return await runCadCommandInProcess(args);
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+      if (code !== COMMANDER_HELP_DISPLAYED) {
+        throw error;
+      }
+    }
+  }
 
-  if (!commandArgs) {
+  if (!(await fileExists(tsxCli))) {
     throw new Error(
       'Missing both dist/cli.js and node_modules/tsx/dist/cli.mjs. Run `npm run build` or `npm ci` first.'
     );
   }
 
-  const { stdout } = await execFileAsync('node', commandArgs, {
-    cwd: repoRoot,
-    maxBuffer: DEFAULT_MAX_BUFFER
-  });
-
-  return stdout.trimEnd();
+  try {
+    const { stdout } = await execFileAsync('node', [tsxCli, 'src/cli.ts', ...args], {
+      cwd: repoRoot,
+      maxBuffer: DEFAULT_MAX_BUFFER
+    });
+    return stdout.trimEnd();
+  } catch (error) {
+    if (!isSpawnPermissionError(error)) {
+      throw error;
+    }
+    throw new Error(
+      'Unable to spawn a subprocess for docs generation (EPERM), and dist/cli.js is unavailable. Run `npm run build` first.'
+    );
+  }
 }
 
 export async function runNodeScript(scriptRelPath, args = []) {

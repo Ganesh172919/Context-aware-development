@@ -57,7 +57,7 @@ Then generate the index:
 node dist/cli.js ctx index
 ```
 
-If you donâ€™t have `dist/` yet, run via dev mode:
+If you don’t have `dist/` yet, run via dev mode:
 
 ```powershell
 npx tsx src/cli.ts ctx index

@@ -16,7 +16,7 @@ cases:
   - id: PROD-002
     task: Understand suggestion flow to capture missing context after edits.
     semsearch_query: context suggestion batch from git diff
-    expected_ids: [CTX-007]
+    expected_ids: [CTX-018]
     tags: [workflow, suggestion]
     family: setup
     difficulty: medium

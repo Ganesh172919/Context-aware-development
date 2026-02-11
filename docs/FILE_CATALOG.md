@@ -18,7 +18,7 @@ It focuses on:
 
 - what each folder/file is for,
 - whether it is **machine-parsed** or **generated**,
-- safe editing rules (so you donâ€™t break `cad check`),
+- safe editing rules (so you don’t break `cad check`),
 - where to look for deeper references.
 
 If you want a narrative overview, read `docs/REPO_TOUR.md` first.
@@ -63,7 +63,7 @@ If you want a narrative overview, read `docs/REPO_TOUR.md` first.
 
 ### `agent-cognition-research/README.md` (source-of-truth)
 
-Explains that this directory is intended as **cognition infrastructure**, not â€œdocsâ€.
+Explains that this directory is intended as **cognition infrastructure**, not “docs”.
 
 ### Core concepts (`agent-cognition-research/core-concepts/`) (source-of-truth)
 
@@ -88,11 +88,11 @@ Explains that this directory is intended as **cognition infrastructure**, not â
 These files contain **YAML lists inside Markdown code fences**. The CLI parses them using:
 
 - exact heading matching, then
-- â€œfirst YAML fence after headingâ€ extraction.
+- “first YAML fence after heading” extraction.
 
 Safe editing rules:
 
-- Do not change the â€œanchor headingsâ€ used by the parser.
+- Do not change the “anchor headings” used by the parser.
 - Do not add a second ```yaml fence between the anchor heading and the real registry fence.
 - Keep YAML valid and schema-compliant.
 
@@ -225,7 +225,7 @@ High-level mapping:
 
 ### Analytics
 
-- `src/analytics/metrics.ts`: computes repository-wide â€œhealthâ€ and status metrics.
+- `src/analytics/metrics.ts`: computes repository-wide “health” and status metrics.
 
 ### Sharing
 
@@ -269,7 +269,7 @@ Vitest-based test suite (runs in CI):
 
 Build output directories are present for convenience and are always regeneratable:
 
-- `dist/` (generated) â€” output of `npm run build`
-- `context-ide/vscode/out/` (generated) â€” output of `npm run vscode:build`
+- `dist/` (generated) — output of `npm run build`
+- `context-ide/vscode/out/` (generated) — output of `npm run vscode:build`
 
 If you are using this repo as a library or publishing it, you may choose to omit build output from version control.

@@ -24,9 +24,9 @@ The conceptual research agenda lives in:
 
 - `agent-cognition-research/research/research_agenda.md`
 
-This document focuses on **how to run and record experiments** using the repositoryâ€™s concrete stores and tooling.
+This document focuses on **how to run and record experiments** using the repository’s concrete stores and tooling.
 
-## What counts as an â€œexperimentâ€ here?
+## What counts as an “experiment” here?
 
 In this repo, an experiment is typically one of:
 
@@ -34,13 +34,13 @@ In this repo, an experiment is typically one of:
 2. A controlled comparison of agent performance with/without ContextOS infrastructure (process change).
 3. A measurement run using `cad metrics`, `cad ctx package`, and recorded decision/goal alignment outcomes.
 
-There is no ML model training pipeline in this repository, so â€œtraining runsâ€ are not first-class artifacts.
+There is no ML model training pipeline in this repository, so “training runs” are not first-class artifacts.
 
 ## Where experiment artifacts live
 
 ### Iteration records (`Iterations/`)
 
-Iteration records are the recommended unit of â€œwork + outcomeâ€ logging:
+Iteration records are the recommended unit of “work + outcome” logging:
 
 - One YAML record per coherent unit of work.
 - Generated index in `Iterations/index.md`.
@@ -104,12 +104,12 @@ For experiments intended for publication:
 - record the git commit hash,
 - record Node/npm versions,
 - record the exact CLI commands and parameters used,
-- store â€œbefore/afterâ€ metrics as JSON snapshots,
+- store “before/after” metrics as JSON snapshots,
 - capture negative results and failure modes.
 
 ## Future directions (aligned with repo contents)
 
-The current repo provides deterministic, dependency-free retrieval and â€œsemantic-ishâ€ search.
+The current repo provides deterministic, dependency-free retrieval and “semantic-ish” search.
 Research extensions that fit this foundation include:
 
 - retrieval ablation studies (layer 1 vs 2 vs 3 vs 4),

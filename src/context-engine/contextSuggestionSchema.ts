@@ -35,7 +35,7 @@ export const ContextSuggestionResolutionSchema = z
     resolved_at: IsoDateTime,
     applied_context_id: z
       .string()
-      .regex(/^CTX-\d{3}$/)
+      .regex(/^CTX-\d{3,}$/)
       .optional(),
     dismissed_reason: z.string().min(1).optional()
   })

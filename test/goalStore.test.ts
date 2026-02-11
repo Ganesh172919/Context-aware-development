@@ -55,4 +55,21 @@ describe('GoalStore', () => {
     const goals = await store.list();
     expect(goals.some((g) => g.id === expectedId)).toBe(true);
   });
+
+  it('parses marker-anchored goals when heading is renamed', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-goals-marker-'));
+    const registryPath = path.join(tmpRoot, 'goals_registry.md');
+    await fs.copyFile(
+      path.resolve(process.cwd(), 'agent-cognition-research/registries/goals_registry.md'),
+      registryPath
+    );
+
+    const content = await fs.readFile(registryPath, 'utf8');
+    await fs.writeFile(registryPath, content.replace('## Current Goals', '## Goals Snapshot'), 'utf8');
+
+    const store = new GoalStore({ registryPath });
+    const goals = await store.list();
+    expect(goals.length).toBeGreaterThan(0);
+    expect(goals.some((goal) => goal.id === 'GOAL-001')).toBe(true);
+  });
 });

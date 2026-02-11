@@ -16,12 +16,17 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
-import { findCodeFenceAfterHeading, getFenceContent } from '../shared/markdownCodeFence.js';
+import {
+  findCodeFenceByMarker,
+  findCodeFenceAfterHeading,
+  getFenceContent
+} from '../shared/markdownCodeFence.js';
 import { InvariantEntrySchema, type InvariantEntry } from './invariantSchema.js';
 
 export type InvariantValidationResult = { ok: boolean; errors: string[] };
 
 export class InvariantStore {
+  private static readonly INVARIANTS_MARKER = 'invariants-current';
   private readonly registryPath: string;
 
   constructor(options?: { registryPath?: string }) {
@@ -57,10 +62,15 @@ export class InvariantStore {
 
   private async load(): Promise<{ invariants: InvariantEntry[] }> {
     const markdown = await fs.readFile(this.registryPath, 'utf8');
-    const fence = findCodeFenceAfterHeading(markdown, {
-      heading: '## Current Invariants',
-      lang: 'yaml'
-    });
+    const fence =
+      findCodeFenceByMarker(markdown, {
+        marker: InvariantStore.INVARIANTS_MARKER,
+        lang: 'yaml'
+      }) ??
+      findCodeFenceAfterHeading(markdown, {
+        heading: '## Current Invariants',
+        lang: 'yaml'
+      });
     const yamlText = getFenceContent(fence);
     const raw: unknown = YAML.parse(yamlText);
     const invariants = InvariantEntrySchema.array().parse(raw);

@@ -26,3 +26,4 @@ Rules:
 | CTX-015 | decision | system | confirmed | Context/units/CTX-015.md | 2026-02-06 |
 | CTX-016 | decision | system | confirmed | Context/units/CTX-016.md | 2026-02-06 |
 | CTX-017 | decision | system | confirmed | Context/units/CTX-017.md | 2026-02-06 |
+| CTX-018 | decision | system | confirmed | Context/units/CTX-018.md | 2026-02-11 |

@@ -18,24 +18,32 @@ It focuses on **real edge cases** that arise because this repo treats Markdown/Y
 
 ---
 
-## 1) Markdown registry parsing is heading-sensitive
+## 1) Markdown registry parsing uses marker anchors (with heading fallback)
 
 Registries under `agent-cognition-research/registries/` are parsed by:
 
-- locating an **exact heading line**, then
-- locating the **first** triple-backtick code fence with the expected language (usually `yaml`) after that heading.
+- locating a CAD marker block first (preferred): `<!-- CAD:BEGIN <marker> -->` ... `<!-- CAD:END <marker> -->`,
+- locating the first `yaml` code fence inside that marker block.
+
+If a marker is missing, tooling falls back to:
+
+- locating an exact heading line, then
+- locating the first `yaml` code fence after that heading.
 
 Practical implications:
 
-- **Do not rename** anchor headings like `## Current Goals` or `## Current Decision History`.
-- You _may_ add explanatory prose after the heading, as long as the first matching YAML fence still belongs to the registry.
-- Avoid inserting any additional code fence whose opening line is exactly ```yaml before the real registry fence.
+- Keep marker comments stable; they are now the primary anchors.
+- Keep heading names stable for backward compatibility and human readability.
+- Inside marker blocks, do not insert extra `yaml` fences before the registry list.
+- Outside marker blocks, you may add prose and examples safely.
 
-If parsing fails, youâ€™ll see errors such as:
+If parsing fails, you’ll see errors such as:
 
-- â€œHeading not found: â€¦â€
-- â€œCode fence not found after heading â€¦â€
-- â€œUnclosed code fence â€¦â€
+- "Heading not found: ..."
+- "Code fence not found after heading ..."
+- "Unclosed code fence ..."
+- "Marker end not found: <!-- CAD:END ... -->"
+- "Code fence not found inside marker ..."
 
 See `docs/TROUBLESHOOTING.md` for quick fixes.
 
@@ -71,7 +79,7 @@ Some helpers preserve the detected EOL (`\n` vs `\r\n`) when rewriting code-fenc
 Practical implications:
 
 - running tools on Windows vs Linux may change EOL in touched files,
-- diffs may appear â€œnoisyâ€ if tooling rewrites sections.
+- diffs may appear “noisy” if tooling rewrites sections.
 
 If you care about consistent diffs:
 
@@ -158,7 +166,7 @@ Recommended workflow:
 
 Iteration records enforce:
 
-- â€œat most one `in_progress` recordâ€.
+- “at most one `in_progress` record”.
 
 Edge case:
 
@@ -172,7 +180,7 @@ Mitigation:
 
 ## 9) Windows / sandbox execution may block spawned processes
 
-In some restricted environments (including certain sandboxes), Nodeâ€™s process spawning (`child_process.spawn`) is blocked.
+In some restricted environments (including certain sandboxes), Node’s process spawning (`child_process.spawn`) is blocked.
 That can break tools that rely on helper processes (Vite/esbuild, `tsx`, `vitest`).
 
 Workaround for correctness checks:

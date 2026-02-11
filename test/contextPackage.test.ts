@@ -442,6 +442,43 @@ describe('buildContextPackage', () => {
     ).toBe(true);
   });
 
+  it('matches hyphenated query tokens against markdown context terms', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-004', {
+        statement: 'Use markdown format for context and registry documents.',
+        scope: {
+          level: 'system',
+          components: ['COMP-004'],
+          applies_to: ['all_documents'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-099', {
+        statement: 'Use JSON output for machine-oriented tooling integrations.',
+        scope: {
+          level: 'system',
+          components: ['COMP-099'],
+          applies_to: ['cli_output'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Find markdown-first guidance for registry updates',
+      diagnostics: true
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-004');
+    expect(
+      pkg.units[0]?.score_breakdown?.some(
+        (entry) =>
+          entry.reason.includes('markdown') || entry.reason.includes('markdown-first')
+      )
+    ).toBe(true);
+  });
+
   it('down-weights generic core-only candidates when strong anchors exist', () => {
     const units: ParsedContextUnit[] = [
       makeUnit('CTX-700', {

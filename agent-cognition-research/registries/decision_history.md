@@ -112,11 +112,12 @@ DECISION_ENTRY:
 
 ## Current Decision History
 
-> Tooling note: `cad` parses YAML from the **first** `yaml` code fence after this heading.  
-> Do not rename this heading and do not insert another ```yaml fence above the decision sections.
+> Tooling note: `cad` prefers the `decisions-current` CAD markers around the YAML list and falls back to this heading.  
+> Keep both marker comments and a stable heading for compatibility with older tooling.
 
 ### Foundational Decisions
 
+<!-- CAD:BEGIN decisions-current -->
 ```yaml
 - id: DEC-001
   title: Create Agent Cognition Research Infrastructure
@@ -852,6 +853,7 @@ DECISION_ENTRY:
       - performance
       - local-first
 ```
+<!-- CAD:END decisions-current -->
 
 ---
 

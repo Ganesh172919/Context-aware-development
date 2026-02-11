@@ -5,8 +5,25 @@ import process from 'node:process';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 
 const execFileAsync = promisify(execFile);
+
+function isSpawnPermissionError(error) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'EPERM'
+  );
+}
+
+async function resolveCliExecution(repoRoot) {
+  const cliPath = path.resolve(repoRoot, 'dist/cli.js');
+  const cliModule = await import(pathToFileURL(cliPath).href);
+  const runCli = typeof cliModule.runCli === 'function' ? cliModule.runCli : undefined;
+  return { cliPath, runCli };
+}
 
 function parseArgs(argv) {
   const out = {
@@ -107,10 +124,9 @@ async function fingerprint(repoRoot, filesOrDirs) {
   return hash.digest('hex');
 }
 
-async function runEvalSuite(repoRoot, options) {
+async function runEvalSuiteViaSubprocess(repoRoot, cliPath, options) {
   const outPath = path.resolve(repoRoot, options.outPath);
   await fs.mkdir(path.dirname(outPath), { recursive: true });
-  const cliPath = path.resolve(repoRoot, 'dist/cli.js');
   await execFileAsync(
     process.execPath,
     [
@@ -132,6 +148,27 @@ async function runEvalSuite(repoRoot, options) {
       maxBuffer: 32 * 1024 * 1024
     }
   );
+  return outPath;
+}
+
+async function runEvalSuiteInProcess(repoRoot, runCli, options) {
+  const outPath = path.resolve(repoRoot, options.outPath);
+  await fs.mkdir(path.dirname(outPath), { recursive: true });
+  await runCli([
+    'node',
+    'cad',
+    'ctx',
+    'eval',
+    '--suite',
+    options.suiteFile,
+    '--mode',
+    options.mode,
+    '--top-k',
+    String(options.topK),
+    '--json',
+    '--out',
+    options.outPath
+  ]);
   return outPath;
 }
 
@@ -168,7 +205,7 @@ async function main() {
     }
   ];
 
-  const cliPath = path.resolve(repoRoot, 'dist/cli.js');
+  const { cliPath, runCli } = await resolveCliExecution(repoRoot);
   await fs.access(cliPath);
 
   const cacheFile = path.resolve(repoRoot, args.cacheFile);
@@ -200,17 +237,42 @@ async function main() {
     toRun.push(suite);
   }
 
-  await Promise.all(
-    toRun.map(async (suite) => {
-      await runEvalSuite(repoRoot, {
+  for (const suite of toRun) {
+    try {
+      if (runCli) {
+        await runEvalSuiteInProcess(repoRoot, runCli, {
+          suiteFile: suite.suiteFile,
+          outPath: suite.outPath,
+          mode: args.mode,
+          topK: args.topK
+        });
+      } else {
+        await runEvalSuiteViaSubprocess(repoRoot, cliPath, {
+          suiteFile: suite.suiteFile,
+          outPath: suite.outPath,
+          mode: args.mode,
+          topK: args.topK
+        });
+      }
+    } catch (error) {
+      if (runCli || !isSpawnPermissionError(error)) {
+        throw error;
+      }
+      const fallbackCli = (await resolveCliExecution(repoRoot)).runCli;
+      if (!fallbackCli) {
+        throw new Error(
+          'Unable to run retrieval eval suites in-process after subprocess EPERM; rebuild dist/cli.js.'
+        );
+      }
+      await runEvalSuiteInProcess(repoRoot, fallbackCli, {
         suiteFile: suite.suiteFile,
         outPath: suite.outPath,
         mode: args.mode,
         topK: args.topK
       });
-      process.stdout.write(`OK ${suite.name} -> ${suite.outPath.replaceAll('\\', '/')}\n`);
-    })
-  );
+    }
+    process.stdout.write(`OK ${suite.name} -> ${suite.outPath.replaceAll('\\', '/')}\n`);
+  }
 
   if (args.cache) {
     await fs.mkdir(path.dirname(cacheFile), { recursive: true });

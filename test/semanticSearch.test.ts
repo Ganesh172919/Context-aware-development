@@ -90,4 +90,24 @@ describe('semanticSearchContextUnits', () => {
     expect(results[0]?.diagnostics?.raw_score).toBe(results[0]?.score);
     expect(results[0]?.diagnostics?.rank).toBe(1);
   });
+
+  it('matches hyphenated queries against markdown terms', () => {
+    const units: ParsedContextUnit[] = [
+      ctxUnit({
+        id: 'CTX-004',
+        statement: 'Use markdown format for context and registry documents.'
+      }),
+      ctxUnit({
+        id: 'CTX-005',
+        statement: 'Use JSON reports for machine-readable automation.'
+      })
+    ];
+
+    const results = semanticSearchContextUnits(units, 'markdown-first guidance', {
+      dims: 2048,
+      limit: 2
+    });
+
+    expect(results[0]?.unit.id).toBe('CTX-004');
+  });
 });

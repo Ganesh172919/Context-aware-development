@@ -22,7 +22,7 @@ production builds.
    - published binary: `cad` (from the npm package `context-aware-development`)
    - built output: `dist/cli.js` (TypeScript build artifact)
 2. **SDK (`cad-sdk`)**
-   - library entrypoint: `import { â€¦ } from 'context-aware-development'`
+   - library entrypoint: `import { … } from 'context-aware-development'`
    - built output: `dist/cad-sdk/index.js` + `dist/cad-sdk/index.d.ts`
 3. **VS Code extension scaffold**
    - built output: `context-ide/vscode/out/extension.js`
@@ -86,7 +86,7 @@ If you want to keep the repo private:
 
 ## Operational readiness checklist
 
-Before calling the project â€œproduct-gradeâ€, prioritize:
+Before calling the project “product-grade”, prioritize:
 
 - license clarity,
 - stable versioning policy,

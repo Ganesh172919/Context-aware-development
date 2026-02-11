@@ -18,7 +18,7 @@ const ProductivityEventId = z
   .regex(/^PEV-[A-Z0-9]{8}(?:-\d+)?$/, 'Expected PEV-XXXXXXXX or PEV-XXXXXXXX-N');
 const GoalId = z.string().regex(/^GOAL-\d{3}$/);
 const DecisionId = z.string().regex(/^DEC-\d{3}$/);
-const ContextId = z.string().regex(/^CTX-\d{3}$/);
+const ContextId = z.string().regex(/^CTX-\d{3,}$/);
 const IterationId = z.string().regex(/^ITER-\d{3}$/);
 const SuggestionId = z.string().regex(/^SUG-[A-Z0-9]{8}(?:-\d+)?$/);
 const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);

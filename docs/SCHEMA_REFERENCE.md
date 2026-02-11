@@ -78,7 +78,8 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 **Storage**
 
 - `agent-cognition-research/registries/goals_registry.md`
-- YAML list inside a code fence under heading `## Current Goals` with language `yaml`.
+- Preferred anchor: marker block `<!-- CAD:BEGIN goals-current -->` ... `<!-- CAD:END goals-current -->`.
+- Backward-compatible fallback: first `yaml` fence after heading `## Current Goals`.
 
 **Notable invariants enforced by `cad goal validate`**
 
@@ -112,7 +113,8 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 **Storage**
 
 - `agent-cognition-research/registries/decision_history.md`
-- YAML list inside a code fence under heading `## Current Decision History` with language `yaml`.
+- Preferred anchor: marker block `<!-- CAD:BEGIN decisions-current -->` ... `<!-- CAD:END decisions-current -->`.
+- Backward-compatible fallback: first `yaml` fence after heading `## Current Decision History`.
 
 **Fields (selected)**
 
@@ -135,7 +137,8 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 **Storage**
 
 - `agent-cognition-research/registries/invariants_registry.md`
-- YAML list inside a code fence under heading `## Current Invariants` with language `yaml`.
+- Preferred anchor: marker block `<!-- CAD:BEGIN invariants-current -->` ... `<!-- CAD:END invariants-current -->`.
+- Backward-compatible fallback: first `yaml` fence after heading `## Current Invariants`.
 
 **Fields (selected)**
 
@@ -153,7 +156,11 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 **Storage**
 
 - `agent-cognition-research/registries/component_registry.md`
-- Three sections, each containing a YAML list in a code fence:
+- Three sections, each containing a marker-anchored YAML list:
+  - `components-active` for `### Active Components`
+  - `components-proposed` for `### Proposed Components`
+  - `components-deprecated` for `### Deprecated Components`
+- Backward-compatible fallback still uses the first `yaml` fence after each heading:
   - `### Active Components`
   - `### Proposed Components`
   - `### Deprecated Components`

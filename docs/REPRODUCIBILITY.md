@@ -112,7 +112,7 @@ Because writes are atomic, you should observe either:
 - the file unchanged (interrupted before rename), or
 - a fully-written new version (interrupted after rename),
 
-but not a corrupted â€œhalf-writtenâ€ file.
+but not a corrupted “half-written” file.
 
 ## Determinism notes
 
@@ -151,7 +151,7 @@ When fingerprints change, the cache is rebuilt automatically.
 ## Known non-determinism / variability
 
 - `cad bundle export` includes `generated_at` timestamps (ISO string).
-- `cad metrics` defaults â€œtodayâ€ to the current date; override with `--today YYYY-MM-DD` for stable comparisons.
+- `cad metrics` defaults “today” to the current date; override with `--today YYYY-MM-DD` for stable comparisons.
 - `cad iter start/end` may capture git state depending on whether `git` is available and the repo has a `.git` directory.
 
 ## Reproducibility checklist for PRs

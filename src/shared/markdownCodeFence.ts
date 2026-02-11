@@ -33,6 +33,49 @@ function splitLines(text: string): string[] {
   return text.split(/\r?\n/);
 }
 
+export function findCodeFenceByMarker(
+  markdown: string,
+  options: { marker: string; lang: string }
+): CodeFence | undefined {
+  const eol = detectEol(markdown);
+  const lines = splitLines(markdown);
+  const beginMarker = `<!-- CAD:BEGIN ${options.marker} -->`;
+  const endMarker = `<!-- CAD:END ${options.marker} -->`;
+
+  const beginIndex = lines.findIndex((line) => line.trim() === beginMarker);
+  if (beginIndex === -1) return undefined;
+
+  const endIndex = lines.findIndex((line, index) => index > beginIndex && line.trim() === endMarker);
+  if (endIndex === -1) {
+    throw new Error(`Marker end not found: ${endMarker}`);
+  }
+
+  const openFence = `\`\`\`${options.lang}`.toLowerCase();
+  let startLine = -1;
+  for (let i = beginIndex + 1; i < endIndex; i += 1) {
+    if (lines[i]?.trim().toLowerCase() === openFence) {
+      startLine = i;
+      break;
+    }
+  }
+  if (startLine === -1) {
+    throw new Error(`Code fence not found inside marker ${options.marker}: \`\`\`${options.lang}`);
+  }
+
+  let endLine = -1;
+  for (let i = startLine + 1; i < endIndex; i += 1) {
+    if (lines[i]?.trim() === '```') {
+      endLine = i;
+      break;
+    }
+  }
+  if (endLine === -1) {
+    throw new Error(`Unclosed code fence inside marker ${options.marker}`);
+  }
+
+  return { eol, lines, startLine, endLine, lang: options.lang };
+}
+
 export function findCodeFenceAfterHeading(
   markdown: string,
   options: { heading: string; lang: string }

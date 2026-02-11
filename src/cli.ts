@@ -26,6 +26,7 @@
 import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import process from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { createContextCommands } from './cli/contextCommands.js';
 import { createDecisionCommands } from './cli/decisionCommands.js';
 import { createGoalCommands } from './cli/goalCommands.js';
@@ -36,6 +37,7 @@ import { createMetricsCommands } from './cli/metricsCommands.js';
 import { createBundleCommands } from './cli/bundleCommands.js';
 import { createPerfCommands } from './cli/perfCommands.js';
 import { createTaskCommands } from './cli/taskCommands.js';
+import { createInitCommands } from './cli/initCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 
 async function readPackageVersion(): Promise<string> {
@@ -68,6 +70,7 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createBundleCommands());
   program.addCommand(createPerfCommands());
   program.addCommand(createTaskCommands());
+  program.addCommand(createInitCommands());
 
   program
     .command('check')
@@ -80,14 +83,19 @@ export function createProgram(options: { version: string }): Command {
   return program;
 }
 
-async function main(argv: string[]): Promise<void> {
+export async function runCli(argv: string[]): Promise<void> {
   const version = await readPackageVersion();
   const program = createProgram({ version });
   await program.parseAsync(argv);
 }
 
-main(process.argv).catch((err) => {
-  const cliError = toCliError(err);
-  writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
-  process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
-});
+const isDirectRun =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectRun) {
+  runCli(process.argv).catch((err) => {
+    const cliError = toCliError(err);
+    writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
+    process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
+  });
+}

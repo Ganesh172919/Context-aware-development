@@ -38,7 +38,7 @@ const GoalFieldsSchema = z
     success_criteria: z.array(z.string()),
     failure_modes: z.array(z.string()),
     non_goals: z.array(NonGoalSchema),
-    related_context: z.array(z.string().regex(/^CTX-\d{3}$/)),
+    related_context: z.array(z.string().regex(/^CTX-\d{3,}$/)),
     metadata: z
       .object({
         created: DateString,
