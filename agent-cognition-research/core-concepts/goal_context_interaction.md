@@ -427,9 +427,9 @@ When goal/context drift shows up in real work, it usually looks like one of thes
 
 Recommended response pattern:
 
-1) run `cad goal doctor` (link integrity),
-2) run `cad ctx review due` (staleness),
-3) record a decision if the conflict is non-trivial (so itâ€™s auditable).
+1. run `cad goal doctor` (link integrity),
+2. run `cad ctx review due` (staleness),
+3. record a decision if the conflict is non-trivial (so itâ€™s auditable).
 
 ### Example: goal wants speed, invariant wants safety
 

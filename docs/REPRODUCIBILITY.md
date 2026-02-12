@@ -211,10 +211,10 @@ When a supposedly deterministic workflow produces different output across runs/m
 
 Practical triage steps:
 
-1) Run the exact command twice without changing anything.
-2) If output differs, capture both outputs and diff them.
-3) If the diff is only line endings, normalize using git attributes or editor settings.
-4) If the diff is ordering, look for missing sorts in store listing or ranking tie-breaks.
+1. Run the exact command twice without changing anything.
+2. If output differs, capture both outputs and diff them.
+3. If the diff is only line endings, normalize using git attributes or editor settings.
+4. If the diff is ordering, look for missing sorts in store listing or ranking tie-breaks.
 
 ### Reproducibility checklist for changes that touch stores/schemas
 

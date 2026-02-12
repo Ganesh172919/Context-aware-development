@@ -40,6 +40,7 @@
     "docs:report": "node scripts/docs/report-all.mjs",
     "adoption:snapshot": "node dist/cli.js metrics --snapshot docs/eval/latest --json",
     "adoption:check": "node scripts/ops/check-adoption-signals.mjs --json --snapshot docs/eval/adoption/adoption-snapshot.v1.json --out docs/eval/latest/adoption-check.json",
+    "quality:check": "node scripts/ops/check-context-quality.mjs --json --out docs/eval/latest/context-quality-check.json",
     "test": "vitest run",
     "test:stability": "node scripts/test-stability.mjs --runs 20 --output docs/eval/latest/stability-baseline.json --test test/contextSuggestion.test.ts --baseline docs/eval/baselines/stability-baseline.json --enforce-trend --max-fail-rate 0 --max-median-multiplier 1.4 --max-p95-multiplier 1.5",
     "test:coverage": "vitest run --coverage",

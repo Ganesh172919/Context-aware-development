@@ -52,6 +52,22 @@ Most `cad` commands resolve store paths relative to a discovered **project root*
 The manifest file `.cad/project.json` (schema v1) defines the default relative locations of:
 `Context/`, `Iterations/`, and `agent-cognition-research/registries/`.
 
+### Cache policy (read-write vs read-only)
+
+ContextOS writes derived artifacts under `.cad/cache/**` by default (store snapshots and retrieval/search caches).
+
+Resolution order:
+
+1. `cad --cache-policy <read-write|read-only> ...` (note: place this before the subcommand)
+2. `CAD_CACHE_POLICY` env var
+3. default: `read-write`
+
+Notes:
+
+- `read-only` prevents cache writes; commands fall back to in-memory computation when possible.
+- Some explicit cache commands (warm/clear/gc) may error in `read-only` mode because they require writes/deletes.
+- Some subcommands also accept `--cache-policy` to override for that invocation.
+
 ## `cad ctx`
 
 Context units live under `Context/` (default root). Each unit is a YAML document stored in a `.md` file.
@@ -104,6 +120,7 @@ Options:
 - `--include-deprecated`
 - `--diagnostics` include ranked-search diagnostics (BM25)
 - `--no-cache` disable persistent cache lookup for this run
+- `--cache-policy <read-write|read-only>` (default: `CAD_CACHE_POLICY` or `read-write`)
 - `--json`
 
 ### `cad ctx semsearch <query>`
@@ -121,6 +138,7 @@ Options:
 - `--include-deprecated`
 - `--diagnostics` include query token count, dims, and raw ranking scores
 - `--no-cache` disable persistent cache lookup for this run
+- `--cache-policy <read-write|read-only>` (default: `CAD_CACHE_POLICY` or `read-write`)
 - `--json`
 
 ### `cad ctx add`
@@ -190,6 +208,7 @@ Subcommands:
 - `warm` - options: `--root <path>`, `--include-deprecated`, `--index`, `--embeddings`, `--dims <n>`, `--json`
 - `status` - options: `--root <path>`, `--include-deprecated`, `--dims <n>`, `--json`
 - `clear` - options: `--root <path>`, `--json`
+- `gc` - options: `--root <path>`, `--keep-days <n>`, `--json`
 
 ### `cad ctx package [task]`
 
@@ -217,10 +236,12 @@ Options:
 - `--hybrid-related-proximity <n>` override hybrid related-proximity boost
 - `--include-deprecated`
 - `--diagnostics` include normalized score breakdowns and exclusion reasons (`deprecated|budget|max_units|not_matched`)
+- `--explain` include explain payload with normalized score contributions and exclusion reasons
 - `--format <fmt>`: `summary|ids|yaml` (default: `summary`)
 - `--root <path>`
 - `--load-mode <mode>`: `full|index|auto` (default: `auto`)
 - `--no-cache` disable persistent cache lookup for this run
+- `--cache-policy <read-write|read-only>` (default: `CAD_CACHE_POLICY` or `read-write`)
 - `--json`
 
 ### `cad ctx suggest`
@@ -324,6 +345,8 @@ Options:
 - `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
 - `--goal-file <path>` optional goals registry override
 - `--root <path>` context store root (default: `./Context`)
+- `--no-cache` disable persistent cache lookup for this run
+- `--cache-policy <read-write|read-only>` (default: `CAD_CACHE_POLICY` or `read-write`)
 - `--json`
 - `--out <file>` write full JSON report
 
@@ -501,7 +524,10 @@ Options:
 - `--iterations <n>` measured iterations per operation (default: `20`)
 - `--warmup <n>` warmup iterations per operation (default: `5`)
 - `--load-mode <mode>`: `full|index|auto` (default: `auto`)
+- `--cache-policy <read-write|read-only>` (default: `CAD_CACHE_POLICY` or `read-write`)
 - `--assert-p95 <ms>` fail if any operation `p95` exceeds threshold
+- `--measure-incremental-refresh` include `store_snapshot_incremental_refresh`
+- `--measure-git-dirty-transition` include `store_snapshot_dirty_transition` (skips if git unavailable or repo not clean at start)
 - `--json`
 - `--out <file>` write full JSON report
 
@@ -584,6 +610,8 @@ Options:
   -V, --version            output the version number
   --project-root <path>    Project root override (default: CAD_PROJECT_ROOT env
                            var, then .cad/project.json discovery)
+  --cache-policy <policy>  Cache policy: read-write|read-only (default:
+                           CAD_CACHE_POLICY or read-write)
   -h, --help               display help for command
 
 Commands:
@@ -620,13 +648,17 @@ Commands:
   list [options]               List all context units
   get [options] <id>           Get a context unit by id
   validate [options]           Validate all context units against the schema
-  search [options] <query>     Search context units (contains or bm25)
-  semsearch [options] <query>  Search context units (hashed embeddings; vector
-                               similarity)
   add [options]                Add a new context unit from a YAML file
   update [options] <id>        Replace an existing context unit from a YAML file
   deprecate [options] <id>     Mark a context unit as deprecated
-  review [options]             Review cadence workflows for context units
+  search [options] <query>     Search context units (contains or bm25)
+  semsearch [options] <query>  Search context units (hashed embeddings; vector
+                               similarity)
+  review                       Review cadence workflows for context units
+  score [options]              Compute deterministic per-unit context value
+                               scores
+  portfolio [options]          Summarize context portfolio value and maintenance
+                               priorities
   index [options]              Regenerate Context/index.md from stored context
                                units
   cache                        Manage persistent retrieval/search caches for
@@ -637,10 +669,6 @@ Commands:
                                change signals
   feedback                     Capture retrieval feedback for adaptive profile
                                tuning
-  score [options]              Compute deterministic per-unit context value
-                               scores
-  portfolio [options]          Summarize context portfolio value and maintenance
-                               priorities
   doctor [options]             Run context quality guardrails and surface
                                actionable findings
   eval [options]               Evaluate retrieval quality against a YAML suite
@@ -699,6 +727,8 @@ Options:
   --load-mode <mode>              Context load mode: full|index|auto (default:
                                   "auto")
   --no-cache                      Disable persistent cache lookup for this run
+  --cache-policy <policy>         Cache policy: read-write|read-only (default:
+                                  CAD_CACHE_POLICY or read-write)
   --json                          Output as JSON
   -h, --help                      display help for command
 ```
@@ -787,6 +817,8 @@ Options:
   --goal-file <path>          Goals registry path
   --root <path>               Context store root (default: ./Context)
   --no-cache                  Disable persistent cache lookup for this run
+  --cache-policy <policy>     Cache policy: read-write|read-only (default:
+                              CAD_CACHE_POLICY or read-write)
   --json                      Output as JSON
   --out <file>                Write JSON report to file
   -h, --help                  display help for command

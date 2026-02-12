@@ -154,4 +154,3 @@ describe('materializeContextUnitsById', () => {
     ).rejects.toThrow('not found in compiled index');
   });
 });
-

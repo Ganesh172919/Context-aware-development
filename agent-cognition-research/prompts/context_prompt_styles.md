@@ -218,6 +218,7 @@ node dist/cli.js ctx package --task "..." --format yaml --budget 4000
 ```
 
 Then pass the selected units into:
+
 - the summarization prompt (to compress),
 - the consolidation prompt (to merge redundant units),
 - or the validation prompt (to detect low-signal or ambiguous scope).

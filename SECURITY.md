@@ -54,12 +54,14 @@ npm test
 ```
 
 If you add a new CLI option that accepts a path, include at least one test case that:
+
 - rejects obviously unsafe paths (if the module enforces that),
 - or demonstrates how the command behaves when given a path outside the workspace (documented behavior).
 
 ### Disclosure hygiene
 
 When reporting, avoid including:
+
 - real secrets/tokens,
 - any private repository content that isnâ€™t already public,
 - or full exploit payloads in public channels.

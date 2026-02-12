@@ -54,6 +54,7 @@ CLI command -> store/schema module -> shared helpers -> fixture -> test assertio
 ```
 
 Examples:
+
 - `cad check` failures often map to `src/cli/invariantCommands.ts` plus the relevant store(s).
 - Context parsing failures map to `src/context-engine/io.ts` and `src/context-engine/contextUnitSchema.ts`.
 - Registry parsing failures often map to `src/shared/markdownCodeFence.ts`.

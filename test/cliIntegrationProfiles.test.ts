@@ -84,8 +84,20 @@ describe('CLI profile/perf integration', () => {
       '--json'
     ]);
     const json = JSON.parse(res.stdout) as {
+      fingerprint_strategy: string;
+      cache_policy: string;
+      cache: {
+        derived_cache_write_attempts: number;
+        derived_cache_write_successes: number;
+        derived_cache_write_failures: number;
+      };
       operations: Array<{ name: string; stats: { p95_ms: number } }>;
     };
+    expect(json.fingerprint_strategy === 'stat' || json.fingerprint_strategy === 'git-tree').toBe(
+      true
+    );
+    expect(json.cache_policy === 'read-write' || json.cache_policy === 'read-only').toBe(true);
+    expect(typeof json.cache.derived_cache_write_attempts).toBe('number');
     expect(json.operations.length).toBeGreaterThan(0);
     expect(json.operations.some((item) => item.name === 'ctx_package_hybrid_v2')).toBe(true);
   }, 20_000);
@@ -97,7 +109,7 @@ describe('CLI profile/perf integration', () => {
       retrieval: { cache_path: string };
     };
     expect(typeof warmJson.key).toBe('string');
-    expect(warmJson.retrieval.cache_path).toContain('retrieval-corpus.v1');
+    expect(warmJson.retrieval.cache_path).toContain('retrieval-corpus.v3');
 
     const status = await runCli(['ctx', 'cache', 'status', '--json']);
     const statusJson = JSON.parse(status.stdout) as {

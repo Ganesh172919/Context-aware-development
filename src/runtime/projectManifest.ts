@@ -106,4 +106,3 @@ export async function writeProjectManifestIfMissing(options: {
     return { created: true, manifestPath };
   }
 }
-

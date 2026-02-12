@@ -5,7 +5,6 @@
  * context units and surfaces actionable findings (missing links, broken links,
  * and overdue reviews).
  */
-import type { ParsedContextUnit } from '../context-engine/io.js';
 import type { GoalEntry } from './goalSchema.js';
 
 export type GoalDoctorSeverity = 'low' | 'medium' | 'high';
@@ -58,9 +57,19 @@ export type GoalDoctorReport = {
   findings: GoalDoctorFinding[];
 };
 
+export type GoalDoctorContextUnit = {
+  id: string;
+  type: string;
+  validity: {
+    state: string;
+    reviewed: string;
+    review_interval_days: number;
+  };
+};
+
 export type RunGoalDoctorOptions = {
   goals: GoalEntry[];
-  context_units: ParsedContextUnit[];
+  context_units: GoalDoctorContextUnit[];
   includeDeprecatedContext?: boolean;
   today?: string;
 };
@@ -98,24 +107,26 @@ function findingId(goalId: string, category: GoalDoctorCategory, contextId?: str
   return `FND-${goalId}-${category}${contextId ? `-${contextId}` : ''}`;
 }
 
-const CATEGORY_REMEDIATION: Record<GoalDoctorCategory, { severity: GoalDoctorSeverity; suggestion: string }> =
-  {
-    missing_related_context: {
-      severity: 'medium',
-      suggestion:
-        'Add CTX references to goal.related_context so retrieval can anchor packages on intent links.'
-    },
-    broken_related_context_link: {
-      severity: 'high',
-      suggestion:
-        'Fix goal.related_context to reference existing CTX ids (or add the missing context unit).'
-    },
-    linked_context_overdue_review: {
-      severity: 'medium',
-      suggestion:
-        'Review and update linked context (validity.reviewed, evidence, and related links) to keep goals aligned.'
-    }
-  };
+const CATEGORY_REMEDIATION: Record<
+  GoalDoctorCategory,
+  { severity: GoalDoctorSeverity; suggestion: string }
+> = {
+  missing_related_context: {
+    severity: 'medium',
+    suggestion:
+      'Add CTX references to goal.related_context so retrieval can anchor packages on intent links.'
+  },
+  broken_related_context_link: {
+    severity: 'high',
+    suggestion:
+      'Fix goal.related_context to reference existing CTX ids (or add the missing context unit).'
+  },
+  linked_context_overdue_review: {
+    severity: 'medium',
+    suggestion:
+      'Review and update linked context (validity.reviewed, evidence, and related links) to keep goals aligned.'
+  }
+};
 
 export function runGoalDoctor(options: RunGoalDoctorOptions): GoalDoctorReport {
   const includeDeprecatedContext = options.includeDeprecatedContext ?? false;
@@ -125,7 +136,7 @@ export function runGoalDoctor(options: RunGoalDoctorOptions): GoalDoctorReport {
   const eligibleContextUnits = includeDeprecatedContext
     ? options.context_units
     : options.context_units.filter((unit) => unit.validity.state !== 'deprecated');
-  const contextById = new Map<string, ParsedContextUnit>();
+  const contextById = new Map<string, GoalDoctorContextUnit>();
   for (const unit of eligibleContextUnits) contextById.set(unit.id, unit);
 
   const activeGoals = options.goals.filter((goal) => goal.status === 'active');
@@ -243,4 +254,3 @@ export function runGoalDoctor(options: RunGoalDoctorOptions): GoalDoctorReport {
     findings
   };
 }
-

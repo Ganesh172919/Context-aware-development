@@ -120,7 +120,13 @@ async function main() {
   ]);
   const adoption = JSON.parse(adoptionCheck.stdout);
 
-  await runNode(['scripts/run-retrieval-evals.mjs', '--mode', 'both', '--top-k', String(args.topK)]);
+  await runNode([
+    'scripts/run-retrieval-evals.mjs',
+    '--mode',
+    'both',
+    '--top-k',
+    String(args.topK)
+  ]);
   await runNode([
     'scripts/check-retrieval-regression.mjs',
     '--baseline',

@@ -22,10 +22,7 @@ import { runGoalDoctor } from '../goal-tracker/goalDoctor.js';
 import { GoalDraftSchema } from '../goal-tracker/goalSchema.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
-import {
-  resolveProjectLayout,
-  resolvePathFromProjectRoot
-} from '../runtime/projectLayout.js';
+import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 
 export function createGoalCommands(): Command {
   const cmd = new Command('goal').description('Manage the goals registry');
@@ -115,7 +112,10 @@ export function createGoalCommands(): Command {
     .option('--goal-file <path>', 'Goals registry path')
     .option('--file <path>', 'Alias for --goal-file')
     .option('--root <path>', 'Context store root (default: ./Context)')
-    .option('--include-deprecated-context', 'Include deprecated context units when validating links')
+    .option(
+      '--include-deprecated-context',
+      'Include deprecated context units when validating links'
+    )
     .option('--format <fmt>', 'Output format: text|json', 'text')
     .option('--out <file>', 'Write report output to file')
     .option('--json', 'Output as JSON')
@@ -161,15 +161,11 @@ export function createGoalCommands(): Command {
           lines.push('Goal doctor report');
           lines.push(`Generated at: ${report.generated_at}`);
           lines.push(`Active goals: ${report.summary.active_goals_total}`);
-          lines.push(
-            `Missing related_context: ${report.summary.active_missing_related_context}`
-          );
+          lines.push(`Missing related_context: ${report.summary.active_missing_related_context}`);
           lines.push(
             `Broken related_context links: ${report.summary.active_broken_related_context_links}`
           );
-          lines.push(
-            `Overdue linked context: ${report.summary.active_linked_context_overdue}`
-          );
+          lines.push(`Overdue linked context: ${report.summary.active_linked_context_overdue}`);
           if (report.findings.length > 0) {
             lines.push('Findings:');
             for (const finding of report.findings) {

@@ -507,20 +507,20 @@ If you want the concrete implementation counterparts:
 
 ### Practical experiments you can run locally
 
-1) Compare lexical vs semsearch behavior:
+1. Compare lexical vs semsearch behavior:
 
 ```powershell
 node dist/cli.js ctx search "goal alignment" --mode bm25 --diagnostics
 node dist/cli.js ctx semsearch "goal alignment" --dims 512 --diagnostics
 ```
 
-2) Evaluate recall floors:
+2. Evaluate recall floors:
 
 ```powershell
 node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --json --out docs/eval/latest/retrieval-report.json
 ```
 
-3) Run a scale/perf smoke benchmark (if your environment permits):
+3. Run a scale/perf smoke benchmark (if your environment permits):
 
 ```powershell
 npm run perf:scale:smoke

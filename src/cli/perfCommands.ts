@@ -40,16 +40,22 @@ import type { ParsedContextUnit } from '../context-engine/io.js';
 import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { materializeContextUnitsById } from '../context-engine/contextMaterializer.js';
-import { loadContextIndexCache } from '../runtime/contextIndexCache.js';
+import { loadContextIndexCache, warmContextIndexCache } from '../runtime/contextIndexCache.js';
 import {
   loadRetrievalCorpusCache,
   loadSemsearchEmbeddingCache,
-  resolveContextCacheKey
+  warmRetrievalCorpusCache,
+  warmSemsearchEmbeddingCache
 } from '../runtime/contextCache.js';
-import { computeStoreFingerprints, loadStoreSnapshot } from '../runtime/storeCache.js';
+import {
+  computeStoreFingerprintState,
+  loadStoreSnapshot,
+  type ResolvedFingerprintStrategy
+} from '../runtime/storeCache.js';
 import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
 import { parseContextLoadMode, type ContextLoadMode } from './loadMode.js';
+import { resolveCachePolicy, type CachePolicy } from '../runtime/cachePolicy.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
@@ -76,6 +82,8 @@ type BenchOperationReport = {
   name: string;
   iterations: number;
   warmup: number;
+  skipped?: boolean;
+  skip_reason?: string;
   stats: PerfStats;
   samples_ms: number[];
   rss_mb: MemoryStats;
@@ -88,6 +96,8 @@ type BenchReport = {
   warmup: number;
   cache_hit: boolean;
   load_mode: Exclude<ContextLoadMode, 'auto'>;
+  fingerprint_strategy: ResolvedFingerprintStrategy;
+  cache_policy: CachePolicy;
   cache: {
     key: string | null;
     store_snapshot_cache_hit: boolean | null;
@@ -97,6 +107,9 @@ type BenchReport = {
     derived_cache_eligible_reads: number;
     derived_cache_fallback_recomputes: number;
     derived_recompute_rate: number;
+    derived_cache_write_attempts: number;
+    derived_cache_write_successes: number;
+    derived_cache_write_failures: number;
   };
   operations: BenchOperationReport[];
 };
@@ -203,14 +216,53 @@ function toContextUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): Contex
 async function computeContextCacheKey(
   projectRoot: string,
   storeRoots?: { context?: string; iterations?: string; registries?: string }
-): Promise<string> {
-  const fingerprints = await computeStoreFingerprints(projectRoot, storeRoots);
-  return resolveContextCacheKey(fingerprints);
+): Promise<{
+  key: string;
+  strategy: ResolvedFingerprintStrategy;
+}> {
+  const state = await computeStoreFingerprintState(projectRoot, storeRoots);
+  return {
+    key: state.key,
+    strategy: state.strategy
+  };
 }
 
 function resolveIndexedUnitFile(projectRoot: string, filePath: string): string {
   if (path.isAbsolute(filePath)) return filePath;
   return path.resolve(projectRoot, filePath);
+}
+
+function skippedOperationReport(
+  name: string,
+  reason: string,
+  iterations: number,
+  warmup: number
+): BenchOperationReport {
+  const emptyPerf: PerfStats = {
+    min_ms: 0,
+    max_ms: 0,
+    avg_ms: 0,
+    p50_ms: 0,
+    p95_ms: 0
+  };
+  const emptyMem: MemoryStats = {
+    min_mb: 0,
+    max_mb: 0,
+    avg_mb: 0,
+    p50_mb: 0,
+    p95_mb: 0
+  };
+  return {
+    name,
+    iterations,
+    warmup,
+    skipped: true,
+    skip_reason: reason,
+    stats: emptyPerf,
+    samples_ms: [],
+    rss_mb: emptyMem,
+    samples_rss_mb: []
+  };
 }
 
 async function benchmarkOperation(
@@ -252,11 +304,23 @@ export function createPerfCommands(): Command {
     .description('Benchmark core local read workflows (warm benchmark mode)')
     .option('--iterations <n>', 'Measured iterations per operation', '20')
     .option('--warmup <n>', 'Warmup iterations per operation', '5')
-    .option('--load-mode <mode>', 'Context load mode for package/semsearch paths: full|index|auto', 'auto')
+    .option(
+      '--load-mode <mode>',
+      'Context load mode for package/semsearch paths: full|index|auto',
+      'auto'
+    )
+    .option(
+      '--cache-policy <policy>',
+      'Cache policy: read-write|read-only (default: CAD_CACHE_POLICY or read-write)'
+    )
     .option('--assert-p95 <ms>', 'Fail if any operation p95 exceeds this threshold (ms)')
     .option(
       '--measure-incremental-refresh',
       'Measure incremental store snapshot refresh by mutating one context unit file'
+    )
+    .option(
+      '--measure-git-dirty-transition',
+      'Measure clean git-tree â†’ dirty incremental snapshot refresh by mutating one context unit file'
     )
     .option('--json', 'Output JSON')
     .option('--out <file>', 'Write JSON report to file')
@@ -265,13 +329,16 @@ export function createPerfCommands(): Command {
         iterations: string;
         warmup: string;
         loadMode: string;
+        cachePolicy?: string;
         assertP95?: string;
         measureIncrementalRefresh?: boolean;
+        measureGitDirtyTransition?: boolean;
         json?: boolean;
         out?: string;
       }) => {
         const iterations = parsePositiveInt(options.iterations, '--iterations');
         const warmup = parsePositiveInt(options.warmup, '--warmup');
+        const cachePolicy = resolveCachePolicy(options.cachePolicy);
         const assertP95 =
           options.assertP95 !== undefined ? Number.parseFloat(options.assertP95) : undefined;
         if (assertP95 !== undefined && (!Number.isFinite(assertP95) || assertP95 <= 0)) {
@@ -283,6 +350,7 @@ export function createPerfCommands(): Command {
         const requestedLoadMode = parseContextLoadMode(options.loadMode);
         const snapshotOptions = {
           projectRoot,
+          cachePolicy,
           ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
         };
         const includeDeprecated = false;
@@ -290,6 +358,7 @@ export function createPerfCommands(): Command {
         let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'> =
           requestedLoadMode === 'index' ? 'index' : 'full';
         let cacheKey: string | null = null;
+        let fingerprintStrategy: ResolvedFingerprintStrategy = 'stat';
         let initialStoreSnapshotCacheHit = false;
         let storeSnapshotCacheHit: boolean | null = null;
         let contextIndexCacheHit: boolean | null = null;
@@ -297,6 +366,9 @@ export function createPerfCommands(): Command {
         let semsearchEmbeddingCacheHit: boolean | null = null;
         let derivedCacheEligibleReads = 0;
         let derivedCacheFallbackRecomputes = 0;
+        let derivedCacheWriteAttempts = 0;
+        let derivedCacheWriteSuccesses = 0;
+        let derivedCacheWriteFailures = 0;
 
         let loadedIndex:
           | {
@@ -337,12 +409,15 @@ export function createPerfCommands(): Command {
               cachePath: string;
             }
           | undefined;
+        let preloadedSnapshotResult: Awaited<ReturnType<typeof loadStoreSnapshot>> | undefined;
 
         if (requestedLoadMode !== 'full') {
-          cacheKey = await computeContextCacheKey(
+          const fingerprinted = await computeContextCacheKey(
             projectRoot,
             layout.manifest ? { ...layout.manifest.stores } : undefined
           );
+          cacheKey = fingerprinted.key;
+          fingerprintStrategy = fingerprinted.strategy;
           derivedCacheEligibleReads += 3;
           [loadedIndex, loadedRetrieval, loadedSemsearch] = await Promise.all([
             loadContextIndexCache({
@@ -362,6 +437,87 @@ export function createPerfCommands(): Command {
               projectRoot
             })
           ]);
+
+          if (
+            cachePolicy === 'read-write' &&
+            (!loadedIndex.cacheHit || !loadedRetrieval.cacheHit || !loadedSemsearch.cacheHit)
+          ) {
+            preloadedSnapshotResult = await loadStoreSnapshot(snapshotOptions);
+            initialStoreSnapshotCacheHit = preloadedSnapshotResult.cacheHit;
+            storeSnapshotCacheHit = preloadedSnapshotResult.cacheHit;
+            const warmUnits = preloadedSnapshotResult.snapshot.payload.context_units;
+            const warmFingerprints = preloadedSnapshotResult.snapshot.fingerprints;
+
+            if (!loadedIndex.cacheHit) {
+              derivedCacheWriteAttempts += 1;
+              try {
+                await warmContextIndexCache({
+                  units: warmUnits,
+                  fingerprints: warmFingerprints,
+                  includeDeprecated,
+                  projectRoot,
+                  contextRoot: layout.contextRoot,
+                  cachePolicy
+                });
+                derivedCacheWriteSuccesses += 1;
+              } catch {
+                derivedCacheWriteFailures += 1;
+              }
+            }
+
+            if (!loadedRetrieval.cacheHit) {
+              derivedCacheWriteAttempts += 1;
+              try {
+                await warmRetrievalCorpusCache({
+                  units: warmUnits,
+                  fingerprints: warmFingerprints,
+                  includeDeprecated,
+                  projectRoot,
+                  cachePolicy
+                });
+                derivedCacheWriteSuccesses += 1;
+              } catch {
+                derivedCacheWriteFailures += 1;
+              }
+            }
+
+            if (!loadedSemsearch.cacheHit) {
+              derivedCacheWriteAttempts += 1;
+              try {
+                await warmSemsearchEmbeddingCache({
+                  units: warmUnits,
+                  fingerprints: warmFingerprints,
+                  dims: 512,
+                  includeDeprecated,
+                  projectRoot,
+                  cachePolicy
+                });
+                derivedCacheWriteSuccesses += 1;
+              } catch {
+                derivedCacheWriteFailures += 1;
+              }
+            }
+
+            [loadedIndex, loadedRetrieval, loadedSemsearch] = await Promise.all([
+              loadContextIndexCache({
+                key: cacheKey,
+                includeDeprecated,
+                projectRoot
+              }),
+              loadRetrievalCorpusCache({
+                key: cacheKey,
+                includeDeprecated,
+                projectRoot
+              }),
+              loadSemsearchEmbeddingCache({
+                key: cacheKey,
+                dims: 512,
+                includeDeprecated,
+                projectRoot
+              })
+            ]);
+          }
+
           contextIndexCacheHit = loadedIndex.cacheHit;
           retrievalCorpusCacheHit = loadedRetrieval.cacheHit;
           semsearchEmbeddingCacheHit = loadedSemsearch.cacheHit;
@@ -428,20 +584,27 @@ export function createPerfCommands(): Command {
           retrievalCaches = loadedRetrieval.caches;
           embeddingCache = loadedSemsearch.cache;
 
-          [goalsForMetrics, decisionsForMetrics, invariantsForMetrics, componentsForMetrics, iterationsForMetrics] =
-            await Promise.all([
-              new GoalStore({ registryPath: path.join(layout.registriesRoot, 'goals_registry.md') }).list(),
-              new DecisionHistoryStore({
-                historyPath: path.join(layout.registriesRoot, 'decision_history.md')
-              }).list(),
-              new InvariantStore({
-                registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
-              }).list(),
-              new ComponentStore({
-                registryPath: path.join(layout.registriesRoot, 'component_registry.md')
-              }).list(),
-              new IterationStore({ rootDir: layout.iterationsRoot }).list()
-            ]);
+          [
+            goalsForMetrics,
+            decisionsForMetrics,
+            invariantsForMetrics,
+            componentsForMetrics,
+            iterationsForMetrics
+          ] = await Promise.all([
+            new GoalStore({
+              registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+            }).list(),
+            new DecisionHistoryStore({
+              historyPath: path.join(layout.registriesRoot, 'decision_history.md')
+            }).list(),
+            new InvariantStore({
+              registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
+            }).list(),
+            new ComponentStore({
+              registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+            }).list(),
+            new IterationStore({ rootDir: layout.iterationsRoot }).list()
+          ]);
           componentCatalog = componentsForMetrics;
           activeGoals = goalsForMetrics
             .filter((goal) => goal.status === 'active')
@@ -451,10 +614,12 @@ export function createPerfCommands(): Command {
               related_context: goal.related_context
             }));
         } else {
-          const snapshotResult = await loadStoreSnapshot(snapshotOptions);
+          const snapshotResult =
+            preloadedSnapshotResult ?? (await loadStoreSnapshot(snapshotOptions));
           initialStoreSnapshotCacheHit = snapshotResult.cacheHit;
           storeSnapshotCacheHit = snapshotResult.cacheHit;
-          cacheKey = resolveContextCacheKey(snapshotResult.snapshot.fingerprints);
+          cacheKey = snapshotResult.snapshot.fingerprint_key;
+          fingerprintStrategy = snapshotResult.snapshot.fingerprint_strategy;
           const payload = snapshotResult.snapshot.payload;
 
           contextUnits = payload.context_units;
@@ -483,7 +648,8 @@ export function createPerfCommands(): Command {
             : contextUnits.at(0)?.__meta.file
           : undefined;
         const mutateIncrementalRefreshTarget = async (): Promise<void> => {
-          if (!incrementalRefreshTargetPath || incrementalRefreshTargetPath.trim().length === 0) return;
+          if (!incrementalRefreshTargetPath || incrementalRefreshTargetPath.trim().length === 0)
+            return;
           const original = await fs.readFile(incrementalRefreshTargetPath, 'utf8');
           const trimmed = original.trimEnd();
           const mutated = trimmed.endsWith(incrementalRefreshMarker)
@@ -496,9 +662,70 @@ export function createPerfCommands(): Command {
             await fs.writeFile(incrementalRefreshTargetPath, original, 'utf8');
           }
         };
+
+        const dirtyTransitionMarker = '# cad-perf:git-dirty-transition';
+        const dirtyTransitionCachePath = '.cad/cache/store-snapshot.perf.git-tree.json';
+        const dirtyTransitionTargetPath = options.measureGitDirtyTransition
+          ? effectiveLoadMode === 'index'
+            ? resolveIndexedUnitFile(
+                projectRoot,
+                (
+                  indexUnits.find((unit) =>
+                    unit.meta.file.replaceAll('\\', '/').includes('Context/units/')
+                  ) ?? indexUnits.at(0)
+                )?.meta.file ?? ''
+              )
+            : (
+                contextUnits.find((unit) =>
+                  unit.__meta.file.replaceAll('\\', '/').includes('Context/units/')
+                ) ?? contextUnits.at(0)
+              )?.__meta.file
+          : undefined;
+
+        let dirtyTransitionSkipReason: string | undefined;
+        if (options.measureGitDirtyTransition) {
+          if (!dirtyTransitionTargetPath || dirtyTransitionTargetPath.trim().length === 0) {
+            dirtyTransitionSkipReason = 'No context file found to mutate.';
+          } else {
+            try {
+              const warm = await loadStoreSnapshot({
+                ...snapshotOptions,
+                cachePath: dirtyTransitionCachePath,
+                fingerprintStrategy: 'git-tree',
+                cachePolicy: 'read-write',
+                forceRefresh: true
+              });
+              if (warm.snapshot.fingerprint_strategy !== 'git-tree') {
+                dirtyTransitionSkipReason =
+                  'Git-tree fingerprints unavailable (repo not clean, git missing, or fingerprints forced to stat).';
+              }
+            } catch (error) {
+              dirtyTransitionSkipReason = `Unable to prepare git-tree snapshot: ${error instanceof Error ? error.message : String(error)}`;
+            }
+          }
+        }
+
+        const runDirtyTransition = async (): Promise<void> => {
+          if (!dirtyTransitionTargetPath || dirtyTransitionTargetPath.trim().length === 0) return;
+          const original = await fs.readFile(dirtyTransitionTargetPath, 'utf8');
+          const mutated = `${original.trimEnd()}\n${dirtyTransitionMarker}\n`;
+          await fs.writeFile(dirtyTransitionTargetPath, mutated, 'utf8');
+          try {
+            await loadStoreSnapshot({
+              ...snapshotOptions,
+              cachePath: dirtyTransitionCachePath,
+              fingerprintStrategy: 'git-tree',
+              cachePolicy: 'read-only'
+            });
+          } finally {
+            await fs.writeFile(dirtyTransitionTargetPath, original, 'utf8');
+          }
+        };
         let contextIterChecksum = 0;
 
-        const runPackage = async (strategy: 'legacy' | 'hybrid-v2' | 'adaptive-v1'): Promise<void> => {
+        const runPackage = async (
+          strategy: 'legacy' | 'hybrid-v2' | 'adaptive-v1'
+        ): Promise<void> => {
           const task =
             strategy === 'adaptive-v1'
               ? 'benchmark adaptive retrieval strategy'
@@ -549,7 +776,10 @@ export function createPerfCommands(): Command {
           });
         };
 
-        const operations: Array<{ name: string; fn: () => void | Promise<void> }> = [
+        const operations: Array<
+          | { name: string; fn: () => void | Promise<void> }
+          | { name: string; skipped: true; reason: string }
+        > = [
           {
             name: 'store_snapshot_load',
             fn: async () => {
@@ -571,6 +801,24 @@ export function createPerfCommands(): Command {
                   }
                 }
               ]
+            : []),
+          ...(options.measureGitDirtyTransition
+            ? dirtyTransitionSkipReason
+              ? [
+                  {
+                    name: 'store_snapshot_dirty_transition',
+                    skipped: true as const,
+                    reason: dirtyTransitionSkipReason
+                  }
+                ]
+              : [
+                  {
+                    name: 'store_snapshot_dirty_transition',
+                    fn: async () => {
+                      await runDirtyTransition();
+                    }
+                  }
+                ]
             : []),
           {
             name: 'context_units_iterate',
@@ -648,7 +896,11 @@ export function createPerfCommands(): Command {
 
         const reports: BenchOperationReport[] = [];
         for (const op of operations) {
-          reports.push(await benchmarkOperation(op.name, op.fn, iterations, warmup));
+          if ('fn' in op) {
+            reports.push(await benchmarkOperation(op.name, op.fn, iterations, warmup));
+          } else {
+            reports.push(skippedOperationReport(op.name, op.reason, iterations, warmup));
+          }
         }
         void contextIterChecksum;
 
@@ -658,6 +910,8 @@ export function createPerfCommands(): Command {
           warmup,
           cache_hit: initialStoreSnapshotCacheHit,
           load_mode: effectiveLoadMode,
+          fingerprint_strategy: fingerprintStrategy,
+          cache_policy: cachePolicy,
           cache: {
             key: cacheKey,
             store_snapshot_cache_hit: storeSnapshotCacheHit,
@@ -669,7 +923,10 @@ export function createPerfCommands(): Command {
             derived_recompute_rate:
               derivedCacheEligibleReads > 0
                 ? derivedCacheFallbackRecomputes / derivedCacheEligibleReads
-                : 0
+                : 0,
+            derived_cache_write_attempts: derivedCacheWriteAttempts,
+            derived_cache_write_successes: derivedCacheWriteSuccesses,
+            derived_cache_write_failures: derivedCacheWriteFailures
           },
           operations: reports
         };
@@ -697,9 +954,13 @@ export function createPerfCommands(): Command {
         }
 
         process.stdout.write(
-          `Perf bench: iterations=${iterations}, warmup=${warmup}, load_mode=${effectiveLoadMode}, cache_hit=${initialStoreSnapshotCacheHit}\n`
+          `Perf bench: iterations=${iterations}, warmup=${warmup}, load_mode=${effectiveLoadMode}, cache_hit=${initialStoreSnapshotCacheHit}, fingerprint_strategy=${fingerprintStrategy}, cache_policy=${cachePolicy}\n`
         );
         for (const item of reports) {
+          if (item.skipped) {
+            process.stdout.write(`${item.name}\tSKIPPED\t${item.skip_reason ?? ''}\n`);
+            continue;
+          }
           process.stdout.write(
             `${item.name}\tavg=${item.stats.avg_ms.toFixed(2)}ms\tp95=${item.stats.p95_ms.toFixed(2)}ms\tmin=${item.stats.min_ms.toFixed(2)}ms\tmax=${item.stats.max_ms.toFixed(2)}ms\trss_p95=${item.rss_mb.p95_mb.toFixed(2)}MB\n`
           );

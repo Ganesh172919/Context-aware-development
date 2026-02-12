@@ -20,10 +20,7 @@ import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { renderIterationIndexMarkdown } from '../iteration-memory/indexRenderer.js';
 import { IterationSchema } from '../iteration-memory/iterationSchema.js';
 import { loadStoreSnapshot, type StoreSnapshotPayload } from '../runtime/storeCache.js';
-import {
-  resolveProjectLayout,
-  resolvePathFromProjectRoot
-} from '../runtime/projectLayout.js';
+import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 import { stringifyYaml } from '../shared/yamlFile.js';
 
 /**

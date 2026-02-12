@@ -136,9 +136,7 @@ export function buildBundleConflictEntry(options: {
   };
 }
 
-export function sortBundleConflictEntries(
-  conflicts: BundleConflictEntry[]
-): BundleConflictEntry[] {
+export function sortBundleConflictEntries(conflicts: BundleConflictEntry[]): BundleConflictEntry[] {
   return conflicts
     .slice()
     .sort((a, b) => a.store.localeCompare(b.store) || a.id.localeCompare(b.id));

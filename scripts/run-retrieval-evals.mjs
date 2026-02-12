@@ -18,12 +18,7 @@ import { pathToFileURL } from 'node:url';
 const execFileAsync = promisify(execFile);
 
 function isSpawnPermissionError(error) {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'EPERM'
-  );
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPERM';
 }
 
 async function resolveCliExecution(repoRoot) {
@@ -226,9 +221,9 @@ async function main() {
   const cached = args.cache ? await readJson(cacheFile) : undefined;
   const cacheHit = Boolean(
     cached &&
-      cached.fingerprint === currentFingerprint &&
-      cached.mode === args.mode &&
-      cached.top_k === args.topK
+    cached.fingerprint === currentFingerprint &&
+    cached.mode === args.mode &&
+    cached.top_k === args.topK
   );
 
   const toRun = [];

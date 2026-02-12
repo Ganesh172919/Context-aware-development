@@ -525,8 +525,7 @@ describe('buildContextPackage', () => {
     expect(pkg.units[0]?.unit.id).toBe('CTX-004');
     expect(
       pkg.units[0]?.score_breakdown?.some(
-        (entry) =>
-          entry.reason.includes('markdown') || entry.reason.includes('markdown-first')
+        (entry) => entry.reason.includes('markdown') || entry.reason.includes('markdown-first')
       )
     ).toBe(true);
   });

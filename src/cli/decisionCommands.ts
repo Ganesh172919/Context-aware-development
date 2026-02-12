@@ -19,10 +19,7 @@ import process from 'node:process';
 import { DecisionDraftSchema } from '../decision-recorder/decisionSchema.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
-import {
-  resolveProjectLayout,
-  resolvePathFromProjectRoot
-} from '../runtime/projectLayout.js';
+import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 
 export function createDecisionCommands(): Command {
   const cmd = new Command('decision').alias('dec').description('Manage decision history');

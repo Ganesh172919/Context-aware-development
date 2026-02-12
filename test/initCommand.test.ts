@@ -57,7 +57,9 @@ describe.sequential('cad init', () => {
       }).list();
       expect(components.some((entry) => entry.id === 'COMP-001')).toBe(true);
 
-      const contextUnits = await new ContextStore({ rootDir: path.join(tmpRoot, 'Context') }).list();
+      const contextUnits = await new ContextStore({
+        rootDir: path.join(tmpRoot, 'Context')
+      }).list();
       const seed = contextUnits.find((unit) => unit.id === 'CTX-001');
       expect(seed?.scope.components).toEqual(['COMP-001']);
 

@@ -92,7 +92,11 @@ describe('runGoalDoctor', () => {
     expect(byGoal.get('GOAL-003')?.overdue_related_context[0]?.id).toBe('CTX-001');
 
     expect(report.findings.map((f) => f.category).sort()).toEqual(
-      ['broken_related_context_link', 'linked_context_overdue_review', 'missing_related_context'].sort()
+      [
+        'broken_related_context_link',
+        'linked_context_overdue_review',
+        'missing_related_context'
+      ].sort()
     );
   });
 
@@ -118,4 +122,3 @@ describe('runGoalDoctor', () => {
     expect(reportIncludingDeprecated.summary.active_broken_related_context_links).toBe(0);
   });
 });
-

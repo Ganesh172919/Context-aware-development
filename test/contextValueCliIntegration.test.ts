@@ -41,17 +41,7 @@ describe.sequential('cad ctx score/portfolio integration', () => {
     );
 
     const score = await runCadCli(
-      [
-        '--project-root',
-        root,
-        'ctx',
-        'score',
-        '--today',
-        '2026-02-12',
-        '--limit',
-        '5',
-        '--json'
-      ],
+      ['--project-root', root, 'ctx', 'score', '--today', '2026-02-12', '--limit', '5', '--json'],
       { timeoutMs: 60_000 }
     );
     const scoreJson = JSON.parse(score.stdout) as {

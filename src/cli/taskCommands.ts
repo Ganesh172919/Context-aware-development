@@ -119,10 +119,7 @@ function resolveGoals(
     }));
 }
 
-async function resolveSessionOrThrow(
-  projectRoot: string,
-  id?: string
-): Promise<{ id: string }> {
+async function resolveSessionOrThrow(projectRoot: string, id?: string): Promise<{ id: string }> {
   if (id && id.trim().length > 0) {
     const session = await getTaskSession({ id: id.trim(), projectRoot });
     if (!session) throw new Error(`Task session not found: ${id}`);
@@ -263,14 +260,17 @@ export function createTaskCommands(): Command {
         const iteration = await iterationStore.add(draft);
         await iterationStore.writeIndex();
 
-        const session = await startTaskSession({
-          task,
-          strategy: toTaskSessionStrategy(strategy),
-          iteration_id: iteration.id,
-          active_goal_ids: goals.map((goal) => goal.id),
-          context_package_ids: pkg.units.map((entry) => entry.unit.id),
-          ...(options.notes ? { notes: options.notes } : {})
-        }, { projectRoot });
+        const session = await startTaskSession(
+          {
+            task,
+            strategy: toTaskSessionStrategy(strategy),
+            iteration_id: iteration.id,
+            active_goal_ids: goals.map((goal) => goal.id),
+            context_package_ids: pkg.units.map((entry) => entry.unit.id),
+            ...(options.notes ? { notes: options.notes } : {})
+          },
+          { projectRoot }
+        );
 
         await recordProductivityEvent(
           {

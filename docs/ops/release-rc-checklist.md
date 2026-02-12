@@ -63,10 +63,10 @@ Use this as the checklist body for each release candidate PR.
 
 If a gate fails after youâ€™ve gathered most evidence, prefer:
 
-1) identify the smallest failing artifact/workflow,
-2) fix the underlying issue,
-3) re-run the evidence refresh so artifacts remain coherent,
-4) and update the RC checklist links (avoid mixing artifacts from different commits).
+1. identify the smallest failing artifact/workflow,
+2. fix the underlying issue,
+3. re-run the evidence refresh so artifacts remain coherent,
+4. and update the RC checklist links (avoid mixing artifacts from different commits).
 
 ### Common RC mistakes
 

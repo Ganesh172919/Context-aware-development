@@ -15,16 +15,7 @@ describe.sequential('metrics load-mode index parity', () => {
     const cwd = process.cwd();
 
     await runCadCli(
-      [
-        'ctx',
-        'cache',
-        'warm',
-        '--index',
-        '--include-deprecated',
-        '--project-root',
-        cwd,
-        '--json'
-      ],
+      ['ctx', 'cache', 'warm', '--index', '--include-deprecated', '--project-root', cwd, '--json'],
       { cwd, timeoutMs: 60_000 }
     );
 

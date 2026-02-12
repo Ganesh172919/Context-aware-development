@@ -37,4 +37,3 @@ export async function findProjectRoot(
     current = parent;
   }
 }
-

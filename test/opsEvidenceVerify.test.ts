@@ -39,7 +39,11 @@ describe.sequential('cad ops evidence verify', () => {
     const artifactPath = path.join(root, 'docs', 'eval', 'latest', 'artifact.json');
     const manifestPath = path.join(root, 'docs', 'eval', 'latest', 'evidence-manifest.json');
     await fs.mkdir(path.dirname(artifactPath), { recursive: true });
-    await fs.writeFile(artifactPath, `${JSON.stringify({ generated_at: '2026-02-11T10:00:00.000Z' })}\n`, 'utf8');
+    await fs.writeFile(
+      artifactPath,
+      `${JSON.stringify({ generated_at: '2026-02-11T10:00:00.000Z' })}\n`,
+      'utf8'
+    );
 
     const manifest = {
       version: 'evidence-manifest.v1',

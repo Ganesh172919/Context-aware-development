@@ -10,7 +10,9 @@ export type MaterializeContextUnitsByIdOptions = {
 };
 
 function normalizeRequestedIds(ids: string[]): string[] {
-  return [...new Set(ids.map((id) => id.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  return [...new Set(ids.map((id) => id.trim()).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b)
+  );
 }
 
 function resolveContextFilePath(options: {
@@ -59,14 +61,17 @@ export async function materializeContextUnitsById(
 
   const resolved = new Map<string, ParsedContextUnit>();
 
-  for (const [filePath, fileIds] of [...idsByFile.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  for (const [filePath, fileIds] of [...idsByFile.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0])
+  )) {
     const parsedUnits = await parseContextUnitsFromFile(filePath);
     for (const id of fileIds) {
       const entry = entryById.get(id);
       if (!entry) continue;
       const unit =
-        parsedUnits.find((candidate) => candidate.id === id && candidate.__meta.docIndex === entry.meta.docIndex) ??
-        parsedUnits.find((candidate) => candidate.id === id);
+        parsedUnits.find(
+          (candidate) => candidate.id === id && candidate.__meta.docIndex === entry.meta.docIndex
+        ) ?? parsedUnits.find((candidate) => candidate.id === id);
       if (!unit) {
         throw new Error(
           `Context unit not found while materializing ${id} from ${entry.meta.file}. Rebuild with "cad ctx cache warm --index".`
@@ -78,4 +83,3 @@ export async function materializeContextUnitsById(
 
   return resolved;
 }
-

@@ -17,8 +17,7 @@ async function defaultPathExists(filePath: string): Promise<boolean> {
 export function cadBinaryCandidates(projectRoot: string, platform = process.platform): string[] {
   const distCli = path.join(projectRoot, 'dist', 'cli.js');
   const binDir = path.join(projectRoot, 'node_modules', '.bin');
-  const names =
-    platform === 'win32' ? ['cad.cmd', 'cad.ps1', 'cad.exe', 'cad'] : ['cad'];
+  const names = platform === 'win32' ? ['cad.cmd', 'cad.ps1', 'cad.exe', 'cad'] : ['cad'];
   return [distCli, ...names.map((name) => path.join(binDir, name))];
 }
 

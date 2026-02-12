@@ -63,6 +63,11 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run adoption:snapshot
 
+      - name: Context Quality (Sprint A Advisory)
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        continue-on-error: true
+        run: npm run quality:check
+
       - name: Retrieval Eval (All Suites)
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run ctx:eval:all

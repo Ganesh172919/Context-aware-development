@@ -143,8 +143,7 @@ export function computeContextValueScores(
       const reviewEntry = reviewById.get(unit.id);
       const daysOverdue = reviewEntry?.days_overdue ?? 0;
 
-      const acceptanceFrequency =
-        feedbackEventCount > 0 ? acceptedCount / feedbackEventCount : 0;
+      const acceptanceFrequency = feedbackEventCount > 0 ? acceptedCount / feedbackEventCount : 0;
       const acceptanceComponent = acceptanceFrequency * 100;
       const goalComponent = activeGoalLinks * 15;
       const overduePenalty = Math.min(daysOverdue, 365) * 0.5;
@@ -230,12 +229,18 @@ export function buildContextPortfolioReport(
   const lowValueHighMaintenance = scoreReport.scored_units
     .filter((entry) => {
       const daysOverdue = reviewById.get(entry.id)?.days_overdue ?? 0;
-      return daysOverdue > 0 && (entry.value_score <= 0 || entry.breakdown.accepted_feedback_count === 0);
+      return (
+        daysOverdue > 0 && (entry.value_score <= 0 || entry.breakdown.accepted_feedback_count === 0)
+      );
     })
     .sort((left, right) => {
       const leftOverdue = reviewById.get(left.id)?.days_overdue ?? 0;
       const rightOverdue = reviewById.get(right.id)?.days_overdue ?? 0;
-      return rightOverdue - leftOverdue || left.value_score - right.value_score || left.id.localeCompare(right.id);
+      return (
+        rightOverdue - leftOverdue ||
+        left.value_score - right.value_score ||
+        left.id.localeCompare(right.id)
+      );
     })
     .slice(0, topN);
 

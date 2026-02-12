@@ -302,6 +302,7 @@ ContextOS is easiest to understand if you separate three layers:
 ```
 
 Practical implication: when something “feels inconsistent”, ask which layer is out of date:
+
 - a store entry is wrong/stale,
 - the CLI/SDK behavior doesnâ€™t match the intended store contract,
 - a governance check is missing or too weak.
@@ -310,31 +311,32 @@ Practical implication: when something “feels inconsistent”, ask which layer 
 
 Example scenario: you want to implement “prevent accidental edits to generated indexes”.
 
-1) **Start by retrieving context** (so you donâ€™t re-derive constraints):
+1. **Start by retrieving context** (so you donâ€™t re-derive constraints):
 
 ```powershell
 node dist/cli.js ctx package --task "Prevent accidental edits to generated indexes" --format summary
 ```
 
-2) **Run the health gate** (so you start from a known-good baseline):
+2. **Run the health gate** (so you start from a known-good baseline):
 
 ```powershell
 node dist/cli.js check
 ```
 
-3) **Do the code change**, then update memory artifacts as needed:
+3. **Do the code change**, then update memory artifacts as needed:
+
 - if your change introduces a new long-lived constraint: add an invariant (`cad inv ...` workflow),
 - if it explains a “why”: record a decision entry (decision history registry),
 - if itâ€™s a scoped “fact that enables future decisions”: add/update a context unit.
 
-4) **Regenerate what is designed to drift**:
+4. **Regenerate what is designed to drift**:
 
 ```powershell
 node dist/cli.js ctx index
 node dist/cli.js iter index
 ```
 
-5) **Close the loop**:
+5. **Close the loop**:
 
 ```powershell
 npm test
@@ -359,5 +361,6 @@ node dist/cli.js ctx package --task "What does this unit constrain?" --format su
 ```
 
 3. Answer (in your own notes):
+
 - what decision would be worse without this unit?
 - how would you know itâ€™s stale (what evidence/reference would drift)?

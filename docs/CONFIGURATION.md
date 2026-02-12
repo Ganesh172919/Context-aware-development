@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-10
+last_verified: 2026-02-12
 review_cycle_days: 30
 source_of_truth: narrative
 depends_on:
@@ -80,6 +80,17 @@ Common output flags:
 
 - `--json` for machine-readable output
 - `cad ctx package --format summary|ids|yaml`
+
+## Runtime Environment Variables
+
+- `CAD_PROJECT_ROOT`
+  - project root override when `--project-root` is not provided.
+- `CAD_FINGERPRINT_STRATEGY=auto|git-tree|stat`
+  - controls store fingerprint strategy (`auto` default).
+  - `auto`: uses git-tree keys when git is available and the working tree is clean, otherwise falls back to stat fingerprinting.
+- `CAD_CACHE_POLICY=read-write|read-only`
+  - controls derived-cache write behavior for retrieval hot paths (`read-write` default).
+  - can be overridden with `cad --cache-policy ...` (global) or per subcommand `--cache-policy`.
 
 ## VS Code Extension Configuration
 

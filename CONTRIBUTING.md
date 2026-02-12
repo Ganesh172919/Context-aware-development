@@ -122,6 +122,7 @@ node dist/cli.js check
 ```
 
 Common mistakes:
+
 - putting Markdown prose into `Context/units/*.md` (they are YAML-only),
 - adding a literal line `---` inside YAML blocks (it becomes a doc delimiter in multi-doc stores),
 - forgetting to regenerate `Context/index.md`.

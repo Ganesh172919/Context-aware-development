@@ -49,6 +49,9 @@ const provider = new ContextProvider({
 - `contextRootDir?: string` (default: `Context`, resolved relative to project root unless absolute)
 - `goalsRegistryPath?: string` (default: `agent-cognition-research/registries/goals_registry.md`, resolved relative to project root unless absolute)
 - `cache?: boolean` (default: `true`) enables persistent caches for SDK methods that support them
+- `cachePolicy?: 'read-write'|'read-only'`
+  - default: `CAD_CACHE_POLICY` env var, then `read-write`
+  - `read-only` prevents writing `.cad/cache/**` artifacts (methods fall back to in-memory computation when needed)
 
 ### `buildPackage(options?)`
 
@@ -305,7 +308,7 @@ Guidance:
 
 <!-- BEGIN GENERATED:sdk-export-table -->
 
-Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **89 type exports**.
+Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type exports**.
 
 | Kind  | Exported Symbol                     | Source Module                                  | Alias                     |
 | ----- | ----------------------------------- | ---------------------------------------------- | ------------------------- |
@@ -340,11 +343,15 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **89 type exp
 | type  | `ContextPackageExplanationUnit`     | `../context-engine/retrieval.js`               | -                         |
 | type  | `ContextPackageScoreContribution`   | `../context-engine/retrieval.js`               | -                         |
 | type  | `ContextPackageUnit`                | `../context-engine/retrieval.js`               | -                         |
+| type  | `ContextPortfolioDuplicateCluster`  | `../context-engine/contextValue.js`            | -                         |
+| type  | `ContextPortfolioReport`            | `../context-engine/contextValue.js`            | -                         |
 | type  | `ContextProviderOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `ContextSuggestion`                 | `../context-engine/contextSuggestionSchema.js` | -                         |
 | type  | `ContextSuggestionBatch`            | `../context-engine/contextSuggestionSchema.js` | -                         |
 | type  | `ContextSuggestionReason`           | `../context-engine/contextSuggestionSchema.js` | -                         |
 | type  | `ContextSuggestionStatus`           | `../context-engine/contextSuggestionSchema.js` | -                         |
+| type  | `ContextValueScoreReport`           | `../context-engine/contextValue.js`            | -                         |
+| type  | `ContextValueUnitScore`             | `../context-engine/contextValue.js`            | -                         |
 | type  | `EngineRunContextDoctorOptions`     | `../context-engine/contextDoctor.js`           | `RunContextDoctorOptions` |
 | type  | `EngineRunGoalDoctorOptions`        | `../goal-tracker/goalDoctor.js`                | `RunGoalDoctorOptions`    |
 | type  | `EvaluateRetrievalSuiteOptions`     | `../context-engine/evaluation.js`              | -                         |
@@ -359,6 +366,11 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **89 type exp
 | type  | `GoalDoctorReport`                  | `../goal-tracker/goalDoctor.js`                | -                         |
 | type  | `GoalDoctorSeverity`                | `../goal-tracker/goalDoctor.js`                | -                         |
 | type  | `HybridV2Settings`                  | `../context-engine/retrieval.js`               | -                         |
+| type  | `ListReviewDueOptions`              | `./contextProvider.js`                         | -                         |
+| type  | `ListReviewDueResult`               | `./contextProvider.js`                         | -                         |
+| type  | `MarkReviewedOptions`               | `./contextProvider.js`                         | -                         |
+| type  | `MarkReviewedResult`                | `./contextProvider.js`                         | -                         |
+| type  | `PortfolioReportOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `ProductivityEvent`                 | `../runtime/taskSession.js`                    | -                         |
 | type  | `ProductivityStoreOptions`          | `../runtime/taskSession.js`                    | -                         |
 | type  | `ProjectLayout`                     | `../runtime/projectLayout.js`                  | -                         |
@@ -386,6 +398,8 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **89 type exp
 | type  | `RetrievalWeights`                  | `../context-engine/retrieval.js`               | -                         |
 | type  | `RunContextDoctorOptions`           | `./contextProvider.js`                         | -                         |
 | type  | `RunGoalDoctorOptions`              | `./contextProvider.js`                         | -                         |
+| type  | `ScoreContextOptions`               | `./contextProvider.js`                         | -                         |
+| type  | `ScoreContextResult`                | `./contextProvider.js`                         | -                         |
 | type  | `SemsearchEmbeddingCacheStatus`     | `../runtime/contextCache.js`                   | -                         |
 | type  | `StartTaskSessionInput`             | `../runtime/taskSession.js`                    | -                         |
 | type  | `StartTaskSessionOptions`           | `./contextProvider.js`                         | -                         |
@@ -466,11 +480,13 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **89 type exp
 ### CLI vs SDK: when to use which
 
 Use the **CLI** when you want:
+
 - reproducible, auditable workflows in a terminal/CI,
 - JSON output artifacts written to disk,
 - store mutation with validation + index regeneration.
 
 Use the **SDK** when you want:
+
 - to embed ContextOS behavior inside another agent/runtime,
 - programmatic access to package building, suggestion lifecycle, and feedback capture,
 - in-process validation/search without shelling out.

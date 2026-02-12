@@ -144,7 +144,9 @@ describe('evidence manifest', () => {
     expect(result.ok).toBe(false);
     expect(
       result.errors.some((item) =>
-        item.includes('references undeclared artifact: docs/eval/latest/missing-from-artifacts-array.json')
+        item.includes(
+          'references undeclared artifact: docs/eval/latest/missing-from-artifacts-array.json'
+        )
       )
     ).toBe(true);
   });

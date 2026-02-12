@@ -18,13 +18,20 @@ import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { createHash } from 'node:crypto';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { buildAdoptionSnapshot } from '../analytics/adoptionSnapshot.js';
-import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
 import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
+import type { ParsedContextUnit } from '../context-engine/io.js';
+import { computeContextReview } from '../context-engine/contextReview.js';
+import {
+  canonicalizeRetrievalText,
+  precomputeRetrievalHaystacks
+} from '../context-engine/retrieval.js';
 import { readRetrievalFeedbackEvents } from '../runtime/feedbackStore.js';
 import { listTaskSessions, readProductivityEvents } from '../runtime/taskSession.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
+import { runGoalDoctor } from '../goal-tracker/goalDoctor.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
 import { InvariantStore } from '../invariant-guardian/invariantStore.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
@@ -46,22 +53,22 @@ function printCounts(label: string, total: number, by: Record<string, number>): 
   process.stdout.write(`${label}: ${total}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}\n`);
 }
 
-function toContextUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ContextUnit {
+function toParsedContextUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ParsedContextUnit {
   return {
     id: entry.id,
     type: entry.type,
     scope: {
-      level: entry.scope.level as ContextUnit['scope']['level'],
+      level: entry.scope.level as ParsedContextUnit['scope']['level'],
       components: [...entry.scope.components],
       applies_to: [...entry.scope.applies_to],
-      temporal: entry.scope.temporal as ContextUnit['scope']['temporal']
+      temporal: entry.scope.temporal as ParsedContextUnit['scope']['temporal']
     },
     statement: entry.statement,
     rationale: entry.rationale,
     source: { origin: 'repository', references: [] },
     evidence: { kind: 'paraphrase', details: '' },
     validity: {
-      state: entry.validity.state as ContextUnit['validity']['state'],
+      state: entry.validity.state as ParsedContextUnit['validity']['state'],
       reviewed: entry.derived.reviewed,
       review_interval_days: entry.derived.review_interval_days
     },
@@ -73,6 +80,90 @@ function toContextUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): Contex
       file: entry.meta.file,
       docIndex: entry.meta.docIndex
     }
+  };
+}
+
+function increment(map: Record<string, number>, key: string): void {
+  map[key] = (map[key] ?? 0) + 1;
+}
+
+function hashSha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+function computeDuplicateClusterSummary(units: ParsedContextUnit[]): {
+  cluster_count: number;
+  units_in_clusters: number;
+  max_cluster_size: number;
+} {
+  if (units.length <= 1) {
+    return {
+      cluster_count: 0,
+      units_in_clusters: 0,
+      max_cluster_size: 0
+    };
+  }
+
+  const haystacks = precomputeRetrievalHaystacks(units);
+  const groups = new Map<string, string[]>();
+
+  for (const unit of units) {
+    const haystack = haystacks.get(unit.id) ?? '';
+    const canonical = canonicalizeRetrievalText(haystack);
+    const hash = hashSha256(canonical);
+    const ids = groups.get(hash) ?? [];
+    ids.push(unit.id);
+    groups.set(hash, ids);
+  }
+
+  const clusters = [...groups.values()].filter((ids) => ids.length > 1);
+  let maxClusterSize = 0;
+  let unitsInClusters = 0;
+  for (const ids of clusters) {
+    unitsInClusters += ids.length;
+    if (ids.length > maxClusterSize) maxClusterSize = ids.length;
+  }
+
+  return {
+    cluster_count: clusters.length,
+    units_in_clusters: unitsInClusters,
+    max_cluster_size: maxClusterSize
+  };
+}
+
+function computeDuplicateClusterSummaryFromIndexUnits(units: ContextCompiledIndexUnit[]): {
+  cluster_count: number;
+  units_in_clusters: number;
+  max_cluster_size: number;
+} {
+  if (units.length <= 1) {
+    return {
+      cluster_count: 0,
+      units_in_clusters: 0,
+      max_cluster_size: 0
+    };
+  }
+
+  const counts = new Map<string, number>();
+  for (const unit of units) {
+    const hash = unit.derived.haystack_hash_sha256;
+    counts.set(hash, (counts.get(hash) ?? 0) + 1);
+  }
+
+  let clusterCount = 0;
+  let unitsInClusters = 0;
+  let maxClusterSize = 0;
+  for (const count of counts.values()) {
+    if (count <= 1) continue;
+    clusterCount += 1;
+    unitsInClusters += count;
+    if (count > maxClusterSize) maxClusterSize = count;
+  }
+
+  return {
+    cluster_count: clusterCount,
+    units_in_clusters: unitsInClusters,
+    max_cluster_size: maxClusterSize
   };
 }
 
@@ -137,7 +228,9 @@ export function createMetricsCommands(): Command {
         cache?: boolean;
       }) => {
         if (options.snapshot && options.snapshotFile) {
-          process.stderr.write('Provide either --snapshot <dir> or --snapshot-file <file>, not both.\n');
+          process.stderr.write(
+            'Provide either --snapshot <dir> or --snapshot-file <file>, not both.\n'
+          );
           process.exitCode = 1;
           return;
         }
@@ -184,7 +277,7 @@ export function createMetricsCommands(): Command {
 
         let payload:
           | {
-              context_units: ContextUnit[];
+              context_units: ParsedContextUnit[];
               goals: Awaited<ReturnType<GoalStore['list']>>;
               decisions: Awaited<ReturnType<DecisionHistoryStore['list']>>;
               invariants: Awaited<ReturnType<InvariantStore['list']>>;
@@ -192,6 +285,7 @@ export function createMetricsCommands(): Command {
               iterations: Awaited<ReturnType<IterationStore['list']>>;
             }
           | undefined;
+        let indexUnitsForQuality: ContextCompiledIndexUnit[] | undefined;
 
         if (effectiveLoadMode === 'index') {
           const fingerprinted = await computeContextCacheFingerprintKey(layout);
@@ -208,10 +302,15 @@ export function createMetricsCommands(): Command {
             );
           }
           contextIndexCacheHit = true;
-          const contextUnits = indexLoaded.units.map((entry) => toContextUnitFromCompiledIndex(entry));
+          indexUnitsForQuality = indexLoaded.units;
+          const contextUnits = indexLoaded.units.map((entry) =>
+            toParsedContextUnitFromCompiledIndex(entry)
+          );
 
           const [goals, decisions, invariants, components, iterations] = await Promise.all([
-            new GoalStore({ registryPath: path.join(layout.registriesRoot, 'goals_registry.md') }).list(),
+            new GoalStore({
+              registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+            }).list(),
             new DecisionHistoryStore({
               historyPath: path.join(layout.registriesRoot, 'decision_history.md')
             }).list(),
@@ -237,7 +336,7 @@ export function createMetricsCommands(): Command {
             ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
           });
           storeSnapshotCacheHit = storeSnapshotResult.cacheHit;
-          cacheKey = resolveContextCacheKey(storeSnapshotResult.snapshot.fingerprints);
+          cacheKey = storeSnapshotResult.snapshot.fingerprint_key;
           payload = storeSnapshotResult.snapshot.payload;
         }
 
@@ -273,6 +372,34 @@ export function createMetricsCommands(): Command {
           productivity_events: productivityEvents,
           include_deprecated_context: options.includeDeprecatedContext ?? false
         });
+
+        const includeDeprecatedContext = options.includeDeprecatedContext ?? false;
+        const qualityContextUnits = includeDeprecatedContext
+          ? payload.context_units
+          : payload.context_units.filter((unit) => unit.validity.state !== 'deprecated');
+        const review = computeContextReview(qualityContextUnits, {
+          today: summary.today,
+          includeDeprecated: includeDeprecatedContext
+        });
+        const duplicateSummary = indexUnitsForQuality
+          ? computeDuplicateClusterSummaryFromIndexUnits(
+              includeDeprecatedContext
+                ? indexUnitsForQuality
+                : indexUnitsForQuality.filter((unit) => unit.validity.state !== 'deprecated')
+            )
+          : computeDuplicateClusterSummary(qualityContextUnits);
+        const goalDoctor = runGoalDoctor({
+          goals: payload.goals,
+          context_units: qualityContextUnits,
+          includeDeprecatedContext: includeDeprecatedContext,
+          today: summary.today
+        });
+        const goalDoctorByCategory: Record<string, number> = {};
+        const goalDoctorBySeverity: Record<string, number> = {};
+        for (const finding of goalDoctor.findings) {
+          increment(goalDoctorByCategory, finding.category);
+          increment(goalDoctorBySeverity, finding.severity);
+        }
 
         let snapshotOutFile: string | undefined;
         if (options.snapshot || options.snapshotFile) {
@@ -325,6 +452,23 @@ export function createMetricsCommands(): Command {
                       ? derivedCacheFallbackRecomputes / derivedCacheEligibleReads
                       : 0
                 },
+                quality: {
+                  review_backlog: {
+                    today: review.today,
+                    due_soon_window_days: review.due_soon_window_days,
+                    total: review.summary.total,
+                    overdue: review.summary.overdue,
+                    due_soon: review.summary.due_soon,
+                    ok: review.summary.ok
+                  },
+                  duplicates: duplicateSummary,
+                  goal_doctor: {
+                    ...goalDoctor.summary,
+                    total_findings: goalDoctor.findings.length,
+                    by_category: goalDoctorByCategory,
+                    by_severity: goalDoctorBySeverity
+                  }
+                },
                 ...summary,
                 ...(snapshotOutFile
                   ? {
@@ -353,6 +497,9 @@ export function createMetricsCommands(): Command {
         process.stdout.write(`Metrics (today: ${summary.today})\n`);
         printCounts('Context units', summary.context.total, summary.context.by_validity);
         process.stdout.write(`Overdue context reviews: ${summary.context.overdue_reviews.count}\n`);
+        process.stdout.write(
+          `Review backlog: overdue=${review.summary.overdue}, due_soon=${review.summary.due_soon} (window=${review.due_soon_window_days}d)\n`
+        );
         for (const unit of summary.context.overdue_reviews.units.slice(0, overdueLimit)) {
           const line = unit.statement.split(/\r?\n/)[0] ?? '';
           process.stdout.write(`- ${unit.id}: ${unit.days_overdue}d overdue - ${line}\n`);
@@ -365,9 +512,11 @@ export function createMetricsCommands(): Command {
         process.stdout.write(
           `Broken related_context links: ${summary.goals.broken_related_context_links}\n`
         );
+        process.stdout.write(`Overdue linked context: ${summary.goals.linked_overdue_context}\n`);
         process.stdout.write(
-          `Overdue linked context: ${summary.goals.linked_overdue_context}\n`
+          `Goal doctor findings: ${goalDoctor.findings.length} (broken_links=${goalDoctor.summary.active_broken_related_context_links}, missing_related_context=${goalDoctor.summary.active_missing_related_context})\n`
         );
+        process.stdout.write(`Duplicate clusters: ${duplicateSummary.cluster_count}\n`);
         printCounts('Decisions', summary.decisions.total, summary.decisions.by_status);
         printCounts('Invariants', summary.invariants.total, summary.invariants.by_severity);
         printCounts('Components', summary.components.total, summary.components.by_status);

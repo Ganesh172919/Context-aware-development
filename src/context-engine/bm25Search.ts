@@ -96,10 +96,17 @@ export function bm25Search(
   query: string,
   options: Bm25SearchOptions
 ): Bm25SearchResponse {
-  const limit = Number.isFinite(options.limit) && options.limit > 0 ? Math.floor(options.limit) : 10;
+  const limit =
+    Number.isFinite(options.limit) && options.limit > 0 ? Math.floor(options.limit) : 10;
   const stopwordDfRatio = clampStopwordRatio(options.stopword_df_ratio, 0.5);
-  const k1 = typeof options.k1 === 'number' && Number.isFinite(options.k1) && options.k1 > 0 ? options.k1 : 1.2;
-  const b = typeof options.b === 'number' && Number.isFinite(options.b) && options.b >= 0 && options.b <= 1 ? options.b : 0.75;
+  const k1 =
+    typeof options.k1 === 'number' && Number.isFinite(options.k1) && options.k1 > 0
+      ? options.k1
+      : 1.2;
+  const b =
+    typeof options.b === 'number' && Number.isFinite(options.b) && options.b >= 0 && options.b <= 1
+      ? options.b
+      : 0.75;
 
   const queryTerms = uniqPreserveOrder(tokenizeOrdered(query ?? ''));
   const n = corpus.haystackById.size;
@@ -165,7 +172,7 @@ export function bm25Search(
       if (tf <= 0) continue;
       const termIdf = idfByTerm.get(term) ?? idf(n, corpus.tokenDf.get(term) ?? 0);
       const denom = tf + k1 * (1 - b + b * (docLen / avgLen));
-      const termScore = denom === 0 ? 0 : termIdf * (tf * (k1 + 1)) / denom;
+      const termScore = denom === 0 ? 0 : (termIdf * (tf * (k1 + 1))) / denom;
       score += termScore;
       if (options.diagnostics) contributions.push([term, termScore]);
     }

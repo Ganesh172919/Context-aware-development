@@ -48,6 +48,15 @@ Optional SLO assertion:
 node dist/cli.js perf bench --iterations 20 --warmup 5 --assert-p95 300 --json
 ```
 
+Optional cache/refresh measurements (recommended for scaling work):
+
+- `--measure-incremental-refresh` adds `store_snapshot_incremental_refresh`
+- `--measure-git-dirty-transition` adds `store_snapshot_dirty_transition` (skips if git is unavailable or the repo is not clean at start)
+
+```powershell
+node dist/cli.js perf bench --iterations 20 --warmup 5 --measure-incremental-refresh --measure-git-dirty-transition --json --out docs/eval/latest/perf-bench.json
+```
+
 Current local policy target for this repo size:
 
 - p95 < 300ms for warm compute-oriented operations (`context_units_iterate`, package/semsearch variants, `metrics`, `check`)
@@ -67,6 +76,12 @@ Full (1k, 5k, 10k):
 
 ```powershell
 npm run perf:scale
+```
+
+Optional: also measure clean git-tree → dirty transition refresh inside each synthetic repo:
+
+```powershell
+node scripts/ops/scale-bench.mjs --sizes 1000,5000,10000 --iterations 8 --warmup 2 --measure-git-transition --workdir .cad/scale --out docs/eval/latest/scale-bench.json
 ```
 
 Artifacts:

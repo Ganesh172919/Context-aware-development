@@ -129,7 +129,12 @@ async function createInvariantConflictBundle(projectRoot: string): Promise<{
   newId: string;
 }> {
   const invariantStore = new InvariantStore({
-    registryPath: path.join(projectRoot, 'agent-cognition-research', 'registries', 'invariants_registry.md')
+    registryPath: path.join(
+      projectRoot,
+      'agent-cognition-research',
+      'registries',
+      'invariants_registry.md'
+    )
   });
   const invariants = await invariantStore.list();
   const base = invariants[0];
@@ -181,21 +186,19 @@ describe.sequential('bundle import conflicts', () => {
     const fixture = await createConflictBundle(projectRoot);
 
     const result = await runCad(
-      [
-        'bundle',
-        'import',
-        '--from',
-        fixture.bundlePath,
-        '--conflicts-out',
-        fixture.conflictsPath
-      ],
+      ['bundle', 'import', '--from', fixture.bundlePath, '--conflicts-out', fixture.conflictsPath],
       { cwd: projectRoot, expectFailure: true }
     );
     expect(result.stderr).toContain('Conflicts detected');
 
     const report = JSON.parse(await fs.readFile(fixture.conflictsPath, 'utf8')) as {
       conflict_count: number;
-      conflicts: Array<{ id: string; diff: unknown[]; local_normalized: unknown; incoming_normalized: unknown }>;
+      conflicts: Array<{
+        id: string;
+        diff: unknown[];
+        local_normalized: unknown;
+        incoming_normalized: unknown;
+      }>;
     };
     expect(report.conflict_count).toBeGreaterThan(0);
     const conflict = report.conflicts.find((entry) => entry.id === fixture.conflictId);
@@ -333,14 +336,7 @@ describe.sequential('bundle import conflicts', () => {
     expect(before).toBeTruthy();
 
     const failed = await runCad(
-      [
-        'bundle',
-        'import',
-        '--from',
-        fixture.bundlePath,
-        '--conflicts-out',
-        fixture.conflictsPath
-      ],
+      ['bundle', 'import', '--from', fixture.bundlePath, '--conflicts-out', fixture.conflictsPath],
       { cwd: projectRoot, expectFailure: true }
     );
     expect(failed.stderr).toContain('Conflicts detected');
@@ -350,17 +346,14 @@ describe.sequential('bundle import conflicts', () => {
       conflicts: Array<{ store: string; id: string; diff: unknown[] }>;
     };
     expect(report.conflict_count).toBeGreaterThan(0);
-    expect(report.conflicts.some((entry) => entry.store === 'invariants' && entry.id === fixture.conflictId)).toBe(true);
+    expect(
+      report.conflicts.some(
+        (entry) => entry.store === 'invariants' && entry.id === fixture.conflictId
+      )
+    ).toBe(true);
 
     await runCad(
-      [
-        'bundle',
-        'import',
-        '--from',
-        fixture.bundlePath,
-        '--conflict-strategy',
-        'keep-incoming'
-      ],
+      ['bundle', 'import', '--from', fixture.bundlePath, '--conflict-strategy', 'keep-incoming'],
       { cwd: projectRoot }
     );
 

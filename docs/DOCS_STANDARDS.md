@@ -111,6 +111,7 @@ Several docs contain marker-bounded generated sections:
 ```
 
 Practical rule:
+
 - edit prose outside the block freely,
 - update the generator if you need to change what is inside the block,
 - and run `npm run docs:generate` to refresh outputs.
@@ -126,7 +127,7 @@ Practical rule:
 
 Given the project goals (determinism + long-horizon continuity), high-signal docs usually:
 
-- explain *why* a rule exists, not only *what* it is,
+- explain _why_ a rule exists, not only _what_ it is,
 - include a mechanical verification command (how to prove the claim),
 - link to the code path and/or schema that enforces the behavior,
 - call out edge cases (Windows sandbox constraints, YAML parsing boundaries, drift checks).

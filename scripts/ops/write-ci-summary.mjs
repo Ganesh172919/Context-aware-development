@@ -75,7 +75,9 @@ async function main() {
   const suiteScorecards = {
     core: await readJsonIfExists(path.join(latestDir, 'retrieval-scorecard.core.json')),
     solo: await readJsonIfExists(path.join(latestDir, 'retrieval-scorecard.solo.json')),
-    productivity: await readJsonIfExists(path.join(latestDir, 'retrieval-scorecard.productivity.json')),
+    productivity: await readJsonIfExists(
+      path.join(latestDir, 'retrieval-scorecard.productivity.json')
+    ),
     failure: await readJsonIfExists(path.join(latestDir, 'retrieval-scorecard.failure.json'))
   };
 
@@ -84,7 +86,9 @@ async function main() {
   let frontmatterFindings = undefined;
   try {
     const frontmatter = await runNodeJson(['scripts/docs/check-frontmatter.mjs', '--json']);
-    frontmatterFindings = Array.isArray(frontmatter.findings) ? frontmatter.findings.length : undefined;
+    frontmatterFindings = Array.isArray(frontmatter.findings)
+      ? frontmatter.findings.length
+      : undefined;
   } catch {
     frontmatterFindings = undefined;
   }

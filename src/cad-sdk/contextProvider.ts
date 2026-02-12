@@ -78,6 +78,7 @@ import {
   loadStoreSnapshot,
   type FileFingerprint
 } from '../runtime/storeCache.js';
+import { resolveCachePolicy, type CachePolicy } from '../runtime/cachePolicy.js';
 import { resolveProjectLayout, type ProjectLayout } from '../runtime/projectLayout.js';
 import {
   readRetrievalFeedbackEvents,
@@ -100,6 +101,7 @@ export type ContextProviderOptions = {
   contextRootDir?: string;
   goalsRegistryPath?: string;
   cache?: boolean;
+  cachePolicy?: CachePolicy;
 };
 
 export type BuildPackageOptions = {
@@ -334,7 +336,9 @@ function parsePositiveInt(raw: unknown, fallback: number): number {
 
 function parsePositiveIntOrThrow(raw: unknown, label: string): number {
   const value =
-    typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : Number.parseInt(String(raw), 10);
+    typeof raw === 'number' && Number.isFinite(raw)
+      ? Math.floor(raw)
+      : Number.parseInt(String(raw), 10);
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(`Invalid ${label} ${String(raw)}; expected a positive integer`);
   }
@@ -359,6 +363,7 @@ export class ContextProvider {
   private readonly goalsRegistryPath: string;
   private readonly componentRegistryPath: string;
   private readonly cacheEnabledByDefault: boolean;
+  private readonly cachePolicy: CachePolicy;
   private readonly hasContextRootOverride: boolean;
   private readonly hasGoalsRegistryOverride: boolean;
   private layoutPromise?: Promise<ProjectLayout>;
@@ -377,6 +382,7 @@ export class ContextProvider {
       'agent-cognition-research/registries/component_registry.md'
     );
     this.cacheEnabledByDefault = options?.cache ?? true;
+    this.cachePolicy = resolveCachePolicy(options?.cachePolicy);
   }
 
   private async resolveLayout(): Promise<ProjectLayout> {
@@ -396,8 +402,8 @@ export class ContextProvider {
     iterations?: string;
     registries?: string;
   } {
-    const storeRoots: { context?: string; iterations?: string; registries?: string } = layout.manifest
-      ?.stores
+    const storeRoots: { context?: string; iterations?: string; registries?: string } = layout
+      .manifest?.stores
       ? { ...layout.manifest.stores }
       : {};
     if (this.hasContextRootOverride) {
@@ -446,7 +452,8 @@ export class ContextProvider {
         : {})
     };
     if (task && task.length > 0) packageOptions.task = task;
-    if (options.buildOptions?.layer !== undefined) packageOptions.layer = options.buildOptions.layer;
+    if (options.buildOptions?.layer !== undefined)
+      packageOptions.layer = options.buildOptions.layer;
     if (options.buildOptions?.budgetChars !== undefined)
       packageOptions.budgetChars = options.buildOptions.budgetChars;
     if (options.buildOptions?.maxUnits !== undefined)
@@ -491,6 +498,7 @@ export class ContextProvider {
       const layout = await this.resolveLayout();
       const snapshotResult = await loadStoreSnapshot({
         projectRoot: layout.projectRoot,
+        cachePolicy: this.cachePolicy,
         ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
       });
       const snapshot = snapshotResult.snapshot;
@@ -515,17 +523,17 @@ export class ContextProvider {
                 related_context: goal.related_context
               }));
 
-      const componentCatalog =
-        strategy === 'adaptive-v1' ? snapshot.payload.components : undefined;
+      const componentCatalog = strategy === 'adaptive-v1' ? snapshot.payload.components : undefined;
 
       const retrievalCaches =
         cacheEnabled && snapshot.fingerprints.length > 0
           ? (
               await getOrCreateRetrievalCorpusCache({
                 units,
-                key: resolveContextCacheKey(snapshot.fingerprints),
+                key: snapshot.fingerprint_key,
                 includeDeprecated: options?.includeDeprecated ?? false,
-                projectRoot: layout.projectRoot
+                projectRoot: layout.projectRoot,
+                cachePolicy: this.cachePolicy
               })
             ).caches
           : undefined;
@@ -706,7 +714,8 @@ export class ContextProvider {
         ? { dueSoonWindowDays: options.dueSoonWindowDays }
         : {})
     });
-    const limit = options?.limit !== undefined ? parsePositiveIntOrThrow(options.limit, 'limit') : undefined;
+    const limit =
+      options?.limit !== undefined ? parsePositiveIntOrThrow(options.limit, 'limit') : undefined;
     const due = limit ? report.due.slice(0, limit) : report.due;
     return {
       today: report.today,
@@ -796,7 +805,8 @@ export class ContextProvider {
       ? resolveFromRoot(this.projectRoot, options.goalsRegistryPath)
       : this.goalsRegistryPath;
     const today = options?.today ? parseYyyyMmDdOrThrow(options.today, 'today') : todayYyyyMmDd();
-    const limit = options?.limit !== undefined ? parsePositiveIntOrThrow(options.limit, 'limit') : 20;
+    const limit =
+      options?.limit !== undefined ? parsePositiveIntOrThrow(options.limit, 'limit') : 20;
 
     const [units, feedbackEvents] = await Promise.all([
       new ContextStore({ rootDir: contextRootDir }).list(),
@@ -1033,7 +1043,8 @@ export class ContextProvider {
       units,
       fingerprints: fingerprinted.fingerprints,
       includeDeprecated,
-      projectRoot: layout.projectRoot
+      projectRoot: layout.projectRoot,
+      cachePolicy: this.cachePolicy
     });
 
     let contextIndex:
@@ -1050,7 +1061,8 @@ export class ContextProvider {
         fingerprints: fingerprinted.fingerprints,
         includeDeprecated,
         projectRoot: layout.projectRoot,
-        contextRoot: this.contextRootDir
+        contextRoot: this.contextRootDir,
+        cachePolicy: this.cachePolicy
       });
     }
 
@@ -1069,7 +1081,8 @@ export class ContextProvider {
         fingerprints: fingerprinted.fingerprints,
         dims,
         includeDeprecated,
-        projectRoot: layout.projectRoot
+        projectRoot: layout.projectRoot,
+        cachePolicy: this.cachePolicy
       });
     }
 
@@ -1102,7 +1115,9 @@ export class ContextProvider {
     };
   }
 
-  async getContextCacheStatus(options?: GetContextCacheStatusOptions): Promise<ContextCacheStatusResult> {
+  async getContextCacheStatus(
+    options?: GetContextCacheStatusOptions
+  ): Promise<ContextCacheStatusResult> {
     const layout = await this.resolveLayout();
     const includeDeprecated = options?.includeDeprecated ?? false;
     const dims = parsePositiveInt(options?.dims, 512);
@@ -1140,7 +1155,8 @@ export class ContextProvider {
     const fingerprinted = await this.computeContextCacheFingerprintKey(layout);
     const removed = await clearContextCachesForKey({
       key: fingerprinted.key,
-      projectRoot: layout.projectRoot
+      projectRoot: layout.projectRoot,
+      cachePolicy: this.cachePolicy
     });
     return {
       key: fingerprinted.key,

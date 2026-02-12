@@ -174,12 +174,7 @@ export function semanticSearchContextUnits(
   const best: Array<{ unit: ParsedContextUnit; score: number }> = [];
   const maxResults = Math.min(limit, eligible.length);
 
-  const isBetter = (
-    aScore: number,
-    aId: string,
-    bScore: number,
-    bId: string
-  ): boolean => {
+  const isBetter = (aScore: number, aId: string, bScore: number, bId: string): boolean => {
     if (aScore > bScore) return true;
     if (aScore < bScore) return false;
     return aId.localeCompare(bId) < 0;

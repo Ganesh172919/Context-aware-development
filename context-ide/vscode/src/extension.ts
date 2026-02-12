@@ -68,6 +68,23 @@ type GoalEntry = {
   statement: string;
 };
 
+type GoalDoctorFinding = {
+  id: string;
+  severity: 'low' | 'medium' | 'high';
+  category: string;
+  goal_id: string;
+  context_id?: string;
+  message: string;
+  suggestion: string;
+};
+
+type GoalDoctorReport = {
+  generated_at: string;
+  summary?: Record<string, unknown>;
+  goals?: unknown[];
+  findings?: GoalDoctorFinding[];
+};
+
 type ComponentEntry = {
   id: string;
   location: { path: string };
@@ -87,8 +104,34 @@ type ContextSuggestionEntry = {
   title: string;
 };
 
+type ContextReviewEntry = {
+  id: string;
+  type: string;
+  scope_level: string;
+  validity_state: string;
+  reviewed: string;
+  review_interval_days: number;
+  due_on: string;
+  days_until_due: number;
+  days_overdue: number;
+  bucket: string;
+  statement: string;
+  file?: string;
+  doc_index?: number;
+};
+
+type ContextReviewDueResponse = {
+  today: string;
+  due_soon_window_days: number;
+  summary: Record<string, unknown>;
+  due_total: number;
+  due: ContextReviewEntry[];
+};
+
 function getWorkspaceFolderRoot(): string | undefined {
-  return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const activeUri = vscode.window.activeTextEditor?.document?.uri;
+  const activeFolder = activeUri ? vscode.workspace.getWorkspaceFolder(activeUri) : undefined;
+  return activeFolder?.uri.fsPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 }
 
 async function getWorkspaceRoot(): Promise<string | undefined> {
@@ -175,6 +218,30 @@ async function openJsonPreview(value: unknown): Promise<void> {
     content: `${JSON.stringify(value, null, 2)}\n`
   });
   await vscode.window.showTextDocument(doc, { preview: true });
+}
+
+async function openGoalsRegistryAtGoalId(workspaceRoot: string, goalId: string): Promise<void> {
+  const registryPath = path.join(
+    workspaceRoot,
+    'agent-cognition-research',
+    'registries',
+    'goals_registry.md'
+  );
+  if (!(await pathExists(registryPath))) {
+    vscode.window.showErrorMessage('ContextOS: goals_registry.md not found in this workspace.');
+    return;
+  }
+  const uri = vscode.Uri.file(registryPath);
+  const doc = await vscode.workspace.openTextDocument(uri);
+  const editor = await vscode.window.showTextDocument(doc, { preview: true });
+  const content = doc.getText();
+  const idx = content.indexOf(goalId);
+  if (idx < 0) return;
+
+  const pos = doc.positionAt(idx);
+  const range = new vscode.Range(pos, pos);
+  editor.selection = new vscode.Selection(pos, pos);
+  editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
 }
 
 function toRepoPath(workspaceRoot: string, fsPath: string): string {
@@ -311,6 +378,12 @@ export function activate(context: vscode.ExtensionContext): void {
       void refreshRootWatchers();
     })
   );
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      void updateGoalStatus();
+      void refreshRootWatchers();
+    })
+  );
   context.subscriptions.push({
     dispose: () => {
       rootWatchers?.dispose();
@@ -428,6 +501,104 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.contextReviewDue', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx review due --json');
+
+      const res = await runCad(root, ['ctx', 'review', 'due', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: review due failed', res);
+        return;
+      }
+
+      let payload: ContextReviewDueResponse;
+      try {
+        payload = JSON.parse(res.stdout) as ContextReviewDueResponse;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse review due output (expected JSON).'
+        );
+        return;
+      }
+
+      const due = Array.isArray(payload.due) ? payload.due : [];
+      if (due.length === 0) {
+        vscode.window.showInformationMessage('ContextOS: no context units are due for review.');
+        return;
+      }
+
+      type DuePickItem = vscode.QuickPickItem & { entry: ContextReviewEntry };
+      const items: DuePickItem[] = due.map((entry) => {
+        const status =
+          entry.days_overdue > 0
+            ? `${entry.days_overdue}d overdue`
+            : `due in ${Math.max(0, entry.days_until_due)}d`;
+        return {
+          label: `${entry.id} - ${status}`,
+          description: `${entry.type} (${entry.scope_level}, ${entry.validity_state})`,
+          detail: entry.file,
+          entry
+        };
+      });
+
+      const picked = await vscode.window.showQuickPick<DuePickItem>(items, {
+        matchOnDescription: true,
+        matchOnDetail: true,
+        placeHolder: 'Select a context unit to review'
+      });
+
+      const file = picked?.entry.file;
+      if (!file) return;
+      await openFile(file);
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.contextPortfolio', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx portfolio --json');
+
+      const res = await runCad(root, ['ctx', 'portfolio', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: portfolio failed', res);
+        return;
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(res.stdout) as unknown;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse portfolio output (expected JSON).'
+        );
+        return;
+      }
+
+      await openJsonPreview(payload);
+    })
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand('contextos.warmContextCaches', async () => {
       const root = await getWorkspaceRoot();
       if (!root) {
@@ -452,7 +623,9 @@ export function activate(context: vscode.ExtensionContext): void {
         payload = JSON.parse(res.stdout) as unknown;
       } catch {
         if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
-        vscode.window.showErrorMessage('ContextOS: failed to parse cache warm output (expected JSON).');
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse cache warm output (expected JSON).'
+        );
         return;
       }
 
@@ -529,7 +702,9 @@ export function activate(context: vscode.ExtensionContext): void {
         payload = JSON.parse(res.stdout) as unknown;
       } catch {
         if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
-        vscode.window.showErrorMessage('ContextOS: failed to parse cache clear output (expected JSON).');
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse cache clear output (expected JSON).'
+        );
         return;
       }
 
@@ -558,22 +733,90 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      let report: { findings?: unknown[] } | undefined;
+      let report: GoalDoctorReport | undefined;
       try {
         report = JSON.parse(res.stdout) as typeof report;
       } catch {
         if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
-        vscode.window.showErrorMessage('ContextOS: failed to parse goal doctor output (expected JSON).');
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse goal doctor output (expected JSON).'
+        );
         return;
       }
 
-      await openJsonPreview(report);
-      const findings = Array.isArray(report?.findings) ? report.findings.length : 0;
-      if (findings > 0) {
-        vscode.window.showWarningMessage(`ContextOS: goal doctor found ${findings} issue(s).`);
-      } else {
+      const findings = Array.isArray(report?.findings) ? report.findings : [];
+      if (findings.length === 0) {
+        await openJsonPreview(report);
         vscode.window.showInformationMessage('ContextOS: goal doctor OK.');
+        return;
       }
+
+      type GoalDoctorPickItem = vscode.QuickPickItem & {
+        action: 'open_report' | 'open_finding';
+        finding?: GoalDoctorFinding;
+      };
+      const items: GoalDoctorPickItem[] = [
+        {
+          label: 'Open full report (JSON)',
+          description: `${findings.length} finding(s)`,
+          action: 'open_report' as const
+        },
+        ...findings.map<GoalDoctorPickItem>((finding) => ({
+          label: `${finding.severity.toUpperCase()} ${finding.goal_id}${
+            finding.context_id ? ` ${finding.context_id}` : ''
+          } ${finding.category}`,
+          description: finding.message,
+          detail: finding.suggestion,
+          action: 'open_finding',
+          finding
+        }))
+      ];
+
+      const picked = await vscode.window.showQuickPick<GoalDoctorPickItem>(items, {
+        matchOnDescription: true,
+        matchOnDetail: true,
+        placeHolder: 'Select a finding to navigate (or open the full report)'
+      });
+      if (!picked) return;
+      if (picked.action === 'open_report') {
+        await openJsonPreview(report);
+        return;
+      }
+      const finding = picked.finding;
+      if (!finding) return;
+
+      if (
+        !finding.context_id ||
+        finding.category === 'missing_related_context' ||
+        finding.category === 'broken_related_context_link'
+      ) {
+        await openGoalsRegistryAtGoalId(root, finding.goal_id);
+        return;
+      }
+
+      const ctxId = finding.context_id;
+      const ctxRes = await runCad(root, ['ctx', 'get', ctxId, '--json']);
+      if (ctxRes.exitCode !== 0) {
+        if (ctxRes.stdout.trim().length > 0) out.appendLine(ctxRes.stdout.trimEnd());
+        if (ctxRes.stderr.trim().length > 0) out.appendLine(ctxRes.stderr.trimEnd());
+        showCadFailure(`ContextOS: failed to open ${ctxId}`, ctxRes);
+        return;
+      }
+
+      let unit: ContextUnit | undefined;
+      try {
+        unit = JSON.parse(ctxRes.stdout) as ContextUnit;
+      } catch {
+        if (ctxRes.stdout.trim().length > 0) out.appendLine(ctxRes.stdout.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse ctx get output (expected JSON).'
+        );
+        return;
+      }
+
+      const file = unit.__meta?.file;
+      if (!file) return;
+      await openFile(file);
     })
   );
 
@@ -658,14 +901,25 @@ export function activate(context: vscode.ExtensionContext): void {
       const goalIds = goalsRaw ? parseIdList(goalsRaw) : [];
       const componentIds = componentsRaw ? parseIdList(componentsRaw) : [];
 
-      const args = ['task', 'start', '--task', task.trim(), '--strategy', strategyPick.value, '--json', '--analytics'];
+      const args = [
+        'task',
+        'start',
+        '--task',
+        task.trim(),
+        '--strategy',
+        strategyPick.value,
+        '--json',
+        '--analytics'
+      ];
       if (goalIds.length > 0) args.push('--goal', ...goalIds);
       if (componentIds.length > 0) args.push('--component', ...componentIds);
       if (notes && notes.trim().length > 0) args.push('--notes', notes.trim());
 
       const out = outChannel();
       out.show(true);
-      out.appendLine(`$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
+      out.appendLine(
+        `$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`
+      );
 
       const res = await runCad(root, args);
       if (res.exitCode !== 0) {
@@ -680,7 +934,9 @@ export function activate(context: vscode.ExtensionContext): void {
         payload = JSON.parse(res.stdout) as typeof payload;
       } catch {
         if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
-        vscode.window.showErrorMessage('ContextOS: failed to parse task start output (expected JSON).');
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse task start output (expected JSON).'
+        );
         return;
       }
 
@@ -739,7 +995,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
       const out = outChannel();
       out.show(true);
-      out.appendLine(`$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
+      out.appendLine(
+        `$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`
+      );
 
       const res = await runCad(root, args);
       if (res.exitCode !== 0) {
@@ -814,7 +1072,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
       const out = outChannel();
       out.show(true);
-      out.appendLine(`$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
+      out.appendLine(
+        `$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`
+      );
 
       const res = await runCad(root, args);
       if (res.exitCode !== 0) {
@@ -829,7 +1089,9 @@ export function activate(context: vscode.ExtensionContext): void {
         payload = JSON.parse(res.stdout) as typeof payload;
       } catch {
         if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
-        vscode.window.showErrorMessage('ContextOS: failed to parse task close output (expected JSON).');
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse task close output (expected JSON).'
+        );
         return;
       }
 

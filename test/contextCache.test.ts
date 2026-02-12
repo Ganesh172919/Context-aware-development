@@ -9,6 +9,7 @@ import { buildContextPackage } from '../src/context-engine/retrieval.js';
 import { semanticSearchContextUnits } from '../src/context-engine/semanticSearch.js';
 import {
   clearContextCachesForKey,
+  gcContextCaches,
   loadRetrievalCorpusCache,
   loadSemsearchEmbeddingCache,
   resolveContextCacheKey,
@@ -192,6 +193,57 @@ describe('context cache', () => {
     });
     expect(cachedSearch.map((item) => item.unit.id)).toEqual(
       baselineSearch.map((item) => item.unit.id)
+    );
+  }, 25_000);
+
+  it('garbage-collects stale-key and age-expired context cache artifacts', async () => {
+    const projectRoot = await makeFixtureProject();
+    const snapshot = await loadStoreSnapshot({
+      projectRoot,
+      cachePath: '.cad/cache/store-snapshot.json',
+      forceRefresh: true
+    });
+    const key = resolveContextCacheKey(snapshot.snapshot.fingerprints);
+    const units = snapshot.snapshot.payload.context_units;
+
+    const retrieval = await warmRetrievalCorpusCache({
+      projectRoot,
+      units,
+      fingerprints: snapshot.snapshot.fingerprints
+    });
+    expect(retrieval.key).toBe(key);
+
+    const oldSemsearch = await warmSemsearchEmbeddingCache({
+      projectRoot,
+      units,
+      fingerprints: snapshot.snapshot.fingerprints,
+      dims: 256
+    });
+    const oldTime = new Date('2020-01-01T00:00:00.000Z');
+    await fs.utimes(oldSemsearch.cachePath, oldTime, oldTime);
+
+    const foreignPath = path.join(
+      projectRoot,
+      '.cad',
+      'cache',
+      'context',
+      `retrieval-corpus.v3.active.foreign-key.json`
+    );
+    await fs.mkdir(path.dirname(foreignPath), { recursive: true });
+    await fs.writeFile(foreignPath, '{}\n', 'utf8');
+
+    const gc = await gcContextCaches({
+      projectRoot,
+      key,
+      keepDays: 14,
+      nowMs: Date.now()
+    });
+    expect(gc.removed).toBeGreaterThanOrEqual(2);
+    expect(gc.removed_for_key_mismatch).toBeGreaterThanOrEqual(1);
+    expect(gc.removed_for_age).toBeGreaterThanOrEqual(1);
+    expect(gc.removed_paths.some((item) => item.includes('foreign-key'))).toBe(true);
+    expect(gc.removed_paths.some((item) => item.includes('semsearch-embeddings.v1.256'))).toBe(
+      true
     );
   }, 25_000);
 });

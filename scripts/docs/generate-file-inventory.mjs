@@ -16,12 +16,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  parseFrontmatter,
-  repoRoot,
-  toPosix,
-  writeGeneratedBlock
-} from './common.mjs';
+import { parseFrontmatter, repoRoot, toPosix, writeGeneratedBlock } from './common.mjs';
 
 const SKIP_DIR_NAMES = new Set(['.git', 'node_modules']);
 const BINARY_EXTS = new Set([
@@ -119,9 +114,7 @@ function extractFirstJsDocSummary(text) {
   if (end === -1) return undefined;
 
   const block = withoutShebang.slice(idx + 3, end);
-  const lines = block
-    .split(/\r?\n/g)
-    .map((line) => line.replace(/^\s*\*\s?/, '').trimEnd());
+  const lines = block.split(/\r?\n/g).map((line) => line.replace(/^\s*\*\s?/, '').trimEnd());
   const firstNonEmpty = lines.find((line) => line.trim().length > 0);
   if (!firstNonEmpty) return undefined;
   return shorten(firstNonEmpty, 140);
@@ -205,9 +198,7 @@ async function describeFile(relPath) {
 
   if (ext === '.ts' || ext === '.js' || ext === '.mjs') {
     return (
-      extractFirstJsDocSummary(preview) ??
-      extractLeadingLineCommentsSummary(preview) ??
-      undefined
+      extractFirstJsDocSummary(preview) ?? extractLeadingLineCommentsSummary(preview) ?? undefined
     );
   }
 
@@ -217,7 +208,8 @@ async function describeFile(relPath) {
 
   if (ext === '.json') {
     if (relPath.endsWith('.schema.json')) return 'JSON Schema artifact (editor/validation support)';
-    if (relPath.startsWith('docs/eval/')) return 'evaluation output/config (see docs/eval/README.md)';
+    if (relPath.startsWith('docs/eval/'))
+      return 'evaluation output/config (see docs/eval/README.md)';
     if (relPath.startsWith('.cad/')) return 'local runtime state (cad suggestions/cache)';
     return 'JSON configuration/data file';
   }
@@ -330,10 +322,15 @@ export async function generateFileInventory(options = {}) {
     rendered.push('');
   }
 
-  return await writeGeneratedBlock('docs/FILE_INVENTORY.md', 'file-inventory', rendered.join('\n'), {
-    checkOnly: Boolean(options.checkOnly),
-    heading: '## Generated Inventory'
-  });
+  return await writeGeneratedBlock(
+    'docs/FILE_INVENTORY.md',
+    'file-inventory',
+    rendered.join('\n'),
+    {
+      checkOnly: Boolean(options.checkOnly),
+      heading: '## Generated Inventory'
+    }
+  );
 }
 
 async function main() {
@@ -351,4 +348,3 @@ if (isDirectRun) {
     process.exitCode = 1;
   });
 }
-

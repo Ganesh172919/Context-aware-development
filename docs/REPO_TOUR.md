@@ -261,26 +261,26 @@ node dist/cli.js bundle import --from cad-bundle.json --dry-run
 
 If you want to turn this tour into an actual experience:
 
-1) Run the health gate:
+1. Run the health gate:
 
 ```powershell
 node dist/cli.js check
 ```
 
-2) List stores:
+2. List stores:
 
 ```powershell
 node dist/cli.js ctx list --limit 5
 node dist/cli.js goal list
 ```
 
-3) Build a small context package and inspect what was selected:
+3. Build a small context package and inspect what was selected:
 
 ```powershell
 node dist/cli.js ctx package --task "Understand retrieval strategy" --format summary --budget 2000
 ```
 
-4) Run one eval suite (generates a report artifact):
+4. Run one eval suite (generates a report artifact):
 
 ```powershell
 node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --json --out docs/eval/latest/retrieval-report.json

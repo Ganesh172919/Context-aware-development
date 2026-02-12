@@ -109,7 +109,9 @@ async function main() {
     process.stdout.write(`\nBenchmark run ${i}/${args.runs}\n`);
     const { code, durationMs } = await runLocalVerify(args.noCache);
     results.push({ run: i, ok: code === 0, duration_ms: durationMs });
-    process.stdout.write(`${code === 0 ? 'PASS' : 'FAIL'} run ${i}/${args.runs} (${durationMs}ms)\n`);
+    process.stdout.write(
+      `${code === 0 ? 'PASS' : 'FAIL'} run ${i}/${args.runs} (${durationMs}ms)\n`
+    );
   }
 
   const measured = results.filter((item) => typeof item.run === 'number');

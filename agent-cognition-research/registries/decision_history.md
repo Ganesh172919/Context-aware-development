@@ -852,6 +852,144 @@ DECISION_ENTRY:
       - tuning
       - performance
       - local-first
+
+- id: DEC-014
+  title: Add git-aware incremental refresh for runtime store snapshots
+  type: design
+  status: decided
+  decision:
+    statement: |
+      When possible, fingerprint store roots using git-tree keys (clean repo) and
+      perform git-aware incremental refresh of cached store snapshots across:
+      - clean git-tree -> dirty working tree transitions, and
+      - clean head -> head changes after pull/merge.
+    rationale: |
+      The common dev loop ("edit one file, then run cad") should not require a full
+      store re-parse. Git already has the minimal changed-path set; using it keeps
+      snapshot refresh scale-safe without adding new dependencies.
+  context:
+    situation: |
+      The existing store snapshot cache was fast on warm hits, but transitions from
+      git-clean to dirty (or a new HEAD) could force full refresh and re-parse many files.
+    constraints:
+      - Local-first and deterministic by default
+      - Best-effort git usage (must still work when git is unavailable)
+      - Correctness first (fallback to full refresh on any uncertainty)
+    goals_active:
+      - GOAL-001
+    system_state: |
+      Runtime store snapshots existed under `.cad/cache/`, and incremental refresh
+      existed primarily for stat fingerprints. Git-aware deltas were not applied.
+  alternatives:
+    - option: Always use stat fingerprints
+      pros:
+        - No git dependency and works everywhere
+      cons:
+        - More expensive invalidation and refresh as store size grows
+      rejection_reason: Stat-only misses a high-signal change oracle already present in git.
+    - option: Always full refresh on mismatch
+      pros:
+        - Simple implementation
+      cons:
+        - Scales poorly on common "first change" workflow
+      rejection_reason: Unacceptable for 10k-unit scale targets.
+  consequences:
+    expected:
+      - Dirty transitions re-parse only changed store files in the common case
+      - Head changes on clean repos refresh only changed store files
+      - Full refresh remains the safe fallback when git signals are missing/ambiguous
+    actual: []
+  relationships:
+    components_affected:
+      - COMP-014
+      - COMP-003
+    supersedes: null
+    superseded_by: null
+    related_decisions:
+      - DEC-013
+  timeline:
+    proposed: 2026-02-12
+    decided: 2026-02-12
+    implemented: 2026-02-12
+    reviewed: null
+  metadata:
+    decision_maker: project_agent
+    confidence: medium
+    reversibility: moderate
+    tags:
+      - runtime
+      - cache
+      - performance
+      - git
+
+- id: DEC-015
+  title: Introduce cache policy (read-only) for derived artifacts
+  type: design
+  status: decided
+  decision:
+    statement: |
+      Add a cache policy (`read-write`|`read-only`) for derived artifacts under `.cad/cache/**`,
+      with `read-write` as the default. In `read-only` mode, ContextOS must not write cache
+      artifacts and should fall back to in-memory computation when feasible.
+    rationale: |
+      Some environments require reproducible "no writes" operation (CI sandboxes, hermetic runs,
+      and conservative workflows). A first-class policy is clearer and safer than ad-hoc `--no-cache`
+      flags scattered across commands.
+  context:
+    situation: |
+      Cache-backed workflows improved performance, but there was no uniform guarantee that derived
+      caches would not be written when running in read-only contexts.
+    constraints:
+      - Preserve default behavior for existing users (read-write)
+      - Keep the system usable in read-only mode via in-memory fallbacks
+      - Enforce "no writes" as a strong invariant when requested
+    goals_active:
+      - GOAL-001
+    system_state: |
+      `.cad/cache/**` contained store snapshots and retrieval/search caches. Commands used a mix of
+      cache hit/miss behavior, with no unified "refuse writes" switch.
+  alternatives:
+    - option: Use only `--no-cache`
+      pros:
+        - Minimal surface area
+      cons:
+        - Does not guarantee no writes; some commands still need caches for correctness/perf
+      rejection_reason: Policy must explicitly govern disk writes, not just cache reads.
+    - option: Delete caches after each run
+      pros:
+        - Avoids persistence
+      cons:
+        - Still performs writes/deletes; slower and not hermetic
+      rejection_reason: Conflicts with true read-only requirements.
+  consequences:
+    expected:
+      - Users can run `cad` and the SDK without writing `.cad/cache/**` when required
+      - Cache warm/clear/gc operations fail fast in read-only mode
+      - Read workflows remain functional via in-memory recomputation
+    actual: []
+  relationships:
+    components_affected:
+      - COMP-014
+      - COMP-003
+      - COMP-012
+    supersedes: null
+    superseded_by: null
+    related_decisions:
+      - DEC-014
+  timeline:
+    proposed: 2026-02-12
+    decided: 2026-02-12
+    implemented: 2026-02-12
+    reviewed: null
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: moderate
+    tags:
+      - runtime
+      - cache
+      - policy
+      - reproducibility
 ```
 <!-- CAD:END decisions-current -->
 

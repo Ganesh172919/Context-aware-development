@@ -157,4 +157,3 @@ export async function resolveProjectLayout(options?: {
     registriesRoot
   };
 }
-

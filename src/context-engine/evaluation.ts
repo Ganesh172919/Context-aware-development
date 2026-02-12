@@ -419,9 +419,13 @@ export function evaluateRetrievalSuite(
         corpusCaches?.token_df ??
         new Map<string, number>(),
       relatedGraph:
-        options.packageOptions?.relatedGraph ?? corpusCaches?.related_graph ?? new Map<string, string[]>(),
+        options.packageOptions?.relatedGraph ??
+        corpusCaches?.related_graph ??
+        new Map<string, string[]>(),
       costCharsById:
-        options.packageOptions?.costCharsById ?? corpusCaches?.cost_chars_by_id ?? new Map<string, number>(),
+        options.packageOptions?.costCharsById ??
+        corpusCaches?.cost_chars_by_id ??
+        new Map<string, number>(),
       corpusIndex:
         options.packageOptions?.corpusIndex ??
         corpusCaches?.index ??

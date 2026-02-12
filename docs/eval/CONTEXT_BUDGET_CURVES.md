@@ -34,6 +34,7 @@ node scripts/ops/context-budget-curve.mjs \
 ```
 
 Notes:
+
 - The script drives `cad ctx eval --mode package` using a generated temporary retrieval profile.
 - Results are deterministic for a fixed store + suite set.
 

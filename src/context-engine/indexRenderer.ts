@@ -100,7 +100,9 @@ export function renderContextIndexJson(
   const compiledUnits = sortedUnits.map((unit) => {
     const haystack = haystackCache.get(unit.id) ?? '';
     const canonicalHaystack = canonicalizeRetrievalText(haystack);
-    const tokens = tokenizeRetrievalText(haystack).slice().sort((a, b) => a.localeCompare(b));
+    const tokens = tokenizeRetrievalText(haystack)
+      .slice()
+      .sort((a, b) => a.localeCompare(b));
     return {
       id: unit.id,
       type: unit.type,

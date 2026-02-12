@@ -38,11 +38,12 @@ Idea: “Increasing `cad ctx package` budget improves recall, but may increase o
 
 Concrete experiment loop:
 
-1) run a suite at a baseline budget,
-2) run it again at a higher budget,
-3) compare recall@k and note any “noise” indicators (longer packages, more low-signal units).
+1. run a suite at a baseline budget,
+2. run it again at a higher budget,
+3. compare recall@k and note any “noise” indicators (longer packages, more low-signal units).
 
 Artifacts to look for:
+
 - `docs/eval/latest/retrieval-report*.json`
 - `docs/eval/latest/context-budget-curve.json` (if generated via budget-curve tooling)
 

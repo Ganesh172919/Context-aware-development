@@ -19,6 +19,7 @@ import {
   type SemanticEmbeddingCache
 } from '../context-engine/semanticSearch.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { resolveCachePolicy, type CachePolicy } from './cachePolicy.js';
 import { hashStoreFingerprints, type FileFingerprint } from './storeCache.js';
 
 const CONTEXT_CACHE_ROOT = '.cad/cache/context';
@@ -74,6 +75,16 @@ export type SemsearchEmbeddingCacheStatus = {
   units_count?: number;
 };
 
+export type ContextCacheGcResult = {
+  key: string;
+  keep_days: number;
+  inspected: number;
+  removed: number;
+  removed_for_key_mismatch: number;
+  removed_for_age: number;
+  removed_paths: string[];
+};
+
 function resolveProjectRoot(projectRoot?: string): string {
   return path.resolve(projectRoot ?? process.cwd());
 }
@@ -86,11 +97,7 @@ function cacheRootDir(projectRoot: string): string {
   return path.resolve(projectRoot, CONTEXT_CACHE_ROOT);
 }
 
-function retrievalCachePath(
-  projectRoot: string,
-  key: string,
-  includeDeprecated: boolean
-): string {
+function retrievalCachePath(projectRoot: string, key: string, includeDeprecated: boolean): string {
   const scope = includeDeprecated ? 'all' : 'active';
   return path.join(
     cacheRootDir(projectRoot),
@@ -420,6 +427,7 @@ export async function getOrCreateRetrievalCorpusCache(options: {
   key: string;
   includeDeprecated?: boolean;
   projectRoot?: string;
+  cachePolicy?: CachePolicy;
 }): Promise<{
   cacheHit: boolean;
   cachePath: string;
@@ -427,6 +435,7 @@ export async function getOrCreateRetrievalCorpusCache(options: {
   units_count: number;
 }> {
   const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePolicy = resolveCachePolicy(options.cachePolicy);
   const loaded = await loadRetrievalCorpusCache({
     key: options.key,
     includeDeprecated,
@@ -443,16 +452,13 @@ export async function getOrCreateRetrievalCorpusCache(options: {
 
   const computed = precomputeRetrievalCorpusCaches(options.units, { includeDeprecated });
   const unitsCount = computed.cost_chars_by_id.size;
-  const filePayload = buildRetrievalCacheFile(
-    options.key,
-    includeDeprecated,
-    computed,
-    unitsCount
-  );
-  try {
-    await writeJson(loaded.cachePath, filePayload);
-  } catch {
-    // Non-fatal: callers still get computed caches.
+  const filePayload = buildRetrievalCacheFile(options.key, includeDeprecated, computed, unitsCount);
+  if (cachePolicy === 'read-write') {
+    try {
+      await writeJson(loaded.cachePath, filePayload);
+    } catch {
+      // Non-fatal: callers still get computed caches.
+    }
   }
   return {
     cacheHit: false,
@@ -467,6 +473,7 @@ export async function warmRetrievalCorpusCache(options: {
   fingerprints: FileFingerprint[];
   includeDeprecated?: boolean;
   projectRoot?: string;
+  cachePolicy?: CachePolicy;
 }): Promise<{
   key: string;
   cachePath: string;
@@ -475,6 +482,10 @@ export async function warmRetrievalCorpusCache(options: {
 }> {
   const projectRoot = resolveProjectRoot(options.projectRoot);
   const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePolicy = resolveCachePolicy(options.cachePolicy);
+  if (cachePolicy === 'read-only') {
+    throw new Error('Cache policy is read-only; refusing to write retrieval corpus cache.');
+  }
   const key = resolveContextCacheKey(options.fingerprints);
   const cachePath = retrievalCachePath(projectRoot, key, includeDeprecated);
   const computed = precomputeRetrievalCorpusCaches(options.units, { includeDeprecated });
@@ -544,6 +555,7 @@ export async function warmSemsearchEmbeddingCache(options: {
   dims: number;
   includeDeprecated?: boolean;
   projectRoot?: string;
+  cachePolicy?: CachePolicy;
 }): Promise<{
   key: string;
   cachePath: string;
@@ -553,6 +565,10 @@ export async function warmSemsearchEmbeddingCache(options: {
 }> {
   const projectRoot = resolveProjectRoot(options.projectRoot);
   const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePolicy = resolveCachePolicy(options.cachePolicy);
+  if (cachePolicy === 'read-only') {
+    throw new Error('Cache policy is read-only; refusing to write semsearch embedding cache.');
+  }
   const key = resolveContextCacheKey(options.fingerprints);
   const cachePath = semsearchCachePath(projectRoot, key, options.dims, includeDeprecated);
   const eligibleUnits = includeDeprecated
@@ -644,8 +660,13 @@ export async function getSemsearchEmbeddingCacheStatus(options: {
 export async function clearContextCachesForKey(options: {
   key: string;
   projectRoot?: string;
+  cachePolicy?: CachePolicy;
 }): Promise<string[]> {
   const projectRoot = resolveProjectRoot(options.projectRoot);
+  const cachePolicy = resolveCachePolicy(options.cachePolicy);
+  if (cachePolicy === 'read-only') {
+    throw new Error('Cache policy is read-only; refusing to remove context cache artifacts.');
+  }
   const root = cacheRootDir(projectRoot);
   let entries: Dirent[] = [];
   try {
@@ -662,4 +683,84 @@ export async function clearContextCachesForKey(options: {
     removed.push(toPosixPath(path.relative(projectRoot, fullPath)));
   }
   return removed.sort((a, b) => a.localeCompare(b));
+}
+
+function extractCacheKeyFromArtifactName(fileName: string): string | undefined {
+  if (!fileName.toLowerCase().endsWith('.json')) return undefined;
+  const parts = fileName.split('.');
+  if (parts.length < 3) return undefined;
+  const key = parts.at(-2);
+  if (!key || key.trim().length === 0) return undefined;
+  return key.trim();
+}
+
+export async function gcContextCaches(options: {
+  key: string;
+  keepDays?: number;
+  projectRoot?: string;
+  nowMs?: number;
+  cachePolicy?: CachePolicy;
+}): Promise<ContextCacheGcResult> {
+  const projectRoot = resolveProjectRoot(options.projectRoot);
+  const cachePolicy = resolveCachePolicy(options.cachePolicy);
+  if (cachePolicy === 'read-only') {
+    throw new Error(
+      'Cache policy is read-only; refusing to garbage-collect context cache artifacts.'
+    );
+  }
+  const root = cacheRootDir(projectRoot);
+  const keepDays = options.keepDays ?? 14;
+  if (!Number.isFinite(keepDays) || keepDays < 0) {
+    throw new Error(
+      `Invalid --keep-days ${String(options.keepDays)}; expected non-negative number`
+    );
+  }
+  const nowMs = options.nowMs ?? Date.now();
+  let entries: Dirent[] = [];
+  try {
+    entries = await fs.readdir(root, { withFileTypes: true });
+  } catch {
+    return {
+      key: options.key,
+      keep_days: keepDays,
+      inspected: 0,
+      removed: 0,
+      removed_for_key_mismatch: 0,
+      removed_for_age: 0,
+      removed_paths: []
+    };
+  }
+
+  let inspected = 0;
+  let removedForKeyMismatch = 0;
+  let removedForAge = 0;
+  const removedPaths: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const artifactKey = extractCacheKeyFromArtifactName(entry.name);
+    if (!artifactKey) continue;
+    inspected += 1;
+    const fullPath = path.join(root, entry.name);
+    const stat = await fs.stat(fullPath).catch(() => undefined);
+    const ageDays =
+      stat && Number.isFinite(stat.mtimeMs) ? (nowMs - stat.mtimeMs) / (1000 * 60 * 60 * 24) : 0;
+    const removeForKeyMismatch = artifactKey !== options.key;
+    const removeForAge = ageDays > keepDays;
+    if (!removeForKeyMismatch && !removeForAge) continue;
+    await fs.rm(fullPath, { force: true });
+    if (removeForKeyMismatch) removedForKeyMismatch += 1;
+    if (removeForAge) removedForAge += 1;
+    removedPaths.push(toPosixPath(path.relative(projectRoot, fullPath)));
+  }
+
+  const uniqueRemoved = [...new Set(removedPaths)].sort((a, b) => a.localeCompare(b));
+  return {
+    key: options.key,
+    keep_days: keepDays,
+    inspected,
+    removed: uniqueRemoved.length,
+    removed_for_key_mismatch: removedForKeyMismatch,
+    removed_for_age: removedForAge,
+    removed_paths: uniqueRemoved
+  };
 }

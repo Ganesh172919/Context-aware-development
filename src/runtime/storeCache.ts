@@ -8,19 +8,17 @@
  * - `.cad/cache/store-snapshot.json`
  *
  * Fingerprint strategy:
- * - relative path
- * - file size
- * - mtimeMs
+ * - `auto` (default): git-tree key for clean repos, stat fallback otherwise.
+ * - `git-tree`: prefer git tree hashes for configured store roots.
+ * - `stat`: relative path + file size + mtimeMs.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import type { Dirent } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { ContextStore } from '../context-engine/contextStore.js';
-import {
-  parseContextUnitsFromFile,
-  type ParsedContextUnit
-} from '../context-engine/io.js';
+import { parseContextUnitsFromFile, type ParsedContextUnit } from '../context-engine/io.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import type { GoalEntry } from '../goal-tracker/goalSchema.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
@@ -30,15 +28,23 @@ import type { InvariantEntry } from '../invariant-guardian/invariantSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import type { ComponentEntry } from '../component-registry/componentSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
-import {
-  IterationSchema,
-  type IterationRecord
-} from '../iteration-memory/iterationSchema.js';
+import { IterationSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import {
+  parseGitStatusPorcelainPaths,
+  tryGetGitDiffNameOnly,
+  tryGetGitHead,
+  tryGetGitStatusPorcelain
+} from '../shared/git.js';
 import { readYamlDocumentFile } from '../shared/yamlFile.js';
+import { resolveCachePolicy, type CachePolicy } from './cachePolicy.js';
+import { tryComputeGitTreeFingerprints } from './gitTreeFingerprint.js';
 
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 4;
 const DEFAULT_CACHE_PATH = '.cad/cache/store-snapshot.json';
+
+export type FingerprintStrategy = 'auto' | 'git-tree' | 'stat';
+export type ResolvedFingerprintStrategy = Exclude<FingerprintStrategy, 'auto'>;
 
 export type StoreRoots = {
   context?: string;
@@ -69,6 +75,10 @@ export type StoreSnapshotFileIndex = {
 export type StoreSnapshot = {
   version: number;
   generated_at: string;
+  fingerprint_strategy: ResolvedFingerprintStrategy;
+  fingerprint_key: string;
+  git_head?: string;
+  fingerprint_git_tree_roots?: Record<string, string>;
   fingerprints: FileFingerprint[];
   payload: StoreSnapshotPayload;
   file_index?: StoreSnapshotFileIndex;
@@ -79,6 +89,8 @@ export type LoadStoreSnapshotOptions = {
   cachePath?: string;
   forceRefresh?: boolean;
   storeRoots?: StoreRoots;
+  fingerprintStrategy?: FingerprintStrategy;
+  cachePolicy?: CachePolicy;
 };
 
 export type LoadStoreSnapshotResult = {
@@ -103,6 +115,30 @@ type ResolvedStoreRoots = {
   context_prefix: string;
   iteration_units_prefix: string;
 };
+
+export type StoreFingerprintState = {
+  strategy: ResolvedFingerprintStrategy;
+  key: string;
+  fingerprints: FileFingerprint[];
+  git_tree_roots?: Record<string, string>;
+};
+
+function parseFingerprintStrategy(raw: string | undefined): FingerprintStrategy {
+  const value = raw?.trim().toLowerCase();
+  if (!value || value.length === 0) return 'auto';
+  if (value === 'auto' || value === 'git-tree' || value === 'stat') {
+    return value;
+  }
+  throw new Error(`Invalid CAD_FINGERPRINT_STRATEGY ${String(raw)}; expected auto|git-tree|stat`);
+}
+
+export function resolveFingerprintStrategy(
+  explicit?: FingerprintStrategy,
+  env: NodeJS.ProcessEnv = process.env
+): FingerprintStrategy {
+  if (explicit) return explicit;
+  return parseFingerprintStrategy(env.CAD_FINGERPRINT_STRATEGY);
+}
 
 function normalizeRelativeDir(input: string): string {
   const posix = input.replaceAll('\\', '/').trim();
@@ -141,17 +177,6 @@ function toPosixPath(input: string): string {
   return input.split(path.sep).join('/');
 }
 
-function equalFingerprints(a: FileFingerprint[], b: FileFingerprint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i];
-    const y = b[i];
-    if (!x || !y) return false;
-    if (x.path !== y.path || x.size !== y.size || x.mtime_ms !== y.mtime_ms) return false;
-  }
-  return true;
-}
-
 function toAbsolutePathFromRelative(projectRoot: string, relativePath: string): string {
   return path.resolve(projectRoot, ...relativePath.split('/'));
 }
@@ -171,9 +196,7 @@ function isContextUnitPath(relativePath: string, contextPrefix: string): boolean
 
 function isIterationUnitPath(relativePath: string, iterationUnitsPrefix: string): boolean {
   const normalized = relativePath.trim();
-  return (
-    normalized.startsWith(iterationUnitsPrefix) && normalized.toLowerCase().endsWith('.md')
-  );
+  return normalized.startsWith(iterationUnitsPrefix) && normalized.toLowerCase().endsWith('.md');
 }
 
 function iterationIdFromRelativePath(
@@ -185,10 +208,7 @@ function iterationIdFromRelativePath(
   return base.trim().length > 0 ? base.trim() : undefined;
 }
 
-function changedFingerprintPaths(
-  previous: FileFingerprint[],
-  next: FileFingerprint[]
-): string[] {
+function changedFingerprintPaths(previous: FileFingerprint[], next: FileFingerprint[]): string[] {
   const prevByPath = new Map(previous.map((entry) => [entry.path, entry]));
   const nextByPath = new Map(next.map((entry) => [entry.path, entry]));
   const changed = new Set<string>();
@@ -295,13 +315,57 @@ async function computeStoreFingerprintsResolved(
   return fingerprints.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export async function computeStoreFingerprints(
+async function computeStoreFingerprintStateResolved(
   projectRoot: string,
-  storeRoots?: StoreRoots
-): Promise<FileFingerprint[]> {
+  roots: ResolvedStoreRoots,
+  strategy: FingerprintStrategy
+): Promise<StoreFingerprintState> {
+  if (strategy !== 'stat') {
+    const gitTree = await tryComputeGitTreeFingerprints({
+      projectRoot,
+      roots: {
+        context_root: roots.context_root,
+        iterations_root: roots.iterations_root,
+        registries_root: roots.registries_root
+      }
+    });
+    if (gitTree) {
+      const fingerprints = gitTree.fingerprints.sort((a, b) => a.path.localeCompare(b.path));
+      return {
+        strategy: 'git-tree',
+        key: hashStoreFingerprints(fingerprints),
+        fingerprints,
+        git_tree_roots: gitTree.roots
+      };
+    }
+  }
+
+  const fingerprints = await computeStoreFingerprintsResolved(projectRoot, roots);
+  return {
+    strategy: 'stat',
+    key: hashStoreFingerprints(fingerprints),
+    fingerprints
+  };
+}
+
+export async function computeStoreFingerprintState(
+  projectRoot: string,
+  storeRoots?: StoreRoots,
+  options?: { fingerprintStrategy?: FingerprintStrategy }
+): Promise<StoreFingerprintState> {
   const resolvedProjectRoot = path.resolve(projectRoot);
   const roots = resolveStoreRoots(storeRoots);
-  return computeStoreFingerprintsResolved(resolvedProjectRoot, roots);
+  const strategy = resolveFingerprintStrategy(options?.fingerprintStrategy);
+  return computeStoreFingerprintStateResolved(resolvedProjectRoot, roots, strategy);
+}
+
+export async function computeStoreFingerprints(
+  projectRoot: string,
+  storeRoots?: StoreRoots,
+  options?: { fingerprintStrategy?: FingerprintStrategy }
+): Promise<FileFingerprint[]> {
+  const state = await computeStoreFingerprintState(projectRoot, storeRoots, options);
+  return state.fingerprints;
 }
 
 export function hashStoreFingerprints(fingerprints: FileFingerprint[]): string {
@@ -406,10 +470,26 @@ function resolveSnapshotFileIndex(
   return buildStoreSnapshotFileIndex(projectRoot, snapshot.payload, roots);
 }
 
+function isRecordString(value: unknown): value is Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.values(value).every((entry) => typeof entry === 'string');
+}
+
 function isStoreSnapshot(value: unknown): value is StoreSnapshot {
   if (!value || typeof value !== 'object') return false;
   const asObj = value as Partial<StoreSnapshot>;
   if (asObj.version !== CACHE_VERSION) return false;
+  if (asObj.fingerprint_strategy !== 'stat' && asObj.fingerprint_strategy !== 'git-tree') {
+    return false;
+  }
+  if (typeof asObj.fingerprint_key !== 'string' || asObj.fingerprint_key.length === 0) return false;
+  if (asObj.git_head !== undefined && typeof asObj.git_head !== 'string') return false;
+  if (
+    asObj.fingerprint_git_tree_roots !== undefined &&
+    !isRecordString(asObj.fingerprint_git_tree_roots)
+  ) {
+    return false;
+  }
   if (!Array.isArray(asObj.fingerprints)) return false;
   if (!asObj.payload || typeof asObj.payload !== 'object') return false;
   if (asObj.file_index !== undefined && !isStoreSnapshotFileIndex(asObj.file_index)) return false;
@@ -475,6 +555,154 @@ function clonePayload(payload: StoreSnapshotPayload): StoreSnapshotPayload {
     invariants: payload.invariants.slice(),
     components: payload.components.slice(),
     iterations: payload.iterations.slice()
+  };
+}
+
+function filterStoreChangedPaths(changedPaths: string[], roots: ResolvedStoreRoots): string[] {
+  const out = new Set<string>();
+  for (const raw of changedPaths) {
+    const normalized = normalizeRelativeDir(raw);
+    if (!normalized) continue;
+    if (
+      normalized === roots.goals_registry ||
+      normalized === roots.decisions_registry ||
+      normalized === roots.invariants_registry ||
+      normalized === roots.components_registry
+    ) {
+      out.add(normalized);
+      continue;
+    }
+    if (isContextUnitPath(normalized, roots.context_prefix)) {
+      out.add(normalized);
+      continue;
+    }
+    if (isIterationUnitPath(normalized, roots.iteration_units_prefix)) {
+      out.add(normalized);
+      continue;
+    }
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
+async function refreshPayloadFromChangedPaths(options: {
+  projectRoot: string;
+  previous: StoreSnapshot;
+  changedPaths: string[];
+  roots: ResolvedStoreRoots;
+}): Promise<{ payload: StoreSnapshotPayload; fileIndex: StoreSnapshotFileIndex }> {
+  const { projectRoot, previous, changedPaths, roots } = options;
+  const storeChangedPaths = filterStoreChangedPaths(changedPaths, roots);
+  const previousFileIndex = resolveSnapshotFileIndex(projectRoot, previous, roots);
+  if (storeChangedPaths.length === 0) {
+    return {
+      payload: clonePayload(previous.payload),
+      fileIndex: previousFileIndex
+    };
+  }
+
+  const next = clonePayload(previous.payload);
+  const changedSet = new Set(storeChangedPaths);
+  const contextUnitIdsByFile = new Map<string, string[]>(
+    Object.entries(previousFileIndex.context_unit_ids_by_file).map(([filePath, ids]) => [
+      filePath,
+      ids.slice().sort((a, b) => a.localeCompare(b))
+    ])
+  );
+  const iterationIdsByFile = new Map<string, string>(
+    Object.entries(previousFileIndex.iteration_ids_by_file).sort((a, b) => a[0].localeCompare(b[0]))
+  );
+
+  if (changedSet.has(roots.goals_registry)) {
+    const goals = await new GoalStore({
+      registryPath: toAbsolutePathFromRelative(projectRoot, roots.goals_registry)
+    }).list();
+    next.goals = goals;
+  }
+  if (changedSet.has(roots.decisions_registry)) {
+    const decisions = await new DecisionHistoryStore({
+      historyPath: toAbsolutePathFromRelative(projectRoot, roots.decisions_registry)
+    }).list();
+    next.decisions = decisions;
+  }
+  if (changedSet.has(roots.invariants_registry)) {
+    const invariants = await new InvariantStore({
+      registryPath: toAbsolutePathFromRelative(projectRoot, roots.invariants_registry)
+    }).list();
+    next.invariants = invariants;
+  }
+  if (changedSet.has(roots.components_registry)) {
+    const components = await new ComponentStore({
+      registryPath: toAbsolutePathFromRelative(projectRoot, roots.components_registry)
+    }).list();
+    next.components = components;
+  }
+
+  const changedContextPaths = storeChangedPaths.filter((relativePath) =>
+    isContextUnitPath(relativePath, roots.context_prefix)
+  );
+  if (changedContextPaths.length > 0) {
+    const contextByFile = new Map<string, ParsedContextUnit[]>();
+    for (const unit of previous.payload.context_units) {
+      const relFile = toRelativePathFromAbsolute(projectRoot, unit.__meta.file);
+      const list = contextByFile.get(relFile) ?? [];
+      list.push(unit);
+      contextByFile.set(relFile, list);
+    }
+
+    for (const relativePath of changedContextPaths) {
+      contextByFile.delete(relativePath);
+      contextUnitIdsByFile.delete(relativePath);
+      const absolutePath = toAbsolutePathFromRelative(projectRoot, relativePath);
+      if (!(await pathExists(absolutePath))) continue;
+      const parsedUnits = await parseContextUnitsFromFile(absolutePath);
+      contextByFile.set(relativePath, parsedUnits);
+      contextUnitIdsByFile.set(
+        relativePath,
+        parsedUnits.map((unit) => unit.id).sort((a, b) => a.localeCompare(b))
+      );
+    }
+
+    const contextUnits = [...contextByFile.values()].flat();
+    ensureUniqueContextUnitIds(contextUnits);
+    next.context_units = contextUnits.sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  const changedIterationPaths = storeChangedPaths.filter((relativePath) =>
+    isIterationUnitPath(relativePath, roots.iteration_units_prefix)
+  );
+  if (changedIterationPaths.length > 0) {
+    const iterationById = new Map(next.iterations.map((record) => [record.id, record]));
+    for (const relativePath of changedIterationPaths) {
+      const previousId =
+        iterationIdsByFile.get(relativePath) ??
+        iterationIdFromRelativePath(relativePath, roots.iteration_units_prefix);
+      if (previousId) iterationById.delete(previousId);
+      iterationIdsByFile.delete(relativePath);
+
+      const absolutePath = toAbsolutePathFromRelative(projectRoot, relativePath);
+      if (!(await pathExists(absolutePath))) continue;
+      const raw = await readYamlDocumentFile(absolutePath);
+      const parsed = IterationSchema.parse(raw);
+      const collided = iterationById.get(parsed.id);
+      if (collided) {
+        throw new Error(
+          `Duplicate iteration id ${parsed.id} introduced by ${relativePath}; existing entry retained elsewhere`
+        );
+      }
+      iterationById.set(parsed.id, parsed);
+      iterationIdsByFile.set(relativePath, parsed.id);
+    }
+    const iterations = [...iterationById.values()].sort((a, b) => a.id.localeCompare(b.id));
+    ensureUniqueIterationIds(iterations);
+    next.iterations = iterations;
+  }
+
+  return {
+    payload: next,
+    fileIndex: {
+      context_unit_ids_by_file: toSortedRecordStringArrayMap(contextUnitIdsByFile),
+      iteration_ids_by_file: toSortedRecordStringMap(iterationIdsByFile)
+    }
   };
 }
 
@@ -622,11 +850,22 @@ export async function loadStoreSnapshot(
   const projectRoot = path.resolve(options?.projectRoot ?? process.cwd());
   const roots = resolveStoreRoots(options?.storeRoots);
   const cachePath = defaultCachePath(projectRoot, options?.cachePath);
-  const fingerprints = await computeStoreFingerprintsResolved(projectRoot, roots);
+  const cachePolicy = resolveCachePolicy(options?.cachePolicy);
+  const fingerprintState = await computeStoreFingerprintStateResolved(
+    projectRoot,
+    roots,
+    resolveFingerprintStrategy(options?.fingerprintStrategy)
+  );
+  const gitHead =
+    fingerprintState.strategy === 'git-tree' ? await tryGetGitHead(projectRoot) : undefined;
   const existing = await tryReadSnapshot(cachePath);
 
   if (!options?.forceRefresh) {
-    if (existing && equalFingerprints(existing.fingerprints, fingerprints)) {
+    if (
+      existing &&
+      existing.fingerprint_strategy === fingerprintState.strategy &&
+      existing.fingerprint_key === fingerprintState.key
+    ) {
       if (existing.file_index && isStoreSnapshotFileIndex(existing.file_index)) {
         return { cacheHit: true, snapshot: existing };
       }
@@ -634,32 +873,83 @@ export async function loadStoreSnapshot(
         ...existing,
         file_index: buildStoreSnapshotFileIndex(projectRoot, existing.payload, roots)
       };
-      try {
-        await writeSnapshot(cachePath, upgradedSnapshot);
-      } catch {
-        // Non-fatal cache upgrade failure.
+      if (cachePolicy === 'read-write') {
+        try {
+          await writeSnapshot(cachePath, upgradedSnapshot);
+        } catch {
+          // Non-fatal cache upgrade failure.
+        }
       }
       return { cacheHit: true, snapshot: upgradedSnapshot };
     }
   }
 
-  let payload: StoreSnapshotPayload;
-  let fileIndex: StoreSnapshotFileIndex;
+  let payload: StoreSnapshotPayload | undefined;
+  let fileIndex: StoreSnapshotFileIndex | undefined;
   if (existing && !options?.forceRefresh) {
-    try {
-      const refreshed = await refreshPayloadIncrementally({
-        projectRoot,
-        previous: existing,
-        nextFingerprints: fingerprints,
-        roots
-      });
-      payload = refreshed.payload;
-      fileIndex = refreshed.fileIndex;
-    } catch {
-      payload = await loadFreshPayload(projectRoot, roots);
-      fileIndex = buildStoreSnapshotFileIndex(projectRoot, payload, roots);
+    if (existing.fingerprint_strategy === 'stat' && fingerprintState.strategy === 'stat') {
+      try {
+        const refreshed = await refreshPayloadIncrementally({
+          projectRoot,
+          previous: existing,
+          nextFingerprints: fingerprintState.fingerprints,
+          roots
+        });
+        payload = refreshed.payload;
+        fileIndex = refreshed.fileIndex;
+      } catch {
+        // Fall through to fresh load below.
+      }
+    } else if (
+      existing.fingerprint_strategy === 'git-tree' &&
+      fingerprintState.strategy === 'stat'
+    ) {
+      const porcelain = await tryGetGitStatusPorcelain(projectRoot);
+      const changedPaths = porcelain ? parseGitStatusPorcelainPaths(porcelain) : undefined;
+      if (changedPaths) {
+        try {
+          const refreshed = await refreshPayloadFromChangedPaths({
+            projectRoot,
+            previous: existing,
+            changedPaths,
+            roots
+          });
+          payload = refreshed.payload;
+          fileIndex = refreshed.fileIndex;
+        } catch {
+          // Fall through to fresh load below.
+        }
+      }
+    } else if (
+      existing.fingerprint_strategy === 'git-tree' &&
+      fingerprintState.strategy === 'git-tree' &&
+      existing.fingerprint_key !== fingerprintState.key
+    ) {
+      if (existing.git_head && gitHead) {
+        const diffPaths = await tryGetGitDiffNameOnly(projectRoot, existing.git_head, gitHead, [
+          roots.context_root,
+          roots.iterations_root,
+          roots.registries_root
+        ]);
+        if (diffPaths && diffPaths.length > 0) {
+          try {
+            const refreshed = await refreshPayloadFromChangedPaths({
+              projectRoot,
+              previous: existing,
+              changedPaths: diffPaths,
+              roots
+            });
+            payload = refreshed.payload;
+            fileIndex = refreshed.fileIndex;
+          } catch {
+            // Fall through to fresh load below.
+          }
+        }
+      }
     }
-  } else {
+  }
+
+  if (!payload || !fileIndex) {
     payload = await loadFreshPayload(projectRoot, roots);
     fileIndex = buildStoreSnapshotFileIndex(projectRoot, payload, roots);
   }
@@ -667,15 +957,23 @@ export async function loadStoreSnapshot(
   const snapshot: StoreSnapshot = {
     version: CACHE_VERSION,
     generated_at: new Date().toISOString(),
-    fingerprints,
+    fingerprint_strategy: fingerprintState.strategy,
+    fingerprint_key: fingerprintState.key,
+    ...(fingerprintState.strategy === 'git-tree' && gitHead ? { git_head: gitHead } : {}),
+    ...(fingerprintState.git_tree_roots
+      ? { fingerprint_git_tree_roots: fingerprintState.git_tree_roots }
+      : {}),
+    fingerprints: fingerprintState.fingerprints,
     payload,
     file_index: fileIndex
   };
 
-  try {
-    await writeSnapshot(cachePath, snapshot);
-  } catch {
-    // Cache write failures are non-fatal. Commands continue with fresh payload.
+  if (cachePolicy === 'read-write') {
+    try {
+      await writeSnapshot(cachePath, snapshot);
+    } catch {
+      // Cache write failures are non-fatal. Commands continue with fresh payload.
+    }
   }
   return { cacheHit: false, snapshot };
 }

@@ -25,10 +25,7 @@ import {
 } from '../component-registry/componentIntelligence.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
-import {
-  resolveProjectLayout,
-  resolvePathFromProjectRoot
-} from '../runtime/projectLayout.js';
+import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 
 export function createComponentCommands(): Command {
   const cmd = new Command('comp').alias('component').description('Manage component registry');
@@ -150,10 +147,7 @@ export function createComponentCommands(): Command {
       const store = new ComponentStore({ registryPath });
       const components = await store.list();
       const repoRoot = resolvePathFromProjectRoot(layout.projectRoot, options.repoRoot ?? '.');
-      const report = await auditComponentCoverage(
-        components,
-        repoRoot ? { repoRoot } : undefined
-      );
+      const report = await auditComponentCoverage(components, repoRoot ? { repoRoot } : undefined);
 
       if (options.json) {
         process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);

@@ -17,6 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { generateSyntheticStore } from './generate-synthetic-store.mjs';
 
 const execFileAsync = promisify(execFile);
+const DEFAULT_MAX_BUFFER = 10 * 1024 * 1024;
 
 function parseArgs(argv) {
   const args = new Map();
@@ -52,6 +53,39 @@ function parseSizes(raw) {
     throw new Error('No valid --sizes values provided.');
   }
   return values;
+}
+
+async function tryInitGitRepo(cwd) {
+  try {
+    await execFileAsync('git', ['init'], {
+      cwd,
+      env: { ...process.env },
+      maxBuffer: DEFAULT_MAX_BUFFER
+    });
+    await execFileAsync('git', ['config', 'user.email', 'contextos@example.com'], {
+      cwd,
+      env: { ...process.env },
+      maxBuffer: DEFAULT_MAX_BUFFER
+    });
+    await execFileAsync('git', ['config', 'user.name', 'ContextOS Scale Bench'], {
+      cwd,
+      env: { ...process.env },
+      maxBuffer: DEFAULT_MAX_BUFFER
+    });
+    await execFileAsync('git', ['add', '-A'], {
+      cwd,
+      env: { ...process.env },
+      maxBuffer: DEFAULT_MAX_BUFFER
+    });
+    await execFileAsync('git', ['commit', '-m', 'Synthetic store baseline'], {
+      cwd,
+      env: { ...process.env },
+      maxBuffer: DEFAULT_MAX_BUFFER
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function runCadCommand(repoRoot, cwd, args) {
@@ -129,6 +163,16 @@ async function runScenario(options) {
     overwrite: true
   });
 
+  const measureGitTransition = options.measureGitTransition ?? false;
+  if (measureGitTransition) {
+    const ok = await tryInitGitRepo(storeRoot);
+    if (!ok) {
+      process.stderr.write(
+        `Warning: unable to initialize git repo for ${path.relative(repoRoot, storeRoot)}; skipping git transition measurement.\n`
+      );
+    }
+  }
+
   await runCadCommand(repoRoot, storeRoot, [
     'perf',
     'bench',
@@ -137,6 +181,7 @@ async function runScenario(options) {
     '--warmup',
     String(options.warmup),
     '--measure-incremental-refresh',
+    ...(measureGitTransition ? ['--measure-git-dirty-transition'] : []),
     '--out',
     perfOut
   ]);
@@ -149,6 +194,7 @@ async function runScenario(options) {
     'store_snapshot_load',
     'store_snapshot_refresh',
     'store_snapshot_incremental_refresh',
+    'store_snapshot_dirty_transition',
     'ctx_package_legacy',
     'ctx_package_hybrid_v2',
     'ctx_package_adaptive_v1',
@@ -159,10 +205,9 @@ async function runScenario(options) {
   for (const name of selectedNames) {
     const operation = ops.get(name);
     if (!operation) continue;
-    selectedOperations[name] = {
-      latency_ms: operation.stats,
-      rss_mb: operation.rss_mb
-    };
+    selectedOperations[name] = operation.skipped
+      ? { skipped: true, skip_reason: operation.skip_reason ?? null }
+      : { latency_ms: operation.stats, rss_mb: operation.rss_mb };
   }
 
   return {
@@ -182,7 +227,11 @@ async function main() {
   const iterations = parsePositiveInt(String(args.get('--iterations') ?? '12'), '--iterations');
   const warmup = parsePositiveInt(String(args.get('--warmup') ?? '3'), '--warmup');
   const workdir = path.resolve(repoRoot, String(args.get('--workdir') ?? '.cad/scale'));
-  const outPath = path.resolve(repoRoot, String(args.get('--out') ?? 'docs/eval/latest/scale-bench.json'));
+  const outPath = path.resolve(
+    repoRoot,
+    String(args.get('--out') ?? 'docs/eval/latest/scale-bench.json')
+  );
+  const measureGitTransition = args.has('--measure-git-transition');
 
   await fs.mkdir(workdir, { recursive: true });
 
@@ -194,7 +243,8 @@ async function main() {
       size,
       iterations,
       warmup,
-      workdir
+      workdir,
+      measureGitTransition
     });
     scenarios.push(result);
     process.stdout.write(`Completed units=${size}\n`);

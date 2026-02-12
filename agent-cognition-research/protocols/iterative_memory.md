@@ -490,7 +490,7 @@ Iteration records compound value when they include:
 - the decisions created (so rationale is preserved),
 - and the context updated (so retrieval improves next time).
 
-If an iteration is missing these links, future readers often canâ€™t tell whether it changed *understanding* or only *code*.
+If an iteration is missing these links, future readers often canâ€™t tell whether it changed _understanding_ or only _code_.
 
 ### Practical tip: record unexpected results
 

@@ -192,6 +192,39 @@ See `docs/REPRODUCIBILITY.md` and `docs/TROUBLESHOOTING.md`.
 
 ---
 
+## 10) Store snapshot caching: git-tree vs stat fingerprints
+
+Some read-heavy commands use `loadStoreSnapshot()` (runtime store cache) to avoid re-parsing all stores on every run.
+
+Fingerprint strategy (effective behavior):
+
+- `CAD_FINGERPRINT_STRATEGY=auto` (default)
+  - uses **git-tree** keys when:
+    - git is available, and
+    - the working tree is **clean** (`git status --porcelain` is empty).
+  - otherwise falls back to **stat** fingerprints (path + size + mtime).
+- `CAD_FINGERPRINT_STRATEGY=git-tree`
+  - attempts git-tree, but still falls back to stat if git is unavailable or the tree is not clean.
+- `CAD_FINGERPRINT_STRATEGY=stat`
+  - always uses stat fingerprints.
+
+Dirty transitions / head changes:
+
+- When a cached snapshot was built with **git-tree** keys and the repo becomes dirty, ContextOS will try to incrementally refresh only changed paths using `git status --porcelain` (best-effort; falls back to full refresh on failure).
+- When a cached snapshot was built with **git-tree** keys and HEAD changes on a clean repo, ContextOS will try to refresh only changed paths using `git diff --name-only <old> <new> -- <store roots>` (best-effort).
+
+Practical implication:
+
+- Untracked files count as "dirty" for git-tree strategy. If you generate large synthetic stores inside a larger repo without committing them, you will likely get stat fingerprints and skip git-tree transition measurements.
+
+Cache write policy:
+
+- `CAD_CACHE_POLICY=read-only` prevents writing `.cad/cache/**` artifacts.
+  - Read workflows still work (fall back to in-memory computation when needed).
+  - Explicit cache-warming / cache-clearing commands may error because they require writes/deletes.
+
+---
+
 ## Quick diagnosis table (Added)
 
 ```text

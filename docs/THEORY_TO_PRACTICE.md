@@ -24,15 +24,15 @@ The goal is to make the repo peer-review ready:
 
 ## Concept mapping table
 
-| Concept                                       | Research location                                                        | Implementation surface                              | How you “do it”                         |
+| Concept                                       | Research location                                                        | Implementation surface                              | How you “do it”                            |
 | --------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------ |
 | Context as compressed decision-shaping memory | `agent-cognition-research/core-concepts/context_fundamentals.md`         | Context units + retrieval                           | `cad ctx add/validate/index/package`       |
 | Goals as control signals                      | `agent-cognition-research/core-concepts/goal_system.md`                  | Goals registry + invariants                         | `cad goal validate`                        |
-| Goal ↔ context feedback loop                | `agent-cognition-research/core-concepts/goal_context_interaction.md`     | Retrieval anchored to goals + related_context links | `cad ctx package --goal GOAL-###`          |
+| Goal ↔ context feedback loop                  | `agent-cognition-research/core-concepts/goal_context_interaction.md`     | Retrieval anchored to goals + related_context links | `cad ctx package --goal GOAL-###`          |
 | Invariants constrain action space             | `agent-cognition-research/registries/invariants_registry.md` + protocols | Invariant Guardian                                  | `cad inv check` / `cad check`              |
 | Decisions prevent re-litigation               | `agent-cognition-research/registries/decision_history.md`                | Decision history store                              | `cad dec validate`                         |
 | Architectural map stays alive                 | `agent-cognition-research/registries/component_registry.md`              | Component store + dependency invariants             | `cad comp validate`                        |
-| Iterative memory for long-horizon continuity  | `agent-cognition-research/protocols/iterative_memory.md`                 | Iteration store + “single in progress” rule      | `cad iter start/end/validate/index`        |
+| Iterative memory for long-horizon continuity  | `agent-cognition-research/protocols/iterative_memory.md`                 | Iteration store + “single in progress” rule         | `cad iter start/end/validate/index`        |
 | Retrieval efficiency                          | `agent-cognition-research/research/context_storage_and_retrieval.md`     | Retrieval algorithm + budget                        | `cad ctx package --budget ... --layer ...` |
 | Observability / drift detection               | research + protocols                                                     | Metrics + invariant checks                          | `cad metrics`, `cad check`                 |
 | Multi-agent handoff without server            | implicit in protocols                                                    | Bundle export/import                                | `cad bundle export/import`                 |

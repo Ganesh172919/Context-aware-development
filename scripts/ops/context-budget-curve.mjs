@@ -267,7 +267,11 @@ async function main() {
       };
 
       for (const budgetChars of args.budgets) {
-        await fs.writeFile(profileFile, buildProfileYaml({ budgetChars, strategy: args.strategy }), 'utf8');
+        await fs.writeFile(
+          profileFile,
+          buildProfileYaml({ budgetChars, strategy: args.strategy }),
+          'utf8'
+        );
         process.stdout.write(
           `==> suite=${relSuite} budget=${budgetChars} strategy=${args.strategy} top_k=${args.topK}\n`
         );
@@ -282,7 +286,9 @@ async function main() {
 
         const method = report?.package;
         if (!method?.macro) {
-          throw new Error(`Eval report missing package.macro for suite ${relSuite} (budget=${budgetChars})`);
+          throw new Error(
+            `Eval report missing package.macro for suite ${relSuite} (budget=${budgetChars})`
+          );
         }
 
         suiteEntry.budgets.push({
@@ -292,7 +298,9 @@ async function main() {
             recall_at_k: method.macro.recall_at_k,
             mrr_at_k: method.macro.mrr_at_k
           },
-          zero_hit_cases: Array.isArray(method.zero_hit_case_ids) ? method.zero_hit_case_ids.length : 0,
+          zero_hit_cases: Array.isArray(method.zero_hit_case_ids)
+            ? method.zero_hit_case_ids.length
+            : 0,
           case_count: report?.suite?.case_count ?? null
         });
       }

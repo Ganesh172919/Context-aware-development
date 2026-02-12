@@ -62,13 +62,14 @@ Theory mappings: **10 entries**. Research metric mappings: **8 entries**.
 
 This matrix is intentionally a “bridge” artifact:
 
-- the left columns (“Concept” / “Research References”) are the *theory/spec layer*,
-- the right columns (“CLI Operations” / “Code/Schema/Test/Governance”) are the *enforcement layer*.
+- the left columns (“Concept” / “Research References”) are the _theory/spec layer_,
+- the right columns (“CLI Operations” / “Code/Schema/Test/Governance”) are the _enforcement layer_.
 
 If a concept has no CLI/code/test links, itâ€™s likely still a research hypothesis and should be labeled or mapped differently.
 
 ### Keeping the matrix healthy
 
 When a link breaks, treat it as a governance signal:
+
 - either a file moved and the mapping needs an update,
 - or an operational surface changed and the traceability chain needs repair.

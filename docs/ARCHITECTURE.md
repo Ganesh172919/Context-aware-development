@@ -220,7 +220,33 @@ This repository contains research framing under `agent-cognition-research/` and 
 - reads `Iterations/units/*.md`,
 - regenerates `Iterations/index.md` as a table of iteration records.
 
-### 3) Retrieval flow (`cad ctx package`)
+### 3) Store snapshot caching (runtime)
+
+Some read-heavy workflows benefit from caching a parsed snapshot of local stores:
+
+- implementation: `src/runtime/storeCache.ts` (`loadStoreSnapshot()`)
+- cache file: `.cad/cache/store-snapshot.json`
+
+Fingerprint strategies (effective behavior):
+
+- `CAD_FINGERPRINT_STRATEGY=auto` (default)
+  - uses **git-tree** fingerprints when git is available and the working tree is clean,
+  - otherwise falls back to **stat** fingerprints (path + size + mtime).
+- `CAD_FINGERPRINT_STRATEGY=git-tree` attempts git-tree but falls back to stat when unavailable/dirty.
+- `CAD_FINGERPRINT_STRATEGY=stat` always uses stat fingerprints.
+
+Incremental refresh (best-effort):
+
+- stat -> stat: uses a file-index to re-parse only changed files by comparing fingerprints.
+- git-tree -> dirty stat: uses `git status --porcelain` to refresh only changed paths.
+- git-tree head -> head: uses `git diff --name-only <old> <new> -- <store roots>` to refresh only changed paths.
+- on any failure, it falls back to a full refresh.
+
+Cache write policy:
+
+- `CAD_CACHE_POLICY=read-only` (or `cad --cache-policy read-only`) prevents writing `.cad/cache/**` artifacts.
+
+### 4) Retrieval flow (`cad ctx package`)
 
 Inputs:
 

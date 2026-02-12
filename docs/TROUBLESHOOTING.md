@@ -171,10 +171,10 @@ See `docs/VSCODE_EXTENSION.md` for details.
 
 Because stores are plain text and tooling is deterministic, a reliable strategy is:
 
-1) Reduce to the smallest failing command (e.g., `cad ctx validate` vs `cad check`).
-2) Identify the store/file the error references.
-3) Validate that store directly (goal/dec/comp/inv/iter commands each have `validate`).
-4) Regenerate drift-checked artifacts (indexes, hybrid docs blocks) rather than editing outputs.
+1. Reduce to the smallest failing command (e.g., `cad ctx validate` vs `cad check`).
+2. Identify the store/file the error references.
+3. Validate that store directly (goal/dec/comp/inv/iter commands each have `validate`).
+4. Regenerate drift-checked artifacts (indexes, hybrid docs blocks) rather than editing outputs.
 
 ### When opening an issue, include these “minimal facts”
 

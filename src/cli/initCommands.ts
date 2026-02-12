@@ -206,7 +206,10 @@ async function writeIfMissing(filePath: string, content: string): Promise<boolea
   }
 }
 
-async function writeIndexes(layout: { contextRoot: string; iterationsRoot: string }): Promise<void> {
+async function writeIndexes(layout: {
+  contextRoot: string;
+  iterationsRoot: string;
+}): Promise<void> {
   const contextStore = new ContextStore({ rootDir: layout.contextRoot });
   const contextUnits = await contextStore.list();
   const contextIndex = renderContextIndexMarkdown(contextUnits, { rootDir: layout.contextRoot });

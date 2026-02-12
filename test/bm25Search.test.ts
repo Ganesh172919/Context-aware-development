@@ -26,11 +26,10 @@ describe('bm25Search', () => {
       ['DOC-003', 3]
     ]);
 
-    const res = bm25Search(
-      { haystackById, tokenDf, tokenPostings, docLenById },
-      'alpha beta',
-      { limit: 10, diagnostics: true }
-    );
+    const res = bm25Search({ haystackById, tokenDf, tokenPostings, docLenById }, 'alpha beta', {
+      limit: 10,
+      diagnostics: true
+    });
 
     expect(res.diagnostics?.dropped_stopwords).toEqual(['alpha']);
     expect(res.results.map((r) => r.id)).toEqual(['DOC-001']);
@@ -48,13 +47,10 @@ describe('bm25Search', () => {
       ['DOC-002', 2]
     ]);
 
-    const res = bm25Search(
-      { haystackById, tokenDf, tokenPostings, docLenById },
-      'beta',
-      { limit: 10 }
-    );
+    const res = bm25Search({ haystackById, tokenDf, tokenPostings, docLenById }, 'beta', {
+      limit: 10
+    });
 
     expect(res.results.map((r) => r.id)).toEqual(['DOC-001', 'DOC-002']);
   });
 });
-

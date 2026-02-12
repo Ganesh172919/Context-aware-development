@@ -23,28 +23,15 @@
       {
         "case_id": "PROD-001",
         "query": "Start a coding task with a budgeted context package.",
-        "expected_ids": [
-          "CTX-012"
-        ],
-        "retrieved_ids": [
-          "CTX-012",
-          "CTX-001",
-          "CTX-017",
-          "CTX-013",
-          "CTX-007"
-        ],
-        "hits": [
-          "CTX-012"
-        ],
+        "expected_ids": ["CTX-012"],
+        "retrieved_ids": ["CTX-012", "CTX-001", "CTX-017", "CTX-013", "CTX-007"],
+        "hits": ["CTX-012"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "package"
-          ],
+          "tags": ["workflow", "package"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -52,28 +39,15 @@
       {
         "case_id": "PROD-002",
         "query": "Understand suggestion flow to capture missing context after edits.",
-        "expected_ids": [
-          "CTX-018"
-        ],
-        "retrieved_ids": [
-          "CTX-018",
-          "CTX-002",
-          "CTX-001",
-          "CTX-014",
-          "CTX-016"
-        ],
-        "hits": [
-          "CTX-018"
-        ],
+        "expected_ids": ["CTX-018"],
+        "retrieved_ids": ["CTX-018", "CTX-002", "CTX-001", "CTX-014", "CTX-016"],
+        "hits": ["CTX-018"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "suggestion"
-          ],
+          "tags": ["workflow", "suggestion"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -81,29 +55,15 @@
       {
         "case_id": "PROD-003",
         "query": "Record iteration progress and keep continuity across sessions.",
-        "expected_ids": [
-          "CTX-011"
-        ],
-        "retrieved_ids": [
-          "CTX-011",
-          "CTX-016",
-          "CTX-001",
-          "CTX-002",
-          "CTX-006",
-          "CTX-014"
-        ],
-        "hits": [
-          "CTX-011"
-        ],
+        "expected_ids": ["CTX-011"],
+        "retrieved_ids": ["CTX-011", "CTX-016", "CTX-001", "CTX-002", "CTX-006", "CTX-014"],
+        "hits": ["CTX-011"],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "continuity"
-          ],
+          "tags": ["workflow", "continuity"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -111,28 +71,15 @@
       {
         "case_id": "PROD-004",
         "query": "Use invariant checks before and after changes to prevent drift.",
-        "expected_ids": [
-          "CTX-009"
-        ],
-        "retrieved_ids": [
-          "CTX-009",
-          "CTX-013",
-          "CTX-008",
-          "CTX-010",
-          "CTX-012"
-        ],
-        "hits": [
-          "CTX-009"
-        ],
+        "expected_ids": ["CTX-009"],
+        "retrieved_ids": ["CTX-009", "CTX-013", "CTX-008", "CTX-010", "CTX-012"],
+        "hits": ["CTX-009"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "quality",
-            "guardrails"
-          ],
+          "tags": ["quality", "guardrails"],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -140,32 +87,15 @@
       {
         "case_id": "PROD-005",
         "query": "Tune retrieval relevance with profile-aware package behavior.",
-        "expected_ids": [
-          "CTX-012",
-          "CTX-015"
-        ],
-        "retrieved_ids": [
-          "CTX-012",
-          "CTX-017",
-          "CTX-001",
-          "CTX-002",
-          "CTX-013",
-          "CTX-004"
-        ],
-        "hits": [
-          "CTX-012"
-        ],
-        "misses": [
-          "CTX-015"
-        ],
+        "expected_ids": ["CTX-012", "CTX-015"],
+        "retrieved_ids": ["CTX-012", "CTX-017", "CTX-001", "CTX-002", "CTX-013", "CTX-004"],
+        "hits": ["CTX-012"],
+        "misses": ["CTX-015"],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 0.5,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "retrieval",
-            "tuning"
-          ],
+          "tags": ["retrieval", "tuning"],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -173,30 +103,15 @@
       {
         "case_id": "PROD-006",
         "query": "Integrate retrieval programmatically for agent runtimes.",
-        "expected_ids": [
-          "CTX-017",
-          "CTX-012"
-        ],
-        "retrieved_ids": [
-          "CTX-017",
-          "CTX-001",
-          "CTX-012",
-          "CTX-013",
-          "CTX-015"
-        ],
-        "hits": [
-          "CTX-017",
-          "CTX-012"
-        ],
+        "expected_ids": ["CTX-017", "CTX-012"],
+        "retrieved_ids": ["CTX-017", "CTX-001", "CTX-012", "CTX-013", "CTX-015"],
+        "hits": ["CTX-017", "CTX-012"],
         "misses": [],
         "precision_at_k": 0.4,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "sdk",
-            "integration"
-          ],
+          "tags": ["sdk", "integration"],
           "family": "sdk",
           "difficulty": "medium"
         }
@@ -204,28 +119,15 @@
       {
         "case_id": "PROD-007",
         "query": "Use extension wrappers while keeping CLI source of truth.",
-        "expected_ids": [
-          "CTX-013"
-        ],
-        "retrieved_ids": [
-          "CTX-013",
-          "CTX-015",
-          "CTX-017",
-          "CTX-016",
-          "CTX-004"
-        ],
-        "hits": [
-          "CTX-013"
-        ],
+        "expected_ids": ["CTX-013"],
+        "retrieved_ids": ["CTX-013", "CTX-015", "CTX-017", "CTX-016", "CTX-004"],
+        "hits": ["CTX-013"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "extension",
-            "workflow"
-          ],
+          "tags": ["extension", "workflow"],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -233,29 +135,15 @@
       {
         "case_id": "PROD-008",
         "query": "Inspect observability metrics and detect stale context.",
-        "expected_ids": [
-          "CTX-014"
-        ],
-        "retrieved_ids": [
-          "CTX-014",
-          "CTX-009",
-          "CTX-001",
-          "CTX-013",
-          "CTX-002",
-          "CTX-004"
-        ],
-        "hits": [
-          "CTX-014"
-        ],
+        "expected_ids": ["CTX-014"],
+        "retrieved_ids": ["CTX-014", "CTX-009", "CTX-001", "CTX-013", "CTX-002", "CTX-004"],
+        "hits": ["CTX-014"],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "analytics",
-            "quality"
-          ],
+          "tags": ["analytics", "quality"],
           "family": "analytics",
           "difficulty": "medium"
         }
@@ -263,28 +151,15 @@
       {
         "case_id": "PROD-009",
         "query": "Coordinate goal and decision registries for aligned execution.",
-        "expected_ids": [
-          "CTX-008"
-        ],
-        "retrieved_ids": [
-          "CTX-008",
-          "CTX-012",
-          "CTX-014",
-          "CTX-015",
-          "CTX-001"
-        ],
-        "hits": [
-          "CTX-008"
-        ],
+        "expected_ids": ["CTX-008"],
+        "retrieved_ids": ["CTX-008", "CTX-012", "CTX-014", "CTX-015", "CTX-001"],
+        "hits": ["CTX-008"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "planning",
-            "alignment"
-          ],
+          "tags": ["planning", "alignment"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -292,28 +167,15 @@
       {
         "case_id": "PROD-010",
         "query": "Validate component graph and dependency consistency while refactoring.",
-        "expected_ids": [
-          "CTX-010"
-        ],
-        "retrieved_ids": [
-          "CTX-010",
-          "CTX-015",
-          "CTX-017",
-          "CTX-013",
-          "CTX-001"
-        ],
-        "hits": [
-          "CTX-010"
-        ],
+        "expected_ids": ["CTX-010"],
+        "retrieved_ids": ["CTX-010", "CTX-015", "CTX-017", "CTX-013", "CTX-001"],
+        "hits": ["CTX-010"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "architecture",
-            "refactor"
-          ],
+          "tags": ["architecture", "refactor"],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -321,28 +183,15 @@
       {
         "case_id": "PROD-011",
         "query": "Share task context between collaborators using local bundles.",
-        "expected_ids": [
-          "CTX-016"
-        ],
-        "retrieved_ids": [
-          "CTX-016",
-          "CTX-015",
-          "CTX-001",
-          "CTX-012",
-          "CTX-007"
-        ],
-        "hits": [
-          "CTX-016"
-        ],
+        "expected_ids": ["CTX-016"],
+        "retrieved_ids": ["CTX-016", "CTX-015", "CTX-001", "CTX-012", "CTX-007"],
+        "hits": ["CTX-016"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "sharing",
-            "handoff"
-          ],
+          "tags": ["sharing", "handoff"],
           "family": "sharing",
           "difficulty": "medium"
         }
@@ -350,31 +199,15 @@
       {
         "case_id": "PROD-012",
         "query": "Refresh foundational purpose and principle context for a new sprint.",
-        "expected_ids": [
-          "CTX-001",
-          "CTX-002"
-        ],
-        "retrieved_ids": [
-          "CTX-001",
-          "CTX-002",
-          "CTX-006",
-          "CTX-012",
-          "CTX-013",
-          "CTX-003"
-        ],
-        "hits": [
-          "CTX-001",
-          "CTX-002"
-        ],
+        "expected_ids": ["CTX-001", "CTX-002"],
+        "retrieved_ids": ["CTX-001", "CTX-002", "CTX-006", "CTX-012", "CTX-013", "CTX-003"],
+        "hits": ["CTX-001", "CTX-002"],
         "misses": [],
         "precision_at_k": 0.3333333333333333,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "onboarding",
-            "foundation"
-          ],
+          "tags": ["onboarding", "foundation"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -382,29 +215,15 @@
       {
         "case_id": "PROD-013",
         "query": "Retrieve definition context before editing retrieval logic.",
-        "expected_ids": [
-          "CTX-003"
-        ],
-        "retrieved_ids": [
-          "CTX-003",
-          "CTX-017",
-          "CTX-001",
-          "CTX-008",
-          "CTX-007",
-          "CTX-005"
-        ],
-        "hits": [
-          "CTX-003"
-        ],
+        "expected_ids": ["CTX-003"],
+        "retrieved_ids": ["CTX-003", "CTX-017", "CTX-001", "CTX-008", "CTX-007", "CTX-005"],
+        "hits": ["CTX-003"],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "foundation",
-            "retrieval"
-          ],
+          "tags": ["foundation", "retrieval"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -412,29 +231,15 @@
       {
         "case_id": "PROD-014",
         "query": "Find guidance for markdown-first context and registry updates.",
-        "expected_ids": [
-          "CTX-004"
-        ],
-        "retrieved_ids": [
-          "CTX-005",
-          "CTX-015",
-          "CTX-001",
-          "CTX-008",
-          "CTX-016",
-          "CTX-004"
-        ],
-        "hits": [
-          "CTX-004"
-        ],
+        "expected_ids": ["CTX-004"],
+        "retrieved_ids": ["CTX-005", "CTX-015", "CTX-001", "CTX-008", "CTX-016", "CTX-004"],
+        "hits": ["CTX-004"],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 0.16666666666666666,
         "metadata": {
-          "tags": [
-            "documentation",
-            "workflow"
-          ],
+          "tags": ["documentation", "workflow"],
           "family": "release",
           "difficulty": "easy"
         }
@@ -442,29 +247,15 @@
       {
         "case_id": "PROD-015",
         "query": "Find organization guidance for what-how-tracking repository structure.",
-        "expected_ids": [
-          "CTX-005"
-        ],
-        "retrieved_ids": [
-          "CTX-005",
-          "CTX-001",
-          "CTX-011",
-          "CTX-008",
-          "CTX-010",
-          "CTX-003"
-        ],
-        "hits": [
-          "CTX-005"
-        ],
+        "expected_ids": ["CTX-005"],
+        "retrieved_ids": ["CTX-005", "CTX-001", "CTX-011", "CTX-008", "CTX-010", "CTX-003"],
+        "hits": ["CTX-005"],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "documentation",
-            "architecture"
-          ],
+          "tags": ["documentation", "architecture"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -472,29 +263,15 @@
       {
         "case_id": "PROD-016",
         "query": "Re-anchor cognition infrastructure mindset before major changes.",
-        "expected_ids": [
-          "CTX-006"
-        ],
-        "retrieved_ids": [
-          "CTX-006",
-          "CTX-010",
-          "CTX-014",
-          "CTX-002",
-          "CTX-012",
-          "CTX-005"
-        ],
-        "hits": [
-          "CTX-006"
-        ],
+        "expected_ids": ["CTX-006"],
+        "retrieved_ids": ["CTX-006", "CTX-010", "CTX-014", "CTX-002", "CTX-012", "CTX-005"],
+        "hits": ["CTX-006"],
         "misses": [],
         "precision_at_k": 0.16666666666666666,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "foundation",
-            "principles"
-          ],
+          "tags": ["foundation", "principles"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -645,10 +422,7 @@
         "miss_count": 1,
         "expected_count": 2,
         "metadata": {
-          "tags": [
-            "retrieval",
-            "tuning"
-          ],
+          "tags": ["retrieval", "tuning"],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -663,10 +437,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "documentation",
-            "workflow"
-          ],
+          "tags": ["documentation", "workflow"],
           "family": "release",
           "difficulty": "easy"
         }
@@ -681,10 +452,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "continuity"
-          ],
+          "tags": ["workflow", "continuity"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -699,10 +467,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "analytics",
-            "quality"
-          ],
+          "tags": ["analytics", "quality"],
           "family": "analytics",
           "difficulty": "medium"
         }
@@ -717,10 +482,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "foundation",
-            "retrieval"
-          ],
+          "tags": ["foundation", "retrieval"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -735,10 +497,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "documentation",
-            "architecture"
-          ],
+          "tags": ["documentation", "architecture"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -753,10 +512,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "foundation",
-            "principles"
-          ],
+          "tags": ["foundation", "principles"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -771,10 +527,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "package"
-          ],
+          "tags": ["workflow", "package"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -789,10 +542,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "suggestion"
-          ],
+          "tags": ["workflow", "suggestion"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -807,10 +557,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "quality",
-            "guardrails"
-          ],
+          "tags": ["quality", "guardrails"],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -828,9 +575,7 @@
       {
         "case_id": "PROD-001",
         "query": "cad task start context package budgeted retrieval",
-        "expected_ids": [
-          "CTX-012"
-        ],
+        "expected_ids": ["CTX-012"],
         "retrieved_ids": [
           "CTX-012",
           "CTX-007",
@@ -843,18 +588,13 @@
           "CTX-001",
           "CTX-014"
         ],
-        "hits": [
-          "CTX-012"
-        ],
+        "hits": ["CTX-012"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "package"
-          ],
+          "tags": ["workflow", "package"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -862,9 +602,7 @@
       {
         "case_id": "PROD-002",
         "query": "context suggestion batch from git diff",
-        "expected_ids": [
-          "CTX-018"
-        ],
+        "expected_ids": ["CTX-018"],
         "retrieved_ids": [
           "CTX-018",
           "CTX-007",
@@ -877,18 +615,13 @@
           "CTX-009",
           "CTX-011"
         ],
-        "hits": [
-          "CTX-018"
-        ],
+        "hits": ["CTX-018"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "suggestion"
-          ],
+          "tags": ["workflow", "suggestion"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -896,9 +629,7 @@
       {
         "case_id": "PROD-003",
         "query": "iteration records continuity start end index",
-        "expected_ids": [
-          "CTX-011"
-        ],
+        "expected_ids": ["CTX-011"],
         "retrieved_ids": [
           "CTX-011",
           "CTX-007",
@@ -911,18 +642,13 @@
           "CTX-012",
           "CTX-016"
         ],
-        "hits": [
-          "CTX-011"
-        ],
+        "hits": ["CTX-011"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "continuity"
-          ],
+          "tags": ["workflow", "continuity"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -930,9 +656,7 @@
       {
         "case_id": "PROD-004",
         "query": "invariant check registry index drift",
-        "expected_ids": [
-          "CTX-009"
-        ],
+        "expected_ids": ["CTX-009"],
         "retrieved_ids": [
           "CTX-009",
           "CTX-010",
@@ -945,18 +669,13 @@
           "CTX-001",
           "CTX-002"
         ],
-        "hits": [
-          "CTX-009"
-        ],
+        "hits": ["CTX-009"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "quality",
-            "guardrails"
-          ],
+          "tags": ["quality", "guardrails"],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -964,10 +683,7 @@
       {
         "case_id": "PROD-005",
         "query": "retrieval profiles strategy package tuning",
-        "expected_ids": [
-          "CTX-012",
-          "CTX-015"
-        ],
+        "expected_ids": ["CTX-012", "CTX-015"],
         "retrieved_ids": [
           "CTX-012",
           "CTX-008",
@@ -980,19 +696,13 @@
           "CTX-011",
           "CTX-017"
         ],
-        "hits": [
-          "CTX-012",
-          "CTX-015"
-        ],
+        "hits": ["CTX-012", "CTX-015"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "retrieval",
-            "tuning"
-          ],
+          "tags": ["retrieval", "tuning"],
           "family": "refactor",
           "difficulty": "hard"
         }
@@ -1000,10 +710,7 @@
       {
         "case_id": "PROD-006",
         "query": "sdk context provider programmatic retrieval no shell out",
-        "expected_ids": [
-          "CTX-017",
-          "CTX-012"
-        ],
+        "expected_ids": ["CTX-017", "CTX-012"],
         "retrieved_ids": [
           "CTX-007",
           "CTX-017",
@@ -1016,19 +723,13 @@
           "CTX-014",
           "CTX-004"
         ],
-        "hits": [
-          "CTX-017",
-          "CTX-012"
-        ],
+        "hits": ["CTX-017", "CTX-012"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 0.5,
         "metadata": {
-          "tags": [
-            "sdk",
-            "integration"
-          ],
+          "tags": ["sdk", "integration"],
           "family": "sdk",
           "difficulty": "medium"
         }
@@ -1036,9 +737,7 @@
       {
         "case_id": "PROD-007",
         "query": "vscode extension shells out to cad cli",
-        "expected_ids": [
-          "CTX-013"
-        ],
+        "expected_ids": ["CTX-013"],
         "retrieved_ids": [
           "CTX-013",
           "CTX-017",
@@ -1051,18 +750,13 @@
           "CTX-011",
           "CTX-012"
         ],
-        "hits": [
-          "CTX-013"
-        ],
+        "hits": ["CTX-013"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "extension",
-            "workflow"
-          ],
+          "tags": ["extension", "workflow"],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -1070,9 +764,7 @@
       {
         "case_id": "PROD-008",
         "query": "metrics observability stale context warnings",
-        "expected_ids": [
-          "CTX-014"
-        ],
+        "expected_ids": ["CTX-014"],
         "retrieved_ids": [
           "CTX-014",
           "CTX-007",
@@ -1085,18 +777,13 @@
           "CTX-009",
           "CTX-015"
         ],
-        "hits": [
-          "CTX-014"
-        ],
+        "hits": ["CTX-014"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "analytics",
-            "quality"
-          ],
+          "tags": ["analytics", "quality"],
           "family": "analytics",
           "difficulty": "medium"
         }
@@ -1104,9 +791,7 @@
       {
         "case_id": "PROD-009",
         "query": "goals decision registries related context links",
-        "expected_ids": [
-          "CTX-008"
-        ],
+        "expected_ids": ["CTX-008"],
         "retrieved_ids": [
           "CTX-007",
           "CTX-003",
@@ -1119,18 +804,13 @@
           "CTX-011",
           "CTX-016"
         ],
-        "hits": [
-          "CTX-008"
-        ],
+        "hits": ["CTX-008"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 0.3333333333333333,
         "metadata": {
-          "tags": [
-            "planning",
-            "alignment"
-          ],
+          "tags": ["planning", "alignment"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -1138,9 +818,7 @@
       {
         "case_id": "PROD-010",
         "query": "component registry dependencies consistency checks",
-        "expected_ids": [
-          "CTX-010"
-        ],
+        "expected_ids": ["CTX-010"],
         "retrieved_ids": [
           "CTX-010",
           "CTX-009",
@@ -1153,18 +831,13 @@
           "CTX-018",
           "CTX-002"
         ],
-        "hits": [
-          "CTX-010"
-        ],
+        "hits": ["CTX-010"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "architecture",
-            "refactor"
-          ],
+          "tags": ["architecture", "refactor"],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1172,9 +845,7 @@
       {
         "case_id": "PROD-011",
         "query": "bundle export import handoff conflict detection",
-        "expected_ids": [
-          "CTX-016"
-        ],
+        "expected_ids": ["CTX-016"],
         "retrieved_ids": [
           "CTX-016",
           "CTX-003",
@@ -1187,18 +858,13 @@
           "CTX-017",
           "CTX-014"
         ],
-        "hits": [
-          "CTX-016"
-        ],
+        "hits": ["CTX-016"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "sharing",
-            "handoff"
-          ],
+          "tags": ["sharing", "handoff"],
           "family": "sharing",
           "difficulty": "medium"
         }
@@ -1206,10 +872,7 @@
       {
         "case_id": "PROD-012",
         "query": "purpose principle context-aware development agents",
-        "expected_ids": [
-          "CTX-001",
-          "CTX-002"
-        ],
+        "expected_ids": ["CTX-001", "CTX-002"],
         "retrieved_ids": [
           "CTX-001",
           "CTX-007",
@@ -1222,19 +885,13 @@
           "CTX-013",
           "CTX-014"
         ],
-        "hits": [
-          "CTX-001",
-          "CTX-002"
-        ],
+        "hits": ["CTX-001", "CTX-002"],
         "misses": [],
         "precision_at_k": 0.2,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "onboarding",
-            "foundation"
-          ],
+          "tags": ["onboarding", "foundation"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1242,9 +899,7 @@
       {
         "case_id": "PROD-013",
         "query": "context definition compressed high signal memory",
-        "expected_ids": [
-          "CTX-003"
-        ],
+        "expected_ids": ["CTX-003"],
         "retrieved_ids": [
           "CTX-003",
           "CTX-007",
@@ -1257,18 +912,13 @@
           "CTX-006",
           "CTX-015"
         ],
-        "hits": [
-          "CTX-003"
-        ],
+        "hits": ["CTX-003"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "foundation",
-            "retrieval"
-          ],
+          "tags": ["foundation", "retrieval"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1276,9 +926,7 @@
       {
         "case_id": "PROD-014",
         "query": "markdown format context registry documents decision",
-        "expected_ids": [
-          "CTX-004"
-        ],
+        "expected_ids": ["CTX-004"],
         "retrieved_ids": [
           "CTX-004",
           "CTX-007",
@@ -1291,18 +939,13 @@
           "CTX-008",
           "CTX-001"
         ],
-        "hits": [
-          "CTX-004"
-        ],
+        "hits": ["CTX-004"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "documentation",
-            "workflow"
-          ],
+          "tags": ["documentation", "workflow"],
           "family": "release",
           "difficulty": "easy"
         }
@@ -1310,9 +953,7 @@
       {
         "case_id": "PROD-015",
         "query": "core-concepts protocols registries organization strategy",
-        "expected_ids": [
-          "CTX-005"
-        ],
+        "expected_ids": ["CTX-005"],
         "retrieved_ids": [
           "CTX-005",
           "CTX-010",
@@ -1325,18 +966,13 @@
           "CTX-014",
           "CTX-004"
         ],
-        "hits": [
-          "CTX-005"
-        ],
+        "hits": ["CTX-005"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "documentation",
-            "architecture"
-          ],
+          "tags": ["documentation", "architecture"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -1344,9 +980,7 @@
       {
         "case_id": "PROD-016",
         "query": "cognition infrastructure not documentation principle",
-        "expected_ids": [
-          "CTX-006"
-        ],
+        "expected_ids": ["CTX-006"],
         "retrieved_ids": [
           "CTX-006",
           "CTX-002",
@@ -1359,18 +993,13 @@
           "CTX-014",
           "CTX-003"
         ],
-        "hits": [
-          "CTX-006"
-        ],
+        "hits": ["CTX-006"],
         "misses": [],
         "precision_at_k": 0.1,
         "recall_at_k": 1,
         "mrr_at_k": 1,
         "metadata": {
-          "tags": [
-            "foundation",
-            "principles"
-          ],
+          "tags": ["foundation", "principles"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1521,10 +1150,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "planning",
-            "alignment"
-          ],
+          "tags": ["planning", "alignment"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -1539,10 +1165,7 @@
         "miss_count": 0,
         "expected_count": 2,
         "metadata": {
-          "tags": [
-            "sdk",
-            "integration"
-          ],
+          "tags": ["sdk", "integration"],
           "family": "sdk",
           "difficulty": "medium"
         }
@@ -1557,10 +1180,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "package"
-          ],
+          "tags": ["workflow", "package"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1575,10 +1195,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "suggestion"
-          ],
+          "tags": ["workflow", "suggestion"],
           "family": "setup",
           "difficulty": "medium"
         }
@@ -1593,10 +1210,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "workflow",
-            "continuity"
-          ],
+          "tags": ["workflow", "continuity"],
           "family": "setup",
           "difficulty": "easy"
         }
@@ -1611,10 +1225,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "quality",
-            "guardrails"
-          ],
+          "tags": ["quality", "guardrails"],
           "family": "debugging",
           "difficulty": "medium"
         }
@@ -1629,10 +1240,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "extension",
-            "workflow"
-          ],
+          "tags": ["extension", "workflow"],
           "family": "extension",
           "difficulty": "easy"
         }
@@ -1647,10 +1255,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "analytics",
-            "quality"
-          ],
+          "tags": ["analytics", "quality"],
           "family": "analytics",
           "difficulty": "medium"
         }
@@ -1665,10 +1270,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "architecture",
-            "refactor"
-          ],
+          "tags": ["architecture", "refactor"],
           "family": "refactor",
           "difficulty": "medium"
         }
@@ -1683,10 +1285,7 @@
         "miss_count": 0,
         "expected_count": 1,
         "metadata": {
-          "tags": [
-            "sharing",
-            "handoff"
-          ],
+          "tags": ["sharing", "handoff"],
           "family": "sharing",
           "difficulty": "medium"
         }

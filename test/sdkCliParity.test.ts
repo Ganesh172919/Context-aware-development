@@ -26,4 +26,3 @@ describe.sequential('SDK CLI parity', () => {
     expect(sdkIds).toEqual(cliIds);
   });
 });
-

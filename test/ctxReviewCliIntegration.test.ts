@@ -84,7 +84,10 @@ describe.sequential('cad ctx review integration', () => {
       ],
       { timeoutMs: 60_000 }
     );
-    const noIndexPayload = JSON.parse(noIndexMark.stdout) as { updated_count: number; dry_run: boolean };
+    const noIndexPayload = JSON.parse(noIndexMark.stdout) as {
+      updated_count: number;
+      dry_run: boolean;
+    };
     expect(noIndexPayload.updated_count).toBe(1);
     expect(noIndexPayload.dry_run).toBe(false);
 

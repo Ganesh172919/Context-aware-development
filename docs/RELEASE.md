@@ -198,6 +198,7 @@ This catches packaging mistakes early (missing files, stale dist output, missing
 ### Evidence blocks are “machine-checkable”
 
 Treat the changelog evidence block as a contract:
+
 - keys are stable,
 - values should come from artifacts produced by the documented commands,
 - and the check script should remain strict so “release confidence” is reproducible.

@@ -14,6 +14,8 @@
     "workspaceContains:Context/index.md",
     "onCommand:contextos.runInvariantCheck",
     "onCommand:contextos.contextSearch",
+    "onCommand:contextos.contextReviewDue",
+    "onCommand:contextos.contextPortfolio",
     "onCommand:contextos.contextPackage",
     "onCommand:contextos.openContextIndex",
     "onCommand:contextos.showMetrics",
@@ -47,6 +49,14 @@
       {
         "command": "contextos.contextSearch",
         "title": "ContextOS: Search Context Units"
+      },
+      {
+        "command": "contextos.contextReviewDue",
+        "title": "ContextOS: Show Review Due"
+      },
+      {
+        "command": "contextos.contextPortfolio",
+        "title": "ContextOS: Show Portfolio Report"
       },
       {
         "command": "contextos.showMetrics",

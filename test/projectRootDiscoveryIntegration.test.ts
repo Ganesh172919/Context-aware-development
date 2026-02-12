@@ -63,4 +63,3 @@ describe.sequential('project root discovery', () => {
     }
   }, 30_000);
 });
-

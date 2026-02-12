@@ -407,6 +407,7 @@ Depending on the kind of constraint, it may map to:
 - a **decision record** when it exists because of a tradeoff that should remain auditable.
 
 Practical heuristic:
+
 - if violating the constraint should fail CI -> it belongs as an invariant (or should be backed by one),
 - if it mainly guides design choices -> capture it as a context unit and link to the decision/invariant.
 

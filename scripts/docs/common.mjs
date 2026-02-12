@@ -208,12 +208,7 @@ export function resolveDocPath(sourceRelPath, linkPath) {
 }
 
 function isSpawnPermissionError(error) {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'EPERM'
-  );
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPERM';
 }
 
 async function readPackageVersion() {

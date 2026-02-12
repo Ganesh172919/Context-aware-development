@@ -338,5 +338,6 @@ If a text would still be useful even if the system changed significantly, it is 
 If a text is only useful because it changes a decision under current constraints, it is often context.
 
 When in doubt:
+
 - put the narrative explanation in `docs/`,
-- and put the decision-shaping *atomic claim* in `Context/` with a link to the narrative.
+- and put the decision-shaping _atomic claim_ in `Context/` with a link to the narrative.

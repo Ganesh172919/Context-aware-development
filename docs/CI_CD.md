@@ -74,6 +74,8 @@ npm run evidence:refresh -- --include-budget-curve
 
 - `docs/eval/latest/evidence-manifest.json` (git/environment + command + artifact manifest)
 - `docs/eval/latest/docs-frontmatter.json` (explicit docs-frontmatter findings artifact)
+- `docs/eval/latest/goal-doctor.json` (goal↔context drift diagnostics artifact)
+- `docs/eval/latest/baseline-dashboard.json` and `docs/eval/latest/baseline-dashboard.md` (aggregated dashboard)
 - `docs/eval/latest/release-evidence.json` and `docs/eval/latest/release-evidence.md`
 
 Equivalent expanded sequence:

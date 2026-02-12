@@ -24,10 +24,7 @@ import { GoalStore } from '../goal-tracker/goalStore.js';
 import { InvariantStore } from '../invariant-guardian/invariantStore.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
-import {
-  resolveProjectLayout,
-  resolvePathFromProjectRoot
-} from '../runtime/projectLayout.js';
+import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 
 function stripContextMeta(unit: ParsedContextUnit): Omit<ParsedContextUnit, '__meta'> {
   const { __meta: _meta, ...rest } = unit;
@@ -82,7 +79,10 @@ async function readBundleFromPath(bundlePath: string, baseDir: string): Promise<
   return parsed.data;
 }
 
-function compareStoreEntries<TLocal extends { id: string }, TIncoming extends { id: string }>(options: {
+function compareStoreEntries<
+  TLocal extends { id: string },
+  TIncoming extends { id: string }
+>(options: {
   store: BundleStoreName;
   existing: TLocal[];
   incoming: TIncoming[];
@@ -167,14 +167,15 @@ export function createBundleCommands(): Command {
       });
       const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
 
-      const [contextUnits, goals, invariants, decisions, components, iterations] = await Promise.all([
-        ctxStore.list(),
-        goalStore.list(),
-        invariantStore.list(),
-        decisionStore.list(),
-        componentStore.list(),
-        iterationStore.list()
-      ]);
+      const [contextUnits, goals, invariants, decisions, components, iterations] =
+        await Promise.all([
+          ctxStore.list(),
+          goalStore.list(),
+          invariantStore.list(),
+          decisionStore.list(),
+          componentStore.list(),
+          iterationStore.list()
+        ]);
 
       const bundle: CadBundle = {
         schema_version: 1,
@@ -311,9 +312,7 @@ export function createBundleCommands(): Command {
           );
         }
         if (conflictOutPath) {
-          process.stdout.write(
-            `Wrote ${path.relative(layout.projectRoot, conflictOutPath)}\n`
-          );
+          process.stdout.write(`Wrote ${path.relative(layout.projectRoot, conflictOutPath)}\n`);
         }
       }
     });
@@ -329,7 +328,10 @@ export function createBundleCommands(): Command {
       'Conflict strategy: fail|keep-local|keep-incoming',
       'fail'
     )
-    .option('--on-conflict <policy>', 'Alias for --conflict-strategy: error|keep-local|keep-incoming')
+    .option(
+      '--on-conflict <policy>',
+      'Alias for --conflict-strategy: error|keep-local|keep-incoming'
+    )
     .option('--no-index', 'Do not regenerate Context/index.md or Iterations/index.md')
     .action(
       async (options: {
@@ -343,7 +345,9 @@ export function createBundleCommands(): Command {
         const layout = await resolveProjectLayout();
         const fromPath = resolvePathFromProjectRoot(layout.projectRoot, options.from);
         const bundle = await readBundleFromPath(fromPath, layout.projectRoot);
-        const conflictStrategy = parseConflictStrategy(options.onConflict ?? options.conflictStrategy);
+        const conflictStrategy = parseConflictStrategy(
+          options.onConflict ?? options.conflictStrategy
+        );
 
         const ctxStore = new ContextStore({ rootDir: layout.contextRoot });
         const goalStore = new GoalStore({
@@ -546,7 +550,8 @@ export function createBundleCommands(): Command {
         if (options.index !== false) {
           const contextMutated =
             contextComparison.additions.length > 0 ||
-            (conflictStrategy === 'keep-incoming' && contextComparison.incomingConflicts.length > 0);
+            (conflictStrategy === 'keep-incoming' &&
+              contextComparison.incomingConflicts.length > 0);
           const iterationMutated =
             iterationComparison.additions.length > 0 ||
             (conflictStrategy === 'keep-incoming' &&

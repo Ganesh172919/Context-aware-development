@@ -48,10 +48,11 @@ Snapshot period: **2026-02**
 
 This artifact is meant to answer two questions quickly:
 
-1) “Is the documentation system currently coherent (links/anchors/generation)?”
-2) “Are governance targets (frontmatter + traceability coverage) being met?”
+1. “Is the documentation system currently coherent (links/anchors/generation)?”
+2. “Are governance targets (frontmatter + traceability coverage) being met?”
 
 When a metric changes, treat it like a regression signal:
+
 - investigate the commit/PR that introduced it,
 - fix the root cause (not the symptom),
 - and refresh the artifact via `npm run docs:report`.

@@ -68,7 +68,11 @@ describe('GoalStore', () => {
     );
 
     const content = await fs.readFile(registryPath, 'utf8');
-    await fs.writeFile(registryPath, content.replace('## Current Goals', '## Goals Snapshot'), 'utf8');
+    await fs.writeFile(
+      registryPath,
+      content.replace('## Current Goals', '## Goals Snapshot'),
+      'utf8'
+    );
 
     const store = new GoalStore({ registryPath });
     const goals = await store.list();

@@ -45,7 +45,9 @@ export function findCodeFenceByMarker(
   const beginIndex = lines.findIndex((line) => line.trim() === beginMarker);
   if (beginIndex === -1) return undefined;
 
-  const endIndex = lines.findIndex((line, index) => index > beginIndex && line.trim() === endMarker);
+  const endIndex = lines.findIndex(
+    (line, index) => index > beginIndex && line.trim() === endMarker
+  );
   if (endIndex === -1) {
     throw new Error(`Marker end not found: ${endMarker}`);
   }

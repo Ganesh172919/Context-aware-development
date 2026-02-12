@@ -214,9 +214,9 @@ Treat “overdue context” like “failing tests”: it is a signal that the co
 
 When deciding whether to add context, ask:
 
-1) Will this statement change a future decision?
-2) Will it still be true in a week/month? (if not, consider an iteration note instead)
-3) Is it already represented elsewhere (goal/invariant/decision)?
+1. Will this statement change a future decision?
+2. Will it still be true in a week/month? (if not, consider an iteration note instead)
+3. Is it already represented elsewhere (goal/invariant/decision)?
 
 If the answer to (1) is “no”, donâ€™t capture it in `Context/`.
 

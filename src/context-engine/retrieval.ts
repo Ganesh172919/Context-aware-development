@@ -11,13 +11,21 @@
  */
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
-import type { ComponentEntry } from '../component-registry/componentSchema.js';
 import { tokenizeOrdered, tokenizeUnique } from '../shared/tokenization.js';
 
 export type ContextPackageGoal = {
   id: string;
   statement: string;
   related_context: string[];
+};
+
+export type ComponentCatalogEntry = {
+  id: string;
+  name: string;
+  type: string;
+  location: { path: string; module: string };
+  purpose: { description: string; intent: string };
+  metadata: { tags: string[] };
 };
 
 export type RetrievalWeights = {
@@ -219,7 +227,7 @@ export type BuildContextPackageOptions = {
   task?: string;
   goals?: ContextPackageGoal[];
   components?: string[];
-  componentCatalog?: ComponentEntry[];
+  componentCatalog?: ComponentCatalogEntry[];
   layer?: number;
   budgetChars?: number;
   maxUnits?: number;
@@ -430,7 +438,7 @@ function inferAdaptiveTaskFamily(taskTokens: string[]): AdaptiveTaskFamily {
 
 export function inferComponentsFromCatalog(
   taskTokens: string[],
-  componentCatalog: ComponentEntry[],
+  componentCatalog: ComponentCatalogEntry[],
   options?: { limit?: number }
 ): { inferred: string[]; viaTokens: string[] } {
   if (taskTokens.length === 0 || componentCatalog.length === 0) {
@@ -880,7 +888,9 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   if (strategy === 'hybrid-v2' && candidates.size > 0) {
     if (taskTokens.length > 0) {
-      const df = options.tokenDocumentFrequency ?? computeTokenDocumentFrequency(eligibleUnits, haystackCache);
+      const df =
+        options.tokenDocumentFrequency ??
+        computeTokenDocumentFrequency(eligibleUnits, haystackCache);
       const docCount = Math.max(1, eligibleUnits.length);
       let maxIdf = 0;
       const idfCache = new Map<string, number>();
@@ -952,7 +962,8 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   const scoredUnits: ContextPackageUnit[] = [...candidates.values()].map((candidate) => {
     const costChars =
-      options.costCharsById?.get(candidate.unit.id) ?? formatContextUnitAsYaml(candidate.unit).length;
+      options.costCharsById?.get(candidate.unit.id) ??
+      formatContextUnitAsYaml(candidate.unit).length;
     const base: ContextPackageUnit = {
       unit: candidate.unit,
       summary: summarizeStatement(candidate.unit.statement, 140),
@@ -1059,7 +1070,9 @@ export function buildContextPackagePlan(options: BuildContextPackageOptions): Co
       why: [...entry.why],
       score: entry.score,
       cost_chars: entry.cost_chars,
-      ...(entry.score_breakdown ? { score_breakdown: entry.score_breakdown.map((item) => ({ ...item })) } : {})
+      ...(entry.score_breakdown
+        ? { score_breakdown: entry.score_breakdown.map((item) => ({ ...item })) }
+        : {})
     })),
     ...(pkg.diagnostics
       ? {
@@ -1149,7 +1162,9 @@ export function materializeContextPackageFromPlan(options: {
               ? {
                   adaptive_v1: {
                     task_family: options.plan.diagnostics.adaptive_v1.task_family,
-                    inferred_components: [...options.plan.diagnostics.adaptive_v1.inferred_components],
+                    inferred_components: [
+                      ...options.plan.diagnostics.adaptive_v1.inferred_components
+                    ],
                     inferred_tokens: [...options.plan.diagnostics.adaptive_v1.inferred_tokens]
                   }
                 }
@@ -1174,7 +1189,9 @@ export function materializeContextPackageFromPlan(options: {
               ? {
                   adaptive_v1: {
                     task_family: options.plan.explanation.adaptive_v1.task_family,
-                    inferred_components: [...options.plan.explanation.adaptive_v1.inferred_components],
+                    inferred_components: [
+                      ...options.plan.explanation.adaptive_v1.inferred_components
+                    ],
                     inferred_tokens: [...options.plan.explanation.adaptive_v1.inferred_tokens]
                   }
                 }

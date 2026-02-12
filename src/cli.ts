@@ -40,6 +40,7 @@ import { createTaskCommands } from './cli/taskCommands.js';
 import { createInitCommands } from './cli/initCommands.js';
 import { createOpsCommands } from './cli/opsCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
+import { resolveCachePolicy } from './runtime/cachePolicy.js';
 
 async function readPackageVersion(): Promise<string> {
   try {
@@ -63,7 +64,18 @@ export function createProgram(options: { version: string }): Command {
     .option(
       '--project-root <path>',
       'Project root override (default: CAD_PROJECT_ROOT env var, then .cad/project.json discovery)'
+    )
+    .option(
+      '--cache-policy <policy>',
+      'Cache policy: read-write|read-only (default: CAD_CACHE_POLICY or read-write)'
     );
+
+  program.hook('preAction', () => {
+    const opts = program.opts<{ cachePolicy?: string }>();
+    if (opts.cachePolicy !== undefined) {
+      process.env.CAD_CACHE_POLICY = resolveCachePolicy(opts.cachePolicy);
+    }
+  });
 
   program.addCommand(createContextCommands());
   program.addCommand(createGoalCommands());

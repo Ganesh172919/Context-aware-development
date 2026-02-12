@@ -13,8 +13,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const npmCliPath = path.resolve(process.cwd(), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+const npmExecPathFromEnv = process.env.npm_execpath;
 
 function parseArgs(argv) {
   const out = {
@@ -93,21 +92,40 @@ function parseArgs(argv) {
 }
 
 async function runNpm(args) {
+  const cwd = process.cwd();
+  const maxBuffer = 64 * 1024 * 1024;
+  const env = { ...process.env, CI: '1' };
+
   let result;
-  try {
-    await fs.access(npmCliPath);
-    result = await execFileAsync(process.execPath, [npmCliPath, ...args], {
-      cwd: process.cwd(),
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, CI: '1' }
-    });
-  } catch {
-    result = await execFileAsync(npmCmd, args, {
-      cwd: process.cwd(),
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, CI: '1' }
-    });
+  if (npmExecPathFromEnv) {
+    try {
+      await fs.access(npmExecPathFromEnv);
+      result = await execFileAsync(process.execPath, [npmExecPathFromEnv, ...args], {
+        cwd,
+        maxBuffer,
+        env
+      });
+    } catch {
+      // Fall back below.
+    }
   }
+
+  if (!result) {
+    if (process.platform === 'win32') {
+      result = await execFileAsync('cmd.exe', ['/d', '/s', '/c', 'npm', ...args], {
+        cwd,
+        maxBuffer,
+        env
+      });
+    } else {
+      result = await execFileAsync('npm', args, {
+        cwd,
+        maxBuffer,
+        env
+      });
+    }
+  }
+
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
 }
@@ -244,7 +262,9 @@ async function main() {
   });
 
   if (!args.quick) {
-    process.stdout.write(`==> node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}\n`);
+    process.stdout.write(
+      `==> node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}\n`
+    );
     await runNode([
       'scripts/run-retrieval-evals.mjs',
       '--mode',
@@ -366,11 +386,11 @@ async function main() {
     });
   }
 
-  process.stdout.write('==> npm run baseline:dashboard\n');
-  await runNpm(['run', 'baseline:dashboard']);
+  process.stdout.write('==> node scripts/ops/baseline-dashboard.mjs --artifact-only\n');
+  await runNode(['scripts/ops/baseline-dashboard.mjs', '--artifact-only']);
   pushCommand({
     id: 'baseline_dashboard',
-    command: 'npm run baseline:dashboard',
+    command: 'node scripts/ops/baseline-dashboard.mjs --artifact-only',
     args: {},
     artifacts: [
       'docs/eval/latest/baseline-dashboard.json',
@@ -387,10 +407,7 @@ async function main() {
       args: {
         top_k: args.topK
       },
-      artifacts: [
-        'docs/eval/latest/release-evidence.json',
-        'docs/eval/latest/release-evidence.md'
-      ]
+      artifacts: ['docs/eval/latest/release-evidence.json', 'docs/eval/latest/release-evidence.md']
     });
   } else {
     process.stdout.write('==> quick mode: skipping release-evidence aggregation\n');
@@ -413,9 +430,9 @@ async function main() {
     throw new Error('Unable to resolve git HEAD for evidence manifest.');
   }
 
-  const artifactPaths = Array.from(
-    new Set(commandLog.flatMap((entry) => entry.artifacts))
-  ).sort((a, b) => a.localeCompare(b));
+  const artifactPaths = Array.from(new Set(commandLog.flatMap((entry) => entry.artifacts))).sort(
+    (a, b) => a.localeCompare(b)
+  );
   const artifacts = [];
   for (const relPath of artifactPaths) {
     artifacts.push(await collectArtifactMetadata(repoRoot, relPath));

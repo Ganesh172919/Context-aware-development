@@ -13,10 +13,10 @@ describe.sequential('ctx package load-mode index parity', () => {
     const cwd = process.cwd();
     const task = 'index mode retrieval parity validation for sdk and cli behavior';
 
-    await runCadCli(
-      ['ctx', 'cache', 'warm', '--index', '--project-root', cwd, '--json'],
-      { cwd, timeoutMs: 60_000 }
-    );
+    await runCadCli(['ctx', 'cache', 'warm', '--index', '--project-root', cwd, '--json'], {
+      cwd,
+      timeoutMs: 60_000
+    });
 
     const full = await runCadCli(
       ['ctx', 'package', '--task', task, '--format', 'ids', '--project-root', cwd],
@@ -41,4 +41,3 @@ describe.sequential('ctx package load-mode index parity', () => {
     expect(parseIdLines(index.stdout)).toEqual(parseIdLines(full.stdout));
   });
 });
-

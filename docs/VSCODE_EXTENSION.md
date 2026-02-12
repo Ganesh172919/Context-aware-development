@@ -26,6 +26,8 @@ The extension contributes commands like:
 
 - "ContextOS: Run Invariant Check"
 - "ContextOS: Search Context Units"
+- "ContextOS: Show Review Due"
+- "ContextOS: Show Portfolio Report"
 - "ContextOS: Warm Context Caches"
 - "ContextOS: Show Context Cache Status"
 - "ContextOS: Clear Context Caches"
@@ -51,6 +53,13 @@ The extension contributes commands like:
 
 These commands call the CLI and render output in VS Code.
 
+Notable UX behaviors (recent additions):
+
+- **Goal Doctor**: shows a findings quick-pick and navigates to the most relevant file:
+  - goal registry (`goals_registry.md`) for missing/broken links,
+  - context unit files for overdue linked context.
+- **Review Due**: shows due/overdue review entries and opens the selected context file.
+
 ---
 
 ## Build and run (developer workflow)
@@ -72,7 +81,8 @@ Debug it:
 
 The extension resolves a project root first, then finds `cad`:
 
-1. Walk up from the opened workspace folder until `.cad/project.json` is found.
+1. Walk up from the active editor’s workspace folder until `.cad/project.json` is found.
+   - Fallback: the first workspace folder if no editor is active.
 2. Use that discovered root as command `cwd` and pass `--project-root <root>` explicitly.
 
 Then it attempts to find a working `cad` command in this order:

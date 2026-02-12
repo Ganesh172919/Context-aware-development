@@ -13,6 +13,7 @@ import {
   type ContextCompiledIndexUnit
 } from '../context-engine/indexRenderer.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { resolveCachePolicy, type CachePolicy } from './cachePolicy.js';
 import { resolveContextCacheKey } from './contextCache.js';
 import type { FileFingerprint } from './storeCache.js';
 
@@ -57,7 +58,10 @@ function contextIndexCachePath(
   includeDeprecated: boolean
 ): string {
   const scope = includeDeprecated ? 'all' : 'active';
-  return path.join(cacheRootDir(projectRoot), `${CONTEXT_INDEX_CACHE_VERSION}.${scope}.${key}.json`);
+  return path.join(
+    cacheRootDir(projectRoot),
+    `${CONTEXT_INDEX_CACHE_VERSION}.${scope}.${key}.json`
+  );
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -121,13 +125,11 @@ function parseContextIndexCacheFile(
     return undefined;
   }
 
-  const units = obj.units
-    .slice()
-    .sort((a, b) => {
-      const aId = asRecord(a)?.id;
-      const bId = asRecord(b)?.id;
-      return String(aId).localeCompare(String(bId));
-    }) as ContextCompiledIndexUnit[];
+  const units = obj.units.slice().sort((a, b) => {
+    const aId = asRecord(a)?.id;
+    const bId = asRecord(b)?.id;
+    return String(aId).localeCompare(String(bId));
+  });
   return {
     version: CONTEXT_INDEX_CACHE_VERSION,
     key: expected.key,
@@ -232,6 +234,7 @@ export async function warmContextIndexCache(options: {
   includeDeprecated?: boolean;
   projectRoot?: string;
   contextRoot?: string;
+  cachePolicy?: CachePolicy;
 }): Promise<{
   key: string;
   cachePath: string;
@@ -240,6 +243,10 @@ export async function warmContextIndexCache(options: {
 }> {
   const projectRoot = resolveProjectRoot(options.projectRoot);
   const includeDeprecated = options.includeDeprecated ?? false;
+  const cachePolicy = resolveCachePolicy(options.cachePolicy);
+  if (cachePolicy === 'read-only') {
+    throw new Error('Cache policy is read-only; refusing to write context index cache.');
+  }
   const key = resolveContextCacheKey(options.fingerprints);
   const cachePath = contextIndexCachePath(projectRoot, key, includeDeprecated);
   const eligibleUnits = includeDeprecated
@@ -294,4 +301,3 @@ export async function getContextIndexCacheStatus(options: {
     units_count: parsed.units_count
   };
 }
-

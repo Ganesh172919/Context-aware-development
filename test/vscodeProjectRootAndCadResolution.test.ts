@@ -25,7 +25,11 @@ describe('VS Code extension project root discovery', () => {
     const nested = path.join(projectRoot, 'packages', 'app', 'src');
     await fs.mkdir(path.join(projectRoot, '.cad'), { recursive: true });
     await fs.mkdir(nested, { recursive: true });
-    await fs.writeFile(path.join(projectRoot, '.cad', 'project.json'), '{ "version": 1 }\n', 'utf8');
+    await fs.writeFile(
+      path.join(projectRoot, '.cad', 'project.json'),
+      '{ "version": 1 }\n',
+      'utf8'
+    );
 
     const resolved = await findProjectRoot(nested);
     expect(resolved).toBe(path.resolve(projectRoot));
@@ -43,7 +47,7 @@ describe('VS Code extension cad resolution', () => {
     const resolved = await resolveCadFromProjectRoot({
       projectRoot: '/repo',
       configuredCommand: 'cad-custom',
-      pathExists: async () => false
+      pathExists: () => Promise.resolve(false)
     });
     expect(resolved).toEqual({ command: 'cad-custom', args: [] });
   });
@@ -52,7 +56,8 @@ describe('VS Code extension cad resolution', () => {
     const projectRoot = path.resolve('/repo');
     const resolved = await resolveCadFromProjectRoot({
       projectRoot,
-      pathExists: async (candidate) => candidate.replaceAll('\\', '/').endsWith('/dist/cli.js')
+      pathExists: (candidate) =>
+        Promise.resolve(candidate.replaceAll('\\', '/').endsWith('/dist/cli.js'))
     });
     expect(resolved.command).toBe('node');
     expect(resolved.args).toEqual([path.join(projectRoot, 'dist', 'cli.js')]);
@@ -63,8 +68,8 @@ describe('VS Code extension cad resolution', () => {
     const resolved = await resolveCadFromProjectRoot({
       projectRoot,
       platform: 'linux',
-      pathExists: async (candidate) =>
-        candidate.replaceAll('\\', '/').endsWith('/node_modules/.bin/cad')
+      pathExists: (candidate) =>
+        Promise.resolve(candidate.replaceAll('\\', '/').endsWith('/node_modules/.bin/cad'))
     });
     expect(resolved).toEqual({
       command: path.join(projectRoot, 'node_modules', '.bin', 'cad'),
@@ -76,7 +81,7 @@ describe('VS Code extension cad resolution', () => {
     await expect(
       resolveCadFromProjectRoot({
         projectRoot: '/repo',
-        pathExists: async () => false
+        pathExists: () => Promise.resolve(false)
       })
     ).rejects.toThrow('cad CLI not found in this project root');
   });

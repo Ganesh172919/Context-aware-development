@@ -480,6 +480,7 @@ Practical habit:
 2. After acting, ask “what will matter again?” (decisions/invariants/context updates).
 
 If a task repeatedly causes the same misunderstandings, thatâ€™s a signal to add:
+
 - a context unit (scoped fact),
 - a decision record (why),
 - or an invariant (must-not-break guardrail).

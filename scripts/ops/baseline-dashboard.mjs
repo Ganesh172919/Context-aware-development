@@ -58,7 +58,8 @@ async function fileExists(filePath) {
 async function readJsonIfExists(filePath) {
   if (!(await fileExists(filePath))) return undefined;
   const raw = await fs.readFile(filePath, 'utf8');
-  return JSON.parse(raw);
+  const sanitized = raw.replace(/^\uFEFF/, '');
+  return JSON.parse(sanitized);
 }
 
 async function runNode(args, options = {}) {
@@ -302,7 +303,9 @@ function markdown(payload) {
       );
     }
     lines.push('');
-    lines.push('| Units | Package (hybrid-v2) p95 | Semsearch p95 | Check p95 | Semsearch RSS p95 |');
+    lines.push(
+      '| Units | Package (hybrid-v2) p95 | Semsearch p95 | Check p95 | Semsearch RSS p95 |'
+    );
     lines.push('| ---: | ---: | ---: | ---: | ---: |');
     for (const scenario of payload.scale.scenarios ?? []) {
       const ops = scenario.operations ?? {};
@@ -318,13 +321,19 @@ function markdown(payload) {
   if (payload.retrieval?.suites) {
     lines.push('## Retrieval');
     lines.push('');
-    lines.push('| Suite | Package Recall@k (current) | Semsearch Recall@k (current) | Tags (package) | Tags (semsearch) |');
+    lines.push(
+      '| Suite | Package Recall@k (current) | Semsearch Recall@k (current) | Tags (package) | Tags (semsearch) |'
+    );
     lines.push('| --- | ---: | ---: | ---: | ---: |');
     for (const [suiteName, suite] of Object.entries(payload.retrieval.suites)) {
       const pkgRecall = suite?.methods?.package?.macro?.recall_at_k?.current;
       const semRecall = suite?.methods?.semsearch?.macro?.recall_at_k?.current;
-      const pkgTags = suite?.methods?.package?.tags ? Object.keys(suite.methods.package.tags).length : 0;
-      const semTags = suite?.methods?.semsearch?.tags ? Object.keys(suite.methods.semsearch.tags).length : 0;
+      const pkgTags = suite?.methods?.package?.tags
+        ? Object.keys(suite.methods.package.tags).length
+        : 0;
+      const semTags = suite?.methods?.semsearch?.tags
+        ? Object.keys(suite.methods.semsearch.tags).length
+        : 0;
       lines.push(
         `| ${suiteName} | ${formatNum(pkgRecall)} | ${formatNum(semRecall)} | ${pkgTags} | ${semTags} |`
       );
@@ -334,7 +343,14 @@ function markdown(payload) {
 
   lines.push('## Docs');
   lines.push('');
-  lines.push(`- frontmatter findings: \`${payload.docs.frontmatter_findings}\``);
+  const findings =
+    payload.docs.frontmatter_findings === null || payload.docs.frontmatter_findings === undefined
+      ? '(missing)'
+      : String(payload.docs.frontmatter_findings);
+  lines.push(`- frontmatter findings: \`${findings}\``);
+  if (payload.docs.frontmatter_error) {
+    lines.push(`- frontmatter error: \`${payload.docs.frontmatter_error}\``);
+  }
   lines.push('');
 
   if (Array.isArray(payload.missing_artifacts) && payload.missing_artifacts.length > 0) {
@@ -406,11 +422,12 @@ async function main() {
 
   const docsFrontmatterArtifact = 'docs/eval/latest/docs-frontmatter.json';
   const docsFrontmatter = await readJsonIfExists(path.resolve(repoRoot, docsFrontmatterArtifact));
-  let frontmatterFindings = -1;
+  let frontmatterFindings = null;
+  let frontmatterError;
   if (docsFrontmatter) {
     frontmatterFindings = Array.isArray(docsFrontmatter.findings)
       ? docsFrontmatter.findings.length
-      : -1;
+      : null;
   } else if (args.artifactOnly) {
     missingArtifacts.push(
       makeMissingArtifact(
@@ -422,9 +439,18 @@ async function main() {
     try {
       const res = await runNode(['scripts/docs/check-frontmatter.mjs', '--json']);
       const payload = JSON.parse(res.stdout);
-      frontmatterFindings = Array.isArray(payload.findings) ? payload.findings.length : -1;
-    } catch {
-      frontmatterFindings = -1;
+      frontmatterFindings = Array.isArray(payload.findings) ? payload.findings.length : null;
+    } catch (error) {
+      const details = asErrorMessage(error);
+      frontmatterError = details;
+      missingArtifacts.push(
+        makeMissingArtifact(
+          docsFrontmatterArtifact,
+          'Run `npm run evidence:refresh` to generate docs-frontmatter artifact.',
+          details
+        )
+      );
+      frontmatterFindings = null;
     }
   }
 
@@ -435,7 +461,9 @@ async function main() {
   const perfArtifact = 'docs/eval/latest/perf-bench.json';
   const perfBenchRaw = await readJsonIfExists(path.resolve(repoRoot, perfArtifact));
   if (!perfBenchRaw) {
-    missingArtifacts.push(makeMissingArtifact(perfArtifact, 'Run `npm run perf:bench` to generate it.'));
+    missingArtifacts.push(
+      makeMissingArtifact(perfArtifact, 'Run `npm run perf:bench` to generate it.')
+    );
   }
   const perfBench = summarizePerfReport(perfBenchRaw);
 
@@ -509,7 +537,10 @@ async function main() {
   const scaleRegression = scaleRegressionRaw
     ? {
         ok: Boolean(scaleRegressionRaw.ok),
-        thresholds: scaleRegressionRaw.thresholds ?? { latency_multiplier: null, rss_multiplier: null },
+        thresholds: scaleRegressionRaw.thresholds ?? {
+          latency_multiplier: null,
+          rss_multiplier: null
+        },
         failures: Array.isArray(scaleRegressionRaw.checks)
           ? scaleRegressionRaw.checks.filter((check) => !check.ok).length
           : 0
@@ -551,7 +582,8 @@ async function main() {
       suites: retrievalSuites
     },
     docs: {
-      frontmatter_findings: frontmatterFindings
+      frontmatter_findings: frontmatterFindings,
+      ...(frontmatterError ? { frontmatter_error: frontmatterError } : {})
     },
     ...(missingArtifacts.length > 0 ? { missing_artifacts: missingArtifacts } : {})
   };

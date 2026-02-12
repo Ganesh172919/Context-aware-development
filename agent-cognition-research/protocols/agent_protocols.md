@@ -487,10 +487,12 @@ node dist/cli.js iter index
 ### Practical checklist for agents working in this repo
 
 Before edits:
+
 - run `cad ctx package` for the task (budgeted),
 - run `cad check` to start from green.
 
 After edits:
+
 - run `cad check` again,
 - update context/decisions/invariants only when they change future decisions,
 - regenerate indexes (via CLI) when stores change.

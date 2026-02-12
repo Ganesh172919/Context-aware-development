@@ -112,6 +112,7 @@ Practical approach:
 3. Run `cad --help` and `cad check` against a fresh bootstrap repo.
 
 This catches issues like:
+
 - missing files in the `files` allowlist,
 - missing type declarations,
 - CLI runtime dependencies that were only present in dev.
@@ -123,6 +124,7 @@ If/when the extension is published, one of the highest-impact product decisions 
 > Does the extension bundle a CLI, or require the user to install it?
 
 Bundling improves “it just works” but introduces:
+
 - larger downloads,
 - more complex cross-platform packaging,
 - and the need to keep extension+CLI versions aligned.

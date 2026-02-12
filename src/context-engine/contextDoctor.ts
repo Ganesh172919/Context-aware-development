@@ -157,7 +157,10 @@ async function checkStaleEvidenceReferences(
   return findings;
 }
 
-function checkOverdueReview(todayDay: number, unit: ParsedContextUnit): ContextDoctorFinding | undefined {
+function checkOverdueReview(
+  todayDay: number,
+  unit: ParsedContextUnit
+): ContextDoctorFinding | undefined {
   const reviewedDay = parseYyyyMmDdToUtcDay(unit.validity.reviewed);
   const dueDay = reviewedDay + unit.validity.review_interval_days;
   const daysOverdue = todayDay - dueDay;
@@ -170,8 +173,7 @@ function checkOverdueReview(todayDay: number, unit: ParsedContextUnit): ContextD
     category: 'overdue_review',
     unit_id: unit.id,
     message: `Review overdue by ${daysOverdue} day(s).`,
-    suggestion:
-      'Run `cad ctx review mark <id> --today <YYYY-MM-DD>` to refresh review metadata.'
+    suggestion: 'Run `cad ctx review mark <id> --today <YYYY-MM-DD>` to refresh review metadata.'
   };
 }
 

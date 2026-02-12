@@ -414,6 +414,7 @@ node dist/cli.js goal doctor --format text
 ```
 
 Then either:
+
 - add missing context links (preferred when context already exists), or
 - create new context units that support the goal and link them back.
 
