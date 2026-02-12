@@ -39,3 +39,19 @@ Snapshot period: **2026-02**
 - Link, anchor, and generated-drift checks are configured for blocking in sprint-b.
 - Use `npm run docs:report` to refresh this scorecard and baseline artifact.
 <!-- END GENERATED:docs-health-scorecard -->
+
+---
+
+## Learning Notes (Added)
+
+### How to interpret the scorecard
+
+This artifact is meant to answer two questions quickly:
+
+1) “Is the documentation system currently coherent (links/anchors/generation)?”
+2) “Are governance targets (frontmatter + traceability coverage) being met?”
+
+When a metric changes, treat it like a regression signal:
+- investigate the commit/PR that introduced it,
+- fix the root cause (not the symptom),
+- and refresh the artifact via `npm run docs:report`.

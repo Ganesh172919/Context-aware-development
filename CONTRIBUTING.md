@@ -85,3 +85,84 @@ Please include:
 ## License
 
 MIT (see `LICENSE`).
+
+---
+
+## Practical contribution recipes (Added)
+
+These are intentionally “copy/paste-able” workflows that match how the repo is validated in CI.
+
+### 1) Docs-only improvements
+
+If you changed only Markdown/prose and did not touch stores/schemas:
+
+```powershell
+# optional but recommended (updates hybrid docs blocks deterministically)
+npm run docs:generate
+
+# verify links, anchors, generated-block drift, and traceability coverage
+npm run docs:verify
+```
+
+Edge case: hybrid docs (e.g., `docs/CLI_REFERENCE.md`) contain marker-bounded generated blocks. Edit prose **outside**
+the generated blocks unless you also update the generator.
+
+### 2) Add a new Context Unit (`Context/units/CTX-###.md`)
+
+Use the CLI to avoid ID collisions and to keep the index deterministic:
+
+```powershell
+# author a draft YAML unit (see docs/examples/ and templates)
+node dist/cli.js ctx add --from docs/examples/context-unit.yml
+
+# validate + regenerate index + run full gate
+node dist/cli.js ctx validate
+node dist/cli.js ctx index
+node dist/cli.js check
+```
+
+Common mistakes:
+- putting Markdown prose into `Context/units/*.md` (they are YAML-only),
+- adding a literal line `---` inside YAML blocks (it becomes a doc delimiter in multi-doc stores),
+- forgetting to regenerate `Context/index.md`.
+
+### 3) Update goals/decisions/invariants/components via the CLI
+
+All registries are “YAML inside Markdown” and parsed with strict anchors. Prefer the CLI:
+
+```powershell
+# goals
+node dist/cli.js goal add --from docs/examples/goal.yml
+node dist/cli.js goal update GOAL-001 --from docs/examples/goal.yml
+node dist/cli.js goal validate
+
+# decisions
+node dist/cli.js dec add --from docs/examples/decision.yml
+node dist/cli.js dec validate
+
+# invariants
+node dist/cli.js inv add --from docs/examples/invariant.yml
+node dist/cli.js inv validate
+
+# components
+node dist/cli.js comp add --from docs/examples/component.yml
+node dist/cli.js comp validate
+node dist/cli.js comp audit --json
+```
+
+If you must edit a registry by hand, read `docs/EDGE_CASES.md` first and avoid inserting extra `yaml` code fences
+near the anchor headings/markers.
+
+### 4) Iteration records (how to keep “long-horizon memory” consistent)
+
+Iteration records are also machine-parsed YAML documents (in `.md` files). Recommended workflow:
+
+```powershell
+node dist/cli.js iter start --objective "..." --goal GOAL-001
+# do work...
+node dist/cli.js iter end --id ITER-004 --out Iterations/units/ITER-004.md
+node dist/cli.js iter index
+node dist/cli.js check
+```
+
+Invariant to remember: there should be at most one `in_progress` iteration at a time.

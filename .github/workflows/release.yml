@@ -76,11 +76,8 @@ jobs:
       - name: Retrieval Tune (Multi-Suite)
         run: npm run ctx:tune:all
 
-      - name: Changelog Evidence Template Check
-        run: npm run changelog:evidence:check
-
-      - name: Release Evidence Bundle
-        run: npm run release:evidence
+      - name: Evidence Refresh (Manifest Verified)
+        run: npm run evidence:refresh -- --include-scale --include-changelog-check
 
       - name: Pack Verification
         run: npm run pack:verify
@@ -97,3 +94,4 @@ jobs:
           files: |
             docs/eval/latest/release-evidence.json
             docs/eval/latest/release-evidence.md
+            docs/eval/latest/evidence-manifest.json

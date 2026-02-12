@@ -118,3 +118,45 @@ Research extensions that fit this foundation include:
 - protocol compliance measurement (pre-action checks and post-action updates).
 
 See `docs/ROADMAP.md` for engineering and research roadmap items.
+
+---
+
+## Learning Notes (Added)
+
+### Minimal experiment log template (copy/paste)
+
+Use this when recording an experiment under `docs/experiment-logs/`:
+
+```text
+Experiment:
+  hypothesis:
+  change:
+  command(s):
+  artifacts_written:
+  metrics_before:
+  metrics_after:
+  unexpected_results:
+  conclusion:
+  followups:
+Environment:
+  git_commit:
+  node_version:
+  os:
+```
+
+### Practical tip: keep “inputs” and “outputs” separate
+
+To preserve reproducibility, try to keep:
+
+- **inputs** (suite YAML, profile YAML, fixed budgets/top-k) committed and stable, and
+- **outputs** (latest reports) generated into `docs/eval/latest/` or separate artifact folders.
+
+Then use regression scripts to compare outputs against committed baselines.
+
+### Tie experiments back to governance
+
+If an experiment reveals a repeated failure mode, consider:
+
+- adding a new invariant or doctor heuristic,
+- adding an eval case to the relevant suite,
+- and updating traceability mappings so the concept -> operation -> metric chain stays explicit.

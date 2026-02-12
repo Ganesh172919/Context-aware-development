@@ -131,3 +131,46 @@ Problems:
 ---
 
 _Atomic, scoped, and sourced context enables accurate retrieval and reliable decisions._
+
+---
+
+## Learning Notes (Added)
+
+### How this template maps to enforcement (schema + CLI)
+
+This template is guidance; the authoritative contract is enforced by:
+
+- schema: `src/context-engine/contextUnitSchema.ts`
+- validation: `cad ctx validate`
+- indexing: `cad ctx index` (regenerates `Context/index.md`)
+
+Recommended authoring loop:
+
+```powershell
+node dist/cli.js ctx add --from <your-draft.yml>
+node dist/cli.js ctx validate
+node dist/cli.js ctx index
+node dist/cli.js check
+```
+
+### Field heuristics (practical)
+
+- `statement`: write the claim as if it will be pasted into an agent prompt with no other context.
+- `rationale`: answer “what decision gets better?” (not “why itâ€™s nice”).
+- `scope.*`: make retrieval possible; broad scope causes overload.
+- `source.references`: include stable paths/IDs so claims remain auditable.
+- `related`: use this instead of repeating the same idea in multiple units.
+
+### Splitting guidance (atomicity without losing meaning)
+
+If a unit contains multiple “because” clauses, it often hides multiple claims. A practical split:
+
+- one unit for “what we do” (policy/decision),
+- one unit for “why” (tradeoff/constraint),
+
+then link them via `related:`.
+
+### Edge case: YAML-only storage
+
+Remember that units under `Context/units/` are YAML-only even though they end with `.md`.
+If you need human prose, use YAML comments (`# ...`) or put narrative in `docs/` and link to it via `source.references`.

@@ -64,6 +64,27 @@ For researchers:
 
 ## Final Principle
 
+---
+
+## Learning Notes (Added)
+
+### Why this file is archived
+
+This document is preserved as a historical snapshot of the project’s early framing.
+For current onboarding and “what is true today”, prefer:
+
+- root `README.md` (product surface + quickstart),
+- `docs/README.md` (documentation index),
+- `docs/ARCHITECTURE.md` / `docs/CLI_REFERENCE.md` / `docs/SCHEMA_REFERENCE.md` (implementation truth).
+
+### What evolved since 2026-01-30 (high level)
+
+The repo now includes:
+
+- a working `cad` CLI + `cad-sdk` implementation with deterministic validation/retrieval/search,
+- mechanical governance gates (`cad check`, docs drift checks, retrieval regression checks),
+- and committed iteration/adoption evidence workflows.
+
 > **Agents should never rebuild understanding. They should only refine it.**
 
 This repository exists so agents can:

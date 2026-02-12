@@ -44,3 +44,31 @@ npm test
 npm run docs:generate
 npm run docs:check
 ```
+
+---
+
+## Learning Notes (Added)
+
+### What to do first (practical onboarding)
+
+If you are new to the codebase, the fastest path to “productive” is:
+
+1. Run `node dist/cli.js check` once and make sure it passes (baseline).
+2. Skim `src/cli/*.ts` to see the public command surface.
+3. Pick one store (Context, Goals, Decisions, Invariants, Components, Iterations) and follow the path:
+   `*Schema.ts` -> `*Store.ts` -> `src/cli/*Commands.ts` -> corresponding tests.
+
+### Common engineering tasks and where to look
+
+- Add a new CLI option: `src/cli/*Commands.ts` + `docs/CLI_REFERENCE.md`
+- Change a schema: `src/*/*Schema.ts` + `docs/SCHEMA_REFERENCE.md` + tests
+- Tune retrieval: `src/context-engine/retrieval.ts`, `docs/eval/README.md`, `cad ctx tune`
+- Improve determinism/perf: `cad perf bench`, `docs/BENCHMARKING.md`, perf baseline artifacts
+
+### “Definition of done” for changes
+
+For most code changes, aim to leave a trail in three places:
+
+- tests (mechanical correctness),
+- stores/registries (persistent rationale/constraints if applicable),
+- docs (human comprehension).

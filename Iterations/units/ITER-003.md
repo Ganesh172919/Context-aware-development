@@ -1,3 +1,9 @@
+# Iteration record (ContextOS) - machine-parsed YAML.
+# Learning notes (added):
+# - Why it matters: this is the handoff artifact for a unit of work (objective -> changes -> outcome).
+# - Edge case: only one `in_progress` iteration is allowed; close before starting another.
+# - Verification: regenerate `Iterations/index.md` via `cad iter index` after adding new records, then run `cad check`.
+
 id: ITER-003
 objective: Add deterministic adoption fixtures and threshold gate for release readiness
 status: completed

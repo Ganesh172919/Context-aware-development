@@ -189,3 +189,19 @@ Workaround for correctness checks:
 - run tests in CI or a normal local environment.
 
 See `docs/REPRODUCIBILITY.md` and `docs/TROUBLESHOOTING.md`.
+
+---
+
+## Quick diagnosis table (Added)
+
+```text
+Symptom / error string                           Likely cause                           First fix to try
+---------------------------------------------------------------------------------------------------------------
+"Heading not found" / "Code fence not found"     Registry anchor edited                  Restore heading/marker; validate
+"Context index up-to-date" FAIL                  Context/index.md drift                  Run `cad ctx index`
+"Iteration index up-to-date" FAIL                Iterations/index.md drift               Run `cad iter index`
+"YAML parse error" in Context/units              Markdown/prose added to YAML-only file  Remove prose; use YAML comments
+"spawn EPERM" running vitest/tsx                 Restricted sandbox                      Use dist/cli.js + CI for tests
+```
+
+This table is intentionally “first action only”. For deeper remediation steps, see `docs/TROUBLESHOOTING.md`.

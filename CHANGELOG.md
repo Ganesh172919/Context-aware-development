@@ -177,3 +177,41 @@ Initial publish-ready baseline:
 - `cad-sdk` exported as the package entrypoint with TypeScript declarations.
 - Production packaging (`bin`, `exports`, `prepack`) and MIT license.
 - Cross-platform CI (Win/macOS/Linux; Node 20/22) plus tag-based npm release automation.
+
+---
+
+## How to use and update this changelog (Added)
+
+### Reading releases (what to look for)
+
+When scanning a release entry, treat these as the “high-signal” parts:
+
+- **Behavior changes**: new CLI flags, schema changes, default strategy changes (e.g., retrieval strategy defaults).
+- **Governance/gates**: anything that changes what CI blocks (docs gates, eval regression gates, perf assertions).
+- **Migration notes**: anything that could break existing scripts or stored data.
+- **Evidence snapshot**: the numbers/links that justify confidence (recall, adoption, docs findings).
+
+### Writing a new release entry (minimal template)
+
+When adding a new version section, keep it reproducible by including:
+
+- what changed (user-visible),
+- why it changed (intent/tradeoff),
+- how it was validated (commands + artifacts),
+- any migration steps (if applicable).
+
+Recommended “verification commands” block:
+
+```powershell
+npm ci
+npm run build
+node dist/cli.js check
+npm test
+npm run docs:verify
+```
+
+### “Evidence block” tip
+
+The evidence keys listed in v0.5+ entries are intentionally structured so they can be checked automatically.
+If you add new evidence fields, consider updating the corresponding check script so “release confidence” stays mechanical,
+not subjective.

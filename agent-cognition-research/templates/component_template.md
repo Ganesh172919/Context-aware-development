@@ -299,3 +299,37 @@ INVALID_TRANSITIONS:
 ---
 
 _A component not registered might as well not exist for agents trying to understand the system._
+
+---
+
+## Learning Notes (Added)
+
+### Where components live and how theyâ€™re used
+
+Components are stored in:
+
+- `agent-cognition-research/registries/component_registry.md`
+
+They support:
+
+- discovery (“what exists?”),
+- dependency discipline (graph/audit),
+- and IDE workflows (inferring a component for an active file).
+
+Useful commands:
+
+```powershell
+node dist/cli.js comp validate
+node dist/cli.js comp audit --json
+node dist/cli.js comp graph --format mermaid --out docs/component-graph.mmd
+```
+
+### Practical tip: treat components as “stable nouns”
+
+Components work best when they are relatively stable concepts (services, subsystems, packages) rather than:
+
+- temporary branches,
+- single tickets,
+- or one-off scripts.
+
+If a component is short-lived, consider recording it as an iteration artifact instead.

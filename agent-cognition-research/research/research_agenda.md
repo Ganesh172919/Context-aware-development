@@ -740,3 +740,30 @@ SUCCESS_CRITERIA:
 ---
 
 _Research without rigor is opinion. Rigor without relevance is exercise. We seek both._
+
+---
+
+## Learning Notes (Added)
+
+### How this agenda is operationalized in this repository
+
+Several parts of the agenda already have concrete “hooks”:
+
+- retrieval quality claims -> `cad ctx eval` suites + baselines + regression gates
+- deterministic behavior -> `cad check` + tests
+- documentation/governance coherence -> docs generators + drift/link/traceability checks
+- adoption/usage -> `cad metrics` + adoption snapshots/checks
+
+If you add a new research question, consider adding at least one of:
+
+- an eval case/suite,
+- a measurable metric in `cad metrics`,
+- or an experiment log entry under `docs/experiment-logs/`.
+
+### Practical advice: keep inputs stable
+
+To make results comparable over time:
+
+- keep suite definitions under version control,
+- prefer fixed budgets/top-k in experiments,
+- and store outputs in a predictable artifact path (e.g., `docs/eval/latest/`) so regression scripts can compare them.

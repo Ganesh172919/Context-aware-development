@@ -162,3 +162,23 @@ The repository files are intended to be UTF‑8.
   - `contextos.cadCommand` to the full path of your `cad` executable (or to `node dist/cli.js`).
 
 See `docs/VSCODE_EXTENSION.md` for details.
+
+---
+
+## Learning Notes (Added)
+
+### A general debugging approach that works well here
+
+Because stores are plain text and tooling is deterministic, a reliable strategy is:
+
+1) Reduce to the smallest failing command (e.g., `cad ctx validate` vs `cad check`).
+2) Identify the store/file the error references.
+3) Validate that store directly (goal/dec/comp/inv/iter commands each have `validate`).
+4) Regenerate drift-checked artifacts (indexes, hybrid docs blocks) rather than editing outputs.
+
+### When opening an issue, include these “minimal facts”
+
+- OS + Node version
+- exact command and flags
+- whether you ran from `node dist/cli.js` or `npx tsx src/cli.ts`
+- the failing file path and (if applicable) the YAML doc index

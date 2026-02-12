@@ -1,3 +1,9 @@
+# Iteration record (ContextOS) - machine-parsed YAML.
+# Learning notes (added):
+# - Why it matters: iteration units are the "work memory" that makes adoption and evidence measurable.
+# - How to read: start with `objective` and `outcome`, then follow links (`goals_served`, `decisions_created`, `context_updated`).
+# - Verification: `node dist/cli.js iter validate` and `node dist/cli.js check` ensure link integrity and store invariants hold.
+
 id: ITER-001
 objective: Establish adoption telemetry baseline for v0.5 hardening
 status: completed

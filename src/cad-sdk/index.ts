@@ -26,9 +26,16 @@ export type {
   ContextCacheStatusResult,
   ExplainPackageOptions,
   GetContextCacheStatusOptions,
+  ListReviewDueOptions,
+  ListReviewDueResult,
+  MarkReviewedOptions,
+  MarkReviewedResult,
+  PortfolioReportOptions,
   RecordRetrievalFeedbackOptions,
   RunContextDoctorOptions,
   RunGoalDoctorOptions,
+  ScoreContextOptions,
+  ScoreContextResult,
   StartTaskSessionOptions,
   StartTaskSessionResult,
   SuggestContextOptions,
@@ -100,6 +107,12 @@ export type {
   ContextDoctorSeverity,
   RunContextDoctorOptions as EngineRunContextDoctorOptions
 } from '../context-engine/contextDoctor.js';
+export type {
+  ContextPortfolioDuplicateCluster,
+  ContextPortfolioReport,
+  ContextValueScoreReport,
+  ContextValueUnitScore
+} from '../context-engine/contextValue.js';
 
 export { GoalStore } from '../goal-tracker/goalStore.js';
 export { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';

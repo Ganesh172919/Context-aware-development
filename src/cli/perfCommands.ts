@@ -26,16 +26,35 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   buildContextPackage,
+  buildContextPackagePlan,
+  materializeContextPackageFromPlan,
   precomputeRetrievalCorpusCaches
 } from '../context-engine/retrieval.js';
 import {
   precomputeSemanticEmbeddings,
+  semanticSearchContextIndexUnits,
   semanticSearchContextUnits
 } from '../context-engine/semanticSearch.js';
+import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
+import type { ParsedContextUnit } from '../context-engine/io.js';
+import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 import { computeMetricsSummary } from '../analytics/metrics.js';
-import { loadStoreSnapshot } from '../runtime/storeCache.js';
+import { materializeContextUnitsById } from '../context-engine/contextMaterializer.js';
+import { loadContextIndexCache } from '../runtime/contextIndexCache.js';
+import {
+  loadRetrievalCorpusCache,
+  loadSemsearchEmbeddingCache,
+  resolveContextCacheKey
+} from '../runtime/contextCache.js';
+import { computeStoreFingerprints, loadStoreSnapshot } from '../runtime/storeCache.js';
 import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
+import { parseContextLoadMode, type ContextLoadMode } from './loadMode.js';
+import { GoalStore } from '../goal-tracker/goalStore.js';
+import { ComponentStore } from '../component-registry/componentStore.js';
+import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
+import { InvariantStore } from '../invariant-guardian/invariantStore.js';
+import { IterationStore } from '../iteration-memory/iterationStore.js';
 
 type PerfStats = {
   min_ms: number;
@@ -68,6 +87,17 @@ type BenchReport = {
   iterations: number;
   warmup: number;
   cache_hit: boolean;
+  load_mode: Exclude<ContextLoadMode, 'auto'>;
+  cache: {
+    key: string | null;
+    store_snapshot_cache_hit: boolean | null;
+    context_index_cache_hit: boolean | null;
+    retrieval_corpus_cache_hit: boolean | null;
+    semsearch_embedding_cache_hit: boolean | null;
+    derived_cache_eligible_reads: number;
+    derived_cache_fallback_recomputes: number;
+    derived_recompute_rate: number;
+  };
   operations: BenchOperationReport[];
 };
 
@@ -110,6 +140,79 @@ function summarizeMemory(samples: number[]): MemoryStats {
   };
 }
 
+function toParsedUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ParsedContextUnit {
+  return {
+    id: entry.id,
+    type: entry.type,
+    scope: {
+      level: entry.scope.level as ParsedContextUnit['scope']['level'],
+      components: [...entry.scope.components],
+      applies_to: [...entry.scope.applies_to],
+      temporal: entry.scope.temporal as ParsedContextUnit['scope']['temporal']
+    },
+    statement: entry.statement,
+    rationale: entry.rationale,
+    source: { origin: 'repository', references: [] },
+    evidence: { kind: 'paraphrase', details: '' },
+    validity: {
+      state: entry.validity.state as ParsedContextUnit['validity']['state'],
+      reviewed: entry.derived.reviewed,
+      review_interval_days: entry.derived.review_interval_days
+    },
+    confidence: 'medium',
+    tags: [...entry.tags],
+    related: [...entry.related],
+    last_reviewed: entry.derived.last_reviewed,
+    __meta: {
+      file: entry.meta.file,
+      docIndex: entry.meta.docIndex
+    }
+  };
+}
+
+function toContextUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ContextUnit {
+  return {
+    id: entry.id,
+    type: entry.type,
+    scope: {
+      level: entry.scope.level as ContextUnit['scope']['level'],
+      components: [...entry.scope.components],
+      applies_to: [...entry.scope.applies_to],
+      temporal: entry.scope.temporal as ContextUnit['scope']['temporal']
+    },
+    statement: entry.statement,
+    rationale: entry.rationale,
+    source: { origin: 'repository', references: [] },
+    evidence: { kind: 'paraphrase', details: '' },
+    validity: {
+      state: entry.validity.state as ContextUnit['validity']['state'],
+      reviewed: entry.derived.reviewed,
+      review_interval_days: entry.derived.review_interval_days
+    },
+    confidence: 'medium',
+    tags: [...entry.tags],
+    related: [...entry.related],
+    last_reviewed: entry.derived.last_reviewed,
+    __meta: {
+      file: entry.meta.file,
+      docIndex: entry.meta.docIndex
+    }
+  };
+}
+
+async function computeContextCacheKey(
+  projectRoot: string,
+  storeRoots?: { context?: string; iterations?: string; registries?: string }
+): Promise<string> {
+  const fingerprints = await computeStoreFingerprints(projectRoot, storeRoots);
+  return resolveContextCacheKey(fingerprints);
+}
+
+function resolveIndexedUnitFile(projectRoot: string, filePath: string): string {
+  if (path.isAbsolute(filePath)) return filePath;
+  return path.resolve(projectRoot, filePath);
+}
+
 async function benchmarkOperation(
   name: string,
   fn: () => void | Promise<void>,
@@ -149,6 +252,7 @@ export function createPerfCommands(): Command {
     .description('Benchmark core local read workflows (warm benchmark mode)')
     .option('--iterations <n>', 'Measured iterations per operation', '20')
     .option('--warmup <n>', 'Warmup iterations per operation', '5')
+    .option('--load-mode <mode>', 'Context load mode for package/semsearch paths: full|index|auto', 'auto')
     .option('--assert-p95 <ms>', 'Fail if any operation p95 exceeds this threshold (ms)')
     .option(
       '--measure-incremental-refresh',
@@ -160,6 +264,7 @@ export function createPerfCommands(): Command {
       async (options: {
         iterations: string;
         warmup: string;
+        loadMode: string;
         assertP95?: string;
         measureIncrementalRefresh?: boolean;
         json?: boolean;
@@ -175,31 +280,210 @@ export function createPerfCommands(): Command {
 
         const layout = await resolveProjectLayout();
         const projectRoot = layout.projectRoot;
+        const requestedLoadMode = parseContextLoadMode(options.loadMode);
         const snapshotOptions = {
           projectRoot,
           ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
         };
+        const includeDeprecated = false;
 
-        const snapshotResult = await loadStoreSnapshot(snapshotOptions);
-        const payload = snapshotResult.snapshot.payload;
+        let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'> =
+          requestedLoadMode === 'index' ? 'index' : 'full';
+        let cacheKey: string | null = null;
+        let initialStoreSnapshotCacheHit = false;
+        let storeSnapshotCacheHit: boolean | null = null;
+        let contextIndexCacheHit: boolean | null = null;
+        let retrievalCorpusCacheHit: boolean | null = null;
+        let semsearchEmbeddingCacheHit: boolean | null = null;
+        let derivedCacheEligibleReads = 0;
+        let derivedCacheFallbackRecomputes = 0;
 
-        const activeGoals = payload.goals
-          .filter((goal) => goal.status === 'active')
-          .map((goal) => ({
-            id: goal.id,
-            statement: goal.statement,
-            related_context: goal.related_context
-          }));
+        let loadedIndex:
+          | {
+              cacheHit: true;
+              cachePath: string;
+              units: ContextCompiledIndexUnit[];
+              generated_at: string;
+              units_count: number;
+            }
+          | {
+              cacheHit: false;
+              cachePath: string;
+            }
+          | undefined;
+        let loadedRetrieval:
+          | {
+              cacheHit: true;
+              cachePath: string;
+              caches: ReturnType<typeof precomputeRetrievalCorpusCaches>;
+              generated_at: string;
+              units_count: number;
+            }
+          | {
+              cacheHit: false;
+              cachePath: string;
+            }
+          | undefined;
+        let loadedSemsearch:
+          | {
+              cacheHit: true;
+              cachePath: string;
+              cache: ReturnType<typeof precomputeSemanticEmbeddings>;
+              generated_at: string;
+              units_count: number;
+            }
+          | {
+              cacheHit: false;
+              cachePath: string;
+            }
+          | undefined;
 
-        const retrievalCaches = precomputeRetrievalCorpusCaches(payload.context_units);
-        const embeddingCache = precomputeSemanticEmbeddings(payload.context_units, 512);
-        const componentCatalog = payload.components;
+        if (requestedLoadMode !== 'full') {
+          cacheKey = await computeContextCacheKey(
+            projectRoot,
+            layout.manifest ? { ...layout.manifest.stores } : undefined
+          );
+          derivedCacheEligibleReads += 3;
+          [loadedIndex, loadedRetrieval, loadedSemsearch] = await Promise.all([
+            loadContextIndexCache({
+              key: cacheKey,
+              includeDeprecated,
+              projectRoot
+            }),
+            loadRetrievalCorpusCache({
+              key: cacheKey,
+              includeDeprecated,
+              projectRoot
+            }),
+            loadSemsearchEmbeddingCache({
+              key: cacheKey,
+              dims: 512,
+              includeDeprecated,
+              projectRoot
+            })
+          ]);
+          contextIndexCacheHit = loadedIndex.cacheHit;
+          retrievalCorpusCacheHit = loadedRetrieval.cacheHit;
+          semsearchEmbeddingCacheHit = loadedSemsearch.cacheHit;
+
+          if (requestedLoadMode === 'index') {
+            if (!loadedIndex.cacheHit) {
+              throw new Error(
+                `Context index cache miss for key ${cacheKey}. Rebuild with "cad ctx cache warm --index".`
+              );
+            }
+            if (!loadedRetrieval.cacheHit) {
+              throw new Error(
+                `Retrieval cache miss for key ${cacheKey}. Rebuild with "cad ctx cache warm --index".`
+              );
+            }
+            if (!loadedSemsearch.cacheHit) {
+              throw new Error(
+                `Semsearch embedding cache miss for key ${cacheKey}. Rebuild with "cad ctx cache warm --index --embeddings --dims 512".`
+              );
+            }
+            effectiveLoadMode = 'index';
+          } else {
+            const misses = [
+              !loadedIndex.cacheHit,
+              !loadedRetrieval.cacheHit,
+              !loadedSemsearch.cacheHit
+            ].filter(Boolean).length;
+            if (misses === 0) {
+              effectiveLoadMode = 'index';
+            } else {
+              effectiveLoadMode = 'full';
+              derivedCacheFallbackRecomputes += misses;
+            }
+          }
+        } else {
+          effectiveLoadMode = 'full';
+        }
+
+        let contextUnits: ParsedContextUnit[] = [];
+        let contextUnitsForMetrics: ContextUnit[] = [];
+        let indexUnits: ContextCompiledIndexUnit[] = [];
+        let indexEntriesById = new Map<string, ContextCompiledIndexUnit>();
+        let retrievalCaches: ReturnType<typeof precomputeRetrievalCorpusCaches>;
+        let embeddingCache: ReturnType<typeof precomputeSemanticEmbeddings>;
+        let activeGoals: Array<{ id: string; statement: string; related_context: string[] }> = [];
+        let componentCatalog: Awaited<ReturnType<ComponentStore['list']>> = [];
+        let goalsForMetrics: Awaited<ReturnType<GoalStore['list']>> = [];
+        let decisionsForMetrics: Awaited<ReturnType<DecisionHistoryStore['list']>> = [];
+        let invariantsForMetrics: Awaited<ReturnType<InvariantStore['list']>> = [];
+        let componentsForMetrics: Awaited<ReturnType<ComponentStore['list']>> = [];
+        let iterationsForMetrics: Awaited<ReturnType<IterationStore['list']>> = [];
+
+        if (effectiveLoadMode === 'index') {
+          if (!cacheKey) {
+            throw new Error('Index load mode requires a context cache key');
+          }
+          if (!loadedIndex?.cacheHit || !loadedRetrieval?.cacheHit || !loadedSemsearch?.cacheHit) {
+            throw new Error('Index load mode requires warm index, retrieval, and semsearch caches');
+          }
+          indexUnits = loadedIndex.units;
+          indexEntriesById = new Map(indexUnits.map((unit) => [unit.id, unit]));
+          contextUnits = indexUnits.map((entry) => toParsedUnitFromCompiledIndex(entry));
+          contextUnitsForMetrics = indexUnits.map((entry) => toContextUnitFromCompiledIndex(entry));
+          retrievalCaches = loadedRetrieval.caches;
+          embeddingCache = loadedSemsearch.cache;
+
+          [goalsForMetrics, decisionsForMetrics, invariantsForMetrics, componentsForMetrics, iterationsForMetrics] =
+            await Promise.all([
+              new GoalStore({ registryPath: path.join(layout.registriesRoot, 'goals_registry.md') }).list(),
+              new DecisionHistoryStore({
+                historyPath: path.join(layout.registriesRoot, 'decision_history.md')
+              }).list(),
+              new InvariantStore({
+                registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
+              }).list(),
+              new ComponentStore({
+                registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+              }).list(),
+              new IterationStore({ rootDir: layout.iterationsRoot }).list()
+            ]);
+          componentCatalog = componentsForMetrics;
+          activeGoals = goalsForMetrics
+            .filter((goal) => goal.status === 'active')
+            .map((goal) => ({
+              id: goal.id,
+              statement: goal.statement,
+              related_context: goal.related_context
+            }));
+        } else {
+          const snapshotResult = await loadStoreSnapshot(snapshotOptions);
+          initialStoreSnapshotCacheHit = snapshotResult.cacheHit;
+          storeSnapshotCacheHit = snapshotResult.cacheHit;
+          cacheKey = resolveContextCacheKey(snapshotResult.snapshot.fingerprints);
+          const payload = snapshotResult.snapshot.payload;
+
+          contextUnits = payload.context_units;
+          contextUnitsForMetrics = payload.context_units;
+          goalsForMetrics = payload.goals;
+          decisionsForMetrics = payload.decisions;
+          invariantsForMetrics = payload.invariants;
+          componentsForMetrics = payload.components;
+          iterationsForMetrics = payload.iterations;
+          activeGoals = payload.goals
+            .filter((goal) => goal.status === 'active')
+            .map((goal) => ({
+              id: goal.id,
+              statement: goal.statement,
+              related_context: goal.related_context
+            }));
+          componentCatalog = payload.components;
+          retrievalCaches = precomputeRetrievalCorpusCaches(payload.context_units);
+          embeddingCache = precomputeSemanticEmbeddings(payload.context_units, 512);
+        }
+
         const incrementalRefreshMarker = '# cad-perf:incremental-refresh';
         const incrementalRefreshTargetPath = options.measureIncrementalRefresh
-          ? payload.context_units.at(0)?.__meta.file
+          ? effectiveLoadMode === 'index'
+            ? resolveIndexedUnitFile(projectRoot, indexUnits.at(0)?.meta.file ?? '')
+            : contextUnits.at(0)?.__meta.file
           : undefined;
         const mutateIncrementalRefreshTarget = async (): Promise<void> => {
-          if (!incrementalRefreshTargetPath) return;
+          if (!incrementalRefreshTargetPath || incrementalRefreshTargetPath.trim().length === 0) return;
           const original = await fs.readFile(incrementalRefreshTargetPath, 'utf8');
           const trimmed = original.trimEnd();
           const mutated = trimmed.endsWith(incrementalRefreshMarker)
@@ -213,6 +497,57 @@ export function createPerfCommands(): Command {
           }
         };
         let contextIterChecksum = 0;
+
+        const runPackage = async (strategy: 'legacy' | 'hybrid-v2' | 'adaptive-v1'): Promise<void> => {
+          const task =
+            strategy === 'adaptive-v1'
+              ? 'benchmark adaptive retrieval strategy'
+              : 'benchmark invariant checks';
+          if (effectiveLoadMode === 'index') {
+            const plan = buildContextPackagePlan({
+              units: contextUnits,
+              task,
+              goals: activeGoals,
+              layer: 3,
+              budgetChars: 4000,
+              maxUnits: 20,
+              strategy,
+              ...(strategy === 'adaptive-v1' ? { componentCatalog } : {}),
+              haystackCache: retrievalCaches.haystackCache,
+              tokenDocumentFrequency: retrievalCaches.token_df,
+              relatedGraph: retrievalCaches.related_graph,
+              costCharsById: retrievalCaches.cost_chars_by_id,
+              corpusIndex: retrievalCaches.index
+            });
+            const materialized = await materializeContextUnitsById({
+              projectRoot,
+              contextRoot: layout.contextRoot,
+              indexEntriesById,
+              ids: plan.units.map((entry) => entry.id)
+            });
+            materializeContextPackageFromPlan({
+              plan,
+              unitsById: materialized
+            });
+            return;
+          }
+
+          buildContextPackage({
+            units: contextUnits,
+            task,
+            goals: activeGoals,
+            layer: 3,
+            budgetChars: 4000,
+            maxUnits: 20,
+            strategy,
+            ...(strategy === 'adaptive-v1' ? { componentCatalog } : {}),
+            haystackCache: retrievalCaches.haystackCache,
+            tokenDocumentFrequency: retrievalCaches.token_df,
+            relatedGraph: retrievalCaches.related_graph,
+            costCharsById: retrievalCaches.cost_chars_by_id,
+            corpusIndex: retrievalCaches.index
+          });
+        };
 
         const operations: Array<{ name: string; fn: () => void | Promise<void> }> = [
           {
@@ -241,7 +576,7 @@ export function createPerfCommands(): Command {
             name: 'context_units_iterate',
             fn: () => {
               let checksum = 0;
-              for (const unit of payload.context_units) {
+              for (const unit of contextUnits) {
                 checksum +=
                   unit.id.length +
                   unit.type.length +
@@ -256,66 +591,34 @@ export function createPerfCommands(): Command {
           },
           {
             name: 'ctx_package_legacy',
-            fn: () => {
-              buildContextPackage({
-                units: payload.context_units,
-                task: 'benchmark invariant checks',
-                goals: activeGoals,
-                layer: 3,
-                budgetChars: 4000,
-                maxUnits: 20,
-                strategy: 'legacy',
-                haystackCache: retrievalCaches.haystackCache,
-                tokenDocumentFrequency: retrievalCaches.token_df,
-                relatedGraph: retrievalCaches.related_graph,
-                costCharsById: retrievalCaches.cost_chars_by_id,
-                corpusIndex: retrievalCaches.index
-              });
-            }
+            fn: async () => runPackage('legacy')
           },
           {
             name: 'ctx_package_hybrid_v2',
-            fn: () => {
-              buildContextPackage({
-                units: payload.context_units,
-                task: 'benchmark invariant checks',
-                goals: activeGoals,
-                layer: 3,
-                budgetChars: 4000,
-                maxUnits: 20,
-                strategy: 'hybrid-v2',
-                haystackCache: retrievalCaches.haystackCache,
-                tokenDocumentFrequency: retrievalCaches.token_df,
-                relatedGraph: retrievalCaches.related_graph,
-                costCharsById: retrievalCaches.cost_chars_by_id,
-                corpusIndex: retrievalCaches.index
-              });
-            }
+            fn: async () => runPackage('hybrid-v2')
           },
           {
             name: 'ctx_package_adaptive_v1',
-            fn: () => {
-              buildContextPackage({
-                units: payload.context_units,
-                task: 'benchmark adaptive retrieval strategy',
-                goals: activeGoals,
-                layer: 3,
-                budgetChars: 4000,
-                maxUnits: 20,
-                strategy: 'adaptive-v1',
-                componentCatalog,
-                haystackCache: retrievalCaches.haystackCache,
-                tokenDocumentFrequency: retrievalCaches.token_df,
-                relatedGraph: retrievalCaches.related_graph,
-                costCharsById: retrievalCaches.cost_chars_by_id,
-                corpusIndex: retrievalCaches.index
-              });
-            }
+            fn: async () => runPackage('adaptive-v1')
           },
           {
             name: 'ctx_semsearch',
-            fn: () => {
-              semanticSearchContextUnits(payload.context_units, 'goal alignment', {
+            fn: async () => {
+              if (effectiveLoadMode === 'index') {
+                const ranked = semanticSearchContextIndexUnits(indexUnits, 'goal alignment', {
+                  limit: 10,
+                  dims: 512,
+                  embeddingCache
+                });
+                await materializeContextUnitsById({
+                  projectRoot,
+                  contextRoot: layout.contextRoot,
+                  indexEntriesById,
+                  ids: ranked.map((entry) => entry.id)
+                });
+                return;
+              }
+              semanticSearchContextUnits(contextUnits, 'goal alignment', {
                 limit: 10,
                 dims: 512,
                 embeddingCache
@@ -326,12 +629,12 @@ export function createPerfCommands(): Command {
             name: 'metrics',
             fn: () => {
               computeMetricsSummary({
-                context_units: payload.context_units,
-                goals: payload.goals,
-                decisions: payload.decisions,
-                invariants: payload.invariants,
-                components: payload.components,
-                iterations: payload.iterations
+                context_units: contextUnitsForMetrics,
+                goals: goalsForMetrics,
+                decisions: decisionsForMetrics,
+                invariants: invariantsForMetrics,
+                components: componentsForMetrics,
+                iterations: iterationsForMetrics
               });
             }
           },
@@ -353,7 +656,21 @@ export function createPerfCommands(): Command {
           generated_at: new Date().toISOString(),
           iterations,
           warmup,
-          cache_hit: snapshotResult.cacheHit,
+          cache_hit: initialStoreSnapshotCacheHit,
+          load_mode: effectiveLoadMode,
+          cache: {
+            key: cacheKey,
+            store_snapshot_cache_hit: storeSnapshotCacheHit,
+            context_index_cache_hit: contextIndexCacheHit,
+            retrieval_corpus_cache_hit: retrievalCorpusCacheHit,
+            semsearch_embedding_cache_hit: semsearchEmbeddingCacheHit,
+            derived_cache_eligible_reads: derivedCacheEligibleReads,
+            derived_cache_fallback_recomputes: derivedCacheFallbackRecomputes,
+            derived_recompute_rate:
+              derivedCacheEligibleReads > 0
+                ? derivedCacheFallbackRecomputes / derivedCacheEligibleReads
+                : 0
+          },
           operations: reports
         };
 
@@ -380,7 +697,7 @@ export function createPerfCommands(): Command {
         }
 
         process.stdout.write(
-          `Perf bench: iterations=${iterations}, warmup=${warmup}, cache_hit=${snapshotResult.cacheHit}\n`
+          `Perf bench: iterations=${iterations}, warmup=${warmup}, load_mode=${effectiveLoadMode}, cache_hit=${initialStoreSnapshotCacheHit}\n`
         );
         for (const item of reports) {
           process.stdout.write(

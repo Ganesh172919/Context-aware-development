@@ -96,3 +96,33 @@ Before calling the project “product-grade”, prioritize:
 - security reporting process.
 
 See `docs/QUALITY_REVIEW.md` and `docs/ROADMAP.md`.
+
+---
+
+## Learning Notes (Added)
+
+### Validating “what users will actually run”
+
+Because the published package exposes `cad` via `dist/cli.js`, itâ€™s useful to test the artifact surface, not only the repo checkout.
+
+Practical approach:
+
+1. Run `npm pack` (or use a committed `.tgz` artifact).
+2. Install the tarball into a clean temp project.
+3. Run `cad --help` and `cad check` against a fresh bootstrap repo.
+
+This catches issues like:
+- missing files in the `files` allowlist,
+- missing type declarations,
+- CLI runtime dependencies that were only present in dev.
+
+### Extension distribution decision (scaffold -> product)
+
+If/when the extension is published, one of the highest-impact product decisions is:
+
+> Does the extension bundle a CLI, or require the user to install it?
+
+Bundling improves “it just works” but introduces:
+- larger downloads,
+- more complex cross-platform packaging,
+- and the need to keep extension+CLI versions aligned.

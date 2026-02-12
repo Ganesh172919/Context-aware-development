@@ -18,6 +18,42 @@ This file provides an engineering-friendly overview and map of that content.
 
 > Important: the research folder is treated as **cognition infrastructure**, not narrative documentation. It is intended to be loaded and used by agents.
 
+---
+
+## Learning Notes (Added)
+
+### A practical rule: keep theory traceable
+
+In this repository, a “useful” theory statement is one you can trace to at least one of:
+
+- a **store artifact** (context unit / goal / invariant / decision / iteration),
+- an **operation** (CLI/SDK command),
+- and an **observable** (eval report, benchmark output, docs/ops scorecard).
+
+If you canâ€™t point to an operation that produces an artifact, the statement is still hypothesis-stage (which is fine), but should be labeled as such.
+
+### Example: turning an idea into an experiment
+
+Idea: “Increasing `cad ctx package` budget improves recall, but may increase overload.”
+
+Concrete experiment loop:
+
+1) run a suite at a baseline budget,
+2) run it again at a higher budget,
+3) compare recall@k and note any “noise” indicators (longer packages, more low-signal units).
+
+Artifacts to look for:
+- `docs/eval/latest/retrieval-report*.json`
+- `docs/eval/latest/context-budget-curve.json` (if generated via budget-curve tooling)
+
+### Recommended “first proof” commands
+
+```powershell
+node dist/cli.js check
+node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --json --out docs/eval/latest/retrieval-report.json
+node dist/cli.js metrics --json
+```
+
 ## Core definitions
 
 ### Context (what it means here)

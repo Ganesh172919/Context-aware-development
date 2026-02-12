@@ -92,6 +92,7 @@ Primary targets:
    `evidence:refresh` orchestrates the evidence pipeline and writes:
    - `docs/eval/latest/evidence-manifest.json`
    - `docs/eval/latest/check-summary.json`
+   - `docs/eval/latest/docs-frontmatter.json`
    - retrieval reports + scorecards in `docs/eval/latest/`
    - baseline dashboard + release evidence bundles
 
@@ -164,3 +165,39 @@ If `context-aware-development` cannot be published because the name is already t
 2. Update docs that reference the package name (README, deployment/release docs).
 3. Re-run `npm run pack:verify` and the CI gates.
 4. Release again under the new name.
+
+---
+
+## Learning Notes (Added)
+
+### Release rehearsal (recommended)
+
+Before a “real” publish, do a rehearsal locally:
+
+```powershell
+npm run local:verify
+npm pack
+node scripts/verify-pack.mjs
+```
+
+Then install the packed tarball in a clean folder and run:
+
+```powershell
+cad --help
+cad check
+```
+
+This catches packaging mistakes early (missing files, stale dist output, missing types).
+
+### Common release pitfalls
+
+- bumping the version but forgetting to update `CHANGELOG.md`,
+- publishing without refreshed generated docs blocks (drift check failures later),
+- changing default retrieval behavior without updating baselines/migration notes.
+
+### Evidence blocks are “machine-checkable”
+
+Treat the changelog evidence block as a contract:
+- keys are stable,
+- values should come from artifacts produced by the documented commands,
+- and the check script should remain strict so “release confidence” is reproducible.

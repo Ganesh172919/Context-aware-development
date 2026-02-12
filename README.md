@@ -267,3 +267,97 @@ MIT (see `LICENSE`).
 The repository’s original short-form root README (prior to the CLI/tooling expansion) is preserved in:
 
 - `docs/archive/README_legacy_2026-01-30.md`
+
+---
+
+## Learning Notes (Added)
+
+### A mental model that matches the implementation
+
+ContextOS is easiest to understand if you separate three layers:
+
+1. **Stores (machine-parsed)**: the “memory” the tooling operates on (YAML-in-`.md`).
+2. **Tooling (CLI + SDK)**: deterministic operations over those stores.
+3. **Governance (checks + evals + evidence)**: automated gates that prevent drift and regressions.
+
+```text
+                (1) Stores (authoritative)
+  ┌──────────────────────────────────────────────┐
+  │ Context/                agent-cognition-...  │
+  │ - seed_context.md       - registries/*.md    │
+  │ - units/CTX-###.md      Iterations/units/*   │
+  └───────────────┬──────────────────────────────┘
+                  │ validate/index/retrieve
+                  v
+        (2) Tooling (deterministic)
+  ┌──────────────────────────────────────────────┐
+  │ cad CLI (dist/cli.js)    cad-sdk (ContextProvider) │
+  └───────────────┬──────────────────────────────┘
+                  │ verify/eval/evidence
+                  v
+          (3) Governance (gates)
+  ┌──────────────────────────────────────────────┐
+  │ cad check, npm test, docs:verify, eval gates │
+  └──────────────────────────────────────────────┘
+```
+
+Practical implication: when something “feels inconsistent”, ask which layer is out of date:
+- a store entry is wrong/stale,
+- the CLI/SDK behavior doesnâ€™t match the intended store contract,
+- a governance check is missing or too weak.
+
+### A concrete end-to-end workflow (what to do on a real task)
+
+Example scenario: you want to implement “prevent accidental edits to generated indexes”.
+
+1) **Start by retrieving context** (so you donâ€™t re-derive constraints):
+
+```powershell
+node dist/cli.js ctx package --task "Prevent accidental edits to generated indexes" --format summary
+```
+
+2) **Run the health gate** (so you start from a known-good baseline):
+
+```powershell
+node dist/cli.js check
+```
+
+3) **Do the code change**, then update memory artifacts as needed:
+- if your change introduces a new long-lived constraint: add an invariant (`cad inv ...` workflow),
+- if it explains a “why”: record a decision entry (decision history registry),
+- if itâ€™s a scoped “fact that enables future decisions”: add/update a context unit.
+
+4) **Regenerate what is designed to drift**:
+
+```powershell
+node dist/cli.js ctx index
+node dist/cli.js iter index
+```
+
+5) **Close the loop**:
+
+```powershell
+npm test
+node dist/cli.js check
+```
+
+### Common edge cases (these bite new contributors)
+
+- **Generated indexes are strict**: `Context/index.md` and `Iterations/index.md` must match deterministic generator output exactly; any hand edits will fail `cad check`.
+- **Some `.md` files are YAML-only**: `Context/units/*.md` and `Iterations/units/*.md` are parsed as YAML documents even though they have a Markdown extension; do not add Markdown prose.
+- **Registries are format-sensitive**: registry parsing uses marker/heading anchors and “first YAML fence after anchor” rules; adding a second `yaml` fence in the wrong place can break parsing.
+- **Budgets are in characters**: `cad ctx package --budget` applies to YAML size, which is not the same as “LLM tokens”; keep units concise and use links (`related:`) instead of duplication.
+
+### Learning exercise (10 minutes)
+
+1. Pick one context unit ID from `Context/index.md`.
+2. Run:
+
+```powershell
+node dist/cli.js ctx get CTX-007
+node dist/cli.js ctx package --task "What does this unit constrain?" --format summary --budget 2000
+```
+
+3. Answer (in your own notes):
+- what decision would be worse without this unit?
+- how would you know itâ€™s stale (what evidence/reference would drift)?

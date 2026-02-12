@@ -392,6 +392,37 @@ node dist/cli.js check
 
 If you prefer a safer workflow, use draft YAML files and the CLI add/update commands (see `docs/examples/goal.yml`).
 
+---
+
+## Learning Notes (Added)
+
+### Goal hygiene: what makes goals “actionable” for agents
+
+In ContextOS, a goal is not only a statement; it is a control signal. Practically, that means a good goal:
+
+- has clear scope (“what is in/out of this goal?”),
+- has a stable priority relative to siblings,
+- links to the context that enables it (`related_context`),
+- and has an owner/status so it is clear whether it is active.
+
+### Real-world workflow: detect drift between goals and context
+
+If goals exist but arenâ€™t being used in retrieval, run:
+
+```powershell
+node dist/cli.js goal doctor --format text
+```
+
+Then either:
+- add missing context links (preferred when context already exists), or
+- create new context units that support the goal and link them back.
+
+### Anti-patterns to avoid
+
+- goals that are “aspirational” but not tied to any operational surface or evidence,
+- goals that duplicate invariants (constraints belong as invariants/context, not as goals),
+- goals that change frequently without recorded decisions (creates audit gaps and confuses long-horizon agents).
+
 ### Exercises (recommended)
 
 1. Identify the active primary goal and its immediate children:

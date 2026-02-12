@@ -458,3 +458,38 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **89 type exp
 | value | `warmSemsearchEmbeddingCache`       | `../runtime/contextCache.js`                   | -                         |
 
 <!-- END GENERATED:sdk-export-table -->
+
+---
+
+## Learning Notes (Added)
+
+### CLI vs SDK: when to use which
+
+Use the **CLI** when you want:
+- reproducible, auditable workflows in a terminal/CI,
+- JSON output artifacts written to disk,
+- store mutation with validation + index regeneration.
+
+Use the **SDK** when you want:
+- to embed ContextOS behavior inside another agent/runtime,
+- programmatic access to package building, suggestion lifecycle, and feedback capture,
+- in-process validation/search without shelling out.
+
+### Minimal “ContextProvider” usage pattern (practical)
+
+```ts
+import { ContextProvider } from 'context-aware-development';
+
+const provider = new ContextProvider({ projectRoot: process.cwd() });
+const pkg = await provider.buildPackageText({
+  task: 'Fix invariant drift bug',
+  format: 'summary'
+});
+console.log(pkg);
+```
+
+### Edge cases to keep in mind
+
+- **Project root resolution matters**: when embedding in tools that run from subdirectories, pass `projectRoot`.
+- **Caches are local-state**: caches under `.cad/` are optimizations; correctness should not depend on them.
+- **Determinism is a contract**: avoid injecting “current time” or random values into ranking/selection without a clear opt-in.

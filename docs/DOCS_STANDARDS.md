@@ -95,3 +95,38 @@ When behavior changes:
 2. Update traceability mapping if concept/metric linkage changed.
 3. Refresh generated blocks.
 4. Run docs checks and tests.
+
+---
+
+## Learning Notes (Added)
+
+### How to edit hybrid docs safely (generated blocks)
+
+Several docs contain marker-bounded generated sections:
+
+```text
+<!-- BEGIN GENERATED:<id> -->
+... deterministic content ...
+<!-- END GENERATED:<id> -->
+```
+
+Practical rule:
+- edit prose outside the block freely,
+- update the generator if you need to change what is inside the block,
+- and run `npm run docs:generate` to refresh outputs.
+
+### Common pitfalls that break docs checks
+
+- renaming a heading without updating inbound links (anchor drift),
+- adding a link to a file that doesnâ€™t exist (or moving files without updating links),
+- editing generated blocks by hand (drift check will catch it),
+- using unstable wording like “today” without pinning a date in docs that are meant to be long-lived.
+
+### Writing “high-signal” docs in this repo
+
+Given the project goals (determinism + long-horizon continuity), high-signal docs usually:
+
+- explain *why* a rule exists, not only *what* it is,
+- include a mechanical verification command (how to prove the claim),
+- link to the code path and/or schema that enforces the behavior,
+- call out edge cases (Windows sandbox constraints, YAML parsing boundaries, drift checks).

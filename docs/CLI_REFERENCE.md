@@ -65,6 +65,8 @@ List all context units.
 Options:
 
 - `--root <path>` - context store root (default: `./Context`)
+- `--load-mode <mode>`: `full|index|auto` (default: `auto`)
+- `--no-cache` disable persistent cache lookup for this run
 - `--json` - JSON output
 
 ### `cad ctx get <id>`
@@ -155,6 +157,21 @@ Options:
 - `--root <path>`
 - `--no-index`
 
+### `cad ctx review`
+
+Lifecycle review workflow for due/overdue context maintenance.
+
+Subcommands:
+
+- `cad ctx review due`
+  - options: `--root <path>`, `--today <date>`, `--limit <n>`, `--include-deprecated`, `--json`
+- `cad ctx review mark <id...>`
+  - options: `--root <path>`, `--today <date>`, `--state <confirmed|needs_confirmation>`, `--review-interval-days <n>`, `--dry-run`, `--no-index`, `--json`
+  - behavior: all IDs are preflight-validated before any write; writes are atomic via store update
+- `cad ctx review stats`
+  - options: `--root <path>`, `--today <date>`, `--include-deprecated`, `--json`
+  - output buckets: `overdue`, `due_soon`, `ok` with scope/type breakdowns
+
 ### `cad ctx index`
 
 Regenerate `Context/index.md` from stored units.
@@ -236,6 +253,43 @@ Subcommands:
 - `cad ctx feedback summary`
   - options: `--file <path>`, `--json`
 
+### `cad ctx score`
+
+Compute deterministic per-unit context value scores from:
+
+- retrieval feedback acceptance frequency,
+- active-goal context linkage,
+- review-overdue penalty.
+
+Options:
+
+- `--root <path>`
+- `--today <date>` (YYYY-MM-DD)
+- `--goal-file <path>`
+- `--feedback-file <path>`
+- `--limit <n>` (default: `20`)
+- `--json`
+
+### `cad ctx portfolio`
+
+Build a maintenance/value portfolio report.
+
+Includes:
+
+- top value units,
+- low value / high-maintenance candidates,
+- duplicate clusters,
+- review backlog by scope/type.
+
+Options:
+
+- `--root <path>`
+- `--today <date>` (YYYY-MM-DD)
+- `--goal-file <path>`
+- `--feedback-file <path>`
+- `--top <n>` (default: `10`)
+- `--json`
+
 ### `cad ctx doctor`
 
 Run context quality guardrails and report findings for:
@@ -243,12 +297,17 @@ Run context quality guardrails and report findings for:
 - sparse / low-signal units,
 - weak `related` link coverage,
 - stale repository evidence references,
-- overlong statements.
+- overlong statements,
+- overdue review metadata,
+- possible duplicates.
 
 Options:
 
 - `--root <path>`
+- `--today <date>` (YYYY-MM-DD)
 - `--max-findings <n>`
+- `--format <fmt>`: `text|json|markdown` (default: `text`)
+- `--out <file>`
 - `--json`
 
 ### `cad ctx eval`
@@ -420,10 +479,14 @@ Options:
 - `--analytics-file <path>` productivity events JSONL path (default `.cad/analytics/events.jsonl`)
 - `--feedback-file <path>` retrieval feedback JSONL path (default `.cad/feedback/events.jsonl`)
 - `--include-deprecated-context` include deprecated context units in overdue-review calculation
+- `--load-mode <mode>`: `full|index|auto` (default: `auto`)
+- `--no-cache` disable persistent cache lookup for this run
 
 JSON output now includes additive adoption sections:
 
-- `cache.store_snapshot_cache_hit`: indicates whether the store snapshot cache was reused
+- `cache.store_snapshot_cache_hit`: store snapshot cache reuse status
+- `cache.context_index_cache_hit`: compiled context index cache reuse status
+- `cache.derived_recompute_rate`: fallback recompute ratio for cache-eligible reads
 - `task_sessions`: total/by-status counts, completion rate, and last completed date
 - `productivity`: event counts by type and last recorded event timestamp
 
@@ -437,9 +500,12 @@ Options:
 
 - `--iterations <n>` measured iterations per operation (default: `20`)
 - `--warmup <n>` warmup iterations per operation (default: `5`)
+- `--load-mode <mode>`: `full|index|auto` (default: `auto`)
 - `--assert-p95 <ms>` fail if any operation `p95` exceeds threshold
 - `--json`
 - `--out <file>` write full JSON report
+
+JSON output includes cache telemetry (`cache.*`) and effective `load_mode`.
 
 ## `cad bundle`
 
@@ -560,6 +626,7 @@ Commands:
   add [options]                Add a new context unit from a YAML file
   update [options] <id>        Replace an existing context unit from a YAML file
   deprecate [options] <id>     Mark a context unit as deprecated
+  review [options]             Review cadence workflows for context units
   index [options]              Regenerate Context/index.md from stored context
                                units
   cache                        Manage persistent retrieval/search caches for
@@ -570,6 +637,10 @@ Commands:
                                change signals
   feedback                     Capture retrieval feedback for adaptive profile
                                tuning
+  score [options]              Compute deterministic per-unit context value
+                               scores
+  portfolio [options]          Summarize context portfolio value and maintenance
+                               priorities
   doctor [options]             Run context quality guardrails and surface
                                actionable findings
   eval [options]               Evaluate retrieval quality against a YAML suite
@@ -686,6 +757,7 @@ Run context quality guardrails and surface actionable findings
 
 Options:
   --root <path>       Context store root (default: ./Context)
+  --today <date>      Today date override (YYYY-MM-DD)
   --max-findings <n>  Limit number of findings emitted
   --format <fmt>      Output format: text|json|markdown (default: "text")
   --out <file>        Write report output to file
@@ -884,6 +956,9 @@ Options:
                                 .cad/feedback/events.jsonl)
   --include-deprecated-context  Include deprecated context units in
                                 review-overdue calculation
+  --load-mode <mode>            Context load mode: full|index|auto (default:
+                                "auto")
+  --no-cache                    Disable persistent cache lookup for this run
   -h, --help                    display help for command
 ```
 
@@ -1065,3 +1140,43 @@ Options:
 ```
 
 <!-- END GENERATED:cli-help-snapshots -->
+
+---
+
+## Learning Notes (Added)
+
+### How to use this reference effectively
+
+This file serves two purposes:
+
+1. **A human-readable index** of commands and flags.
+2. **A drift-detectable snapshot** of `cad --help` output (the generated block above).
+
+If you update CLI behavior, regenerate the help snapshots (see `npm run docs:generate`) so the reference stays verifiable.
+
+### Practical patterns (real-world usage)
+
+- Prefer machine-readable output when scripting:
+
+```powershell
+node dist/cli.js check --json
+node dist/cli.js ctx package --task "..." --json
+```
+
+- Use `--project-root` when running from a subdirectory or a mono-repo:
+
+```powershell
+cad --project-root C:\\path\\to\\repo ctx list
+```
+
+- When debugging “why did it pick these units?”, use diagnostics modes (where supported) and compare:
+  lexical search vs semsearch vs package selection.
+
+### Common CLI gotcha: npm flag stripping
+
+As noted in the root README, some `npm run` invocations can swallow/strip `--flags`.
+When you need flags, prefer:
+
+- `node dist/cli.js ...` (after `npm run build`), or
+- `npx tsx src/cli.ts ...` (dev mode), or
+- `npm run cad -- <subcommand> -- --flag value`

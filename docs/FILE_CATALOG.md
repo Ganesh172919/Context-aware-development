@@ -276,3 +276,27 @@ Build output directories are present for convenience and are always regeneratabl
 - `context-ide/vscode/out/` (generated) — output of `npm run vscode:build`
 
 If you are using this repo as a library or publishing it, you may choose to omit build output from version control.
+
+---
+
+## Learning Notes (Added)
+
+### “Where do I put this?” decision guide
+
+When adding information, ask what kind of thing it is:
+
+- a **stable rule/constraint** that affects future decisions → context unit (`Context/`) or invariant (registry)
+- a **one-time work narrative** with outcome/evidence → iteration record (`Iterations/`)
+- a **why / tradeoff** that future maintainers will re-litigate → decision history registry
+- a **how-to / onboarding explanation** → `docs/`
+
+### Before editing format-sensitive files
+
+If you are about to edit any of these by hand:
+
+- `agent-cognition-research/registries/*.md`
+- `Context/seed_context.md`
+- `Context/units/*.md`
+- `Iterations/units/*.md`
+
+Read `docs/EDGE_CASES.md` first and run `node dist/cli.js check` afterward. These files behave like source code.

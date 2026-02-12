@@ -151,3 +151,41 @@ See:
 - `docs/DEPLOYMENT.md`
 - `docs/RELEASE.md`
 - `docs/CI_CD.md`
+
+---
+
+## Learning Notes (Added)
+
+### Fast inner loop (recommended)
+
+When iterating on CLI behavior, you usually want the shortest possible feedback loop:
+
+```powershell
+# run CLI directly from TypeScript (dev mode)
+npx tsx src/cli.ts --help
+
+# run a focused test file
+npx vitest run test/contextStore.test.ts
+```
+
+Then, before opening a PR, run the heavier gates:
+
+```powershell
+npm run build
+node dist/cli.js check
+npm test
+npm run docs:verify
+```
+
+### Debugging tips (where to look)
+
+- CLI argument/flag behavior: `src/cli/*Commands.ts`
+- Store parsing issues: `src/*/*Store.ts` and `src/shared/*`
+- Format-sensitive Markdown issues: `src/shared/markdownCodeFence.ts` and `docs/EDGE_CASES.md`
+
+### “Docs and traceability” as part of engineering
+
+This repo treats docs as a governed system. If you add a new primitive or workflow:
+
+- update the relevant doc (architecture/schema/cli/dev guide),
+- and update traceability mappings so the generated matrix remains comprehensive.

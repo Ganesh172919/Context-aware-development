@@ -1,3 +1,9 @@
+# Iteration record (ContextOS) - machine-parsed YAML.
+# Learning notes (added):
+# - Why it matters: iteration records preserve "what changed and why" so future work doesn't restart from scratch.
+# - Practical tip: keep `components_touched` and `context_updated` accurate; they drive navigability and drift detection.
+# - Verification: run `node dist/cli.js check` after updates; it validates cross-store link integrity.
+
 id: ITER-002
 objective: Move docs governance checks to Sprint-B blocking posture
 status: completed

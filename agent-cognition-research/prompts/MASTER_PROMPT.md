@@ -1081,3 +1081,52 @@ Quick reference for all metrics defined across the research:
 _This prompt is a living document. It should be updated as research advances, tools mature, and the product evolves. Every addition must maintain signal density. Every modification must serve an explicit goal._
 
 **The future of AI development is context-aware. Build it.**
+
+---
+
+## Practical usage with ContextOS tooling (Added)
+
+This master prompt becomes significantly more useful when paired with deterministic, repo-specific context retrieval.
+
+### Recommended “pre-action” routine (mechanical)
+
+Before starting real work in this repository:
+
+```powershell
+# establish a correctness baseline
+node dist/cli.js check
+
+# build a context package tuned to the current task (prompt-friendly)
+node dist/cli.js ctx package --task "..." --format yaml --budget 4000 --layer 3
+```
+
+Then paste the resulting package under a heading like “Retrieved Context Package” in your working prompt/session.
+
+### Example prompt scaffold (copy/paste)
+
+```text
+Task:
+  <your task statement>
+
+Constraints:
+  - Must remain local-first and deterministic.
+  - Must keep machine-parsed stores valid (YAML-only where required).
+  - Must keep generated artifacts drift-free (regen, don't hand-edit).
+
+Retrieved Context Package (from cad ctx package --format yaml):
+  <paste here>
+
+Plan:
+  1) ...
+  2) ...
+
+Verification:
+  - node dist/cli.js check
+  - npm test
+```
+
+### Edge cases to warn agents about (repo-specific)
+
+- `Context/index.md` and `Iterations/index.md` are generated and drift-checked; treat them as outputs, not editable docs.
+- Many `.md` files are actually YAML stores (`Context/units/*`, `Iterations/units/*`); prose breaks parsing.
+- Registries use strict anchors and YAML fence extraction; avoid inserting new `yaml` code fences near anchors.

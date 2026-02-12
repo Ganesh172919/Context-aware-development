@@ -58,5 +58,27 @@ describe('baseline-dashboard script', () => {
     expect(dashboard.missing_artifacts?.some((item) => item.path === 'docs/eval/latest/adoption-check.json')).toBe(true);
     expect(dashboard.adoption?.missing_artifact).toBe('docs/eval/latest/adoption-check.json');
   });
-});
 
+  it('reads docs frontmatter findings from artifact in artifact-only mode', async () => {
+    const repoRoot = process.cwd();
+    const scriptPath = path.resolve(repoRoot, 'scripts/ops/baseline-dashboard.mjs');
+    const root = await makeTempRoot();
+    const latestDir = path.join(root, 'docs', 'eval', 'latest');
+    await fs.mkdir(latestDir, { recursive: true });
+    await fs.writeFile(
+      path.join(latestDir, 'docs-frontmatter.json'),
+      `${JSON.stringify({ required_fields: ['doc_id'], findings: [{ a: 1 }, { b: 2 }] }, null, 2)}\n`,
+      'utf8'
+    );
+
+    await runNode([scriptPath, '--artifact-only'], { cwd: root, timeoutMs: 40_000 });
+    const dashboardRaw = await fs.readFile(path.join(latestDir, 'baseline-dashboard.json'), 'utf8');
+    const dashboard = JSON.parse(dashboardRaw) as {
+      docs?: { frontmatter_findings?: number };
+      missing_artifacts?: Array<{ path: string }>;
+    };
+
+    expect(dashboard.docs?.frontmatter_findings).toBe(2);
+    expect(dashboard.missing_artifacts?.some((item) => item.path === 'docs/eval/latest/docs-frontmatter.json')).toBe(false);
+  });
+});

@@ -361,3 +361,53 @@ References:
 - `docs/DOCS_STANDARDS.md`
 - `docs/DOCS_GOVERNANCE.md`
 - `docs/traceability/TRACEABILITY_MATRIX.md`
+
+---
+
+## Learning Notes (Added)
+
+### A plain-ASCII high-level view (encoding-safe)
+
+Some terminals/editors render box-drawing characters inconsistently. This is the same architecture in plain ASCII:
+
+```text
+  [Markdown/YAML stores]
+      |
+      | validate / index / retrieve
+      v
+  [CLI: cad]  <->  [SDK: ContextProvider]
+      |
+      | evidence / gates / regressions
+      v
+  [CI + local verify + docs gates]
+```
+
+### “Follow the code” for one concrete command
+
+If you want to understand the system by tracing one path, `cad ctx package` is a good choice:
+
+1. CLI surface: `src/cli/contextCommands.ts` (flags, output formats, error handling)
+2. Retrieval selection: `src/context-engine/retrieval.ts` (layering, scoring, budgets)
+3. Context parsing/IO: `src/context-engine/io.ts` + `src/context-engine/contextStore.ts`
+4. Determinism helpers: token canonicalization + tie-break rules in retrieval/search modules
+5. Tests: `test/contextPackage.test.ts` (expected behavior) + eval suites under `docs/eval/`
+
+This trace is useful because it touches the core contracts: store format, validation, deterministic ranking, and packaging budgets.
+
+### Where determinism is intentionally enforced
+
+When youâ€™re making changes, ask “could this introduce non-determinism?” Common culprits:
+
+- relying on filesystem iteration order without sorting,
+- using current time in output (unless itâ€™s explicitly a generated_at field),
+- using random values without a seeded PRNG,
+- using platform-dependent path separators without normalizing (`/` vs `\\`).
+
+### Extension points (safe places to evolve the system)
+
+If you want to add capability without destabilizing invariants, these tend to be safer:
+
+- add new CLI flags that are additive and default to existing behavior,
+- add new eval suites/cases and keep old baselines unless you intend a behavior shift,
+- add new derived metrics (additive fields) rather than redefining existing ones,
+- add new “doctor” heuristics with severity levels (warn first, gate later).

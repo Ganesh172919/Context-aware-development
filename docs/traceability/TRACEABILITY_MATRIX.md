@@ -53,3 +53,22 @@ Theory mappings: **10 entries**. Research metric mappings: **8 entries**.
 | traceability_coverage            | `docs/THEORY_TO_PRACTICE.md`<br>`docs/DOCS_GOVERNANCE.md`                                                                       | cmd: `node scripts/docs/check-traceability-coverage.mjs --threshold 0.95`<br>cmd: `npm run docs:generate`<br>artifact: `docs/traceability/TRACEABILITY_MATRIX.md`<br>artifact: `docs/traceability/theory-to-cad-map.yml`<br>artifact: `docs/traceability/research-metrics-to-observables.yml`<br>test: `test/docsTraceability.test.ts`<br>test: `test/docsGenerationDeterminism.test.ts`<br>ci: `node scripts/docs/check-generated-drift.mjs`                                                                                                                                                                                                                                |
 
 <!-- END GENERATED:traceability-matrix -->
+
+---
+
+## Learning Notes (Added)
+
+### How to read the matrix
+
+This matrix is intentionally a “bridge” artifact:
+
+- the left columns (“Concept” / “Research References”) are the *theory/spec layer*,
+- the right columns (“CLI Operations” / “Code/Schema/Test/Governance”) are the *enforcement layer*.
+
+If a concept has no CLI/code/test links, itâ€™s likely still a research hypothesis and should be labeled or mapped differently.
+
+### Keeping the matrix healthy
+
+When a link breaks, treat it as a governance signal:
+- either a file moved and the mapping needs an update,
+- or an operational surface changed and the traceability chain needs repair.

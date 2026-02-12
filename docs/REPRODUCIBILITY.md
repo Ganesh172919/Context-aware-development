@@ -194,3 +194,31 @@ Artifacts:
 - baseline audit: `docs/ops/docs-baseline-2026-02.json`
 - docs health scorecard: `docs/ops/docs-health.md`
 - traceability matrix: `docs/traceability/TRACEABILITY_MATRIX.md`
+
+---
+
+## Learning Notes (Added)
+
+### Debugging a “non-deterministic” failure
+
+When a supposedly deterministic workflow produces different output across runs/machines, the usual suspects are:
+
+- **line endings** (CRLF vs LF) in format-sensitive stores,
+- **filesystem ordering** (missing explicit sorts),
+- **path normalization** (`\\` vs `/`),
+- **timestamps** leaking into an output that is expected to be stable,
+- **cache corruption** or cache invalidation bugs (local-state under `.cad/`).
+
+Practical triage steps:
+
+1) Run the exact command twice without changing anything.
+2) If output differs, capture both outputs and diff them.
+3) If the diff is only line endings, normalize using git attributes or editor settings.
+4) If the diff is ordering, look for missing sorts in store listing or ranking tie-breaks.
+
+### Reproducibility checklist for changes that touch stores/schemas
+
+- [ ] `node dist/cli.js check` passes on a clean repo state
+- [ ] `npm test` passes
+- [ ] generated artifacts are updated in the same PR (indexes, generated docs blocks, eval reports if committed)
+- [ ] if you changed defaults (retrieval profiles/strategies), include a migration note + evidence

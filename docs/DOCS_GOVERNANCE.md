@@ -77,3 +77,34 @@ Coverage target:
 ## Non-Destructive Policy
 
 This initiative must not delete or rename existing documentation files. Improvements are additive or in-place refinements only.
+
+---
+
+## Learning Notes (Added)
+
+### Why governance is treated as part of architecture
+
+ContextOS relies on “trustworthy memory”. If docs drift from code/stores, humans and agents will both make worse decisions.
+The governance system exists to keep documentation:
+
+- **auditable** (traceability mappings),
+- **current** (review cycles + stale claim checks),
+- **non-destructive** (history preserved),
+- and **mechanically verifiable** (generated blocks + link/anchor checks).
+
+### How to propose a governance change (practical)
+
+If you want to change enforcement (e.g., make a check blocking):
+
+1. Explain the failure mode youâ€™re preventing (with an example incident if possible).
+2. Show the remediation path (what command fixes it).
+3. Start as advisory and collect false positives.
+4. Promote to blocking once noise is low and the check is deterministic.
+
+### Traceability coverage note
+
+Coverage is not “how many docs exist”; it is “how many key concepts/metrics have an explicit mapping to operations and artifacts”.
+Low coverage typically means:
+
+- a concept is described but has no operational enforcement yet, or
+- a workflow exists but isnâ€™t documented/traceable.

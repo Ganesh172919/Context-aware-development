@@ -429,3 +429,37 @@ GOAL_ENTRY:
     tags: [release, compatibility, hardening, v0.5]
 ```
 <!-- CAD:END goals-current -->
+
+---
+
+## Learning Notes (Added)
+
+### Safe editing rules (why this file is format-sensitive)
+
+This registry is parsed by tooling using CAD marker anchors (preferred) with a heading fallback.
+Practical implications:
+
+- keep the `<!-- CAD:BEGIN ... -->` / `<!-- CAD:END ... -->` markers stable,
+- keep the `## Current Goals` heading stable,
+- and keep the YAML list inside the fenced block valid.
+
+### Recommended workflow (donâ€™t hand-edit unless you must)
+
+```powershell
+node dist/cli.js goal add --from docs/examples/goal.yml
+node dist/cli.js goal validate
+node dist/cli.js check
+```
+
+### Real-world hygiene: keep goals linked to context
+
+Goals are most useful when they have at least one `related_context` entry that:
+
+- exists locally (CTX ID is valid),
+- and is scoped so retrieval can surface it for goal-related tasks.
+
+If you see goals with missing/broken links, run:
+
+```powershell
+node dist/cli.js goal doctor --format text
+```

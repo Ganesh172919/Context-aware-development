@@ -27,7 +27,6 @@ import {
   renderContextIndexMarkdown
 } from '../context-engine/indexRenderer.js';
 import {
-  buildContextPackage,
   buildContextPackagePlan,
   DEFAULT_RETRIEVAL_DEFAULTS,
   materializeContextPackageFromPlan,
@@ -69,6 +68,14 @@ import {
 } from '../context-engine/contextSuggestion.js';
 import { ContextSuggestionStatusSchema } from '../context-engine/contextSuggestionSchema.js';
 import { renderContextDoctorMarkdown, runContextDoctor } from '../context-engine/contextDoctor.js';
+import {
+  applyContextReviewMark,
+  computeContextReview
+} from '../context-engine/contextReview.js';
+import {
+  buildContextPortfolioReport,
+  computeContextValueScores
+} from '../context-engine/contextValue.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import {
@@ -107,6 +114,7 @@ import {
 } from '../runtime/contextIndexCache.js';
 import { materializeContextUnitsById } from '../context-engine/contextMaterializer.js';
 import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
+import { parseContextLoadMode, type ContextLoadMode } from './loadMode.js';
 
 function resolveStoreRoot(layout: ProjectLayout, providedRoot?: string): string {
   if (providedRoot) return resolvePathFromProjectRoot(layout.projectRoot, providedRoot);
@@ -138,6 +146,18 @@ function parseFloatOrThrow(raw: string, flag: string): number {
     throw new Error(`Invalid ${flag} ${raw}; expected a finite number`);
   }
   return value;
+}
+
+function parseYyyyMmDdOrThrow(raw: string, flag: string): string {
+  const value = raw.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`Invalid ${flag} ${raw}; expected YYYY-MM-DD`);
+  }
+  return value;
+}
+
+function todayYyyyMmDd(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 function collapseWhitespace(text: string): string {
@@ -217,14 +237,6 @@ function parseContextIndexMode(raw: string): ContextIndexMode {
     return normalized;
   }
   throw new Error(`Invalid --mode ${raw}; expected markdown|json|both`);
-}
-
-type ContextLoadMode = 'full' | 'index' | 'auto';
-
-function parseContextLoadMode(raw: string): ContextLoadMode {
-  const normalized = raw.trim().toLowerCase();
-  if (normalized === 'full' || normalized === 'index' || normalized === 'auto') return normalized;
-  throw new Error(`Invalid --load-mode ${raw}; expected full|index|auto`);
 }
 
 function toParsedUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ParsedContextUnit {
@@ -310,6 +322,7 @@ function isDefaultContextRoot(layout: ProjectLayout, storeRoot: string): boolean
 type LoadedContextRuntime = {
   units: ParsedContextUnit[];
   snapshot?: StoreSnapshot;
+  storeSnapshotCacheHit?: boolean;
   fingerprints: FileFingerprint[];
   cacheKey: string;
   projectRoot: string;
@@ -330,6 +343,7 @@ async function loadContextRuntimeWithLayout(
       return {
         units: snapshotResult.snapshot.payload.context_units,
         snapshot: snapshotResult.snapshot,
+        storeSnapshotCacheHit: snapshotResult.cacheHit,
         fingerprints: snapshotResult.snapshot.fingerprints,
         cacheKey: key,
         projectRoot
@@ -384,13 +398,93 @@ export function createContextCommands(): Command {
     .command('list')
     .description('List all context units')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--load-mode <mode>', 'Context load mode: full|index|auto', 'auto')
+    .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option('--json', 'Output as JSON')
-    .action(async (options: { root?: string; json?: boolean }) => {
+    .action(
+      async (options: { root?: string; loadMode: string; cache?: boolean; json?: boolean }) => {
+      const requestedLoadMode = parseContextLoadMode(options.loadMode);
       const layout = await resolveProjectLayout();
-      const store = new ContextStore({ rootDir: resolveStoreRoot(layout, options.root) });
-      const units = await store.list();
+      const storeRoot = resolveStoreRoot(layout, options.root);
+      const cacheEnabled = options.cache !== false;
+      const includeDeprecated = true;
+
+      let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'>;
+      let contextIndexCacheHit: boolean | null = null;
+      let storeSnapshotCacheHit: boolean | null = null;
+      let units: ParsedContextUnit[];
+      let cacheKey: string | undefined;
+
+      if (requestedLoadMode === 'index') {
+        if (!cacheEnabled) {
+          throw new Error(
+            'Index load mode requires cache usage. Remove --no-cache or use --load-mode full.'
+          );
+        }
+        effectiveLoadMode = 'index';
+      } else if (requestedLoadMode === 'full') {
+        effectiveLoadMode = 'full';
+      } else if (!cacheEnabled) {
+        effectiveLoadMode = 'full';
+      } else {
+        const fingerprinted = await computeContextCacheFingerprintKey(layout, storeRoot);
+        cacheKey = fingerprinted.key;
+        const status = await getContextIndexCacheStatus({
+          key: fingerprinted.key,
+          includeDeprecated,
+          projectRoot: layout.projectRoot
+        });
+        if (status.exists) {
+          effectiveLoadMode = 'index';
+        } else {
+          effectiveLoadMode = 'full';
+        }
+      }
+
+      if (effectiveLoadMode === 'index') {
+        const fingerprinted = await computeContextCacheFingerprintKey(layout, storeRoot);
+        cacheKey = fingerprinted.key;
+        const loaded = await loadContextIndexCache({
+          key: fingerprinted.key,
+          includeDeprecated,
+          projectRoot: layout.projectRoot
+        });
+        if (!loaded.cacheHit) {
+          throw new Error(
+            `Context index cache miss for key ${fingerprinted.key}. Rebuild with "cad ctx cache warm --index --include-deprecated".`
+          );
+        }
+        contextIndexCacheHit = true;
+        units = loaded.units.map((entry) => toParsedUnitFromCompiledIndex(entry));
+      } else {
+        const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
+        cacheKey = runtime.cacheKey;
+        storeSnapshotCacheHit = runtime.storeSnapshotCacheHit ?? null;
+        units = runtime.units;
+      }
       if (options.json) {
-        process.stdout.write(`${JSON.stringify(units, null, 2)}\n`);
+        process.stdout.write(
+          `${JSON.stringify(
+            {
+              load_mode: effectiveLoadMode,
+              ...(cacheKey
+                ? {
+                    cache: {
+                      key: cacheKey,
+                      enabled: cacheEnabled,
+                      store_snapshot_cache_hit: storeSnapshotCacheHit,
+                      context_index_cache_hit: contextIndexCacheHit,
+                      retrieval_corpus_cache_hit: null,
+                      semsearch_embedding_cache_hit: null
+                    }
+                  }
+                : {}),
+              units
+            },
+            null,
+            2
+          )}\n`
+        );
         return;
       }
       for (const unit of units) {
@@ -398,7 +492,8 @@ export function createContextCommands(): Command {
           `${unit.id}\t${unit.type}\t${unit.scope.level}\t${unit.validity.state}\t${unit.__meta.file}\n`
         );
       }
-    });
+      }
+    );
 
   cmd
     .command('get')
@@ -673,7 +768,7 @@ export function createContextCommands(): Command {
       });
 
       if (autoTip) {
-        const hint = 'Tip: run \"cad ctx cache warm --index --embeddings\" for faster index-mode retrieval.\n';
+        const hint = 'Tip: run "cad ctx cache warm --index --embeddings" for faster index-mode retrieval.\n';
         process.stderr.write(hint);
       }
 
@@ -899,7 +994,7 @@ export function createContextCommands(): Command {
         }
 
         if (autoTip) {
-          const hint = 'Tip: run \"cad ctx cache warm --index --embeddings\" for faster index-mode retrieval.\n';
+          const hint = 'Tip: run "cad ctx cache warm --index --embeddings" for faster index-mode retrieval.\n';
           process.stderr.write(hint);
         }
 
@@ -1044,6 +1139,409 @@ export function createContextCommands(): Command {
         process.stdout.write(`Deprecated ${id}\n`);
         if (options.index !== false) {
           await writeIndex(storeRoot);
+        }
+      }
+    );
+
+  const reviewCmd = cmd
+    .command('review')
+    .description('Review cadence workflows for context units');
+
+  reviewCmd
+    .command('due')
+    .description('List context units that are due or overdue for review')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--today <date>', 'Today date override (YYYY-MM-DD)')
+    .option('--limit <n>', 'Maximum due entries to output')
+    .option('--include-deprecated', 'Include deprecated context units')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        root?: string;
+        today?: string;
+        limit?: string;
+        includeDeprecated?: boolean;
+        json?: boolean;
+      }) => {
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const today = options.today
+          ? parseYyyyMmDdOrThrow(options.today, '--today')
+          : todayYyyyMmDd();
+        const store = new ContextStore({ rootDir: storeRoot });
+        const units = await store.list();
+        const report = computeContextReview(units, {
+          today,
+          includeDeprecated: options.includeDeprecated ?? false
+        });
+        const limit = options.limit ? parsePositiveIntOrThrow(options.limit, '--limit') : undefined;
+        const due = limit ? report.due.slice(0, limit) : report.due;
+
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                today: report.today,
+                due_soon_window_days: report.due_soon_window_days,
+                summary: report.summary,
+                due_total: report.due.length,
+                due
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        process.stdout.write(
+          `Review due: ${due.length}/${report.due.length} entries (today=${today}, overdue=${report.summary.overdue})\n`
+        );
+        for (const entry of due) {
+          process.stdout.write(
+            `${entry.id}\t${entry.days_overdue}d_overdue\tdue=${entry.due_on}\t${entry.type}\t${entry.scope_level}\t${summarize(entry.statement, 120)}\n`
+          );
+        }
+      }
+    );
+
+  reviewCmd
+    .command('mark')
+    .description('Mark one or more context units as reviewed')
+    .argument('<id...>', 'Context unit ids')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--today <date>', 'Review date to record (YYYY-MM-DD)')
+    .option('--state <state>', 'Optional validity state override: confirmed|needs_confirmation')
+    .option('--review-interval-days <n>', 'Optional review interval override')
+    .option('--dry-run', 'Preview updates without writing')
+    .option('--no-index', 'Do not regenerate Context/index.md')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (
+        ids: string[],
+        options: {
+          root?: string;
+          today?: string;
+          state?: string;
+          reviewIntervalDays?: string;
+          dryRun?: boolean;
+          index?: boolean;
+          json?: boolean;
+        }
+      ) => {
+        const requestedIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))].sort((a, b) =>
+          a.localeCompare(b)
+        );
+        if (requestedIds.length === 0) {
+          throw new Error('At least one context id is required');
+        }
+        const today = options.today
+          ? parseYyyyMmDdOrThrow(options.today, '--today')
+          : todayYyyyMmDd();
+        const state = options.state?.trim().toLowerCase();
+        if (state && state !== 'confirmed' && state !== 'needs_confirmation') {
+          throw new Error(
+            `Invalid --state ${options.state}; expected confirmed|needs_confirmation`
+          );
+        }
+        const reviewState =
+          state === 'confirmed' || state === 'needs_confirmation' ? state : undefined;
+        const reviewIntervalDays = options.reviewIntervalDays
+          ? parsePositiveIntOrThrow(options.reviewIntervalDays, '--review-interval-days')
+          : undefined;
+
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const store = new ContextStore({ rootDir: storeRoot });
+        const units = await store.list();
+        const unitById = new Map(units.map((unit) => [unit.id, unit]));
+        const missing = requestedIds.filter((id) => !unitById.has(id));
+        if (missing.length > 0) {
+          throw new Error(`Context ids not found: ${missing.join(', ')}`);
+        }
+
+        const planned = requestedIds.map((id) => {
+          const current = unitById.get(id);
+          if (!current) {
+            throw new Error(`Context id not found after preflight: ${id}`);
+          }
+          const next = applyContextReviewMark(current, today, {
+            ...(reviewState ? { state: reviewState } : {}),
+            ...(reviewIntervalDays !== undefined ? { reviewIntervalDays } : {})
+          });
+          return {
+            id,
+            previous: {
+              reviewed: current.validity.reviewed,
+              last_reviewed: current.last_reviewed,
+              state: current.validity.state,
+              review_interval_days: current.validity.review_interval_days
+            },
+            next: {
+              reviewed: next.validity.reviewed,
+              last_reviewed: next.last_reviewed,
+              state: next.validity.state,
+              review_interval_days: next.validity.review_interval_days
+            },
+            draft: next
+          };
+        });
+
+        if (!options.dryRun) {
+          for (const item of planned) {
+            await store.update(item.id, item.draft);
+          }
+          if (options.index !== false) {
+            await writeIndex(storeRoot);
+          }
+        }
+
+        const payload = {
+          today,
+          dry_run: options.dryRun ?? false,
+          updated_count: planned.length,
+          updated: planned.map((item) => ({
+            id: item.id,
+            previous: item.previous,
+            next: item.next
+          })),
+          index_regenerated: options.dryRun ? false : options.index !== false
+        };
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+          return;
+        }
+
+        if (options.dryRun) {
+          process.stdout.write(`Dry run: ${planned.length} context unit(s) would be updated.\n`);
+        } else {
+          process.stdout.write(`Updated ${planned.length} context unit(s).\n`);
+        }
+        for (const item of planned) {
+          process.stdout.write(
+            `- ${item.id}: reviewed ${item.previous.reviewed} -> ${item.next.reviewed}, interval ${item.previous.review_interval_days} -> ${item.next.review_interval_days}, state ${item.previous.state} -> ${item.next.state}\n`
+          );
+        }
+      }
+    );
+
+  reviewCmd
+    .command('stats')
+    .description('Summarize context review status buckets')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--today <date>', 'Today date override (YYYY-MM-DD)')
+    .option('--include-deprecated', 'Include deprecated context units')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: { root?: string; today?: string; includeDeprecated?: boolean; json?: boolean }) => {
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const today = options.today
+          ? parseYyyyMmDdOrThrow(options.today, '--today')
+          : todayYyyyMmDd();
+        const store = new ContextStore({ rootDir: storeRoot });
+        const units = await store.list();
+        const report = computeContextReview(units, {
+          today,
+          includeDeprecated: options.includeDeprecated ?? false
+        });
+        const dueSoon = report.entries
+          .filter((entry) => entry.bucket === 'due_soon')
+          .slice()
+          .sort((a, b) => a.days_until_due - b.days_until_due || a.id.localeCompare(b.id));
+
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                today: report.today,
+                due_soon_window_days: report.due_soon_window_days,
+                summary: report.summary,
+                due_count: report.due.length,
+                due_soon: dueSoon
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        process.stdout.write(`Review stats (today=${today})\n`);
+        process.stdout.write(`- total: ${report.summary.total}\n`);
+        process.stdout.write(`- overdue: ${report.summary.overdue}\n`);
+        process.stdout.write(`- due_soon: ${report.summary.due_soon}\n`);
+        process.stdout.write(`- ok: ${report.summary.ok}\n`);
+        const byType = Object.entries(report.summary.by_type).sort((a, b) =>
+          a[0].localeCompare(b[0])
+        );
+        if (byType.length > 0) {
+          process.stdout.write(`By type: ${byType.map(([k, v]) => `${k}:${v}`).join(', ')}\n`);
+        }
+        const byScope = Object.entries(report.summary.by_scope_level).sort((a, b) =>
+          a[0].localeCompare(b[0])
+        );
+        if (byScope.length > 0) {
+          process.stdout.write(`By scope: ${byScope.map(([k, v]) => `${k}:${v}`).join(', ')}\n`);
+        }
+      }
+    );
+
+  cmd
+    .command('score')
+    .description('Compute deterministic per-unit context value scores')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--today <date>', 'Today date override (YYYY-MM-DD)')
+    .option('--goal-file <path>', 'Goals registry path override')
+    .option('--feedback-file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--limit <n>', 'Maximum scored units to output', '20')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        root?: string;
+        today?: string;
+        goalFile?: string;
+        feedbackFile?: string;
+        limit: string;
+        json?: boolean;
+      }) => {
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const today = options.today
+          ? parseYyyyMmDdOrThrow(options.today, '--today')
+          : todayYyyyMmDd();
+        const limit = parsePositiveIntOrThrow(options.limit, '--limit');
+        const units = await new ContextStore({ rootDir: storeRoot }).list();
+
+        const feedbackEvents = await readRetrievalFeedbackEvents({
+          projectRoot: layout.projectRoot,
+          ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+        }).catch(() => []);
+        const goalsPath = options.goalFile
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.goalFile)
+          : path.join(layout.registriesRoot, 'goals_registry.md');
+        const goals = await new GoalStore({ registryPath: goalsPath }).list().catch(() => []);
+        const activeGoals = goals
+          .filter((goal) => goal.status === 'active')
+          .map((goal) => ({ id: goal.id, related_context: goal.related_context }));
+
+        const report = computeContextValueScores({
+          units,
+          feedbackEvents,
+          activeGoals,
+          today
+        });
+        const scoredUnits = report.scored_units.slice(0, limit);
+
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                today: report.today,
+                total_units: report.total_units,
+                feedback_events: report.feedback_events,
+                active_goal_count: report.active_goal_count,
+                scored_total: report.scored_units.length,
+                scored_units: scoredUnits
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        process.stdout.write(
+          `Context value scores: ${scoredUnits.length}/${report.scored_units.length} units (today=${today})\n`
+        );
+        for (const entry of scoredUnits) {
+          process.stdout.write(
+            `${entry.id}\tscore=${entry.value_score.toFixed(3)}\taccepted=${entry.breakdown.accepted_feedback_count}\tgoal_links=${entry.breakdown.active_goal_links}\toverdue=${entry.breakdown.days_overdue}\n`
+          );
+        }
+      }
+    );
+
+  cmd
+    .command('portfolio')
+    .description('Summarize context portfolio value and maintenance priorities')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--today <date>', 'Today date override (YYYY-MM-DD)')
+    .option('--goal-file <path>', 'Goals registry path override')
+    .option('--feedback-file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--top <n>', 'Top-N cutoff for portfolio sections', '10')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        root?: string;
+        today?: string;
+        goalFile?: string;
+        feedbackFile?: string;
+        top: string;
+        json?: boolean;
+      }) => {
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const today = options.today
+          ? parseYyyyMmDdOrThrow(options.today, '--today')
+          : todayYyyyMmDd();
+        const topN = parsePositiveIntOrThrow(options.top, '--top');
+        const units = await new ContextStore({ rootDir: storeRoot }).list();
+
+        const feedbackEvents = await readRetrievalFeedbackEvents({
+          projectRoot: layout.projectRoot,
+          ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+        }).catch(() => []);
+        const goalsPath = options.goalFile
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.goalFile)
+          : path.join(layout.registriesRoot, 'goals_registry.md');
+        const goals = await new GoalStore({ registryPath: goalsPath }).list().catch(() => []);
+        const activeGoals = goals
+          .filter((goal) => goal.status === 'active')
+          .map((goal) => ({ id: goal.id, related_context: goal.related_context }));
+
+        const report = buildContextPortfolioReport({
+          units,
+          feedbackEvents,
+          activeGoals,
+          today,
+          topN
+        });
+
+        if (options.json) {
+          process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+          return;
+        }
+
+        process.stdout.write(`Context portfolio (today=${today})\n`);
+        process.stdout.write(
+          `- units=${report.summary.total_units}, active_goals=${report.summary.active_goal_count}, feedback_events=${report.summary.feedback_events}\n`
+        );
+        process.stdout.write(
+          `- review_backlog overdue=${report.summary.overdue_reviews}, due_soon=${report.summary.due_soon_reviews}\n`
+        );
+        process.stdout.write(`Top value units:\n`);
+        for (const entry of report.top_value_units) {
+          process.stdout.write(
+            `- ${entry.id}: score=${entry.value_score.toFixed(3)}, accepted=${entry.breakdown.accepted_feedback_count}, goal_links=${entry.breakdown.active_goal_links}\n`
+          );
+        }
+        process.stdout.write(`Low value / high maintenance:\n`);
+        if (report.low_value_high_maintenance.length === 0) {
+          process.stdout.write('- none\n');
+        } else {
+          for (const entry of report.low_value_high_maintenance) {
+            process.stdout.write(
+              `- ${entry.id}: score=${entry.value_score.toFixed(3)}, overdue=${entry.breakdown.days_overdue}, accepted=${entry.breakdown.accepted_feedback_count}\n`
+            );
+          }
+        }
+        if (report.duplicate_clusters.length > 0) {
+          process.stdout.write('Duplicate clusters:\n');
+          for (const cluster of report.duplicate_clusters) {
+            process.stdout.write(`- ${cluster.ids.join(', ')}\n`);
+          }
         }
       }
     );
@@ -1427,7 +1925,7 @@ export function createContextCommands(): Command {
 
         if (autoTip) {
           process.stderr.write(
-            'Tip: run \"cad ctx cache warm --index --embeddings\" for faster index-mode retrieval.\n'
+            'Tip: run "cad ctx cache warm --index --embeddings" for faster index-mode retrieval.\n'
           );
         }
 
@@ -2121,6 +2619,7 @@ export function createContextCommands(): Command {
     .command('doctor')
     .description('Run context quality guardrails and surface actionable findings')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--today <date>', 'Today date override (YYYY-MM-DD)')
     .option('--max-findings <n>', 'Limit number of findings emitted')
     .option('--format <fmt>', 'Output format: text|json|markdown', 'text')
     .option('--out <file>', 'Write report output to file')
@@ -2128,6 +2627,7 @@ export function createContextCommands(): Command {
     .action(
       async (options: {
         root?: string;
+        today?: string;
         maxFindings?: string;
         format?: string;
         out?: string;
@@ -2141,6 +2641,7 @@ export function createContextCommands(): Command {
         const report = await runContextDoctor({
           projectRoot: layout.projectRoot,
           contextRoot: storeRoot,
+          ...(options.today ? { today: parseYyyyMmDdOrThrow(options.today, '--today') } : {}),
           ...(maxFindings !== undefined ? { maxFindings } : {})
         });
 

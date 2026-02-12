@@ -316,3 +316,27 @@ node dist/cli.js ctx add --from docs/examples/context-unit.yml
 node dist/cli.js ctx index
 node dist/cli.js check
 ```
+
+---
+
+## Learning Notes (Added)
+
+### Real-world examples of the six pillars (in this repository)
+
+Use these as concrete anchors when explaining the pillars to someone new:
+
+- **System purpose**: `Context/seed_context.md` (purpose units) + root `README.md`
+- **Stable invariants**: `agent-cognition-research/registries/invariants_registry.md` + `cad check`
+- **Architectural intent**: `docs/ARCHITECTURE.md` + component registry (`cad comp ...`)
+- **Constraints**: context units tagged as constraints + decision records documenting tradeoffs
+- **Known tradeoffs**: decision history registry entries (`cad dec get ...`)
+- **System boundaries**: `docs/ARCHITECTURE.md` “in scope / out of scope” and `docs/ROADMAP.md` risks
+
+### Practical pitfall: confusing “context” with “documentation”
+
+If a text would still be useful even if the system changed significantly, it is often documentation.
+If a text is only useful because it changes a decision under current constraints, it is often context.
+
+When in doubt:
+- put the narrative explanation in `docs/`,
+- and put the decision-shaping *atomic claim* in `Context/` with a link to the narrative.

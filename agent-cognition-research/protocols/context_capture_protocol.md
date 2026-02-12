@@ -205,3 +205,27 @@ node dist/cli.js metrics
 ```
 
 Treat “overdue context” like “failing tests”: it is a signal that the cognitive infrastructure needs maintenance.
+
+---
+
+## Learning Notes (Added)
+
+### A simple decision tree: capture or don’t capture?
+
+When deciding whether to add context, ask:
+
+1) Will this statement change a future decision?
+2) Will it still be true in a week/month? (if not, consider an iteration note instead)
+3) Is it already represented elsewhere (goal/invariant/decision)?
+
+If the answer to (1) is “no”, donâ€™t capture it in `Context/`.
+
+### Writing evidence that ages well
+
+Evidence is strongest when it points to stable artifacts:
+
+- a decision ID (registry entry),
+- a schema module (`src/*Schema.ts`),
+- or a doc that has its own governance/review cycle.
+
+Avoid evidence that depends on ephemeral state (terminal output without a saved artifact, “I saw it once” claims).

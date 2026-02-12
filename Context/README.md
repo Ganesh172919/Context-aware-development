@@ -67,3 +67,98 @@ node dist/cli.js ctx index
 ---
 
 *If it does not change a decision, it does not belong here.*
+
+---
+
+## Learning Notes (Added)
+
+### What belongs in a Context Unit (vs other stores)
+
+Use this quick classifier when youâ€™re unsure where to record something:
+
+- **Context Unit (`Context/`)**: a scoped, decision-shaping statement that will be re-used.
+- **Decision (`decision_history.md`)**: “we chose X over Y because Z”, including alternatives and rationale.
+- **Invariant (`invariants_registry.md`)**: “this must never break” plus a check/verification method.
+- **Iteration (`Iterations/`)**: “what we did this time”, including objective/outcome and links to the above.
+
+If you can answer “what future decision gets better if this is retrievable?”, itâ€™s usually a context unit.
+
+### Anatomy of a high-signal unit (field-by-field intuition)
+
+Context units are YAML documents (stored in `.md` files for editor ergonomics). A good unit tends to:
+
+- make **one claim** (atomicity),
+- be **discoverable** (tags + scope + related links),
+- be **auditable** (source references + evidence),
+- be **maintainable** (review cadence is explicit).
+
+Example “shape” (illustrative only):
+
+```yaml
+id: CTX-123
+type: constraint
+scope:
+  level: component
+  components: [COMP-010]
+  applies_to: [retrieval, indexing]
+  temporal: always
+statement: |
+  Keep retrieval scoring deterministic (no remote embeddings).
+rationale: |
+  Determinism is required for reproducible evals and stable CI gating.
+source:
+  origin: repository
+  references:
+    - docs/REPRODUCIBILITY.md
+validity:
+  state: confirmed
+  reviewed: 2026-02-12
+  review_interval_days: 365
+confidence: high
+tags: [determinism, retrieval]
+related: [CTX-007]
+last_reviewed: 2026-02-12
+```
+
+### Real-world example: capturing a recurring “why”
+
+Symptom: contributors keep hand-editing `Context/index.md` and getting failing checks.
+
+What to capture:
+- a **context unit** stating “indexes are generated and drift-checked” (scoped to context store/indexing),
+- and/or an **invariant** that ensures indexes match generators (already enforced by `cad check`).
+
+Workflow:
+
+```powershell
+# retrieve existing constraints
+node dist/cli.js ctx package --task "Index drift rules" --format summary
+
+# add new context only if it is genuinely missing
+node dist/cli.js ctx add --from docs/examples/context-unit.yml
+node dist/cli.js ctx validate
+node dist/cli.js ctx index
+node dist/cli.js check
+```
+
+### Practical edge cases (format-sensitive)
+
+- **YAML-only rule**: files under `Context/units/` must remain YAML-only. If you need prose, add YAML comments (`# ...`)
+  or put narrative in `docs/` and link to it via `source.references`.
+- **`seed_context.md` preamble rule**: Markdown is allowed only before the first `---`.
+- **Review dates**: `validity.reviewed` and `last_reviewed` both exist; treat `reviewed` as “formal review” and
+  `last_reviewed` as “last touched/confirmed in practice” (use whatever convention the repo follows consistently).
+- **Discoverability**: if a unit keeps being missed in retrieval, it often needs better `tags`, `related`, or tighter `scope`.
+
+### Short exercise (practice atomicity)
+
+Write two candidate units for the same topic, then choose the better one:
+
+1) a single large “everything about retrieval” unit, and
+2) two small units, linked via `related:`, one for strategy defaults and one for evaluation gates.
+
+Validate that the smaller approach still retrieves well:
+
+```powershell
+node dist/cli.js ctx package --task "Tune retrieval ranking" --format summary --budget 2000
+```

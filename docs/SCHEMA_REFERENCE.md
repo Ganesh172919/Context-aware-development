@@ -308,3 +308,39 @@ Schema snapshot: **8 JSON schema artifacts** and **10 source schema modules**.
 | `src/iteration-memory/iterationSchema.ts`       |
 
 <!-- END GENERATED:schema-artifact-table -->
+
+---
+
+## Learning Notes (Added)
+
+### Source schemas vs artifacts (why both exist)
+
+- The **source of truth** schemas are the Zod modules under `src/**/**Schema.ts`.
+- The **artifact** schemas under `schemas/*.schema.json` exist primarily for:
+  - editor assistance (autocomplete/validation),
+  - external tooling integration,
+  - and stable “contract visibility” without reading TypeScript.
+
+If you change a Zod schema, you usually need to regenerate the JSON Schema artifacts so editors and docs stay aligned.
+
+### Editing machine-parsed stores safely
+
+Several `.md` files are treated as structured data:
+
+- `Context/units/*.md` and `Iterations/units/*.md` are YAML documents.
+- Registries under `agent-cognition-research/registries/*.md` contain YAML lists inside fenced blocks.
+
+Practical rule: treat these like source code.
+
+Recommended workflow after any schema/store edit:
+
+```powershell
+node dist/cli.js check
+npm test
+```
+
+### Edge cases you should internalize
+
+- YAML-only files must not contain Markdown prose (use YAML comments if needed).
+- Registry parsing depends on anchors (marker blocks / headings) and “first YAML fence after anchor”.
+- Generated indexes (`Context/index.md`, `Iterations/index.md`) are drift-checked; regenerate, donâ€™t hand-edit.

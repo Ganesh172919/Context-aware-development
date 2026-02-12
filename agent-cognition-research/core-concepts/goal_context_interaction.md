@@ -411,3 +411,30 @@ node dist/cli.js ctx package --goal GOAL-001 --task "Explain the architecture" -
 ```
 
 3. If you find a mismatch (goal claims X; context says Y), write a decision record describing the resolution.
+
+---
+
+## Learning Notes (Added)
+
+### A practical “drift” checklist
+
+When goal/context drift shows up in real work, it usually looks like one of these:
+
+- a goal is active but has no `related_context` (agents act “directionless”),
+- context exists but is stale (agents act safely but incorrectly),
+- context is correct but too broad (agents overload and miss key constraints),
+- or goals conflict and the priority model isnâ€™t explicit.
+
+Recommended response pattern:
+
+1) run `cad goal doctor` (link integrity),
+2) run `cad ctx review due` (staleness),
+3) record a decision if the conflict is non-trivial (so itâ€™s auditable).
+
+### Example: goal wants speed, invariant wants safety
+
+If a goal pushes “ship faster” but an invariant requires “no drift in generated docs blocks”:
+
+- keep the goal (direction),
+- obey the invariant (safety),
+- and add context that explains the constraint in a way retrieval will surface during similar tasks.

@@ -470,6 +470,20 @@ _Self-awareness is the foundation of improvement. Agents that don't track, regre
 
 ## ContextOS Implementation Notes (This Repository)
 
+### Learning Notes (Added)
+
+Self-tracking is easiest to sustain when itâ€™s operationalized as a repeatable checklist, not an aspiration.
+
+Practical habit:
+
+1. Before acting, ask “what already exists?” (components/decisions/context).
+2. After acting, ask “what will matter again?” (decisions/invariants/context updates).
+
+If a task repeatedly causes the same misunderstandings, thatâ€™s a signal to add:
+- a context unit (scoped fact),
+- a decision record (why),
+- or an invariant (must-not-break guardrail).
+
 In this repo, “self-tracking” is supported by explicit registries + the `cad` CLI.
 
 ### Component awareness

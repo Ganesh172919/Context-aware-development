@@ -477,3 +477,28 @@ This is intentional: it prevents ambiguous “current state” and makes long-ho
 
 The iteration CLI can capture lightweight git metadata (HEAD + `git status --porcelain`) when available.
 If subprocess execution is blocked or git is not installed, the store still works; git fields are simply omitted.
+
+---
+
+## Learning Notes (Added)
+
+### What makes an iteration record “high leverage”
+
+Iteration records compound value when they include:
+
+- links to the goals served (so the work is interpretable),
+- the decisions created (so rationale is preserved),
+- and the context updated (so retrieval improves next time).
+
+If an iteration is missing these links, future readers often canâ€™t tell whether it changed *understanding* or only *code*.
+
+### Practical tip: record unexpected results
+
+Unexpected results are often where the best learning is.
+Examples worth recording:
+
+- a retrieval tuning change improved one suite but regressed another,
+- a docs gate uncovered a stale claim,
+- an invariant check failed in a surprising way due to format sensitivity.
+
+These become seeds for new invariants, eval cases, or protocol refinements.

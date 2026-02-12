@@ -46,6 +46,66 @@ last_reviewed: 2026-02-10
   return root;
 }
 
+async function createDuplicateFixture(): Promise<string> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-doctor-dup-'));
+  tempDirs.push(root);
+  const contextDir = path.join(root, 'Context', 'units');
+  await fs.mkdir(contextDir, { recursive: true });
+  const unitOne = `id: CTX-101
+type: decision
+scope:
+  level: system
+  components: [COMP-001]
+  applies_to: [context_retrieval]
+  temporal: always
+statement: Canonical retrieval package behavior remains deterministic across repeated runs and review windows.
+rationale: This rationale provides enough token coverage to avoid sparse signal findings while intentionally matching duplicate content.
+source:
+  origin: repository
+  references:
+    - README.md
+evidence:
+  kind: paraphrase
+  details: deterministic duplicate fixture
+validity:
+  state: confirmed
+  reviewed: 2025-01-01
+  review_interval_days: 7
+confidence: medium
+tags: [retrieval, deterministic]
+related: []
+last_reviewed: 2025-01-01
+`;
+  const unitTwo = `id: CTX-102
+type: decision
+scope:
+  level: system
+  components: [COMP-001]
+  applies_to: [context_retrieval]
+  temporal: always
+statement: Canonical retrieval package behavior remains deterministic across repeated runs and review windows.
+rationale: This rationale provides enough token coverage to avoid sparse signal findings while intentionally matching duplicate content.
+source:
+  origin: repository
+  references:
+    - README.md
+evidence:
+  kind: paraphrase
+  details: deterministic duplicate fixture
+validity:
+  state: confirmed
+  reviewed: 2026-02-10
+  review_interval_days: 90
+confidence: medium
+tags: [retrieval, deterministic]
+related: []
+last_reviewed: 2026-02-10
+`;
+  await fs.writeFile(path.join(contextDir, 'CTX-101.md'), `${unitOne}\n`, 'utf8');
+  await fs.writeFile(path.join(contextDir, 'CTX-102.md'), `${unitTwo}\n`, 'utf8');
+  return root;
+}
+
 describe('context doctor', () => {
   afterEach(async () => {
     while (tempDirs.length > 0) {
@@ -68,5 +128,27 @@ describe('context doctor', () => {
     const markdown = renderContextDoctorMarkdown(report);
     expect(markdown).toContain('# Context Doctor Report');
     expect(markdown).toContain('## Grouped Remediation');
+  });
+
+  it('reports overdue review and possible duplicate findings deterministically', async () => {
+    const root = await createDuplicateFixture();
+    const report = await runContextDoctor({ projectRoot: root, today: '2026-02-12' });
+
+    expect(report.findings.map((finding) => finding.id)).toEqual([
+      'FND-CTX-101-overdue_review',
+      'FND-CTX-101-possible_duplicate',
+      'FND-CTX-102-possible_duplicate'
+    ]);
+    expect(report.summary.by_category.overdue_review).toBe(1);
+    expect(report.summary.by_category.possible_duplicate).toBe(2);
+    expect(report.grouped_by_unit[0]?.unit_id).toBe('CTX-101');
+
+    const limited = await runContextDoctor({
+      projectRoot: root,
+      today: '2026-02-12',
+      maxFindings: 1
+    });
+    expect(limited.findings).toHaveLength(1);
+    expect(limited.findings[0]?.id).toBe('FND-CTX-101-overdue_review');
   });
 });

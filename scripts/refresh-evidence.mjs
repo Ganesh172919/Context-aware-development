@@ -14,6 +14,7 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmCliPath = path.resolve(process.cwd(), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 
 function parseArgs(argv) {
   const out = {
@@ -23,6 +24,7 @@ function parseArgs(argv) {
     perfWarmup: 5,
     includeChangelogCheck: false,
     includeScale: false,
+    includeBudgetCurve: false,
     quick: false
   };
   let perfIterationsProvided = false;
@@ -61,6 +63,10 @@ function parseArgs(argv) {
       out.includeScale = true;
       continue;
     }
+    if (token === '--include-budget-curve') {
+      out.includeBudgetCurve = true;
+      continue;
+    }
     if (token === '--quick') {
       out.quick = true;
       continue;
@@ -87,11 +93,21 @@ function parseArgs(argv) {
 }
 
 async function runNpm(args) {
-  const result = await execFileAsync(npmCmd, args, {
-    cwd: process.cwd(),
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, CI: '1' }
-  });
+  let result;
+  try {
+    await fs.access(npmCliPath);
+    result = await execFileAsync(process.execPath, [npmCliPath, ...args], {
+      cwd: process.cwd(),
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, CI: '1' }
+    });
+  } catch {
+    result = await execFileAsync(npmCmd, args, {
+      cwd: process.cwd(),
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, CI: '1' }
+    });
+  }
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
 }
@@ -156,6 +172,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const repoRoot = process.cwd();
   const checkOut = 'docs/eval/latest/check-summary.json';
+  const docsFrontmatterOut = 'docs/eval/latest/docs-frontmatter.json';
   const goalDoctorOut = 'docs/eval/latest/goal-doctor.json';
   const commandLog = [];
 
@@ -198,6 +215,24 @@ async function main() {
   });
 
   process.stdout.write(
+    `==> node scripts/docs/check-frontmatter.mjs --json > ${docsFrontmatterOut.replaceAll('\\', '/')}\n`
+  );
+  const docsFrontmatterResult = await runNode(['scripts/docs/check-frontmatter.mjs', '--json'], {
+    silent: true
+  });
+  await fs.writeFile(
+    path.resolve(repoRoot, docsFrontmatterOut),
+    `${docsFrontmatterResult.stdout.trim()}\n`,
+    'utf8'
+  );
+  pushCommand({
+    id: 'docs_frontmatter',
+    command: 'node scripts/docs/check-frontmatter.mjs --json',
+    args: {},
+    artifacts: [docsFrontmatterOut]
+  });
+
+  process.stdout.write(
     `==> node dist/cli.js goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}\n`
   );
   await runCad(['goal', 'doctor', '--json', '--out', goalDoctorOut], { silent: true });
@@ -208,39 +243,47 @@ async function main() {
     artifacts: [goalDoctorOut]
   });
 
-  process.stdout.write(`==> node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}\n`);
-  await runNode(['scripts/run-retrieval-evals.mjs', '--mode', 'both', '--top-k', String(args.topK)]);
-  pushCommand({
-    id: 'ctx_eval_all',
-    command: `node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}`,
-    args: {
-      mode: 'both',
-      top_k: args.topK
-    },
-    artifacts: [
-      'docs/eval/latest/retrieval-report.json',
-      'docs/eval/latest/retrieval-report.solo.json',
-      'docs/eval/latest/retrieval-report.productivity.json',
-      'docs/eval/latest/retrieval-report.failure.json'
-    ]
-  });
+  if (!args.quick) {
+    process.stdout.write(`==> node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}\n`);
+    await runNode([
+      'scripts/run-retrieval-evals.mjs',
+      '--mode',
+      'both',
+      '--top-k',
+      String(args.topK)
+    ]);
+    pushCommand({
+      id: 'ctx_eval_all',
+      command: `node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}`,
+      args: {
+        mode: 'both',
+        top_k: args.topK
+      },
+      artifacts: [
+        'docs/eval/latest/retrieval-report.json',
+        'docs/eval/latest/retrieval-report.solo.json',
+        'docs/eval/latest/retrieval-report.productivity.json',
+        'docs/eval/latest/retrieval-report.failure.json'
+      ]
+    });
 
-  process.stdout.write('==> npm run retrieval:gate:recall\n');
-  await runNpm(['run', 'retrieval:gate:recall']);
-  pushCommand({
-    id: 'retrieval_gate_recall',
-    command: 'npm run retrieval:gate:recall',
-    args: {
-      max_drop: 0.03,
-      min_package_recall: 0.8
-    },
-    artifacts: [
-      'docs/eval/latest/retrieval-scorecard.core.json',
-      'docs/eval/latest/retrieval-scorecard.solo.json',
-      'docs/eval/latest/retrieval-scorecard.productivity.json',
-      'docs/eval/latest/retrieval-scorecard.failure.json'
-    ]
-  });
+    process.stdout.write('==> npm run retrieval:gate:recall\n');
+    await runNpm(['run', 'retrieval:gate:recall']);
+    pushCommand({
+      id: 'retrieval_gate_recall',
+      command: 'npm run retrieval:gate:recall',
+      args: {
+        max_drop: 0.03,
+        min_package_recall: 0.8
+      },
+      artifacts: [
+        'docs/eval/latest/retrieval-scorecard.core.json',
+        'docs/eval/latest/retrieval-scorecard.solo.json',
+        'docs/eval/latest/retrieval-scorecard.productivity.json',
+        'docs/eval/latest/retrieval-scorecard.failure.json'
+      ]
+    });
+  }
 
   process.stdout.write(
     `==> node dist/cli.js perf bench --iterations ${args.perfIterations} --warmup ${args.perfWarmup} --assert-p95 300 --json --out docs/eval/latest/perf-bench.json\n`
@@ -269,14 +312,16 @@ async function main() {
     artifacts: ['docs/eval/latest/perf-bench.json']
   });
 
-  process.stdout.write('==> npm run adoption:snapshot\n');
-  await runNpm(['run', 'adoption:snapshot']);
-  pushCommand({
-    id: 'adoption_snapshot',
-    command: 'npm run adoption:snapshot',
-    args: {},
-    artifacts: ['docs/eval/latest/adoption-snapshot.v1.json']
-  });
+  if (!args.quick) {
+    process.stdout.write('==> npm run adoption:snapshot\n');
+    await runNpm(['run', 'adoption:snapshot']);
+    pushCommand({
+      id: 'adoption_snapshot',
+      command: 'npm run adoption:snapshot',
+      args: {},
+      artifacts: ['docs/eval/latest/adoption-snapshot.v1.json']
+    });
+  }
 
   if (args.includeScale) {
     process.stdout.write('==> npm run perf:scale:smoke\n');
@@ -286,6 +331,38 @@ async function main() {
       command: 'npm run perf:scale:smoke',
       args: {},
       artifacts: ['docs/eval/latest/scale-bench.smoke.json']
+    });
+  }
+
+  if (args.includeBudgetCurve) {
+    const budgets = args.quick ? '1000,2000' : '1000,2000,4000,6000,8000';
+    const budgetCurveOut = 'docs/eval/latest/context-budget-curve.json';
+    process.stdout.write(
+      `==> node scripts/ops/context-budget-curve.mjs --suite docs/eval/suites/retrieval-core.yml --budgets ${budgets} --strategy hybrid-v2 --top-k ${args.topK} --out ${budgetCurveOut}\n`
+    );
+    await runNode([
+      'scripts/ops/context-budget-curve.mjs',
+      '--suite',
+      'docs/eval/suites/retrieval-core.yml',
+      '--budgets',
+      budgets,
+      '--strategy',
+      'hybrid-v2',
+      '--top-k',
+      String(args.topK),
+      '--out',
+      budgetCurveOut
+    ]);
+    pushCommand({
+      id: 'context_budget_curve',
+      command: `node scripts/ops/context-budget-curve.mjs --suite docs/eval/suites/retrieval-core.yml --budgets ${budgets} --strategy hybrid-v2 --top-k ${args.topK} --out ${budgetCurveOut}`,
+      args: {
+        suite: ['docs/eval/suites/retrieval-core.yml'],
+        budgets,
+        strategy: 'hybrid-v2',
+        top_k: args.topK
+      },
+      artifacts: [budgetCurveOut]
     });
   }
 
@@ -301,19 +378,23 @@ async function main() {
     ]
   });
 
-  process.stdout.write(`==> node scripts/release-evidence.mjs --top-k ${args.topK}\n`);
-  await runNode(['scripts/release-evidence.mjs', '--top-k', String(args.topK)]);
-  pushCommand({
-    id: 'release_evidence',
-    command: `node scripts/release-evidence.mjs --top-k ${args.topK}`,
-    args: {
-      top_k: args.topK
-    },
-    artifacts: [
-      'docs/eval/latest/release-evidence.json',
-      'docs/eval/latest/release-evidence.md'
-    ]
-  });
+  if (!args.quick) {
+    process.stdout.write(`==> node scripts/release-evidence.mjs --top-k ${args.topK}\n`);
+    await runNode(['scripts/release-evidence.mjs', '--top-k', String(args.topK)]);
+    pushCommand({
+      id: 'release_evidence',
+      command: `node scripts/release-evidence.mjs --top-k ${args.topK}`,
+      args: {
+        top_k: args.topK
+      },
+      artifacts: [
+        'docs/eval/latest/release-evidence.json',
+        'docs/eval/latest/release-evidence.md'
+      ]
+    });
+  } else {
+    process.stdout.write('==> quick mode: skipping release-evidence aggregation\n');
+  }
 
   if (args.includeChangelogCheck) {
     process.stdout.write('==> npm run changelog:evidence:check\n');
@@ -360,7 +441,10 @@ async function main() {
   const outPath = path.resolve(repoRoot, args.out);
   await fs.mkdir(path.dirname(outPath), { recursive: true });
   await fs.writeFile(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  process.stdout.write(`Wrote ${path.relative(repoRoot, outPath).replaceAll('\\', '/')}\n`);
+  const manifestRel = path.relative(repoRoot, outPath).replaceAll('\\', '/');
+  process.stdout.write(`Wrote ${manifestRel}\n`);
+  process.stdout.write(`==> node dist/cli.js ops evidence verify --manifest ${manifestRel}\n`);
+  await runCad(['ops', 'evidence', 'verify', '--manifest', manifestRel]);
 }
 
 main().catch((error) => {

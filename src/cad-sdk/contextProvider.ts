@@ -29,6 +29,7 @@ import {
   type RetrievalStrategy,
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
+import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import {
   applyContextSuggestion,
   generateContextSuggestionBatch
@@ -38,6 +39,18 @@ import {
   runContextDoctor as runContextDoctorEngine,
   type ContextDoctorReport
 } from '../context-engine/contextDoctor.js';
+import {
+  applyContextReviewMark,
+  computeContextReview,
+  type ContextReviewEntry,
+  type ContextReviewSummary
+} from '../context-engine/contextReview.js';
+import {
+  buildContextPortfolioReport,
+  computeContextValueScores,
+  type ContextPortfolioReport,
+  type ContextValueScoreReport
+} from '../context-engine/contextValue.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
@@ -67,6 +80,7 @@ import {
 } from '../runtime/storeCache.js';
 import { resolveProjectLayout, type ProjectLayout } from '../runtime/projectLayout.js';
 import {
+  readRetrievalFeedbackEvents,
   recordRetrievalFeedback as recordRetrievalFeedbackEvent,
   type RetrievalFeedbackEvent,
   type RetrievalFeedbackInput
@@ -130,6 +144,79 @@ export type RecordRetrievalFeedbackOptions = {
 export type RunContextDoctorOptions = {
   contextRootDir?: string;
   maxFindings?: number;
+  today?: string;
+};
+
+export type ListReviewDueOptions = {
+  contextRootDir?: string;
+  today?: string;
+  includeDeprecated?: boolean;
+  dueSoonWindowDays?: number;
+  limit?: number;
+};
+
+export type ListReviewDueResult = {
+  today: string;
+  due_soon_window_days: number;
+  summary: ContextReviewSummary;
+  due_total: number;
+  due: ContextReviewEntry[];
+};
+
+export type MarkReviewedOptions = {
+  contextRootDir?: string;
+  today?: string;
+  state?: 'confirmed' | 'needs_confirmation';
+  reviewIntervalDays?: number;
+  dryRun?: boolean;
+  writeIndex?: boolean;
+};
+
+export type MarkReviewedResult = {
+  today: string;
+  dry_run: boolean;
+  updated_count: number;
+  updated: Array<{
+    id: string;
+    previous: {
+      reviewed: string;
+      last_reviewed: string;
+      state: string;
+      review_interval_days: number;
+    };
+    next: {
+      reviewed: string;
+      last_reviewed: string;
+      state: string;
+      review_interval_days: number;
+    };
+  }>;
+  index_regenerated: boolean;
+};
+
+export type ScoreContextOptions = {
+  contextRootDir?: string;
+  goalsRegistryPath?: string;
+  feedbackFilePath?: string;
+  today?: string;
+  limit?: number;
+};
+
+export type ScoreContextResult = {
+  today: string;
+  total_units: number;
+  feedback_events: number;
+  active_goal_count: number;
+  scored_total: number;
+  scored_units: ContextValueScoreReport['scored_units'];
+};
+
+export type PortfolioReportOptions = {
+  contextRootDir?: string;
+  goalsRegistryPath?: string;
+  feedbackFilePath?: string;
+  today?: string;
+  topN?: number;
 };
 
 export type WarmContextCachesOptions = {
@@ -245,6 +332,27 @@ function parsePositiveInt(raw: unknown, fallback: number): number {
   return parsed;
 }
 
+function parsePositiveIntOrThrow(raw: unknown, label: string): number {
+  const value =
+    typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : Number.parseInt(String(raw), 10);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid ${label} ${String(raw)}; expected a positive integer`);
+  }
+  return value;
+}
+
+function todayYyyyMmDd(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function parseYyyyMmDdOrThrow(raw: string, label: string): string {
+  const value = raw.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new Error(`Invalid ${label} ${raw}; expected YYYY-MM-DD`);
+  }
+  return value;
+}
+
 export class ContextProvider {
   private readonly projectRoot: string;
   private readonly contextRootDir: string;
@@ -310,6 +418,13 @@ export class ContextProvider {
     );
     const key = resolveContextCacheKey(fingerprints);
     return { fingerprints, key };
+  }
+
+  private async writeContextIndex(contextRootDir: string): Promise<void> {
+    const store = new ContextStore({ rootDir: contextRootDir });
+    const units = await store.list();
+    const markdown = renderContextIndexMarkdown(units, { rootDir: contextRootDir });
+    await store.writeFile(path.join(contextRootDir, 'index.md'), markdown);
   }
 
   private buildPackageFromState(options: {
@@ -572,7 +687,184 @@ export class ContextProvider {
     return runContextDoctorEngine({
       projectRoot: this.projectRoot,
       ...(options?.contextRootDir ? { contextRoot: options.contextRootDir } : {}),
-      ...(options?.maxFindings !== undefined ? { maxFindings: options.maxFindings } : {})
+      ...(options?.maxFindings !== undefined ? { maxFindings: options.maxFindings } : {}),
+      ...(options?.today ? { today: parseYyyyMmDdOrThrow(options.today, 'today') } : {})
+    });
+  }
+
+  async listReviewDue(options?: ListReviewDueOptions): Promise<ListReviewDueResult> {
+    const contextRootDir = options?.contextRootDir
+      ? resolveFromRoot(this.projectRoot, options.contextRootDir)
+      : this.contextRootDir;
+    const store = new ContextStore({ rootDir: contextRootDir });
+    const units = await store.list();
+    const today = options?.today ? parseYyyyMmDdOrThrow(options.today, 'today') : todayYyyyMmDd();
+    const report = computeContextReview(units, {
+      today,
+      includeDeprecated: options?.includeDeprecated ?? false,
+      ...(options?.dueSoonWindowDays !== undefined
+        ? { dueSoonWindowDays: options.dueSoonWindowDays }
+        : {})
+    });
+    const limit = options?.limit !== undefined ? parsePositiveIntOrThrow(options.limit, 'limit') : undefined;
+    const due = limit ? report.due.slice(0, limit) : report.due;
+    return {
+      today: report.today,
+      due_soon_window_days: report.due_soon_window_days,
+      summary: report.summary,
+      due_total: report.due.length,
+      due
+    };
+  }
+
+  async markReviewed(ids: string[], options?: MarkReviewedOptions): Promise<MarkReviewedResult> {
+    const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    if (uniqueIds.length === 0) {
+      throw new Error('At least one context id is required');
+    }
+    const contextRootDir = options?.contextRootDir
+      ? resolveFromRoot(this.projectRoot, options.contextRootDir)
+      : this.contextRootDir;
+    const today = options?.today ? parseYyyyMmDdOrThrow(options.today, 'today') : todayYyyyMmDd();
+
+    const store = new ContextStore({ rootDir: contextRootDir });
+    const units = await store.list();
+    const unitById = new Map(units.map((unit) => [unit.id, unit]));
+    const missingIds = uniqueIds.filter((id) => !unitById.has(id));
+    if (missingIds.length > 0) {
+      throw new Error(`Context ids not found: ${missingIds.join(', ')}`);
+    }
+
+    const planned = uniqueIds.map((id) => {
+      const current = unitById.get(id);
+      if (!current) throw new Error(`Context id not found after preflight: ${id}`);
+      const draft = applyContextReviewMark(current, today, {
+        ...(options?.state ? { state: options.state } : {}),
+        ...(options?.reviewIntervalDays !== undefined
+          ? { reviewIntervalDays: options.reviewIntervalDays }
+          : {})
+      });
+      return {
+        id,
+        previous: {
+          reviewed: current.validity.reviewed,
+          last_reviewed: current.last_reviewed,
+          state: current.validity.state,
+          review_interval_days: current.validity.review_interval_days
+        },
+        next: {
+          reviewed: draft.validity.reviewed,
+          last_reviewed: draft.last_reviewed,
+          state: draft.validity.state,
+          review_interval_days: draft.validity.review_interval_days
+        },
+        draft
+      };
+    });
+
+    const dryRun = options?.dryRun ?? false;
+    const writeIndex = options?.writeIndex ?? true;
+    if (!dryRun) {
+      for (const item of planned) {
+        await store.update(item.id, item.draft);
+      }
+      if (writeIndex) {
+        await this.writeContextIndex(contextRootDir);
+      }
+    }
+
+    return {
+      today,
+      dry_run: dryRun,
+      updated_count: planned.length,
+      updated: planned.map((item) => ({
+        id: item.id,
+        previous: item.previous,
+        next: item.next
+      })),
+      index_regenerated: dryRun ? false : writeIndex
+    };
+  }
+
+  async scoreContext(options?: ScoreContextOptions): Promise<ScoreContextResult> {
+    const contextRootDir = options?.contextRootDir
+      ? resolveFromRoot(this.projectRoot, options.contextRootDir)
+      : this.contextRootDir;
+    const goalsRegistryPath = options?.goalsRegistryPath
+      ? resolveFromRoot(this.projectRoot, options.goalsRegistryPath)
+      : this.goalsRegistryPath;
+    const today = options?.today ? parseYyyyMmDdOrThrow(options.today, 'today') : todayYyyyMmDd();
+    const limit = options?.limit !== undefined ? parsePositiveIntOrThrow(options.limit, 'limit') : 20;
+
+    const [units, feedbackEvents] = await Promise.all([
+      new ContextStore({ rootDir: contextRootDir }).list(),
+      readRetrievalFeedbackEvents({
+        projectRoot: this.projectRoot,
+        ...(options?.feedbackFilePath ? { filePath: options.feedbackFilePath } : {})
+      }).catch(() => [])
+    ]);
+    let goals: Awaited<ReturnType<GoalStore['list']>> = [];
+    try {
+      goals = await new GoalStore({ registryPath: goalsRegistryPath }).list();
+    } catch {
+      goals = [];
+    }
+    const activeGoals = goals
+      .filter((goal) => goal.status === 'active')
+      .map((goal) => ({ id: goal.id, related_context: goal.related_context }));
+
+    const report = computeContextValueScores({
+      units,
+      feedbackEvents,
+      activeGoals,
+      today
+    });
+
+    return {
+      today: report.today,
+      total_units: report.total_units,
+      feedback_events: report.feedback_events,
+      active_goal_count: report.active_goal_count,
+      scored_total: report.scored_units.length,
+      scored_units: report.scored_units.slice(0, limit)
+    };
+  }
+
+  async portfolioReport(options?: PortfolioReportOptions): Promise<ContextPortfolioReport> {
+    const contextRootDir = options?.contextRootDir
+      ? resolveFromRoot(this.projectRoot, options.contextRootDir)
+      : this.contextRootDir;
+    const goalsRegistryPath = options?.goalsRegistryPath
+      ? resolveFromRoot(this.projectRoot, options.goalsRegistryPath)
+      : this.goalsRegistryPath;
+    const today = options?.today ? parseYyyyMmDdOrThrow(options.today, 'today') : todayYyyyMmDd();
+    const topN = options?.topN !== undefined ? parsePositiveIntOrThrow(options.topN, 'topN') : 10;
+
+    const [units, feedbackEvents] = await Promise.all([
+      new ContextStore({ rootDir: contextRootDir }).list(),
+      readRetrievalFeedbackEvents({
+        projectRoot: this.projectRoot,
+        ...(options?.feedbackFilePath ? { filePath: options.feedbackFilePath } : {})
+      }).catch(() => [])
+    ]);
+    let goals: Awaited<ReturnType<GoalStore['list']>> = [];
+    try {
+      goals = await new GoalStore({ registryPath: goalsRegistryPath }).list();
+    } catch {
+      goals = [];
+    }
+    const activeGoals = goals
+      .filter((goal) => goal.status === 'active')
+      .map((goal) => ({ id: goal.id, related_context: goal.related_context }));
+
+    return buildContextPortfolioReport({
+      units,
+      feedbackEvents,
+      activeGoals,
+      today,
+      topN
     });
   }
 

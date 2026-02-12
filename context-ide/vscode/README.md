@@ -39,3 +39,53 @@ It also shows active goals in the VS Code status bar (from `goals_registry.md`).
 
 The extension requests structured CLI errors (`CAD_ERROR_FORMAT=json`) and surfaces parsed messages when available.
 If stderr is not valid error-envelope JSON, it falls back to the first stderr/stdout line.
+
+---
+
+## Learning Notes (Added)
+
+### Why the extension shells out (and why thatâ€™s intentional)
+
+This scaffold keeps “source of truth” logic in one place (the CLI + stores). Benefits:
+
+- **No logic drift** between IDE and CLI (validation/retrieval rules stay centralized).
+- **Deterministic behavior**: the extension is mostly orchestration + UI, not a second implementation.
+- **Easier testing**: correctness lives in `src/` and `test/`, not in extension host integration code.
+
+### How `cad` resolution works (practical)
+
+The extension needs to locate a runnable `cad` command. Typical resolution order:
+
+1. `contextos.cadCommand` (explicit user setting)
+2. local build output (`node dist/cli.js`) when running from this repo
+3. workspace bin (`node_modules/.bin/cad`) when installed as a dependency
+
+If you see “command not found” or stale behavior, itâ€™s often because `dist/` is out of date:
+
+```powershell
+npm run build
+```
+
+### Debugging workflow (step-by-step)
+
+1. Build both the CLI and extension output:
+
+```powershell
+npm run build
+npm run vscode:build
+```
+
+2. Launch **Run ContextOS VS Code Extension** in VS Code.
+3. Open the **Output** panel and select the extension channel.
+4. If a command fails, re-run the underlying CLI command directly in a terminal to get full diagnostics:
+
+```powershell
+node dist/cli.js check --json
+```
+
+### Common edge cases
+
+- **Windows sandbox spawn restrictions**: if spawning subprocesses is blocked, prefer `node dist/cli.js ...` over `npx tsx ...`.
+- **Repo root detection**: many commands discover the project root via `.cad/project.json`; if you open a subfolder,
+  set `contextos.cadCommand` or run with `cad --project-root <path> ...`.
+- **Generated artifact drift**: IDE commands that depend on indexes/registries may fail until you run `cad check` and regenerate indexes.

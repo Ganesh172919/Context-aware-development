@@ -404,8 +404,21 @@ async function main() {
     }
   }
 
+  const docsFrontmatterArtifact = 'docs/eval/latest/docs-frontmatter.json';
+  const docsFrontmatter = await readJsonIfExists(path.resolve(repoRoot, docsFrontmatterArtifact));
   let frontmatterFindings = -1;
-  if (!args.artifactOnly) {
+  if (docsFrontmatter) {
+    frontmatterFindings = Array.isArray(docsFrontmatter.findings)
+      ? docsFrontmatter.findings.length
+      : -1;
+  } else if (args.artifactOnly) {
+    missingArtifacts.push(
+      makeMissingArtifact(
+        docsFrontmatterArtifact,
+        'Run `npm run evidence:refresh` to generate docs-frontmatter artifact.'
+      )
+    );
+  } else {
     try {
       const res = await runNode(['scripts/docs/check-frontmatter.mjs', '--json']);
       const payload = JSON.parse(res.stdout);

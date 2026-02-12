@@ -112,3 +112,29 @@ Available schema artifacts:
 - `schemas/context-suggestion.schema.json`
 - `schemas/doc-metadata.schema.json`
 - `schemas/doc-traceability.schema.json`
+
+---
+
+## Learning Notes (Added)
+
+### Configuration precedence (practical)
+
+When youâ€™re trying to understand “why did it use that path/profile?”, check in this order:
+
+1. explicit CLI flags (e.g., `--project-root`, `--profile`, `--profile-file`)
+2. environment variables (e.g., `CAD_PROJECT_ROOT` where applicable)
+3. `.cad/project.json` defaults
+4. fallback defaults (often `cwd`)
+
+If something behaves differently in CI vs local, itâ€™s usually because the working directory differs.
+
+### Real-world setup examples
+
+- **Mono-repo**: set `.cad/project.json` at the repo root and always invoke `cad` from subprojects with `--project-root`.
+- **Team standard profiles**: keep retrieval profiles in version control (e.g., `docs/eval/profiles/retrieval-profiles.yml`) and
+  refer to them by name (`--profile default`) rather than copying flag sets into scripts.
+
+### Edge cases
+
+- Path separators differ across OS; prefer forward slashes in stored references and normalize when rendering paths.
+- Profile names should be stable identifiers; changing them is a breaking change for scripts.

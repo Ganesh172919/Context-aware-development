@@ -7,9 +7,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { createHash } from 'node:crypto';
 import { ContextStore } from './contextStore.js';
 import type { ParsedContextUnit } from './io.js';
-import { tokenizeOrdered } from '../shared/tokenization.js';
+import { canonicalizeRetrievalText, precomputeRetrievalHaystacks } from './retrieval.js';
+import { tokenizeOrdered, tokenizeUnique } from '../shared/tokenization.js';
 
 export type ContextDoctorSeverity = 'low' | 'medium' | 'high';
 
@@ -17,7 +19,9 @@ export type ContextDoctorCategory =
   | 'sparse_signal'
   | 'weak_related_links'
   | 'stale_evidence_reference'
-  | 'overlong_statement';
+  | 'overlong_statement'
+  | 'overdue_review'
+  | 'possible_duplicate';
 
 export type ContextDoctorFinding = {
   id: string;
@@ -51,6 +55,7 @@ export type RunContextDoctorOptions = {
   projectRoot?: string;
   contextRoot?: string;
   maxFindings?: number;
+  today?: string;
 };
 
 function increment(map: Record<string, number>, key: string): void {
@@ -67,6 +72,28 @@ function findingId(unitId: string, category: ContextDoctorCategory): string {
   return `FND-${unitId}-${category}`;
 }
 
+function parseYyyyMmDdToUtcDay(dateString: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+  if (!match) {
+    throw new Error(`Invalid date ${dateString}; expected YYYY-MM-DD`);
+  }
+  const year = Number.parseInt(match[1] ?? '', 10);
+  const month = Number.parseInt(match[2] ?? '', 10);
+  const day = Number.parseInt(match[3] ?? '', 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    throw new Error(`Invalid date ${dateString}; expected YYYY-MM-DD`);
+  }
+  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+}
+
+function todayYyyyMmDd(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function hashSha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
 const CATEGORY_REMEDIATION: Record<ContextDoctorCategory, string> = {
   sparse_signal:
     'Expand statement and rationale with concrete intent, constraints, and expected impact.',
@@ -75,7 +102,11 @@ const CATEGORY_REMEDIATION: Record<ContextDoctorCategory, string> = {
   stale_evidence_reference:
     'Update or remove stale source references; keep evidence paths repository-valid.',
   overlong_statement:
-    'Shorten statement to key intent and move detail into rationale/evidence to preserve package budgets.'
+    'Shorten statement to key intent and move detail into rationale/evidence to preserve package budgets.',
+  overdue_review:
+    'Review this unit and refresh validity.reviewed/last_reviewed so retrieval favors fresh context.',
+  possible_duplicate:
+    'Consolidate duplicate units or link them via related to enforce one-fact-one-place.'
 };
 
 async function pathExists(filePath: string): Promise<boolean> {
@@ -126,9 +157,161 @@ async function checkStaleEvidenceReferences(
   return findings;
 }
 
+function checkOverdueReview(todayDay: number, unit: ParsedContextUnit): ContextDoctorFinding | undefined {
+  const reviewedDay = parseYyyyMmDdToUtcDay(unit.validity.reviewed);
+  const dueDay = reviewedDay + unit.validity.review_interval_days;
+  const daysOverdue = todayDay - dueDay;
+  if (daysOverdue <= 0) return undefined;
+  const severity: ContextDoctorSeverity =
+    daysOverdue >= 30 ? 'high' : daysOverdue >= 7 ? 'medium' : 'low';
+  return {
+    id: findingId(unit.id, 'overdue_review'),
+    severity,
+    category: 'overdue_review',
+    unit_id: unit.id,
+    message: `Review overdue by ${daysOverdue} day(s).`,
+    suggestion:
+      'Run `cad ctx review mark <id> --today <YYYY-MM-DD>` to refresh review metadata.'
+  };
+}
+
+type DuplicateCandidate = {
+  severity: ContextDoctorSeverity;
+  peers: string[];
+  reason: 'haystack_hash' | 'token_jaccard';
+};
+
+function jaccardScore(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 && b.size === 0) return 1;
+  if (a.size === 0 || b.size === 0) return 0;
+  let intersection = 0;
+  for (const token of a) {
+    if (b.has(token)) intersection += 1;
+  }
+  const union = a.size + b.size - intersection;
+  if (union <= 0) return 0;
+  return intersection / union;
+}
+
+function compareSeverity(a: ContextDoctorSeverity, b: ContextDoctorSeverity): number {
+  return severityRank(a) - severityRank(b);
+}
+
+function updateDuplicateCandidate(
+  target: Map<string, DuplicateCandidate>,
+  unitId: string,
+  peerId: string,
+  next: { severity: ContextDoctorSeverity; reason: DuplicateCandidate['reason'] }
+): void {
+  const existing = target.get(unitId);
+  if (!existing) {
+    target.set(unitId, { severity: next.severity, peers: [peerId], reason: next.reason });
+    return;
+  }
+  if (!existing.peers.includes(peerId)) {
+    existing.peers.push(peerId);
+    existing.peers.sort((a, b) => a.localeCompare(b));
+  }
+  if (compareSeverity(next.severity, existing.severity) < 0) {
+    existing.severity = next.severity;
+    existing.reason = next.reason;
+  }
+}
+
+function checkPossibleDuplicates(units: ParsedContextUnit[]): ContextDoctorFinding[] {
+  if (units.length <= 1) return [];
+
+  const duplicateById = new Map<string, DuplicateCandidate>();
+  const haystackCache = precomputeRetrievalHaystacks(units);
+  const hashGroups = new Map<string, string[]>();
+
+  for (const unit of units) {
+    const haystack = haystackCache.get(unit.id) ?? '';
+    const canonical = canonicalizeRetrievalText(haystack);
+    const hash = hashSha256(canonical);
+    const list = hashGroups.get(hash) ?? [];
+    list.push(unit.id);
+    hashGroups.set(hash, list);
+  }
+
+  for (const ids of hashGroups.values()) {
+    const sorted = ids.slice().sort((a, b) => a.localeCompare(b));
+    if (sorted.length <= 1) continue;
+    for (const id of sorted) {
+      for (const peer of sorted) {
+        if (peer === id) continue;
+        updateDuplicateCandidate(duplicateById, id, peer, {
+          severity: 'medium',
+          reason: 'haystack_hash'
+        });
+      }
+    }
+  }
+
+  const tokenById = new Map<string, Set<string>>();
+  for (const unit of units) {
+    const tokenSet = new Set(
+      tokenizeUnique(
+        [
+          unit.type,
+          unit.scope.level,
+          unit.statement,
+          unit.rationale,
+          ...unit.tags,
+          ...unit.scope.components,
+          ...unit.scope.applies_to
+        ].join('\n')
+      )
+    );
+    tokenById.set(unit.id, tokenSet);
+  }
+
+  const sortedUnits = units.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const fallbackThreshold = 0.9;
+  for (let i = 0; i < sortedUnits.length; i += 1) {
+    const a = sortedUnits[i];
+    if (!a) continue;
+    const aSet = tokenById.get(a.id);
+    if (!aSet) continue;
+    for (let j = i + 1; j < sortedUnits.length; j += 1) {
+      const b = sortedUnits[j];
+      if (!b) continue;
+      const bSet = tokenById.get(b.id);
+      if (!bSet) continue;
+      const score = jaccardScore(aSet, bSet);
+      if (score < fallbackThreshold) continue;
+      updateDuplicateCandidate(duplicateById, a.id, b.id, {
+        severity: 'low',
+        reason: 'token_jaccard'
+      });
+      updateDuplicateCandidate(duplicateById, b.id, a.id, {
+        severity: 'low',
+        reason: 'token_jaccard'
+      });
+    }
+  }
+
+  const findings: ContextDoctorFinding[] = [];
+  for (const unitId of [...duplicateById.keys()].sort((a, b) => a.localeCompare(b))) {
+    const duplicate = duplicateById.get(unitId);
+    if (!duplicate) continue;
+    findings.push({
+      id: findingId(unitId, 'possible_duplicate'),
+      severity: duplicate.severity,
+      category: 'possible_duplicate',
+      unit_id: unitId,
+      message: `Potential duplicate context with: ${duplicate.peers.join(', ')} (${duplicate.reason}).`,
+      suggestion:
+        'Merge duplicated statements or add related links and clearly mark the canonical source unit.'
+    });
+  }
+  return findings;
+}
+
 async function findingsForUnit(
   projectRoot: string,
-  unit: ParsedContextUnit
+  unit: ParsedContextUnit,
+  todayDay: number
 ): Promise<ContextDoctorFinding[]> {
   const findings: ContextDoctorFinding[] = [];
   const statementTokens = tokenizeOrdered(unit.statement);
@@ -171,6 +354,8 @@ async function findingsForUnit(
     });
   }
 
+  const overdue = checkOverdueReview(todayDay, unit);
+  if (overdue) findings.push(overdue);
   findings.push(...(await checkStaleEvidenceReferences(projectRoot, unit)));
   return findings;
 }
@@ -180,13 +365,16 @@ export async function runContextDoctor(
 ): Promise<ContextDoctorReport> {
   const projectRoot = path.resolve(options?.projectRoot ?? process.cwd());
   const contextRoot = path.resolve(projectRoot, options?.contextRoot ?? 'Context');
+  const today = options?.today ?? todayYyyyMmDd();
+  const todayDay = parseYyyyMmDdToUtcDay(today);
   const store = new ContextStore({ rootDir: contextRoot });
   const units = await store.list();
 
   const findings: ContextDoctorFinding[] = [];
   for (const unit of units) {
-    findings.push(...(await findingsForUnit(projectRoot, unit)));
+    findings.push(...(await findingsForUnit(projectRoot, unit, todayDay)));
   }
+  findings.push(...checkPossibleDuplicates(units));
 
   const uniqueById = new Map<string, ContextDoctorFinding>();
   for (const finding of findings) {

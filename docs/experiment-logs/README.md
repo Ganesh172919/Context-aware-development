@@ -33,3 +33,39 @@ Use these logs for:
 - commands executed,
 - key outputs (metrics JSON, `cad check`, benchmark snippets),
 - interpretation (what changed and why it matters).
+
+---
+
+## Learning Notes (Added)
+
+### A minimal experiment log template (copy/paste)
+
+```text
+Date:
+Git commit:
+Environment:
+  OS:
+  Node:
+  npm:
+Goal:
+  What question are we answering?
+Commands:
+  - ...
+Artifacts produced:
+  - ...
+Results summary:
+  - ...
+Interpretation:
+  - ...
+Next steps:
+  - ...
+```
+
+### Practical linking hygiene
+
+If a log corresponds to real work (not just exploratory runs), link it to:
+
+- the iteration record (`Iterations/units/ITER-###.md`),
+- and any decisions made (`decision_history.md`),
+
+so the repositoryâ€™s “memory graph” remains navigable.

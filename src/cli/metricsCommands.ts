@@ -20,16 +20,74 @@ import path from 'node:path';
 import process from 'node:process';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { buildAdoptionSnapshot } from '../analytics/adoptionSnapshot.js';
+import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
+import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 import { readRetrievalFeedbackEvents } from '../runtime/feedbackStore.js';
 import { listTaskSessions, readProductivityEvents } from '../runtime/taskSession.js';
-import { loadStoreSnapshot } from '../runtime/storeCache.js';
-import { resolveProjectLayout } from '../runtime/projectLayout.js';
+import { GoalStore } from '../goal-tracker/goalStore.js';
+import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
+import { InvariantStore } from '../invariant-guardian/invariantStore.js';
+import { ComponentStore } from '../component-registry/componentStore.js';
+import { IterationStore } from '../iteration-memory/iterationStore.js';
+import { getContextIndexCacheStatus, loadContextIndexCache } from '../runtime/contextIndexCache.js';
+import {
+  computeStoreFingerprints,
+  loadStoreSnapshot,
+  type FileFingerprint
+} from '../runtime/storeCache.js';
+import { resolveContextCacheKey } from '../runtime/contextCache.js';
+import { resolveProjectLayout, type ProjectLayout } from '../runtime/projectLayout.js';
+import { parseContextLoadMode, type ContextLoadMode } from './loadMode.js';
 
 function printCounts(label: string, total: number, by: Record<string, number>): void {
   const parts = Object.entries(by)
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([k, v]) => `${k}:${v}`);
   process.stdout.write(`${label}: ${total}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}\n`);
+}
+
+function toContextUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ContextUnit {
+  return {
+    id: entry.id,
+    type: entry.type,
+    scope: {
+      level: entry.scope.level as ContextUnit['scope']['level'],
+      components: [...entry.scope.components],
+      applies_to: [...entry.scope.applies_to],
+      temporal: entry.scope.temporal as ContextUnit['scope']['temporal']
+    },
+    statement: entry.statement,
+    rationale: entry.rationale,
+    source: { origin: 'repository', references: [] },
+    evidence: { kind: 'paraphrase', details: '' },
+    validity: {
+      state: entry.validity.state as ContextUnit['validity']['state'],
+      reviewed: entry.derived.reviewed,
+      review_interval_days: entry.derived.review_interval_days
+    },
+    confidence: 'medium',
+    tags: [...entry.tags],
+    related: [...entry.related],
+    last_reviewed: entry.derived.last_reviewed,
+    __meta: {
+      file: entry.meta.file,
+      docIndex: entry.meta.docIndex
+    }
+  };
+}
+
+async function computeContextCacheFingerprintKey(layout: ProjectLayout): Promise<{
+  fingerprints: FileFingerprint[];
+  key: string;
+}> {
+  const fingerprints = await computeStoreFingerprints(
+    layout.projectRoot,
+    layout.manifest ? { ...layout.manifest.stores } : undefined
+  );
+  return {
+    fingerprints,
+    key: resolveContextCacheKey(fingerprints)
+  };
 }
 
 export function createMetricsCommands(): Command {
@@ -62,6 +120,8 @@ export function createMetricsCommands(): Command {
       '--include-deprecated-context',
       'Include deprecated context units in review-overdue calculation'
     )
+    .option('--load-mode <mode>', 'Context load mode: full|index|auto', 'auto')
+    .option('--no-cache', 'Disable persistent cache lookup for this run')
     .action(
       async (options: {
         json?: boolean;
@@ -73,6 +133,8 @@ export function createMetricsCommands(): Command {
         analyticsFile?: string;
         feedbackFile?: string;
         includeDeprecatedContext?: boolean;
+        loadMode: string;
+        cache?: boolean;
       }) => {
         if (options.snapshot && options.snapshotFile) {
           process.stderr.write('Provide either --snapshot <dir> or --snapshot-file <file>, not both.\n');
@@ -82,11 +144,106 @@ export function createMetricsCommands(): Command {
 
         const layout = await resolveProjectLayout();
         const projectRoot = layout.projectRoot;
-        const storeSnapshotResult = await loadStoreSnapshot({
-          projectRoot,
-          ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
-        });
-        const payload = storeSnapshotResult.snapshot.payload;
+        const requestedLoadMode = parseContextLoadMode(options.loadMode);
+        const cacheEnabled = options.cache !== false;
+        const includeDeprecatedForIndex = true;
+        let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'>;
+        let cacheKey: string | null = null;
+        let storeSnapshotCacheHit: boolean | null = null;
+        let contextIndexCacheHit: boolean | null = null;
+        let derivedCacheEligibleReads = 0;
+        let derivedCacheFallbackRecomputes = 0;
+
+        if (requestedLoadMode === 'index') {
+          if (!cacheEnabled) {
+            throw new Error(
+              'Index load mode requires cache usage. Remove --no-cache or use --load-mode full.'
+            );
+          }
+          effectiveLoadMode = 'index';
+        } else if (requestedLoadMode === 'full') {
+          effectiveLoadMode = 'full';
+        } else if (!cacheEnabled) {
+          effectiveLoadMode = 'full';
+        } else {
+          const fingerprinted = await computeContextCacheFingerprintKey(layout);
+          cacheKey = fingerprinted.key;
+          derivedCacheEligibleReads += 1;
+          const status = await getContextIndexCacheStatus({
+            key: fingerprinted.key,
+            includeDeprecated: includeDeprecatedForIndex,
+            projectRoot
+          });
+          if (status.exists) {
+            effectiveLoadMode = 'index';
+          } else {
+            effectiveLoadMode = 'full';
+            derivedCacheFallbackRecomputes += 1;
+          }
+        }
+
+        let payload:
+          | {
+              context_units: ContextUnit[];
+              goals: Awaited<ReturnType<GoalStore['list']>>;
+              decisions: Awaited<ReturnType<DecisionHistoryStore['list']>>;
+              invariants: Awaited<ReturnType<InvariantStore['list']>>;
+              components: Awaited<ReturnType<ComponentStore['list']>>;
+              iterations: Awaited<ReturnType<IterationStore['list']>>;
+            }
+          | undefined;
+
+        if (effectiveLoadMode === 'index') {
+          const fingerprinted = await computeContextCacheFingerprintKey(layout);
+          cacheKey = fingerprinted.key;
+          derivedCacheEligibleReads += 1;
+          const indexLoaded = await loadContextIndexCache({
+            key: fingerprinted.key,
+            includeDeprecated: includeDeprecatedForIndex,
+            projectRoot
+          });
+          if (!indexLoaded.cacheHit) {
+            throw new Error(
+              `Context index cache miss for key ${fingerprinted.key}. Rebuild with "cad ctx cache warm --index --include-deprecated".`
+            );
+          }
+          contextIndexCacheHit = true;
+          const contextUnits = indexLoaded.units.map((entry) => toContextUnitFromCompiledIndex(entry));
+
+          const [goals, decisions, invariants, components, iterations] = await Promise.all([
+            new GoalStore({ registryPath: path.join(layout.registriesRoot, 'goals_registry.md') }).list(),
+            new DecisionHistoryStore({
+              historyPath: path.join(layout.registriesRoot, 'decision_history.md')
+            }).list(),
+            new InvariantStore({
+              registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
+            }).list(),
+            new ComponentStore({
+              registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+            }).list(),
+            new IterationStore({ rootDir: layout.iterationsRoot }).list()
+          ]);
+          payload = {
+            context_units: contextUnits,
+            goals,
+            decisions,
+            invariants,
+            components,
+            iterations
+          };
+        } else {
+          const storeSnapshotResult = await loadStoreSnapshot({
+            projectRoot,
+            ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+          });
+          storeSnapshotCacheHit = storeSnapshotResult.cacheHit;
+          cacheKey = resolveContextCacheKey(storeSnapshotResult.snapshot.fingerprints);
+          payload = storeSnapshotResult.snapshot.payload;
+        }
+
+        if (!payload) {
+          throw new Error('Unable to load metrics payload');
+        }
 
         const [feedbackEvents, taskSessions, productivityEvents] = await Promise.all([
           readRetrievalFeedbackEvents({
@@ -154,7 +311,19 @@ export function createMetricsCommands(): Command {
             `${JSON.stringify(
               {
                 cache: {
-                  store_snapshot_cache_hit: storeSnapshotResult.cacheHit
+                  key: cacheKey,
+                  enabled: cacheEnabled,
+                  load_mode: effectiveLoadMode,
+                  store_snapshot_cache_hit: storeSnapshotCacheHit,
+                  context_index_cache_hit: contextIndexCacheHit,
+                  retrieval_corpus_cache_hit: null,
+                  semsearch_embedding_cache_hit: null,
+                  derived_cache_eligible_reads: derivedCacheEligibleReads,
+                  derived_cache_fallback_recomputes: derivedCacheFallbackRecomputes,
+                  derived_recompute_rate:
+                    derivedCacheEligibleReads > 0
+                      ? derivedCacheFallbackRecomputes / derivedCacheEligibleReads
+                      : 0
                 },
                 ...summary,
                 ...(snapshotOutFile

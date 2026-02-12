@@ -100,6 +100,30 @@ In CI, add/extend tests under `test/` to lock behavior.
 
 ---
 
+## Learning Notes (Added)
+
+### A simple “mapping table” mental model
+
+```text
+Theory primitive     -> Store                 -> CLI/SDK operation            -> Artifact/evidence
+-----------------------------------------------------------------------------------------------------
+Context              -> Context/              -> cad ctx package / ctx eval    -> retrieval reports JSON
+Goals                -> goals_registry.md     -> cad goal validate / doctor    -> doctor report output
+Decisions            -> decision_history.md   -> cad dec add / validate        -> updated registry (auditable why)
+Invariants           -> invariants_registry   -> cad inv check / cad check     -> pass/fail with remediation hints
+Iterations           -> Iterations/           -> cad iter start/end/index      -> iteration records + drift-free index
+```
+
+### Practical edge case: “theory says X, code does Y”
+
+If you notice a mismatch between conceptual docs and implementation behavior:
+
+1. Treat it as a real bug (either docs are stale, or code drifted).
+2. Capture a reference trail (where the claim is stated + where the behavior is observed).
+3. Fix the smaller surface first (often docs), then decide whether behavior should change.
+
+This avoids “silent divergence” where future work compounds on a false assumption.
+
 ## If you want ML training in the future (proposal, not present)
 
 This repo currently has no training pipeline. If you want one, a coherent research/product path is:

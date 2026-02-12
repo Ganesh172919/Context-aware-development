@@ -40,3 +40,41 @@ node dist/cli.js check
 ```
 
 CI (`.github/workflows/ci.yml`) is the recommended baseline for test execution.
+
+---
+
+## Learning Notes (Added)
+
+### How to navigate tests (fast)
+
+If youâ€™re debugging a failure, start from the “surface” command and walk inward:
+
+```text
+CLI command -> store/schema module -> shared helpers -> fixture -> test assertion
+```
+
+Examples:
+- `cad check` failures often map to `src/cli/invariantCommands.ts` plus the relevant store(s).
+- Context parsing failures map to `src/context-engine/io.ts` and `src/context-engine/contextUnitSchema.ts`.
+- Registry parsing failures often map to `src/shared/markdownCodeFence.ts`.
+
+### Adding a new test (practical guidance)
+
+Prefer tests that assert **deterministic outputs**, not fuzzy behavior:
+
+- avoid “time now” dependencies (pass a fixed `--today` date if supported),
+- avoid relying on filesystem ordering (sort inputs in the test),
+- assert stable tie-break rules for ranking (lexical search, semsearch, packaging).
+
+Minimal workflow for adding a test:
+
+```powershell
+# run a single test file (faster feedback loop)
+npx vitest run test/contextStore.test.ts
+```
+
+### Common failure modes and what they mean
+
+- **Snapshot drift**: a deterministic generator or schema changed; update the expected output (with a rationale) or fix the regression.
+- **Index drift**: `Context/index.md` or `Iterations/index.md` was edited by hand; regenerate via `cad ctx index` / `cad iter index`.
+- **Registry parse errors**: anchor headings or marker blocks were edited; see `docs/EDGE_CASES.md`.

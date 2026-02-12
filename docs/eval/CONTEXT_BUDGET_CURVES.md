@@ -47,3 +47,31 @@ Notes:
   - `zero_hit_cases` count
   - `knee_point`: first budget where recall is within **2%** of the suite’s max recall.
 - `overall.knee_budget_chars`: a conservative knee point across suites (max of suite knee points).
+
+---
+
+## Learning Notes (Added)
+
+### How to choose a budget in practice
+
+Budgets are in **characters of YAML** (not LLM tokens). A practical workflow is:
+
+1. Use the curve to find a knee point (diminishing returns).
+2. Choose a budget slightly above the knee (to absorb small store changes without constantly retuning).
+3. If you use multiple suites (core + solo + productivity), prefer the conservative overall knee.
+
+### Avoiding misleading conclusions
+
+When comparing curves across commits, make sure:
+
+- suites are unchanged (same cases and expected IDs),
+- store contents are comparable (major context rewrites will change the curve shape),
+- and you note any retrieval strategy/profile changes (curves are not strategy-agnostic).
+
+### Using curves as a regression signal
+
+If a new commit shifts the knee dramatically upward, that can indicate:
+
+- retrieval scoring got noisier (more irrelevant units being pulled in),
+- units became less discoverable (worse tags/scope/related links),
+- or a deterministic tie-break changed ordering in a way that harms recall.

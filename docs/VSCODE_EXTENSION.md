@@ -112,3 +112,26 @@ With this architecture:
 
 - the CLI owns parsing, validation, and invariants,
 - the extension is a UI/UX wrapper.
+
+---
+
+## Learning Notes (Added)
+
+### Adding a new extension command (recommended workflow)
+
+Because the extension is a thin wrapper, the safest sequence is:
+
+1. Add/adjust the CLI command first (with tests).
+2. Update `docs/CLI_REFERENCE.md` (regenerate help snapshots if needed).
+3. Add an extension command that shells out to the CLI and renders the result.
+
+This keeps correctness in one place and reduces long-term maintenance burden.
+
+### Practical troubleshooting tips
+
+- If a command works in terminal but not in the extension, compare:
+  - the resolved `cad` command path (`contextos.cadCommand`),
+  - the working directory / project root discovery,
+  - and environment variables (error format, profiles).
+
+- Prefer `--json` output for extension features that need to parse results reliably.

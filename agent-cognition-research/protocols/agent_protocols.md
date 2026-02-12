@@ -475,3 +475,31 @@ node dist/cli.js iter start --objective "Iteration: <objective>"
 node dist/cli.js iter end ITER-001 --success true --notes "<what happened>"
 node dist/cli.js iter index
 ```
+
+---
+
+## Learning Notes (Added)
+
+### The protocol in one sentence
+
+> Retrieve context before acting, validate invariants after acting, and record only what will matter again.
+
+### Practical checklist for agents working in this repo
+
+Before edits:
+- run `cad ctx package` for the task (budgeted),
+- run `cad check` to start from green.
+
+After edits:
+- run `cad check` again,
+- update context/decisions/invariants only when they change future decisions,
+- regenerate indexes (via CLI) when stores change.
+
+### Common failure mode: “context bloat”
+
+If every session adds new context, the store becomes noisy and retrieval quality can degrade.
+Prefer:
+
+- small atomic units,
+- explicit `related:` links,
+- and deprecating/superseding stale units rather than piling on.

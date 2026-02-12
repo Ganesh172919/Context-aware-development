@@ -302,6 +302,36 @@ INVARIANT_ENTRY:
 
 ---
 
+## Learning Notes (Added)
+
+### Safe editing rules
+
+The “Current Invariants” list is machine-parsed:
+
+- tooling prefers the `invariants-current` CAD marker block,
+- and extracts the first `yaml` code fence inside it.
+
+To avoid breaking parsing:
+- keep marker comments stable,
+- keep the `## Current Invariants` heading stable (fallback),
+- and do not insert additional `yaml` fences inside the marker block above the list.
+
+### Recommended workflow (draft files + CLI)
+
+```powershell
+node dist/cli.js inv add --from docs/examples/invariant.yml
+node dist/cli.js inv validate
+node dist/cli.js check
+```
+
+### Practical note: invariants should be enforceable when possible
+
+If an invariant is important enough to be “non-negotiable”, try to attach a mechanical verification path:
+
+- a `cad check` sub-check,
+- a unit/integration test under `test/`,
+- or a docs/retrieval regression gate.
+
 ## Invariant Operations
 
 ### Adding an Invariant

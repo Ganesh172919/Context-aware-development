@@ -51,3 +51,24 @@ Deterministic feature hashing + similarity search (no embedding model), implemen
 
 **Bundle**  
 A portable JSON export/import artifact used to share store state across agents or machines without a server (`cad bundle export/import`).
+
+---
+
+## Learning Notes (Added)
+
+### When to add a new glossary term
+
+Add a term when:
+
+- it appears in multiple docs and is easy to misunderstand,
+- it has a precise meaning in this repo (not just general English),
+- or the term is part of a schema/CLI contract (so it should be stable).
+
+### A practical tip for keeping terms consistent
+
+If a term corresponds to a schema field or CLI option, consider linking to:
+
+- the schema module in `src/**/**Schema.ts`,
+- and the CLI reference section in `docs/CLI_REFERENCE.md`.
+
+That way the definition stays anchored to the executable system, not only prose.

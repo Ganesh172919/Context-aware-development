@@ -30,6 +30,27 @@ Seed context is the “bootstrapping layer” for a repo:
 - It prevents early agent work from floating without a shared definition of purpose, principles, and constraints.
 - It anchors new context units (`Context/units/CTX-###.md`) to an initial, reviewed baseline.
 
+## Learning Notes (Added)
+
+### When to add to seed context vs `Context/units/`
+
+Prefer **seed context** when:
+
+- the unit is foundational to understanding “what this repo is” (purpose/definitions),
+- the claim is explicitly supported by existing repository documents,
+- and it is likely to remain true for a long time (low decay).
+
+Prefer **new standalone units** under `Context/units/` when:
+
+- the claim is more specific (component-scoped, workflow-scoped),
+- it is discovered during implementation and needs iterative refinement,
+- or it is expected to evolve more frequently.
+
+### Edge cases to avoid (parsing pitfalls)
+
+- After the first `---`, everything must be YAML. If you need annotations, use YAML comments (`# ...`).
+- Do not include a line that is exactly `---` inside YAML block scalars; it will split documents.
+
 ---
 
 id: CTX-001

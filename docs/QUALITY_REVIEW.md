@@ -82,3 +82,26 @@ Implemented controls:
 - `docs/DOCS_STANDARDS.md`
 - `docs/DOCS_GOVERNANCE.md`
 - `docs/ops/docs-health.md`
+
+---
+
+## Learning Notes (Added)
+
+### How to use this document (decision support)
+
+This is not only a status report; itâ€™s meant to guide prioritization.
+When evaluating “what to harden next”, ask:
+
+- What failure mode would be most costly (silent corruption vs loud failure)?
+- Is the mitigation mechanical (schema/test/gate), or only social?
+- Can we add a low-noise advisory check first before making it blocking?
+
+### Practical checklist for “release confidence”
+
+Before calling a release candidate ready:
+
+- [ ] `npm run local:verify` passes on the release branch
+- [ ] retrieval regression gates pass vs committed baselines
+- [ ] perf bench stays within configured thresholds
+- [ ] docs drift/link/anchor gates pass
+- [ ] adoption checks pass (signals are produced and within expected ranges)

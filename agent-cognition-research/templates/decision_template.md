@@ -224,3 +224,39 @@ tags: [performance, infrastructure, caching]
 ---
 
 _A decision without documentation will be re-debated. A decision with documentation enables progress._
+
+---
+
+## Learning Notes (Added)
+
+### Where decisions live in this repository
+
+Decisions are stored in a machine-parsed registry:
+
+- `agent-cognition-research/registries/decision_history.md`
+
+The registry is YAML inside a Markdown code fence with strict anchors. Prefer using the CLI:
+
+```powershell
+node dist/cli.js dec add --from docs/examples/decision.yml
+node dist/cli.js dec validate
+node dist/cli.js check
+```
+
+### Decision vs context unit (practical distinction)
+
+- A **decision record** answers: “what did we choose and why, including alternatives?”
+- A **context unit** answers: “what claim should future work treat as decision-shaping memory?”
+
+In practice, a significant architectural change often produces both:
+
+- one decision record (auditable rationale + alternatives),
+- and one or more context units (atomic constraints/principles derived from the decision).
+
+### Keeping decisions usable over time
+
+The most helpful decision records:
+
+- include rejected alternatives (so future maintainers donâ€™t restart the debate),
+- include a review date for reversible decisions,
+- link to affected components and goals so retrieval can find them.

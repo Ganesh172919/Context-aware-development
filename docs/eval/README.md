@@ -89,3 +89,29 @@ For long coding blocks, capture retrieval feedback on a fixed cadence so tuning 
 1. Start of block: run `cad ctx package ... --diagnostics` and record baseline eval outputs.
 2. Mid-block checkpoint: add at least one `cad ctx feedback add` event for accepted/rejected IDs.
 3. End of block: add a final feedback event, then run `npm run ctx:tune:all` and archive outputs under `docs/eval/latest/`.
+
+---
+
+## Learning Notes (Added)
+
+### How to interpret eval results (practical)
+
+The retrieval eval harness produces multiple metrics; when youâ€™re making a change, it often helps to:
+
+- look at **recall@k** first (did we stop missing expected units?),
+- then inspect the **hardest cases** list (what patterns still fail?),
+- then check tag-level macro metrics (does a change help one domain but hurt another?).
+
+### Suite design tips (to avoid misleading improvements)
+
+- Include a mix of “easy” and “hard” cases so you donâ€™t overfit to a narrow pattern.
+- Keep the expected IDs honest: if a case expects a unit that has been deprecated or superseded, update the case and record why.
+- Prefer suites that model real tasks (feature work, bugfix, refactor) rather than synthetic keywords.
+
+### Feedback events: why cadence matters
+
+Feedback-aware tuning is only as good as the feedback stream:
+
+- sparse feedback makes tuning noisy,
+- inconsistent “accepted/rejected” semantics make results hard to compare,
+- recording feedback with stable task descriptions helps future analysis.

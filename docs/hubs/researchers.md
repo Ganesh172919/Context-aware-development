@@ -38,3 +38,35 @@ npm run ctx:eval:solo
 npm run eval:compare
 npm run docs:report
 ```
+
+---
+
+## Learning Notes (Added)
+
+### How “research” becomes measurable here
+
+This repo is designed so that a theoretical claim can be tied to:
+
+- a stored artifact (context unit / goal / invariant / decision),
+- a deterministic workflow (CLI/SDK),
+- and a measurable outcome (eval report / benchmark / adoption signal).
+
+If you canâ€™t point to a command that produces an artifact, the claim is still “hypothesis stage”.
+
+### Suggested first experiment (low-cost)
+
+Goal: observe how retrieval behavior changes with package budgets.
+
+1. Read: `docs/eval/CONTEXT_BUDGET_CURVES.md`
+2. Generate a curve artifact (see the doc for exact scripts/flags).
+3. Record the result in `docs/experiment-logs/` with:
+   - the command used,
+   - the suite(s),
+   - the before/after baseline comparison,
+   - and any new hypotheses.
+
+### Where to add new research “inputs”
+
+- New theory framing: `agent-cognition-research/research/`
+- New eval cases/suites: `docs/eval/`
+- New traceability mappings: `docs/traceability/` (YAML inputs + generated matrix)

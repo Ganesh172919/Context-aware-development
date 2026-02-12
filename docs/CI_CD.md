@@ -64,9 +64,16 @@ Optional (adds a 1k synthetic scale smoke artifact to the evidence refresh):
 npm run evidence:refresh -- --include-scale
 ```
 
+Optional (adds context budget-curve research artifact):
+
+```powershell
+npm run evidence:refresh -- --include-budget-curve
+```
+
 `evidence:refresh` is the canonical maintainer workflow for coherent release artifacts. It writes:
 
 - `docs/eval/latest/evidence-manifest.json` (git/environment + command + artifact manifest)
+- `docs/eval/latest/docs-frontmatter.json` (explicit docs-frontmatter findings artifact)
 - `docs/eval/latest/release-evidence.json` and `docs/eval/latest/release-evidence.md`
 
 Equivalent expanded sequence:
@@ -161,3 +168,30 @@ For pre-release stricter validation:
 ```powershell
 npm run docs:verify
 ```
+
+---
+
+## Learning Notes (Added)
+
+### What “blocking” should mean in practice
+
+ContextOS aims to make key correctness properties mechanical. A blocking CI gate should generally correspond to:
+
+- “stored data is valid and parseable” (schemas + format-sensitive parsing),
+- “generated artifacts are in sync” (indexes, hybrid docs blocks),
+- “retrieval quality did not regress beyond thresholds” (eval + regression scripts),
+- “the repo remains reproducible offline” (no network dependencies for core workflows).
+
+### Debugging CI failures (fast map)
+
+- `cad check` failures: run `node dist/cli.js check` locally; the failing sub-check prints a targeted remediation step.
+- docs gate failures: run `npm run docs:check` or `npm run docs:verify` and inspect which phase failed.
+- retrieval regression failures: compare the newly generated report JSON against the committed baseline and inspect the hardest cases list.
+
+### Adding a new gate (recommended approach)
+
+If you want to introduce a new CI check:
+
+1. Start as advisory (sprint-a) and collect “false positives”.
+2. Add a clear remediation message (what command fixes it).
+3. Promote to blocking only when it is stable and low-noise.

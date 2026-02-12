@@ -123,3 +123,35 @@ If performance degrades as stores grow, likely causes (current architecture):
 - no persistent index beyond generated markdown tables.
 
 See `docs/ROADMAP.md` for feasible scaling improvements (derived indexes, caching, optional DB).
+
+---
+
+## Learning Notes (Added)
+
+### Benchmark design: what to measure (and what not to)
+
+Try to benchmark “user-visible workflows”, not internal helper functions. Examples:
+
+- `cad check` (full health gate)
+- `cad ctx package` (retrieval + formatting)
+- `cad ctx semsearch` (vector-ish search)
+- `cad ctx eval` (batch evaluation)
+
+Avoid benchmarking commands that depend on external state you canâ€™t pin (network, system-wide caches).
+
+### Warm vs cold runs (why it matters here)
+
+This repo has intentional local-state caches (under `.cad/`) and unavoidable OS-level file caches.
+If you care about worst-case latency:
+
+- delete `.cad/cache/` before the run (if your methodology allows),
+- or run with flags that disable caches (where supported),
+- and report whether runs were “cold” or “warm”.
+
+### Edge cases (Windows specifics)
+
+On Windows, antivirus/indexers and sandbox spawn restrictions can dominate timings.
+If you see huge variance, record:
+
+- whether youâ€™re in a restricted environment,
+- and whether the command path was `node dist/cli.js ...` or `npx tsx ...`.

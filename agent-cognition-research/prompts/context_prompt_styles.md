@@ -203,3 +203,29 @@ Return a list of issues with unit IDs.
 ---
 
 _Use these prompts to keep context high-signal, scoped, and trustworthy._
+
+---
+
+## Learning Notes (Added)
+
+### Pair prompt styles with deterministic retrieval
+
+These prompt patterns are most effective when you feed them **retrieved** context rather than “everything”.
+A typical workflow:
+
+```powershell
+node dist/cli.js ctx package --task "..." --format yaml --budget 4000
+```
+
+Then pass the selected units into:
+- the summarization prompt (to compress),
+- the consolidation prompt (to merge redundant units),
+- or the validation prompt (to detect low-signal or ambiguous scope).
+
+### Practical tip: preserve machine-parsed constraints
+
+If a prompt produces YAML output intended for `Context/units/*.md`:
+
+- keep it YAML-only (no Markdown prose),
+- include required schema fields,
+- and validate via `cad ctx validate` before committing.

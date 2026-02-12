@@ -208,3 +208,29 @@ Ideas:
 - Understand parsing rules and how to avoid breaking machine-parsed stores: `docs/EDGE_CASES.md`
 - Study schemas as contracts (and extend them): `docs/SCHEMA_REFERENCE.md` + `src/*/*Schema.ts`
 - Evaluate product hardening steps: `docs/QUALITY_REVIEW.md` + `docs/ROADMAP.md`
+
+---
+
+## Learning Notes (Added)
+
+### Suggested pacing (realistic)
+
+If you are new to the repo, a workable pace is:
+
+- Day 1: run the CLI, understand stores, run `cad check`.
+- Day 2: read retrieval flow and run one eval suite.
+- Day 3: make a small store change (goal/context/invariant) and validate end-to-end.
+- Day 4+: attempt a small code change with tests + docs updates.
+
+### Self-check questions (did you internalize the model?)
+
+- Can you explain why some `.md` files are treated as YAML stores?
+- Can you predict what `cad check` will fail on if you hand-edit a generated index?
+- Can you describe how retrieval is budgeted and why “characters != tokens” matters?
+- Can you point to where a concept is enforced (schema/store/test), not only described?
+
+### Common stumbling blocks (and the fix)
+
+- “I edited a registry and now parsing fails” -> re-read `docs/EDGE_CASES.md` and ensure anchors/fences were not disturbed.
+- “My context unit never shows up in packages” -> improve `scope`, `tags`, and `related:`; use diagnostics where available.
+- “Docs drift checks fail” -> regenerate hybrid docs blocks with `npm run docs:generate`.

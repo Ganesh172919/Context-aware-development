@@ -280,3 +280,29 @@ Repository-specific implications:
 ---
 
 _Context has a lifecycle. Its value must exceed its cost, and its truth must be defended against time._
+
+---
+
+## Learning Notes (Added)
+
+### How decay is detected in this repository today
+
+The repo has multiple “decay signals” you can use operationally:
+
+- overdue reviews in `cad metrics` (review interval vs `--today`),
+- goal/context link drift via `cad goal doctor`,
+- context quality heuristics via `cad ctx doctor`.
+
+Practical commands:
+
+```powershell
+node dist/cli.js metrics --json
+node dist/cli.js goal doctor --format text
+node dist/cli.js ctx doctor --json
+```
+
+### Maintenance strategy (low-friction)
+
+- Prefer **deprecating** stale units (with a clear supersession reason) over deleting history.
+- Prefer **splitting** broad units into smaller scoped ones rather than endlessly extending a single document.
+- Use `related:` to preserve the “trail” so retrieval can expand when needed without duplicating content.

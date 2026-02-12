@@ -97,3 +97,32 @@ Recommended minimum:
 Registries are parsed from specific headings and code fences. If you rename headings, parsing will break unless you update the store code accordingly.
 
 See `docs/SCHEMA_REFERENCE.md` for exact headings/structure.
+
+---
+
+## Learning Notes (Added)
+
+### What `cad init` is actually doing
+
+Bootstrap is intentionally minimal and filesystem-based. At a high level it:
+
+- creates a `.cad/project.json` manifest so commands can discover the project root and default store locations,
+- creates/initializes `Context/` and `Iterations/` stores,
+- creates the research registries (goals/invariants/components/decisions) in the expected parseable shapes,
+- generates the drift-checked indexes (`Context/index.md`, `Iterations/index.md`) unless `--no-index` is used.
+
+### Real-world adoption strategy (practical)
+
+If you are integrating ContextOS into an existing codebase, a low-friction approach is:
+
+1. Run `cad init`.
+2. Add 1-3 goals and 1-3 invariants that reflect your real constraints (not aspirational ones).
+3. Capture a small seed context: purpose + one architectural intent + one constraint.
+4. Put `cad check` into CI early, even if you start with advisory status.
+
+### Edge cases to plan for
+
+- Existing repos may already have a `Context/` directory or docs conventions; decide whether to keep names or configure
+  alternate paths in `.cad/project.json`.
+- Teams often want a shared retrieval profile; version the profile YAML and refer to it by name in scripts, rather than
+  duplicating flags.

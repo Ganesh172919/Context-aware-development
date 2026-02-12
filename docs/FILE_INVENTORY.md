@@ -8088,3 +8088,33 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `test/vscodeProjectRootAndCadResolution.test.ts` | `ts` | `source` |                                                                                       |
 
 <!-- END GENERATED:file-inventory -->
+
+---
+
+## Learning Notes (Added)
+
+### How to use this inventory as a navigation tool (not a spec)
+
+The inventory is intentionally comprehensive and only lightly summarized. A good workflow is:
+
+1. Search for a keyword (store name, command, or concept).
+2. Use the **Status** to decide if you can edit the file safely.
+3. Open the file and read its header comment/frontmatter for intent and constraints.
+4. If the file is `machine-parsed` or `generated`, find the generator or schema that defines its format.
+
+### If youâ€™re about to edit a `machine-parsed` file
+
+Before editing:
+
+```powershell
+node dist/cli.js check
+```
+
+After editing:
+
+```powershell
+node dist/cli.js check
+npm test
+```
+
+This keeps the “inventory view” honest: stores stay valid, and generated artifacts stay drift-free.

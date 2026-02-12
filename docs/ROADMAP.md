@@ -231,3 +231,30 @@ Better agent memory can increase autonomy and capability. Mitigate by:
 - License clarity (choose and document).
 - Third-party dependency audit (document and monitor).
 - Security reporting policy.
+
+---
+
+## Learning Notes (Added)
+
+### How to use this roadmap (practical prioritization)
+
+This roadmap is most useful when tied to:
+
+- a goal (what success means),
+- an iteration (what work was done),
+- and evidence artifacts (eval reports, perf benchmarks, adoption checks).
+
+If a roadmap item canâ€™t be measured, consider defining an observable first (metric, eval case, or gate).
+
+### Turning a roadmap item into a concrete iteration
+
+Template:
+
+```text
+Objective: <roadmap item phrased as an outcome>
+Evidence: <which command produces proof?>
+Risks: <what could regress?>
+Stores updated: <goal/decision/invariant/context?>
+```
+
+Then record the iteration under `Iterations/units/` so future work doesnâ€™t restart from scratch.

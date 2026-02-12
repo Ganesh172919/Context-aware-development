@@ -611,3 +611,36 @@ TARGET: 1.0
 ---
 
 _The goal is not to store everything. The goal is to store the right things in the right way._
+
+---
+
+## Learning Notes (Added)
+
+### How granularity shows up in day-to-day ContextOS usage
+
+In practice, granularity decisions show up as:
+
+- retrieval packages that either feel “focused” (few high-signal units) or “noisy” (many low-signal units),
+- frequent duplication across context units (same claim repeated with slight wording changes),
+- or brittle ranking where small wording changes shift results unpredictably.
+
+### Practical guidance for splitting/merging units
+
+- Split when a unit contains multiple independent claims, or has mixed scopes (system + component).
+- Merge when multiple units are near-identical and differ only in phrasing (but preserve unique evidence/rationale).
+
+After a split/merge, validate retrieval quality by running:
+
+```powershell
+node dist/cli.js ctx package --task "..." --format summary --budget 2000
+node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --json --out docs/eval/latest/retrieval-report.json
+```
+
+### Edge case: “granularity drift” over time
+
+As the system matures, itâ€™s normal for early broad units to become too coarse.
+A healthy maintenance pattern is:
+
+- deprecate the old broad unit with a clear supersession reason,
+- add a small set of tighter scoped replacements,
+- and link them via `related:` so retrieval can expand when needed.

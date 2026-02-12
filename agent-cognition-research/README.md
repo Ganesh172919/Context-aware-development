@@ -95,3 +95,60 @@ This folder is part of an experimental framework studying:
 ---
 
 This is the mental model of the project. Treat it as such.
+
+---
+
+## Learning Notes (Added)
+
+### How this folder maps to the executable system
+
+It helps to think of `agent-cognition-research/` as the “spec layer” that is enforced by tooling:
+
+- **Core concepts** explain *what the primitives mean* (context, goals, invariants, iterative memory).
+- **Protocols** explain *how humans/agents should operate* (capture, review, self-tracking).
+- **Registries** are *machine-parsed control planes* consumed by the CLI (`cad goal`, `cad inv`, `cad comp`, `cad dec`).
+- **Templates** are human authoring aids that mirror schema fields.
+
+If you want to see where a concept becomes “real”, trace it through:
+
+```text
+concept -> schema (src/*Schema.ts) -> store (src/*Store.ts) -> CLI (src/cli/*Commands.ts) -> tests (test/*.test.ts)
+```
+
+### A practical reading path (for first-week contributors)
+
+1. Read `core-concepts/context_fundamentals.md` (defines what “context” means here).
+2. Read `protocols/context_capture_protocol.md` (how to write/update memory artifacts).
+3. Skim `registries/goals_registry.md` + `registries/invariants_registry.md` (what is currently “active control”).
+4. Then read `docs/ARCHITECTURE.md` for the actual deterministic flows and constraints.
+
+### Real-world example: “don’t re-derive; retrieve”
+
+If youâ€™re about to implement a feature:
+
+1) Pull a context package first:
+
+```powershell
+node dist/cli.js ctx package --task "Implement feature X" --format summary
+```
+
+2) Check active goals and invariants:
+
+```powershell
+node dist/cli.js goal list
+node dist/cli.js inv list
+node dist/cli.js check
+```
+
+3) Only then start editing code. If you discover a missing constraint or rationale, capture it via:
+- a new context unit (`cad ctx add`),
+- an invariant (`cad inv add`),
+- or a decision entry (`cad dec add`).
+
+### “Not documentation” nuance
+
+This folder isnâ€™t “docs” in the sense of narrative onboarding, but it *is* documentation in the sense of:
+“the agreed-upon cognitive scaffolding that keeps long-horizon work coherent”.
+
+If youâ€™re writing prose that must remain stable for users, prefer `docs/`.
+If youâ€™re writing operational rules that must shape agent decisions, it likely belongs here (and should link to enforcement in code/tests).

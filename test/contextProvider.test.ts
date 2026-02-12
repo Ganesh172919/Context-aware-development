@@ -209,8 +209,8 @@ describe('ContextProvider (cad-sdk)', () => {
           '  parent_goal: null',
           '  status: active',
           '  priority: 1',
-          '  success_criteria: [\"ok\"]',
-          '  failure_modes: [\"none\"]',
+          '  success_criteria: ["ok"]',
+          '  failure_modes: ["none"]',
           '  non_goals: []',
           '  related_context: [CTX-001]',
           '  metadata:',
@@ -250,6 +250,102 @@ describe('ContextProvider (cad-sdk)', () => {
       const cleared = await provider.clearContextCaches();
       expect(cleared.key).toBe(initial.key);
       expect(cleared.removed.length).toBeGreaterThan(0);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('supports context review due listing and mark workflow', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-sdk-review-'));
+    try {
+      await fs.mkdir(path.join(tempDir, 'Context', 'units'), { recursive: true });
+      await fs.writeFile(
+        path.join(tempDir, 'Context', 'units', 'CTX-900.md'),
+        [
+          'id: CTX-900',
+          '',
+          'type: decision',
+          '',
+          'scope:',
+          '  level: system',
+          '  components: [COMP-001]',
+          '  applies_to: [context_retrieval]',
+          '  temporal: always',
+          '',
+          'statement: |',
+          '  Review lifecycle SDK fixture.',
+          '',
+          'rationale: |',
+          '  Ensures SDK review queue and mark APIs stay in parity with CLI.',
+          '',
+          'source:',
+          '  origin: repository',
+          '  references:',
+          '    - README.md',
+          '',
+          'evidence:',
+          '  kind: paraphrase',
+          '  details: fixture',
+          '',
+          'validity:',
+          '  state: needs_confirmation',
+          '  reviewed: 2025-01-01',
+          '  review_interval_days: 30',
+          '',
+          'confidence: medium',
+          '',
+          'tags: [fixture]',
+          '',
+          'related: []',
+          '',
+          'last_reviewed: 2025-01-01',
+          ''
+        ].join('\n'),
+        'utf8'
+      );
+
+      const provider = new ContextProvider({ projectRoot: tempDir });
+
+      const due = await provider.listReviewDue({ today: '2026-02-12' });
+      expect(due.due_total).toBe(1);
+      expect(due.due[0]?.id).toBe('CTX-900');
+
+      const dryRun = await provider.markReviewed(['CTX-900'], {
+        today: '2026-02-12',
+        dryRun: true,
+        state: 'confirmed',
+        reviewIntervalDays: 60
+      });
+      expect(dryRun.dry_run).toBe(true);
+      expect(dryRun.updated_count).toBe(1);
+      const stillDue = await provider.listReviewDue({ today: '2026-02-12' });
+      expect(stillDue.due_total).toBe(1);
+
+      const marked = await provider.markReviewed(['CTX-900'], {
+        today: '2026-02-12',
+        state: 'confirmed',
+        reviewIntervalDays: 60
+      });
+      expect(marked.dry_run).toBe(false);
+      expect(marked.index_regenerated).toBe(true);
+      expect(marked.updated[0]?.next.reviewed).toBe('2026-02-12');
+      expect(marked.updated[0]?.next.review_interval_days).toBe(60);
+
+      const after = await provider.listReviewDue({ today: '2026-02-12' });
+      expect(after.due_total).toBe(0);
+
+      const indexRaw = await fs.readFile(path.join(tempDir, 'Context', 'index.md'), 'utf8');
+      expect(indexRaw).toContain('CTX-900');
+      expect(indexRaw).toContain('2026-02-12');
+
+      const score = await provider.scoreContext({ today: '2026-02-12', limit: 5 });
+      expect(score.total_units).toBe(1);
+      expect(score.scored_total).toBe(1);
+      expect(score.scored_units[0]?.id).toBe('CTX-900');
+
+      const portfolio = await provider.portfolioReport({ today: '2026-02-12', topN: 5 });
+      expect(portfolio.summary.total_units).toBe(1);
+      expect(portfolio.top_value_units[0]?.id).toBe('CTX-900');
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
     }

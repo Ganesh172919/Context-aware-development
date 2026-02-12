@@ -55,3 +55,31 @@ Use this as the checklist body for each release candidate PR.
 - [ ] Required checks include: format, lint, build, invariant check, tests, docs verify (Ubuntu Node 22), adoption gate, retrieval gate, pack verify.
 - [ ] At least one maintainer approval.
 
+---
+
+## Learning Notes (Added)
+
+### What to do if a gate fails late in the RC process
+
+If a gate fails after youâ€™ve gathered most evidence, prefer:
+
+1) identify the smallest failing artifact/workflow,
+2) fix the underlying issue,
+3) re-run the evidence refresh so artifacts remain coherent,
+4) and update the RC checklist links (avoid mixing artifacts from different commits).
+
+### Common RC mistakes
+
+- copying links to `docs/eval/latest/*` artifacts without re-running generation on the RC commit,
+- changing default retrieval behavior without updating baselines or adding migration notes,
+- forgetting to regenerate hybrid docs blocks (docs drift checks then fail in CI).
+
+### Why this checklist is long
+
+ContextOS treats “release confidence” as a set of independent risk buckets:
+
+- correctness (schemas + invariants),
+- retrieval quality (eval + regression),
+- performance (bench thresholds),
+- documentation coherence (generated drift + links + traceability),
+- adoption readiness (signals + checks).

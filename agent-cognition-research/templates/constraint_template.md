@@ -393,3 +393,26 @@ interfaces:
 ---
 
 _Constraints without documentation are easily forgotten. Constraints with documentation are system architecture._
+
+---
+
+## Learning Notes (Added)
+
+### How constraints are represented in ContextOS (in this repo)
+
+Depending on the kind of constraint, it may map to:
+
+- a **context unit** (`type: constraint`) when it shapes decisions and needs retrieval,
+- an **invariant** when it can be mechanically checked and should block regressions,
+- a **decision record** when it exists because of a tradeoff that should remain auditable.
+
+Practical heuristic:
+- if violating the constraint should fail CI -> it belongs as an invariant (or should be backed by one),
+- if it mainly guides design choices -> capture it as a context unit and link to the decision/invariant.
+
+### Verification note
+
+Constraints that are purely prose tend to decay. When possible, include:
+
+- a concrete verification command (`cad check`, tests, docs gates),
+- and a reference to the enforcement code/test.

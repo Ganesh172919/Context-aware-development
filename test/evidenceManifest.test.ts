@@ -148,4 +148,58 @@ describe('evidence manifest', () => {
       )
     ).toBe(true);
   });
+
+  it('validates manifest contracts that include docs-frontmatter and dashboard artifacts', async () => {
+    const root = await makeTempRoot();
+    const docsFrontmatterPath = path.join(root, 'docs', 'eval', 'latest', 'docs-frontmatter.json');
+    const dashboardPath = path.join(root, 'docs', 'eval', 'latest', 'baseline-dashboard.json');
+    await fs.mkdir(path.dirname(docsFrontmatterPath), { recursive: true });
+    await fs.writeFile(
+      docsFrontmatterPath,
+      `${JSON.stringify({ required_fields: ['doc_id'], findings: [] }, null, 2)}\n`,
+      'utf8'
+    );
+    await fs.writeFile(
+      dashboardPath,
+      `${JSON.stringify({ generated_at: '2026-02-12T10:00:00.000Z' }, null, 2)}\n`,
+      'utf8'
+    );
+
+    const manifest = {
+      version: 'evidence-manifest.v1',
+      generated_at: '2026-02-12T11:00:00.000Z',
+      git: { head: 'abc123', dirty: false },
+      environment: {
+        node: 'v22.14.0',
+        platform: 'linux',
+        release: '6.8.0',
+        arch: 'x64'
+      },
+      commands: [
+        {
+          id: 'docs_frontmatter',
+          command: 'node scripts/docs/check-frontmatter.mjs --json',
+          args: {},
+          artifacts: ['docs/eval/latest/docs-frontmatter.json']
+        },
+        {
+          id: 'baseline_dashboard',
+          command: 'npm run baseline:dashboard',
+          args: {},
+          artifacts: ['docs/eval/latest/baseline-dashboard.json']
+        }
+      ],
+      artifacts: [
+        { path: 'docs/eval/latest/docs-frontmatter.json', size_bytes: 10 },
+        { path: 'docs/eval/latest/baseline-dashboard.json', size_bytes: 10 }
+      ]
+    };
+
+    const result = await validateEvidenceManifest(manifest, {
+      projectRoot: root,
+      requireExistingArtifacts: true
+    });
+    expect(result.ok).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
 });

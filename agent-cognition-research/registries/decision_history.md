@@ -857,6 +857,35 @@ DECISION_ENTRY:
 
 ---
 
+## Learning Notes (Added)
+
+### Safe editing rules (format-sensitive section)
+
+The decision list above is machine-parsed:
+
+- tooling prefers the CAD markers (`decisions-current`),
+- and extracts the first `yaml` fence within that marker block.
+
+Avoid:
+- renaming marker comments,
+- inserting additional `yaml` fences inside the marker block before the actual list,
+- or changing the anchor headings used as fallback.
+
+### Recommended workflow: add/update via draft files
+
+```powershell
+node dist/cli.js dec add --from docs/examples/decision.yml
+node dist/cli.js dec validate
+node dist/cli.js check
+```
+
+### Keeping decisions useful over time
+
+Two practical habits improve long-horizon value:
+
+- Update `consequences.actual` when reality diverges from `expected` (so the record becomes evidence, not just intent).
+- Use `status: superseded` + cross-links when a later decision replaces an earlier one (keeps history but prevents confusion).
+
 ## Decision Operations
 
 ### Recording a Decision

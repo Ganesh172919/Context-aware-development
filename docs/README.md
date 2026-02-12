@@ -87,3 +87,40 @@ Validated and runnable examples:
 - `docs/TROUBLESHOOTING.md` - common errors and quick fixes.
 - `docs/VSCODE_EXTENSION.md` - extension architecture and command bridge.
 - `docs/GLOSSARY.md` - repo vocabulary.
+
+---
+
+## Learning Notes (Added)
+
+### How to use this docs set effectively
+
+This repo has two “documentation layers”:
+
+- `docs/` is narrative onboarding + engineering reference.
+- `agent-cognition-research/` is cognitive infrastructure (protocols/registries/templates) meant to actively shape agent behavior.
+
+If youâ€™re an engineer trying to *change the system*, read `docs/` first and use research infrastructure as a spec/control plane.
+If youâ€™re studying the *theory*, start in `agent-cognition-research/` and then inspect how the CLI implements the ideas.
+
+### A fast troubleshooting path
+
+When something fails, these docs typically map to the failure class:
+
+- parse/format breakage: `docs/EDGE_CASES.md`
+- common command errors: `docs/TROUBLESHOOTING.md`
+- “why did `cad check` fail?”: `docs/ARCHITECTURE.md` + `docs/SCHEMA_REFERENCE.md`
+- unexpected retrieval results: `docs/THEORY_TO_PRACTICE.md` + `docs/eval/README.md`
+
+### Study exercises (pick one)
+
+1) Run a retrieval eval and read the report schema:
+
+```powershell
+node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --json --out docs/eval/latest/retrieval-report.json
+```
+
+2) Generate a component dependency graph and inspect it:
+
+```powershell
+node dist/cli.js comp graph --format mermaid --out docs/component-graph.mmd
+```

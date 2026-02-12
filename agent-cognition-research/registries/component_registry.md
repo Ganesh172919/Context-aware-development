@@ -766,6 +766,43 @@ STABILITY_LEVELS:
 
 ---
 
+## Learning Notes (Added)
+
+### Safe editing rules
+
+This registry contains multiple machine-parsed sections. Tooling prefers CAD markers:
+
+- `components-active`
+- `components-proposed`
+- `components-deprecated`
+
+Practical implications:
+- keep marker comments stable,
+- keep the corresponding anchor headings stable (fallback),
+- and avoid inserting additional `yaml` fences inside the marker blocks above the real lists.
+
+### Recommended workflow (CLI + validation)
+
+```powershell
+node dist/cli.js comp add --from docs/examples/component.yml
+node dist/cli.js comp validate
+node dist/cli.js comp audit --json
+node dist/cli.js check
+```
+
+### Real-world payoff: dependency discipline
+
+The component registry is not only a catalog; it is an enforceable architecture map.
+If you add a new module/subsystem, registering it early prevents a common failure mode:
+
+> “The code exists, but no one knows it exists, so it gets rebuilt.”
+
+If you want a quick “architecture picture”, generate the dependency graph:
+
+```powershell
+node dist/cli.js comp graph --format mermaid --out docs/component-graph.mmd
+```
+
 ## Registry Operations
 
 ### Adding a Component
@@ -920,5 +957,4 @@ Generate with:
 ---
 
 *A component not in the registry might as well not exist. An agent that doesn't check the registry might rebuild what already exists.*
-
 
