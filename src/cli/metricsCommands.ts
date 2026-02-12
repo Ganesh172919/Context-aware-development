@@ -18,16 +18,12 @@ import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { ComponentStore } from '../component-registry/componentStore.js';
-import { ContextStore } from '../context-engine/contextStore.js';
-import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
-import { GoalStore } from '../goal-tracker/goalStore.js';
-import { InvariantStore } from '../invariant-guardian/invariantStore.js';
-import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { buildAdoptionSnapshot } from '../analytics/adoptionSnapshot.js';
 import { readRetrievalFeedbackEvents } from '../runtime/feedbackStore.js';
 import { listTaskSessions, readProductivityEvents } from '../runtime/taskSession.js';
+import { loadStoreSnapshot } from '../runtime/storeCache.js';
+import { resolveProjectLayout } from '../runtime/projectLayout.js';
 
 function printCounts(label: string, total: number, by: Record<string, number>): void {
   const parts = Object.entries(by)
@@ -43,7 +39,6 @@ export function createMetricsCommands(): Command {
 
   cmd
     .option('--json', 'Output as JSON')
-    .option('--project-root <path>', 'Project root (default: current working directory)')
     .option('--today <date>', 'Override today (YYYY-MM-DD) for staleness metrics')
     .option('--overdue <n>', 'Max overdue context units to list (text output)', '10')
     .option(
@@ -70,7 +65,6 @@ export function createMetricsCommands(): Command {
     .action(
       async (options: {
         json?: boolean;
-        projectRoot?: string;
         today?: string;
         overdue: string;
         snapshot?: string;
@@ -86,53 +80,15 @@ export function createMetricsCommands(): Command {
           return;
         }
 
-        const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
-        const ctxStore = new ContextStore({ rootDir: path.resolve(projectRoot, 'Context') });
-        const goalStore = new GoalStore({
-          registryPath: path.resolve(
-            projectRoot,
-            'agent-cognition-research/registries/goals_registry.md'
-          )
+        const layout = await resolveProjectLayout();
+        const projectRoot = layout.projectRoot;
+        const storeSnapshotResult = await loadStoreSnapshot({
+          projectRoot,
+          ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
         });
-        const decisionStore = new DecisionHistoryStore({
-          historyPath: path.resolve(
-            projectRoot,
-            'agent-cognition-research/registries/decision_history.md'
-          )
-        });
-        const invariantStore = new InvariantStore({
-          registryPath: path.resolve(
-            projectRoot,
-            'agent-cognition-research/registries/invariants_registry.md'
-          )
-        });
-        const componentStore = new ComponentStore({
-          registryPath: path.resolve(
-            projectRoot,
-            'agent-cognition-research/registries/component_registry.md'
-          )
-        });
-        const iterationStore = new IterationStore({
-          rootDir: path.resolve(projectRoot, 'Iterations')
-        });
+        const payload = storeSnapshotResult.snapshot.payload;
 
-        const [
-          contextUnits,
-          goals,
-          decisions,
-          invariants,
-          components,
-          iterations,
-          feedbackEvents,
-          taskSessions,
-          productivityEvents
-        ] = await Promise.all([
-          ctxStore.list(),
-          goalStore.list(),
-          decisionStore.list(),
-          invariantStore.list(),
-          componentStore.list(),
-          iterationStore.list(),
+        const [feedbackEvents, taskSessions, productivityEvents] = await Promise.all([
           readRetrievalFeedbackEvents({
             projectRoot,
             ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
@@ -149,12 +105,12 @@ export function createMetricsCommands(): Command {
 
         const summary = computeMetricsSummary({
           ...(options.today ? { today: options.today } : {}),
-          context_units: contextUnits,
-          goals,
-          decisions,
-          invariants,
-          components,
-          iterations,
+          context_units: payload.context_units,
+          goals: payload.goals,
+          decisions: payload.decisions,
+          invariants: payload.invariants,
+          components: payload.components,
+          iterations: payload.iterations,
           retrieval_feedback_events: feedbackEvents,
           task_sessions: taskSessions,
           productivity_events: productivityEvents,
@@ -173,12 +129,12 @@ export function createMetricsCommands(): Command {
           }
           const snapshot = buildAdoptionSnapshot({
             projectRoot,
-            iterations,
+            iterations: payload.iterations,
             sessions: taskSessions,
             feedbackEvents,
             productivityEvents,
             paths: {
-              iterationsRoot: path.resolve(projectRoot, 'Iterations'),
+              iterationsRoot: layout.iterationsRoot,
               feedbackFile: path.resolve(
                 projectRoot,
                 options.feedbackFile ?? '.cad/feedback/events.jsonl'
@@ -197,6 +153,9 @@ export function createMetricsCommands(): Command {
           process.stdout.write(
             `${JSON.stringify(
               {
+                cache: {
+                  store_snapshot_cache_hit: storeSnapshotResult.cacheHit
+                },
                 ...summary,
                 ...(snapshotOutFile
                   ? {
@@ -233,6 +192,12 @@ export function createMetricsCommands(): Command {
         process.stdout.write(`Active goals: ${summary.goals.active}\n`);
         process.stdout.write(
           `Active goals missing related_context: ${summary.goals.active_missing_related_context}\n`
+        );
+        process.stdout.write(
+          `Broken related_context links: ${summary.goals.broken_related_context_links}\n`
+        );
+        process.stdout.write(
+          `Overdue linked context: ${summary.goals.linked_overdue_context}\n`
         );
         printCounts('Decisions', summary.decisions.total, summary.decisions.by_status);
         printCounts('Invariants', summary.invariants.total, summary.invariants.by_severity);

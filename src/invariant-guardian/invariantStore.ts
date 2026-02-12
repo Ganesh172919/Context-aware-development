@@ -19,9 +19,12 @@ import YAML from 'yaml';
 import {
   findCodeFenceByMarker,
   findCodeFenceAfterHeading,
-  getFenceContent
+  getFenceContent,
+  replaceFenceContent
 } from '../shared/markdownCodeFence.js';
 import { InvariantEntrySchema, type InvariantEntry } from './invariantSchema.js';
+import { stringifyYaml } from '../shared/yamlFile.js';
+import { atomicWriteFile } from '../shared/atomicWrite.js';
 
 export type InvariantValidationResult = { ok: boolean; errors: string[] };
 
@@ -60,7 +63,40 @@ export class InvariantStore {
     }
   }
 
+  async add(entry: InvariantEntry, options?: { idOverride?: string }): Promise<InvariantEntry> {
+    const { markdown, fence, invariants } = await this.loadRaw();
+    const id = options?.idOverride ?? entry.id;
+    const parsed: InvariantEntry = InvariantEntrySchema.parse({ ...entry, id });
+    invariants.push(parsed);
+
+    const nextMarkdown = replaceFenceContent(markdown, fence, stringifyYaml(invariants));
+    await atomicWriteFile(this.registryPath, nextMarkdown, { encoding: 'utf8' });
+    return parsed;
+  }
+
+  async update(id: string, entry: InvariantEntry): Promise<InvariantEntry> {
+    const { markdown, fence, invariants } = await this.loadRaw();
+    const idx = invariants.findIndex((inv) => inv.id === id);
+    if (idx === -1) throw new Error(`Not found: ${id}`);
+
+    const parsed: InvariantEntry = InvariantEntrySchema.parse({ ...entry, id });
+    invariants[idx] = parsed;
+
+    const nextMarkdown = replaceFenceContent(markdown, fence, stringifyYaml(invariants));
+    await atomicWriteFile(this.registryPath, nextMarkdown, { encoding: 'utf8' });
+    return parsed;
+  }
+
   private async load(): Promise<{ invariants: InvariantEntry[] }> {
+    const { invariants } = await this.loadRaw();
+    return { invariants };
+  }
+
+  private async loadRaw(): Promise<{
+    markdown: string;
+    fence: ReturnType<typeof findCodeFenceAfterHeading>;
+    invariants: InvariantEntry[];
+  }> {
     const markdown = await fs.readFile(this.registryPath, 'utf8');
     const fence =
       findCodeFenceByMarker(markdown, {
@@ -74,6 +110,6 @@ export class InvariantStore {
     const yamlText = getFenceContent(fence);
     const raw: unknown = YAML.parse(yamlText);
     const invariants = InvariantEntrySchema.array().parse(raw);
-    return { invariants };
+    return { markdown, fence, invariants };
   }
 }

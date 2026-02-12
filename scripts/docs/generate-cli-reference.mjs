@@ -26,10 +26,14 @@ const HELP_COMMANDS = [
   ['metrics'],
   ['perf'],
   ['bundle'],
+  ['bundle', 'export'],
+  ['bundle', 'diff'],
+  ['bundle', 'import'],
   ['task'],
   ['init'],
   ['ops'],
-  ['ops', 'evidence']
+  ['ops', 'evidence'],
+  ['ops', 'evidence', 'verify']
 ];
 
 function labelFor(parts) {

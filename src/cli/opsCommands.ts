@@ -7,6 +7,10 @@ import path from 'node:path';
 import process from 'node:process';
 import { performance } from 'node:perf_hooks';
 import { validateEvidenceManifest } from '../runtime/evidenceManifest.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot
+} from '../runtime/projectLayout.js';
 
 type VerifyOutput = {
   ok: boolean;
@@ -30,23 +34,19 @@ export function createOpsCommands(): Command {
     .command('verify')
     .description('Verify evidence manifest schema and artifact references')
     .requiredOption('--manifest <path>', 'Path to evidence manifest JSON file')
-    .option(
-      '--project-root <path>',
-      'Project root for artifact path resolution (default: current working directory)'
-    )
     .option('--no-artifact-check', 'Skip on-disk artifact existence checks')
     .option('--json', 'Output as JSON')
     .action(
       async (options: {
         manifest: string;
-        projectRoot?: string;
         artifactCheck?: boolean;
         json?: boolean;
       }) => {
         const startedAt = performance.now();
-        const repoRoot = process.cwd();
-        const manifestPath = path.resolve(repoRoot, options.manifest);
-        const projectRoot = path.resolve(repoRoot, options.projectRoot ?? repoRoot);
+        const layout = await resolveProjectLayout();
+        const repoRoot = layout.projectRoot;
+        const manifestPath = resolvePathFromProjectRoot(repoRoot, options.manifest);
+        const projectRoot = repoRoot;
 
         let input: unknown;
         try {

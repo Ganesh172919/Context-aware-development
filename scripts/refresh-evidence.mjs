@@ -22,6 +22,7 @@ function parseArgs(argv) {
     perfIterations: 15,
     perfWarmup: 5,
     includeChangelogCheck: false,
+    includeScale: false,
     quick: false
   };
   let perfIterationsProvided = false;
@@ -54,6 +55,10 @@ function parseArgs(argv) {
     }
     if (token === '--include-changelog-check') {
       out.includeChangelogCheck = true;
+      continue;
+    }
+    if (token === '--include-scale') {
+      out.includeScale = true;
       continue;
     }
     if (token === '--quick') {
@@ -151,6 +156,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const repoRoot = process.cwd();
   const checkOut = 'docs/eval/latest/check-summary.json';
+  const goalDoctorOut = 'docs/eval/latest/goal-doctor.json';
   const commandLog = [];
 
   const pushCommand = (entry) => {
@@ -189,6 +195,17 @@ async function main() {
     command: 'npm run docs:verify',
     args: {},
     artifacts: []
+  });
+
+  process.stdout.write(
+    `==> node dist/cli.js goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}\n`
+  );
+  await runCad(['goal', 'doctor', '--json', '--out', goalDoctorOut], { silent: true });
+  pushCommand({
+    id: 'goal_doctor',
+    command: `node dist/cli.js goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}`,
+    args: {},
+    artifacts: [goalDoctorOut]
   });
 
   process.stdout.write(`==> node scripts/run-retrieval-evals.mjs --mode both --top-k ${args.topK}\n`);
@@ -260,6 +277,17 @@ async function main() {
     args: {},
     artifacts: ['docs/eval/latest/adoption-snapshot.v1.json']
   });
+
+  if (args.includeScale) {
+    process.stdout.write('==> npm run perf:scale:smoke\n');
+    await runNpm(['run', 'perf:scale:smoke']);
+    pushCommand({
+      id: 'scale_bench_smoke',
+      command: 'npm run perf:scale:smoke',
+      args: {},
+      artifacts: ['docs/eval/latest/scale-bench.smoke.json']
+    });
+  }
 
   process.stdout.write('==> npm run baseline:dashboard\n');
   await runNpm(['run', 'baseline:dashboard']);

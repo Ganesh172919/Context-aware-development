@@ -23,20 +23,18 @@
  */
 import { Command } from 'commander';
 import process from 'node:process';
-import path from 'node:path';
 import {
   buildContextPackage,
   type ContextPackageGoal,
   type RetrievalStrategy
 } from '../context-engine/retrieval.js';
-import { ContextStore } from '../context-engine/contextStore.js';
-import { GoalStore } from '../goal-tracker/goalStore.js';
-import { ComponentStore } from '../component-registry/componentStore.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
 import { IterationDraftSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { tryGetGitHead, tryGetGitStatusPorcelain } from '../shared/git.js';
 import { generateContextSuggestionBatch } from '../context-engine/contextSuggestion.js';
+import { resolveProjectLayout } from '../runtime/projectLayout.js';
+import { loadStoreSnapshot } from '../runtime/storeCache.js';
 import {
   TaskSessionStatusSchema,
   checkpointTaskSession,
@@ -88,12 +86,20 @@ function filesFromPorcelain(porcelain: string[]): string[] {
   return dedupeSorted(files);
 }
 
-async function resolveGoals(goalIds: string[]): Promise<ContextPackageGoal[]> {
-  const goalStore = new GoalStore();
+function resolveGoals(
+  allGoals: Array<{
+    id: string;
+    status: string;
+    statement: string;
+    related_context: string[];
+  }>,
+  goalIds: string[]
+): ContextPackageGoal[] {
+  const goalById = new Map(allGoals.map((goal) => [goal.id, goal]));
   if (goalIds.length > 0) {
     const selected: ContextPackageGoal[] = [];
     for (const id of goalIds) {
-      const goal = await goalStore.get(id);
+      const goal = goalById.get(id);
       if (!goal) throw new Error(`Goal not found: ${id}`);
       selected.push({
         id: goal.id,
@@ -104,8 +110,7 @@ async function resolveGoals(goalIds: string[]): Promise<ContextPackageGoal[]> {
     return selected;
   }
 
-  const all = await goalStore.list();
-  return all
+  return allGoals
     .filter((goal) => goal.status === 'active')
     .map((goal) => ({
       id: goal.id,
@@ -114,14 +119,17 @@ async function resolveGoals(goalIds: string[]): Promise<ContextPackageGoal[]> {
     }));
 }
 
-async function resolveSessionOrThrow(id?: string): Promise<{ id: string }> {
+async function resolveSessionOrThrow(
+  projectRoot: string,
+  id?: string
+): Promise<{ id: string }> {
   if (id && id.trim().length > 0) {
-    const session = await getTaskSession({ id: id.trim() });
+    const session = await getTaskSession({ id: id.trim(), projectRoot });
     if (!session) throw new Error(`Task session not found: ${id}`);
     return { id: session.id };
   }
 
-  const sessions = await listTaskSessions();
+  const sessions = await listTaskSessions({ projectRoot });
   const active = sessions.filter((session) => session.status === 'in_progress');
   if (active.length === 0) {
     throw new Error(
@@ -188,6 +196,14 @@ export function createTaskCommands(): Command {
         analytics?: boolean;
         json?: boolean;
       }) => {
+        const layout = await resolveProjectLayout();
+        const projectRoot = layout.projectRoot;
+        const storeSnapshotResult = await loadStoreSnapshot({
+          projectRoot,
+          ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+        });
+        const storePayload = storeSnapshotResult.snapshot.payload;
+
         const task = options.task.trim();
         if (task.length === 0) throw new Error('Task must not be empty');
 
@@ -198,9 +214,8 @@ export function createTaskCommands(): Command {
         const budgetChars = parsePositiveIntOrThrow(options.budget, '--budget');
         const maxUnits = parsePositiveIntOrThrow(options.maxUnits, '--max-units');
 
-        const goals = await resolveGoals(options.goal);
-        const contextStore = new ContextStore({ rootDir: path.resolve(process.cwd(), 'Context') });
-        const units = await contextStore.list();
+        const goals = resolveGoals(storePayload.goals, options.goal);
+        const units = storePayload.context_units;
         const pkg = buildContextPackage({
           units,
           task,
@@ -217,12 +232,11 @@ export function createTaskCommands(): Command {
         const invariants = await collectInvariantCheckResults();
         const failingChecks = invariants.results.filter((result) => !result.ok).length;
 
-        const iterationStore = new IterationStore();
+        const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
         await ensureNoInProgressIteration(iterationStore);
 
-        const cwd = process.cwd();
-        const head = await tryGetGitHead(cwd);
-        const status = await tryGetGitStatusPorcelain(cwd);
+        const head = await tryGetGitHead(projectRoot);
+        const status = await tryGetGitStatusPorcelain(projectRoot);
         const touchedComponents = dedupeSorted(
           pkg.units
             .flatMap((entry) => entry.unit.scope.components)
@@ -256,7 +270,7 @@ export function createTaskCommands(): Command {
           active_goal_ids: goals.map((goal) => goal.id),
           context_package_ids: pkg.units.map((entry) => entry.unit.id),
           ...(options.notes ? { notes: options.notes } : {})
-        });
+        }, { projectRoot });
 
         await recordProductivityEvent(
           {
@@ -271,7 +285,7 @@ export function createTaskCommands(): Command {
               failing_checks: failingChecks
             }
           },
-          { enabled: options.analytics ?? false }
+          { enabled: options.analytics ?? false, projectRoot }
         );
 
         const payload = {
@@ -284,9 +298,13 @@ export function createTaskCommands(): Command {
           },
           invariant_check: {
             ok: invariants.ok,
-            failing_checks: failingChecks
+            failing_checks: failingChecks,
+            cache_hit: invariants.cache_hit
           },
-          active_goals: goals.map((goal) => goal.id)
+          active_goals: goals.map((goal) => goal.id),
+          cache: {
+            store_snapshot_cache_hit: storeSnapshotResult.cacheHit
+          }
         };
 
         if (options.json) {
@@ -326,36 +344,48 @@ export function createTaskCommands(): Command {
           json?: boolean;
         }
       ) => {
-        const resolved = await resolveSessionOrThrow(id);
-        const session = await getTaskSession({ id: resolved.id });
+        const layout = await resolveProjectLayout();
+        const projectRoot = layout.projectRoot;
+        let storeSnapshotCacheHit: boolean | undefined;
+        let componentLocations: Array<{ id: string; path: string }> = [];
+        try {
+          const storeSnapshotResult = await loadStoreSnapshot({
+            projectRoot,
+            ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+          });
+          storeSnapshotCacheHit = storeSnapshotResult.cacheHit;
+          componentLocations = storeSnapshotResult.snapshot.payload.components.map((component) => ({
+            id: component.id,
+            path: component.location.path
+          }));
+        } catch {
+          storeSnapshotCacheHit = undefined;
+          componentLocations = [];
+        }
+
+        const resolved = await resolveSessionOrThrow(projectRoot, id);
+        const session = await getTaskSession({ id: resolved.id, projectRoot });
         if (!session) throw new Error(`Task session not found: ${resolved.id}`);
         if (session.status !== 'in_progress') {
           throw new Error(`Task session ${session.id} is already ${session.status}`);
         }
 
-        let componentLocations: Array<{ id: string; path: string }> = [];
-        try {
-          const components = await new ComponentStore().list();
-          componentLocations = components.map((component) => ({
-            id: component.id,
-            path: component.location.path
-          }));
-        } catch {
-          componentLocations = [];
-        }
-
         const batch = await generateContextSuggestionBatch({
+          projectRoot,
           fromDiff: options.fromDiff ?? true,
           ...(options.since ? { since: options.since } : {}),
           ...(options.component.length > 0 ? { components: options.component } : {}),
           ...(componentLocations.length > 0 ? { componentLocations } : {})
         });
 
-        const nextSession = await checkpointTaskSession({
-          id: session.id,
-          suggestion_ids: batch.suggestions.map((item) => item.id),
-          ...(options.note ? { note: options.note } : {})
-        });
+        const nextSession = await checkpointTaskSession(
+          {
+            id: session.id,
+            suggestion_ids: batch.suggestions.map((item) => item.id),
+            ...(options.note ? { note: options.note } : {})
+          },
+          { projectRoot }
+        );
 
         await recordProductivityEvent(
           {
@@ -368,7 +398,7 @@ export function createTaskCommands(): Command {
               checkpoint_count: nextSession.checkpoint_history.length
             }
           },
-          { enabled: options.analytics ?? false }
+          { enabled: options.analytics ?? false, projectRoot }
         );
 
         const payload = {
@@ -382,7 +412,18 @@ export function createTaskCommands(): Command {
         };
 
         if (options.json) {
-          process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                ...payload,
+                cache: {
+                  store_snapshot_cache_hit: storeSnapshotCacheHit ?? null
+                }
+              },
+              null,
+              2
+            )}\n`
+          );
           return;
         }
 
@@ -418,8 +459,10 @@ export function createTaskCommands(): Command {
           json?: boolean;
         }
       ) => {
-        const resolved = await resolveSessionOrThrow(id);
-        const session = await getTaskSession({ id: resolved.id });
+        const layout = await resolveProjectLayout();
+        const projectRoot = layout.projectRoot;
+        const resolved = await resolveSessionOrThrow(projectRoot, id);
+        const session = await getTaskSession({ id: resolved.id, projectRoot });
         if (!session) throw new Error(`Task session not found: ${resolved.id}`);
         if (session.status !== 'in_progress') {
           throw new Error(`Task session ${session.id} is already ${session.status}`);
@@ -429,7 +472,7 @@ export function createTaskCommands(): Command {
         }
 
         const success = parseBooleanString(options.success, '--success');
-        const iterationStore = new IterationStore();
+        const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
         const existingIteration = await iterationStore.get(session.iteration_id);
         if (!existingIteration) {
           throw new Error(`Linked iteration not found: ${session.iteration_id}`);
@@ -440,9 +483,8 @@ export function createTaskCommands(): Command {
           );
         }
 
-        const cwd = process.cwd();
-        const head = await tryGetGitHead(cwd);
-        const status = await tryGetGitStatusPorcelain(cwd);
+        const head = await tryGetGitHead(projectRoot);
+        const status = await tryGetGitStatusPorcelain(projectRoot);
         const merged = mergeIterationUpdates(existingIteration, {
           decision: options.decision,
           context: options.context
@@ -472,13 +514,16 @@ export function createTaskCommands(): Command {
         await iterationStore.update(existingIteration.id, nextIterationDraft);
         await iterationStore.writeIndex();
 
-        const nextSession = await closeTaskSession({
-          id: session.id,
-          success,
-          decision_ids: options.decision,
-          context_ids: options.context,
-          ...(options.notes ? { notes: options.notes } : {})
-        });
+        const nextSession = await closeTaskSession(
+          {
+            id: session.id,
+            success,
+            decision_ids: options.decision,
+            context_ids: options.context,
+            ...(options.notes ? { notes: options.notes } : {})
+          },
+          { projectRoot }
+        );
 
         await recordProductivityEvent(
           {
@@ -492,7 +537,7 @@ export function createTaskCommands(): Command {
               context_updates: nextSession.context_ids.length
             }
           },
-          { enabled: options.analytics ?? false }
+          { enabled: options.analytics ?? false, projectRoot }
         );
 
         const payload = {
@@ -520,12 +565,14 @@ export function createTaskCommands(): Command {
     .option('--state <status>', 'Filter status: in_progress|completed|abandoned')
     .option('--json', 'Output as JSON')
     .action(async (id: string | undefined, options: { state?: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const projectRoot = layout.projectRoot;
       const state = options.state
         ? TaskSessionStatusSchema.parse(options.state.trim().toLowerCase())
         : undefined;
 
       if (id && id.trim().length > 0) {
-        const session = await getTaskSession({ id: id.trim() });
+        const session = await getTaskSession({ id: id.trim(), projectRoot });
         if (!session) {
           process.stderr.write(`Not found: ${id}\n`);
           process.exitCode = 1;
@@ -541,7 +588,7 @@ export function createTaskCommands(): Command {
         return;
       }
 
-      const sessions = (await listTaskSessions()).filter((session) =>
+      const sessions = (await listTaskSessions({ projectRoot })).filter((session) =>
         state ? session.status === state : true
       );
       if (options.json) {

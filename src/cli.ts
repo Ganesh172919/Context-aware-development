@@ -59,7 +59,11 @@ export function createProgram(options: { version: string }): Command {
   program
     .name('cad')
     .description('Context-Aware Development CLI (ContextOS)')
-    .version(options.version);
+    .version(options.version)
+    .option(
+      '--project-root <path>',
+      'Project root override (default: CAD_PROJECT_ROOT env var, then .cad/project.json discovery)'
+    );
 
   program.addCommand(createContextCommands());
   program.addCommand(createGoalCommands());
@@ -86,9 +90,15 @@ export function createProgram(options: { version: string }): Command {
 }
 
 export async function runCli(argv: string[]): Promise<void> {
+  const previousArgv = process.argv;
+  process.argv = argv.slice();
   const version = await readPackageVersion();
   const program = createProgram({ version });
-  await program.parseAsync(argv);
+  try {
+    await program.parseAsync(argv);
+  } finally {
+    process.argv = previousArgv;
+  }
 }
 
 const isDirectRun =

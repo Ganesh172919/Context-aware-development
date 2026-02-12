@@ -19,6 +19,10 @@ import process from 'node:process';
 import { DecisionDraftSchema } from '../decision-recorder/decisionSchema.js';
 import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot
+} from '../runtime/projectLayout.js';
 
 export function createDecisionCommands(): Command {
   const cmd = new Command('decision').alias('dec').description('Manage decision history');
@@ -32,9 +36,11 @@ export function createDecisionCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (options: { file?: string; json?: boolean }) => {
-      const store = new DecisionHistoryStore(
-        options.file ? { historyPath: options.file } : undefined
-      );
+      const layout = await resolveProjectLayout();
+      const historyPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'decision_history.md');
+      const store = new DecisionHistoryStore({ historyPath });
       const decisions = await store.list();
       if (options.json) {
         process.stdout.write(`${JSON.stringify(decisions, null, 2)}\n`);
@@ -55,9 +61,11 @@ export function createDecisionCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { file?: string; json?: boolean }) => {
-      const store = new DecisionHistoryStore(
-        options.file ? { historyPath: options.file } : undefined
-      );
+      const layout = await resolveProjectLayout();
+      const historyPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'decision_history.md');
+      const store = new DecisionHistoryStore({ historyPath });
       const decision = await store.get(id);
       if (!decision) {
         process.stderr.write(`Not found: ${id}\n`);
@@ -79,9 +87,11 @@ export function createDecisionCommands(): Command {
       'Decision history path (default: agent-cognition-research/registries/decision_history.md)'
     )
     .action(async (options: { file?: string }) => {
-      const store = new DecisionHistoryStore(
-        options.file ? { historyPath: options.file } : undefined
-      );
+      const layout = await resolveProjectLayout();
+      const historyPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'decision_history.md');
+      const store = new DecisionHistoryStore({ historyPath });
       const { ok, errors } = await store.validate();
       if (ok) {
         process.stdout.write('OK\n');
@@ -109,9 +119,11 @@ export function createDecisionCommands(): Command {
         process.exitCode = 1;
         return;
       }
-      const store = new DecisionHistoryStore(
-        options.file ? { historyPath: options.file } : undefined
-      );
+      const layout = await resolveProjectLayout();
+      const historyPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'decision_history.md');
+      const store = new DecisionHistoryStore({ historyPath });
       const addOptions: { idOverride?: string } = {};
       if (options.id) addOptions.idOverride = options.id;
       const decision = await store.add(parsed.data, addOptions);

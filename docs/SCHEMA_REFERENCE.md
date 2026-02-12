@@ -264,7 +264,7 @@ Bundles are designed for multi-agent or multi-machine sharing without requiring 
 
 - `schema_version`: positive integer
 - `generated_at`: ISO string
-- optional arrays: `context_units`, `goals`, `decisions`, `components`, `iterations`
+- optional arrays: `context_units`, `goals`, `invariants`, `decisions`, `components`, `iterations`
 
 **Import behavior**
 `cad bundle import`:

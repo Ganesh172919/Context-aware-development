@@ -57,12 +57,13 @@ function parseSizes(raw) {
 async function runCadCommand(repoRoot, cwd, args) {
   const cliPath = path.resolve(repoRoot, 'dist', 'cli.js');
   const cliModule = await import(pathToFileURL(cliPath).href);
+  const cadArgs = ['--project-root', '.', ...args];
 
   if (typeof cliModule.runCli === 'function') {
     const previousCwd = process.cwd();
     process.chdir(cwd);
     try {
-      await cliModule.runCli(['node', 'cad', ...args]);
+      await cliModule.runCli(['node', 'cad', ...cadArgs]);
       return;
     } finally {
       process.chdir(previousCwd);
@@ -70,7 +71,7 @@ async function runCadCommand(repoRoot, cwd, args) {
   }
 
   try {
-    await execFileAsync(process.execPath, [cliPath, ...args], {
+    await execFileAsync(process.execPath, [cliPath, ...cadArgs], {
       cwd,
       env: { ...process.env }
     });
@@ -82,7 +83,7 @@ async function runCadCommand(repoRoot, cwd, args) {
   await new Promise((resolve, reject) => {
     let stdout = '';
     let stderr = '';
-    const child = spawn(process.execPath, [cliPath, ...args], {
+    const child = spawn(process.execPath, [cliPath, ...cadArgs], {
       cwd,
       env: { ...process.env },
       stdio: ['ignore', 'pipe', 'pipe']
@@ -135,6 +136,7 @@ async function runScenario(options) {
     String(options.iterations),
     '--warmup',
     String(options.warmup),
+    '--measure-incremental-refresh',
     '--out',
     perfOut
   ]);
@@ -146,6 +148,7 @@ async function runScenario(options) {
   const selectedNames = [
     'store_snapshot_load',
     'store_snapshot_refresh',
+    'store_snapshot_incremental_refresh',
     'ctx_package_legacy',
     'ctx_package_hybrid_v2',
     'ctx_package_adaptive_v1',

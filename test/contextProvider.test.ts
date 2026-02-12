@@ -140,4 +140,118 @@ describe('ContextProvider (cad-sdk)', () => {
       await fs.rm(tempDir, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it('supports cache management and goal doctor methods', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-sdk-cache-'));
+    try {
+      await fs.mkdir(path.join(tempDir, 'Context', 'units'), { recursive: true });
+      await fs.mkdir(path.join(tempDir, 'agent-cognition-research', 'registries'), {
+        recursive: true
+      });
+
+      await fs.writeFile(
+        path.join(tempDir, 'Context', 'units', 'CTX-001.md'),
+        [
+          'id: CTX-001',
+          '',
+          'type: purpose',
+          '',
+          'scope:',
+          '  level: system',
+          '  components: [COMP-001]',
+          '  applies_to: [all_work]',
+          '  temporal: always',
+          '',
+          'statement: |',
+          '  Minimal fixture context unit.',
+          '',
+          'rationale: |',
+          '  Provides a stable test corpus for SDK cache APIs.',
+          '',
+          'source:',
+          '  origin: repository',
+          '  references:',
+          '    - fixture',
+          '',
+          'evidence:',
+          '  kind: paraphrase',
+          '  details: |',
+          '    Fixture evidence.',
+          '',
+          'validity:',
+          '  state: confirmed',
+          '  reviewed: 2026-02-11',
+          '  review_interval_days: 365',
+          '',
+          'confidence: medium',
+          '',
+          'tags: []',
+          '',
+          'related: []',
+          '',
+          'last_reviewed: 2026-02-11',
+          ''
+        ].join('\n'),
+        'utf8'
+      );
+
+      await fs.writeFile(
+        path.join(tempDir, 'agent-cognition-research', 'registries', 'goals_registry.md'),
+        [
+          '# Goals Registry',
+          '',
+          '## Current Goals',
+          '',
+          '```yaml',
+          '- id: GOAL-001',
+          '  statement: Fixture primary goal',
+          '  level: primary',
+          '  parent_goal: null',
+          '  status: active',
+          '  priority: 1',
+          '  success_criteria: [\"ok\"]',
+          '  failure_modes: [\"none\"]',
+          '  non_goals: []',
+          '  related_context: [CTX-001]',
+          '  metadata:',
+          '    created: 2026-02-11',
+          '    updated: 2026-02-11',
+          '    owner: test',
+          '    tags: []',
+          '```',
+          ''
+        ].join('\n'),
+        'utf8'
+      );
+
+      const provider = new ContextProvider({ projectRoot: tempDir });
+
+      const initial = await provider.getContextCacheStatus({ dims: 64 });
+      expect(initial.key).toMatch(/^[a-f0-9]{64}$/);
+
+      const warmed = await provider.warmContextCaches({
+        index: true,
+        embeddings: true,
+        dims: 64
+      });
+      expect(warmed.key).toBe(initial.key);
+      expect(warmed.retrieval.cache_path).toContain('.cad/cache/context/');
+
+      const afterWarm = await provider.getContextCacheStatus({ dims: 64 });
+      expect(afterWarm.retrieval.exists).toBe(true);
+      expect(afterWarm.context_index.exists).toBe(true);
+      expect(afterWarm.semsearch.exists).toBe(true);
+
+      const goalDoctor = await provider.runGoalDoctor();
+      expect(goalDoctor.summary.active_goals_total).toBe(1);
+      expect(goalDoctor.summary.active_missing_related_context).toBe(0);
+      expect(goalDoctor.summary.active_broken_related_context_links).toBe(0);
+
+      const cleared = await provider.clearContextCaches();
+      expect(cleared.key).toBe(initial.key);
+      expect(cleared.removed.length).toBeGreaterThan(0);
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
 });

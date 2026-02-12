@@ -21,6 +21,8 @@ Use this checklist for release-candidate and CI evidence coherence.
 
 - [ ] Run canonical evidence refresh:
   - `npm run evidence:refresh`
+- [ ] Optional scale smoke (1k) included in refresh flow:
+  - `npm run evidence:refresh -- --include-scale`
 - [ ] Verify manifest coherence and referenced artifacts:
   - `cad ops evidence verify --manifest docs/eval/latest/evidence-manifest.json`
 - [ ] Optional quick local plumbing run:
@@ -35,6 +37,7 @@ Use this checklist for release-candidate and CI evidence coherence.
 | Retrieval suite evals | `node scripts/run-retrieval-evals.mjs --mode both --top-k 10` | `docs/eval/latest/retrieval-report.json`, `docs/eval/latest/retrieval-report.solo.json`, `docs/eval/latest/retrieval-report.productivity.json`, `docs/eval/latest/retrieval-report.failure.json` |
 | Retrieval regression gates | `npm run retrieval:gate:recall` | `docs/eval/latest/retrieval-scorecard.core.json`, `docs/eval/latest/retrieval-scorecard.solo.json`, `docs/eval/latest/retrieval-scorecard.productivity.json`, `docs/eval/latest/retrieval-scorecard.failure.json` |
 | Perf benchmark gate | `node dist/cli.js perf bench --iterations 15 --warmup 5 --assert-p95 300 --json --out docs/eval/latest/perf-bench.json` | `docs/eval/latest/perf-bench.json` |
+| Scale bench smoke (optional) | `npm run perf:scale:smoke` | `docs/eval/latest/scale-bench.smoke.json` |
 | Adoption snapshot | `npm run adoption:snapshot` | `docs/eval/latest/adoption-snapshot.v1.json` |
 | Baseline dashboard | `npm run baseline:dashboard` | `docs/eval/latest/baseline-dashboard.json`, `docs/eval/latest/baseline-dashboard.md` |
 | Release evidence bundle | `node scripts/release-evidence.mjs --top-k 10` | `docs/eval/latest/release-evidence.json`, `docs/eval/latest/release-evidence.md` |

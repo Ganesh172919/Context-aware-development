@@ -11,7 +11,8 @@ import {
   DEFAULT_HYBRID_V2_SETTINGS,
   DEFAULT_RETRIEVAL_DEFAULTS,
   DEFAULT_RETRIEVAL_WEIGHTS,
-  LEGACY_RETRIEVAL_WEIGHTS
+  LEGACY_RETRIEVAL_WEIGHTS,
+  precomputeRetrievalCorpusCaches
 } from '../src/context-engine/retrieval.js';
 import { formatContextUnitAsYaml } from '../src/context-engine/serialize.js';
 
@@ -646,5 +647,93 @@ describe('buildContextPackage', () => {
     expect(exclusions.some((item) => item.reason === 'budget')).toBe(true);
     expect(exclusions.some((item) => item.reason === 'not_matched')).toBe(true);
     expect(exclusions.some((item) => item.reason === 'deprecated')).toBe(true);
+  });
+
+  it('keeps package outputs identical with index-assisted candidate scoring', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-800', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-801', {
+        type: 'decision',
+        statement: 'Bundle import conflict resolution strategy with deterministic diffs',
+        scope: {
+          level: 'system',
+          components: ['COMP-801'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        },
+        related: ['CTX-800']
+      }),
+      makeUnit('CTX-802', {
+        type: 'principle',
+        statement: 'Prefer deterministic machine-readable reports for automation',
+        scope: {
+          level: 'system',
+          components: ['COMP-802'],
+          applies_to: ['all_agent_actions'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-803', {
+        type: 'decision',
+        statement: 'Scale benchmark regression gates should fail fast on p95 drift',
+        scope: {
+          level: 'system',
+          components: ['COMP-803'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        },
+        related: ['CTX-802']
+      })
+    ];
+
+    const goals = [
+      {
+        id: 'GOAL-800',
+        statement: 'Ship robust bundle import automation',
+        related_context: ['CTX-801', 'CTX-802']
+      }
+    ];
+
+    const scanAll = buildContextPackage({
+      units,
+      task: 'bundle import conflict resolution with deterministic report output',
+      goals,
+      components: ['COMP-801'],
+      layer: 4,
+      budgetChars: 10_000,
+      maxUnits: 10,
+      strategy: 'hybrid-v2',
+      diagnostics: true,
+      explain: true
+    });
+
+    const caches = precomputeRetrievalCorpusCaches(units);
+    const indexed = buildContextPackage({
+      units,
+      task: 'bundle import conflict resolution with deterministic report output',
+      goals,
+      components: ['COMP-801'],
+      layer: 4,
+      budgetChars: 10_000,
+      maxUnits: 10,
+      strategy: 'hybrid-v2',
+      diagnostics: true,
+      explain: true,
+      haystackCache: caches.haystackCache,
+      tokenDocumentFrequency: caches.token_df,
+      relatedGraph: caches.related_graph,
+      costCharsById: caches.cost_chars_by_id,
+      corpusIndex: caches.index
+    });
+
+    expect(indexed).toEqual(scanAll);
   });
 });

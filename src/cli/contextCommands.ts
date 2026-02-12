@@ -28,14 +28,20 @@ import {
 } from '../context-engine/indexRenderer.js';
 import {
   buildContextPackage,
+  buildContextPackagePlan,
   DEFAULT_RETRIEVAL_DEFAULTS,
+  materializeContextPackageFromPlan,
+  precomputeRetrievalCorpusCaches,
   type HybridV2Settings,
   type ContextPackageGoal,
+  type ContextPackagePlan,
   type RetrievalStrategy,
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
+import { bm25Search } from '../context-engine/bm25Search.js';
 import {
   precomputeSemanticEmbeddings,
+  semanticSearchContextIndexUnits,
   semanticSearchContextUnits,
   countSemanticSearchTokens
 } from '../context-engine/semanticSearch.js';
@@ -75,21 +81,43 @@ import {
   getOrCreateRetrievalCorpusCache,
   getRetrievalCorpusCacheStatus,
   getSemsearchEmbeddingCacheStatus,
+  loadRetrievalCorpusCache,
   loadSemsearchEmbeddingCache,
   resolveContextCacheKey,
   warmRetrievalCorpusCache,
   warmSemsearchEmbeddingCache
 } from '../runtime/contextCache.js';
-import { loadStoreSnapshot, type StoreSnapshot } from '../runtime/storeCache.js';
+import {
+  loadStoreSnapshot,
+  computeStoreFingerprints,
+  type FileFingerprint,
+  type StoreSnapshot
+} from '../runtime/storeCache.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot,
+  type ProjectLayout
+} from '../runtime/projectLayout.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import { readYamlDocumentFile } from '../shared/yamlFile.js';
+import {
+  getContextIndexCacheStatus,
+  loadContextIndexCache,
+  warmContextIndexCache
+} from '../runtime/contextIndexCache.js';
+import { materializeContextUnitsById } from '../context-engine/contextMaterializer.js';
+import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 
-function resolveStoreRoot(providedRoot?: string): string {
-  return path.resolve(process.cwd(), providedRoot ?? 'Context');
+function resolveStoreRoot(layout: ProjectLayout, providedRoot?: string): string {
+  if (providedRoot) return resolvePathFromProjectRoot(layout.projectRoot, providedRoot);
+  return layout.contextRoot;
 }
 
-function defaultProfileFilePath(provided?: string): string {
-  return path.resolve(process.cwd(), provided ?? 'docs/eval/profiles/retrieval-profiles.yml');
+function defaultProfileFilePath(layout: ProjectLayout, provided?: string): string {
+  return resolvePathFromProjectRoot(
+    layout.projectRoot,
+    provided ?? 'docs/eval/profiles/retrieval-profiles.yml'
+  );
 }
 
 function wasFlagProvided(flag: string): boolean {
@@ -112,6 +140,16 @@ function parseFloatOrThrow(raw: string, flag: string): number {
   return value;
 }
 
+function collapseWhitespace(text: string): string {
+  return text.replaceAll(/\s+/g, ' ').trim();
+}
+
+function summarize(text: string, maxLen: number): string {
+  const line = collapseWhitespace(text);
+  if (line.length <= maxLen) return line;
+  return `${line.slice(0, Math.max(0, maxLen - 3)).trimEnd()}...`;
+}
+
 function parseRetrievalStrategyOrThrow(raw: string): RetrievalStrategy {
   const normalized = raw.trim().toLowerCase();
   if (normalized === 'legacy' || normalized === 'hybrid-v2' || normalized === 'adaptive-v1')
@@ -127,11 +165,14 @@ function parseSuggestionStatusOrThrow(raw: string): 'open' | 'applied' | 'dismis
   return parsed.data;
 }
 
-async function loadEvalSuiteFromPath(suitePathLike: string): Promise<{
+async function loadEvalSuiteFromPath(
+  layout: ProjectLayout,
+  suitePathLike: string
+): Promise<{
   suitePath: string;
   suite: RetrievalEvalSuite;
 }> {
-  const suitePath = path.resolve(process.cwd(), suitePathLike);
+  const suitePath = resolvePathFromProjectRoot(layout.projectRoot, suitePathLike);
   const suiteRaw = await readYamlDocumentFile(suitePath);
   const parsedSuite = RetrievalEvalSuiteSchema.safeParse(suiteRaw);
   if (!parsedSuite.success) {
@@ -141,24 +182,26 @@ async function loadEvalSuiteFromPath(suitePathLike: string): Promise<{
 }
 
 async function loadRetrievalProfilesDocument(
+  layout: ProjectLayout,
   profileFile?: string
 ): Promise<RetrievalProfilesDocument> {
-  const filePath = defaultProfileFilePath(profileFile);
+  const filePath = defaultProfileFilePath(layout, profileFile);
   const raw = await readYamlDocumentFile(filePath);
   const parsed = RetrievalProfilesDocumentSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error(
-      `Invalid retrieval profile file ${path.relative(process.cwd(), filePath)}: ${parsed.error.message}`
+      `Invalid retrieval profile file ${path.relative(layout.projectRoot, filePath)}: ${parsed.error.message}`
     );
   }
   return parsed.data;
 }
 
 async function requireRetrievalProfile(
+  layout: ProjectLayout,
   name: string,
   profileFile?: string
 ): Promise<RetrievalProfile> {
-  const document = await loadRetrievalProfilesDocument(profileFile);
+  const document = await loadRetrievalProfilesDocument(layout, profileFile);
   const profile = findRetrievalProfile(document, name);
   if (!profile) {
     throw new Error(`Retrieval profile not found: ${name}`);
@@ -176,26 +219,118 @@ function parseContextIndexMode(raw: string): ContextIndexMode {
   throw new Error(`Invalid --mode ${raw}; expected markdown|json|both`);
 }
 
-function isDefaultContextRoot(storeRoot: string): boolean {
-  return path.resolve(storeRoot) === path.resolve(process.cwd(), 'Context');
+type ContextLoadMode = 'full' | 'index' | 'auto';
+
+function parseContextLoadMode(raw: string): ContextLoadMode {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'full' || normalized === 'index' || normalized === 'auto') return normalized;
+  throw new Error(`Invalid --load-mode ${raw}; expected full|index|auto`);
+}
+
+function toParsedUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ParsedContextUnit {
+  return {
+    id: entry.id,
+    type: entry.type,
+    scope: {
+      level: entry.scope.level as ParsedContextUnit['scope']['level'],
+      components: [...entry.scope.components],
+      applies_to: [...entry.scope.applies_to],
+      temporal: entry.scope.temporal as ParsedContextUnit['scope']['temporal']
+    },
+    statement: entry.statement,
+    rationale: entry.rationale,
+    source: { origin: 'repository', references: [] },
+    evidence: { kind: 'paraphrase', details: '' },
+    validity: {
+      state: entry.validity.state as ParsedContextUnit['validity']['state'],
+      reviewed: entry.derived.reviewed,
+      review_interval_days: entry.derived.review_interval_days
+    },
+    confidence: 'medium',
+    tags: [...entry.tags],
+    related: [...entry.related],
+    last_reviewed: entry.derived.last_reviewed,
+    __meta: {
+      file: entry.meta.file,
+      docIndex: entry.meta.docIndex
+    }
+  };
+}
+
+async function computeContextCacheFingerprintKey(
+  layout: ProjectLayout,
+  contextRootOverride?: string
+): Promise<{
+  fingerprints: FileFingerprint[];
+  key: string;
+}> {
+  const storeRoots: { context?: string; iterations?: string; registries?: string } = layout.manifest?.stores
+    ? { ...layout.manifest.stores }
+    : {};
+  if (contextRootOverride) {
+    const resolvedOverride = path.resolve(layout.projectRoot, contextRootOverride);
+    storeRoots.context = path.relative(layout.projectRoot, resolvedOverride);
+  }
+  const fingerprints = await computeStoreFingerprints(layout.projectRoot, storeRoots);
+  const key = resolveContextCacheKey(fingerprints);
+  return { fingerprints, key };
+}
+
+async function loadContextIndexEntriesOrThrow(options: {
+  layout: ProjectLayout;
+  contextRoot: string;
+  includeDeprecated: boolean;
+}): Promise<{
+  key: string;
+  fingerprints: FileFingerprint[];
+  units: ContextCompiledIndexUnit[];
+}> {
+  const fingerprinted = await computeContextCacheFingerprintKey(options.layout, options.contextRoot);
+  const loaded = await loadContextIndexCache({
+    key: fingerprinted.key,
+    includeDeprecated: options.includeDeprecated,
+    projectRoot: options.layout.projectRoot
+  });
+  if (!loaded.cacheHit) {
+    throw new Error(
+      `Context index cache miss for key ${fingerprinted.key}. Rebuild with "cad ctx cache warm --index".`
+    );
+  }
+  return {
+    key: fingerprinted.key,
+    fingerprints: fingerprinted.fingerprints,
+    units: loaded.units
+  };
+}
+
+function isDefaultContextRoot(layout: ProjectLayout, storeRoot: string): boolean {
+  return path.resolve(storeRoot) === path.resolve(layout.contextRoot);
 }
 
 type LoadedContextRuntime = {
   units: ParsedContextUnit[];
   snapshot?: StoreSnapshot;
-  cacheKey?: string;
+  fingerprints: FileFingerprint[];
+  cacheKey: string;
   projectRoot: string;
 };
 
-async function loadContextRuntime(storeRoot: string): Promise<LoadedContextRuntime> {
-  const projectRoot = process.cwd();
-  if (isDefaultContextRoot(storeRoot)) {
+async function loadContextRuntimeWithLayout(
+  layout: ProjectLayout,
+  storeRoot: string
+): Promise<LoadedContextRuntime> {
+  const projectRoot = layout.projectRoot;
+  if (isDefaultContextRoot(layout, storeRoot)) {
     try {
-      const snapshotResult = await loadStoreSnapshot();
+      const snapshotResult = await loadStoreSnapshot({
+        projectRoot,
+        ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+      });
       const key = resolveContextCacheKey(snapshotResult.snapshot.fingerprints);
       return {
         units: snapshotResult.snapshot.payload.context_units,
         snapshot: snapshotResult.snapshot,
+        fingerprints: snapshotResult.snapshot.fingerprints,
         cacheKey: key,
         projectRoot
       };
@@ -205,8 +340,11 @@ async function loadContextRuntime(storeRoot: string): Promise<LoadedContextRunti
   }
 
   const store = new ContextStore({ rootDir: storeRoot });
+  const fingerprinted = await computeContextCacheFingerprintKey(layout, storeRoot);
   return {
     units: await store.list(),
+    fingerprints: fingerprinted.fingerprints,
+    cacheKey: fingerprinted.key,
     projectRoot
   };
 }
@@ -248,7 +386,8 @@ export function createContextCommands(): Command {
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--json', 'Output as JSON')
     .action(async (options: { root?: string; json?: boolean }) => {
-      const store = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
+      const layout = await resolveProjectLayout();
+      const store = new ContextStore({ rootDir: resolveStoreRoot(layout, options.root) });
       const units = await store.list();
       if (options.json) {
         process.stdout.write(`${JSON.stringify(units, null, 2)}\n`);
@@ -268,7 +407,8 @@ export function createContextCommands(): Command {
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { root?: string; json?: boolean }) => {
-      const store = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
+      const layout = await resolveProjectLayout();
+      const store = new ContextStore({ rootDir: resolveStoreRoot(layout, options.root) });
       const unit = await store.get(id);
       if (!unit) {
         process.stderr.write(`Not found: ${id}\n`);
@@ -287,7 +427,8 @@ export function createContextCommands(): Command {
     .description('Validate all context units against the schema')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .action(async (options: { root?: string }) => {
-      const store = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
+      const layout = await resolveProjectLayout();
+      const store = new ContextStore({ rootDir: resolveStoreRoot(layout, options.root) });
       const { ok, errors } = await store.validate();
       if (ok) {
         process.stdout.write('OK\n');
@@ -302,21 +443,283 @@ export function createContextCommands(): Command {
 
   cmd
     .command('search')
-    .description('Search context units (simple full-text)')
+    .description('Search context units (contains or bm25)')
     .argument('<query>', 'Search query')
+    .option('--mode <mode>', 'Search mode: contains|bm25', 'contains')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--load-mode <mode>', 'Context load mode: full|index|auto', 'auto')
+    .option('--limit <n>', 'Maximum results', '10')
+    .option('--include-deprecated', 'Include deprecated context units')
+    .option('--diagnostics', 'Include ranked search diagnostics')
+    .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option('--json', 'Output as JSON')
-    .action(async (query: string, options: { root?: string; json?: boolean }) => {
-      const store = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
-      const results = await store.search(query);
-      if (options.json) {
-        process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
+    .action(async (query: string, options: { root?: string; mode: string; loadMode: string; limit: string; includeDeprecated?: boolean; diagnostics?: boolean; cache?: boolean; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const storeRoot = resolveStoreRoot(layout, options.root);
+      const mode = options.mode.trim().toLowerCase();
+      if (mode !== 'contains' && mode !== 'bm25') {
+        throw new Error(`Invalid --mode ${options.mode}; expected contains|bm25`);
+      }
+      const includeDeprecated = options.includeDeprecated ?? false;
+      const limit = parsePositiveIntOrThrow(options.limit, '--limit');
+      const cacheEnabled = options.cache !== false;
+      const requestedLoadMode = parseContextLoadMode(options.loadMode);
+
+      if (mode === 'contains') {
+        const store = new ContextStore({ rootDir: storeRoot });
+        const matched = await store.search(query);
+        const eligible = includeDeprecated ? matched : matched.filter((unit) => unit.validity.state !== 'deprecated');
+        const results = eligible
+          .slice()
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .slice(0, limit)
+          .map((unit) => ({
+            id: unit.id,
+            score: 0,
+            summary: summarize(unit.statement, 140),
+            meta: {
+              type: unit.type,
+              scope_level: unit.scope.level,
+              validity_state: unit.validity.state,
+              file: unit.__meta.file
+            }
+          }));
+
+        if (options.json) {
+          process.stdout.write(
+            `${JSON.stringify(
+              {
+                query,
+                mode,
+                limit,
+                load_mode: 'full',
+                include_deprecated: includeDeprecated,
+                results
+              },
+              null,
+              2
+            )}\n`
+          );
+          return;
+        }
+
+        for (const r of results) {
+          process.stdout.write(`${r.id}\t${r.meta.type}\t${r.meta.scope_level}\t${r.meta.validity_state}\t${r.meta.file}\n`);
+        }
         return;
       }
-      for (const unit of results) {
-        process.stdout.write(
-          `${unit.id}\t${unit.type}\t${unit.scope.level}\t${unit.validity.state}\t${unit.__meta.file}\n`
+
+      // mode === 'bm25'
+      const fingerprinted = await computeContextCacheFingerprintKey(layout, storeRoot);
+      const key = fingerprinted.key;
+
+      let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'>;
+      let autoTip = false;
+      if (requestedLoadMode === 'index') {
+        if (!cacheEnabled) {
+          throw new Error(
+            'Index load mode requires retrieval cache usage. Remove --no-cache or use --load-mode full.'
+          );
+        }
+        effectiveLoadMode = 'index';
+      } else if (requestedLoadMode === 'full') {
+        effectiveLoadMode = 'full';
+      } else {
+        if (!cacheEnabled) {
+          effectiveLoadMode = 'full';
+        } else {
+          const [retrievalStatus, indexStatus] = await Promise.all([
+            getRetrievalCorpusCacheStatus({ key, includeDeprecated, projectRoot: layout.projectRoot }),
+            getContextIndexCacheStatus({ key, includeDeprecated, projectRoot: layout.projectRoot })
+          ]);
+          if (retrievalStatus.exists && indexStatus.exists) {
+            effectiveLoadMode = 'index';
+          } else {
+            effectiveLoadMode = 'full';
+            autoTip = true;
+          }
+        }
+      }
+
+      let indexUnitsById: Map<string, ContextCompiledIndexUnit> | undefined;
+      let retrievalCorpus:
+        | {
+            cache_hit: boolean;
+            caches: ReturnType<typeof precomputeRetrievalCorpusCaches>;
+          }
+        | undefined;
+      let unitMetaById:
+        | Map<
+            string,
+            {
+              type: string;
+              scope_level: string;
+              validity_state: string;
+              file: string;
+              statement: string;
+            }
+          >
+        | undefined;
+
+      if (effectiveLoadMode === 'index') {
+        const [indexLoaded, retrievalLoaded] = await Promise.all([
+          loadContextIndexCache({
+            key,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          }),
+          loadRetrievalCorpusCache({
+            key,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          })
+        ]);
+        if (!indexLoaded.cacheHit) {
+          throw new Error(
+            `Context index cache miss for key ${key}. Rebuild with "cad ctx cache warm --index".`
+          );
+        }
+        if (!retrievalLoaded.cacheHit) {
+          throw new Error(
+            `Retrieval cache miss for key ${key}. Rebuild with "cad ctx cache warm --index".`
+          );
+        }
+        retrievalCorpus = { cache_hit: true, caches: retrievalLoaded.caches };
+        indexUnitsById = new Map(indexLoaded.units.map((entry) => [entry.id, entry]));
+      } else {
+        const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
+        const units = includeDeprecated
+          ? runtime.units
+          : runtime.units.filter((unit) => unit.validity.state !== 'deprecated');
+        unitMetaById = new Map(
+          units.map((unit) => [
+            unit.id,
+            {
+              type: unit.type,
+              scope_level: unit.scope.level,
+              validity_state: unit.validity.state,
+              file: unit.__meta.file,
+              statement: unit.statement
+            }
+          ])
         );
+        if (cacheEnabled) {
+          const loaded = await loadRetrievalCorpusCache({
+            key,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          });
+          if (loaded.cacheHit) {
+            retrievalCorpus = { cache_hit: true, caches: loaded.caches };
+          }
+        }
+        if (!retrievalCorpus) {
+          const computed = precomputeRetrievalCorpusCaches(units, { includeDeprecated });
+          retrievalCorpus = { cache_hit: false, caches: computed };
+        }
+      }
+
+      if (!retrievalCorpus) {
+        throw new Error('Unable to load retrieval corpus caches for bm25 search');
+      }
+
+      const ranked = bm25Search(
+        {
+          haystackById: retrievalCorpus.caches.haystackCache,
+          tokenDf: retrievalCorpus.caches.token_df,
+          tokenPostings: retrievalCorpus.caches.index.token_postings,
+          docLenById: retrievalCorpus.caches.doc_len_by_id
+        },
+        query,
+        {
+          limit,
+          diagnostics: options.diagnostics ?? false
+        }
+      );
+
+      const results = ranked.results.map((entry) => {
+        const indexEntry = indexUnitsById?.get(entry.id);
+        if (indexEntry) {
+          const absoluteFile = path.isAbsolute(indexEntry.meta.file)
+            ? indexEntry.meta.file
+            : path.resolve(layout.projectRoot, indexEntry.meta.file);
+          return {
+            id: entry.id,
+            score: entry.score,
+            summary: summarize(indexEntry.statement, 140),
+            meta: {
+              type: indexEntry.type,
+              scope_level: indexEntry.scope.level,
+              validity_state: indexEntry.validity.state,
+              file: absoluteFile,
+              docIndex: indexEntry.meta.docIndex
+            },
+            ...(entry.diagnostics ? { diagnostics: entry.diagnostics } : {})
+          };
+        }
+        const meta = unitMetaById?.get(entry.id);
+        return {
+          id: entry.id,
+          score: entry.score,
+          summary: meta ? summarize(meta.statement, 140) : '',
+          meta: {
+            type: meta?.type ?? 'unknown',
+            scope_level: meta?.scope_level ?? 'unknown',
+            validity_state: meta?.validity_state ?? 'unknown',
+            file: meta?.file ?? ''
+          },
+          ...(entry.diagnostics ? { diagnostics: entry.diagnostics } : {})
+        };
+      });
+
+      if (autoTip) {
+        const hint = 'Tip: run \"cad ctx cache warm --index --embeddings\" for faster index-mode retrieval.\n';
+        process.stderr.write(hint);
+      }
+
+      if (options.json) {
+        process.stdout.write(
+          `${JSON.stringify(
+            {
+              query,
+              mode,
+              limit,
+              load_mode: effectiveLoadMode,
+              include_deprecated: includeDeprecated,
+              cache: {
+                key,
+                enabled: cacheEnabled,
+                retrieval_cache_hit: retrievalCorpus.cache_hit
+              },
+              ...(ranked.diagnostics ? { diagnostics: ranked.diagnostics } : {}),
+              results
+            },
+            null,
+            2
+          )}\n`
+        );
+        return;
+      }
+
+      if (options.diagnostics && ranked.diagnostics) {
+        const dropped = ranked.diagnostics.dropped_stopwords.join(', ') || 'none';
+        process.stdout.write(
+          `Diagnostics: candidates=${ranked.diagnostics.candidate_count}, dropped_stopwords=${dropped}\n`
+        );
+      }
+      for (const r of results) {
+        const scoreText = Number.isFinite(r.score) ? r.score.toFixed(6) : String(r.score);
+        process.stdout.write(
+          `${scoreText}\t${r.id}\t${r.meta.type}\t${r.meta.scope_level}\t${r.meta.validity_state}\t${r.meta.file}\n`
+        );
+        if (options.diagnostics && r.diagnostics?.term_contributions) {
+          const parts = Object.entries(r.diagnostics.term_contributions)
+            .map(([term, value]) => `${term}:${Number(value).toFixed(4)}`)
+            .join(', ');
+          if (parts.length > 0) {
+            process.stdout.write(`\tterms\t${parts}\n`);
+          }
+        }
       }
     });
 
@@ -325,6 +728,7 @@ export function createContextCommands(): Command {
     .description('Search context units (hashed embeddings; vector similarity)')
     .argument('<query>', 'Search query')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--load-mode <mode>', 'Context load mode: full|index|auto', 'auto')
     .option('--limit <n>', 'Maximum results', '10')
     .option('--dims <n>', 'Embedding dimensions (hashed)', '512')
     .option('--profile <name>', 'Named retrieval profile for semsearch')
@@ -341,6 +745,7 @@ export function createContextCommands(): Command {
         query: string,
         options: {
           root?: string;
+          loadMode: string;
           limit: string;
           dims: string;
           profile?: string;
@@ -351,12 +756,12 @@ export function createContextCommands(): Command {
           json?: boolean;
         }
       ) => {
-        const storeRoot = resolveStoreRoot(options.root);
-        const runtime = await loadContextRuntime(storeRoot);
-        const units = runtime.units;
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const requestedLoadMode = parseContextLoadMode(options.loadMode);
         let profile: RetrievalProfile | undefined;
         if (options.profile) {
-          profile = await requireRetrievalProfile(options.profile, options.profileFile);
+          profile = await requireRetrievalProfile(layout, options.profile, options.profileFile);
           if (!profile.semsearch) {
             throw new Error(`Profile ${profile.name} does not define semsearch settings`);
           }
@@ -374,37 +779,129 @@ export function createContextCommands(): Command {
           options.includeDeprecated ?? profile?.semsearch?.include_deprecated ?? false;
         const cacheEnabled = options.cache !== false;
 
-        let embeddingCache:
-          | ReturnType<typeof precomputeSemanticEmbeddings>
-          | undefined;
-        let embeddingCacheHit: boolean | undefined;
-        if (cacheEnabled && runtime.cacheKey) {
-          const loaded = await loadSemsearchEmbeddingCache({
-            key: runtime.cacheKey,
-            dims,
-            includeDeprecated,
-            projectRoot: runtime.projectRoot
-          });
-          if (loaded.cacheHit) {
-            embeddingCache = loaded.cache;
-            embeddingCacheHit = true;
+        let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'>;
+        let autoTip = false;
+        if (requestedLoadMode === 'index') {
+          effectiveLoadMode = 'index';
+        } else if (requestedLoadMode === 'full') {
+          effectiveLoadMode = 'full';
+        } else {
+          if (!cacheEnabled) {
+            effectiveLoadMode = 'full';
+          } else {
+            const fingerprinted = await computeContextCacheFingerprintKey(layout, storeRoot);
+            const status = await getContextIndexCacheStatus({
+              key: fingerprinted.key,
+              includeDeprecated,
+              projectRoot: layout.projectRoot
+            });
+            if (status.exists) {
+              effectiveLoadMode = 'index';
+            } else {
+              effectiveLoadMode = 'full';
+              autoTip = true;
+            }
           }
         }
-        if (!embeddingCache && cacheEnabled) {
-          const eligibleUnits = includeDeprecated
-            ? units
-            : units.filter((unit) => unit.validity.state !== 'deprecated');
-          embeddingCache = precomputeSemanticEmbeddings(eligibleUnits, dims);
-          embeddingCacheHit = false;
+        if (effectiveLoadMode === 'index' && !cacheEnabled) {
+          throw new Error(
+            'Index load mode requires cache usage. Remove --no-cache or use --load-mode full.'
+          );
         }
 
-        const results = semanticSearchContextUnits(units, query, {
-          limit,
-          dims,
-          includeDeprecated,
-          diagnostics: options.diagnostics ?? false,
-          ...(embeddingCache ? { embeddingCache } : {})
-        });
+        let embeddingCache: ReturnType<typeof precomputeSemanticEmbeddings> | undefined;
+        let embeddingCacheHit: boolean | undefined;
+        let cacheKey: string | undefined;
+        let results: ReturnType<typeof semanticSearchContextUnits>;
+
+        if (effectiveLoadMode === 'index') {
+          const indexRuntime = await loadContextIndexEntriesOrThrow({
+            layout,
+            contextRoot: storeRoot,
+            includeDeprecated
+          });
+          cacheKey = indexRuntime.key;
+          if (cacheEnabled) {
+            const loaded = await loadSemsearchEmbeddingCache({
+              key: indexRuntime.key,
+              dims,
+              includeDeprecated,
+              projectRoot: layout.projectRoot
+            });
+            if (loaded.cacheHit) {
+              embeddingCache = loaded.cache;
+              embeddingCacheHit = true;
+            }
+          }
+          if (!embeddingCache && cacheEnabled) {
+            const pseudoUnits = indexRuntime.units.map((unit) => toParsedUnitFromCompiledIndex(unit));
+            embeddingCache = precomputeSemanticEmbeddings(pseudoUnits, dims);
+            embeddingCacheHit = false;
+          }
+
+          const ranked = semanticSearchContextIndexUnits(indexRuntime.units, query, {
+            limit,
+            dims,
+            includeDeprecated,
+            diagnostics: options.diagnostics ?? false,
+            ...(embeddingCache ? { embeddingCache } : {})
+          });
+          const indexEntriesById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
+          const materialized = await materializeContextUnitsById({
+            projectRoot: layout.projectRoot,
+            contextRoot: storeRoot,
+            indexEntriesById,
+            ids: ranked.map((entry) => entry.id)
+          });
+          results = ranked.map((entry) => {
+            const unit = materialized.get(entry.id);
+            if (!unit) {
+              throw new Error(`Context unit not found while materializing semsearch result ${entry.id}`);
+            }
+            return {
+              unit,
+              score: entry.score,
+              summary: entry.summary,
+              ...(entry.diagnostics ? { diagnostics: entry.diagnostics } : {})
+            };
+          });
+        } else {
+          const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
+          const units = runtime.units;
+          cacheKey = runtime.cacheKey;
+          if (cacheEnabled) {
+            const loaded = await loadSemsearchEmbeddingCache({
+              key: runtime.cacheKey,
+              dims,
+              includeDeprecated,
+              projectRoot: runtime.projectRoot
+            });
+            if (loaded.cacheHit) {
+              embeddingCache = loaded.cache;
+              embeddingCacheHit = true;
+            }
+          }
+          if (!embeddingCache && cacheEnabled) {
+            const eligibleUnits = includeDeprecated
+              ? units
+              : units.filter((unit) => unit.validity.state !== 'deprecated');
+            embeddingCache = precomputeSemanticEmbeddings(eligibleUnits, dims);
+            embeddingCacheHit = false;
+          }
+
+          results = semanticSearchContextUnits(units, query, {
+            limit,
+            dims,
+            includeDeprecated,
+            diagnostics: options.diagnostics ?? false,
+            ...(embeddingCache ? { embeddingCache } : {})
+          });
+        }
+
+        if (autoTip) {
+          const hint = 'Tip: run \"cad ctx cache warm --index --embeddings\" for faster index-mode retrieval.\n';
+          process.stderr.write(hint);
+        }
 
         if (options.json) {
           if (options.diagnostics) {
@@ -415,16 +912,17 @@ export function createContextCommands(): Command {
                   query_token_count: countSemanticSearchTokens(query),
                   dims,
                   limit,
-                  ...(runtime.cacheKey
+                  ...(cacheKey
                     ? {
                         cache: {
-                          key: runtime.cacheKey,
+                          key: cacheKey,
                           enabled: cacheEnabled,
                           embedding_cache_hit: embeddingCacheHit ?? null
                         }
                       }
                     : {}),
                   ...(profile ? { profile: profile.name } : {}),
+                  load_mode: effectiveLoadMode,
                   results
                 },
                 null,
@@ -438,7 +936,7 @@ export function createContextCommands(): Command {
         }
         if (options.diagnostics) {
           process.stdout.write(
-            `Diagnostics: query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}${runtime.cacheKey ? `, cache=${cacheEnabled ? (embeddingCacheHit ? 'embedding-hit' : 'embedding-miss') : 'disabled'}` : ''}\n`
+            `Diagnostics: query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}, load_mode=${effectiveLoadMode}${cacheKey ? `, cache=${cacheEnabled ? (embeddingCacheHit ? 'embedding-hit' : 'embedding-miss') : 'disabled'}` : ''}\n`
           );
         }
         for (const r of results) {
@@ -469,7 +967,8 @@ export function createContextCommands(): Command {
         out?: string;
         index?: boolean;
       }) => {
-        const storeRoot = resolveStoreRoot(options.root);
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
         const unit = await readYamlDocumentFile(path.resolve(process.cwd(), options.from));
         const parsed = ContextUnitDraftSchema.safeParse(unit);
         if (!parsed.success) {
@@ -497,7 +996,8 @@ export function createContextCommands(): Command {
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--no-index', 'Do not regenerate Context/index.md')
     .action(async (id: string, options: { from: string; root?: string; index?: boolean }) => {
-      const storeRoot = resolveStoreRoot(options.root);
+      const layout = await resolveProjectLayout();
+      const storeRoot = resolveStoreRoot(layout, options.root);
       const unit = await readYamlDocumentFile(path.resolve(process.cwd(), options.from));
       const parsed = ContextUnitDraftSchema.safeParse(unit);
       if (!parsed.success) {
@@ -532,7 +1032,8 @@ export function createContextCommands(): Command {
           index?: boolean;
         }
       ) => {
-        const storeRoot = resolveStoreRoot(options.root);
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
         const deprecateOptions: { reviewed: string; lastReviewed: string; reason?: string } = {
           reviewed: options.reviewed,
           lastReviewed: options.lastReviewed
@@ -553,14 +1054,15 @@ export function createContextCommands(): Command {
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--mode <mode>', 'Index output mode: markdown|json|both', 'markdown')
     .action(async (options: { root?: string; mode: string }) => {
-      const storeRoot = resolveStoreRoot(options.root);
+      const layout = await resolveProjectLayout();
+      const storeRoot = resolveStoreRoot(layout, options.root);
       const mode = parseContextIndexMode(options.mode);
       const wrote = await writeIndex(storeRoot, { mode });
       if (wrote.markdownPath) {
-        process.stdout.write(`Wrote ${path.relative(process.cwd(), wrote.markdownPath)}\n`);
+        process.stdout.write(`Wrote ${path.relative(layout.projectRoot, wrote.markdownPath)}\n`);
       }
       if (wrote.jsonPath) {
-        process.stdout.write(`Wrote ${path.relative(process.cwd(), wrote.jsonPath)}\n`);
+        process.stdout.write(`Wrote ${path.relative(layout.projectRoot, wrote.jsonPath)}\n`);
       }
     });
 
@@ -573,6 +1075,7 @@ export function createContextCommands(): Command {
     .description('Warm retrieval caches for the current store fingerprint')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--include-deprecated', 'Build caches including deprecated units')
+    .option('--index', 'Also warm compiled context index cache')
     .option('--embeddings', 'Also warm semsearch embedding cache')
     .option('--dims <n>', 'Embedding dimensions for semsearch cache', '512')
     .option('--json', 'Output as JSON')
@@ -580,25 +1083,40 @@ export function createContextCommands(): Command {
       async (options: {
         root?: string;
         includeDeprecated?: boolean;
+        index?: boolean;
         embeddings?: boolean;
         dims: string;
         json?: boolean;
       }) => {
-        const storeRoot = resolveStoreRoot(options.root);
-        const runtime = await loadContextRuntime(storeRoot);
-        if (!runtime.snapshot || !runtime.cacheKey) {
-          throw new Error(
-            'ctx cache warm currently requires the default Context store (run from project root without --root overrides)'
-          );
-        }
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
         const includeDeprecated = options.includeDeprecated ?? false;
         const dims = parsePositiveIntOrThrow(options.dims, '--dims');
         const retrieval = await warmRetrievalCorpusCache({
           units: runtime.units,
-          fingerprints: runtime.snapshot.fingerprints,
+          fingerprints: runtime.fingerprints,
           includeDeprecated,
           projectRoot: runtime.projectRoot
         });
+
+        let contextIndex:
+          | {
+              key: string;
+              cachePath: string;
+              units_count: number;
+              include_deprecated: boolean;
+            }
+          | undefined;
+        if (options.index) {
+          contextIndex = await warmContextIndexCache({
+            units: runtime.units,
+            fingerprints: runtime.fingerprints,
+            includeDeprecated,
+            projectRoot: runtime.projectRoot,
+            contextRoot: storeRoot
+          });
+        }
 
         let embeddings:
           | {
@@ -612,7 +1130,7 @@ export function createContextCommands(): Command {
         if (options.embeddings) {
           embeddings = await warmSemsearchEmbeddingCache({
             units: runtime.units,
-            fingerprints: runtime.snapshot.fingerprints,
+            fingerprints: runtime.fingerprints,
             dims,
             includeDeprecated,
             projectRoot: runtime.projectRoot
@@ -622,18 +1140,31 @@ export function createContextCommands(): Command {
         if (options.json) {
           process.stdout.write(
             `${JSON.stringify(
-              {
-                key: runtime.cacheKey,
-                retrieval: {
-                  cache_path: path.relative(process.cwd(), retrieval.cachePath).replaceAll('\\', '/'),
+                {
+                  key: runtime.cacheKey,
+                  retrieval: {
+                  cache_path: path
+                    .relative(runtime.projectRoot, retrieval.cachePath)
+                    .replaceAll('\\', '/'),
                   units_count: retrieval.units_count,
                   include_deprecated: retrieval.include_deprecated
                 },
+                ...(contextIndex
+                  ? {
+                      context_index: {
+                        cache_path: path
+                          .relative(runtime.projectRoot, contextIndex.cachePath)
+                          .replaceAll('\\', '/'),
+                        units_count: contextIndex.units_count,
+                        include_deprecated: contextIndex.include_deprecated
+                      }
+                    }
+                  : {}),
                 ...(embeddings
                   ? {
                       semsearch: {
                         cache_path: path
-                          .relative(process.cwd(), embeddings.cachePath)
+                          .relative(runtime.projectRoot, embeddings.cachePath)
                           .replaceAll('\\', '/'),
                         dims: embeddings.dims,
                         units_count: embeddings.units_count,
@@ -651,11 +1182,22 @@ export function createContextCommands(): Command {
 
         process.stdout.write(`Cache key: ${runtime.cacheKey}\n`);
         process.stdout.write(
-          `Wrote retrieval cache: ${path.relative(process.cwd(), retrieval.cachePath).replaceAll('\\', '/')}\n`
+          `Wrote retrieval cache: ${path
+            .relative(runtime.projectRoot, retrieval.cachePath)
+            .replaceAll('\\', '/')}\n`
         );
+        if (contextIndex) {
+          process.stdout.write(
+            `Wrote context index cache: ${path
+              .relative(runtime.projectRoot, contextIndex.cachePath)
+              .replaceAll('\\', '/')}\n`
+          );
+        }
         if (embeddings) {
           process.stdout.write(
-            `Wrote semsearch cache: ${path.relative(process.cwd(), embeddings.cachePath).replaceAll('\\', '/')} (dims=${embeddings.dims})\n`
+            `Wrote semsearch cache: ${path
+              .relative(runtime.projectRoot, embeddings.cachePath)
+              .replaceAll('\\', '/')} (dims=${embeddings.dims})\n`
           );
         }
       }
@@ -675,16 +1217,17 @@ export function createContextCommands(): Command {
         dims: string;
         json?: boolean;
       }) => {
-        const storeRoot = resolveStoreRoot(options.root);
-        const runtime = await loadContextRuntime(storeRoot);
-        if (!runtime.snapshot || !runtime.cacheKey) {
-          throw new Error(
-            'ctx cache status currently requires the default Context store (run from project root without --root overrides)'
-          );
-        }
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
         const includeDeprecated = options.includeDeprecated ?? false;
         const dims = parsePositiveIntOrThrow(options.dims, '--dims');
         const retrieval = await getRetrievalCorpusCacheStatus({
+          key: runtime.cacheKey,
+          includeDeprecated,
+          projectRoot: runtime.projectRoot
+        });
+        const contextIndex = await getContextIndexCacheStatus({
           key: runtime.cacheKey,
           includeDeprecated,
           projectRoot: runtime.projectRoot
@@ -701,6 +1244,7 @@ export function createContextCommands(): Command {
               {
                 key: runtime.cacheKey,
                 retrieval,
+                context_index: contextIndex,
                 semsearch
               },
               null,
@@ -715,6 +1259,9 @@ export function createContextCommands(): Command {
           `Retrieval: ${retrieval.exists ? 'HIT' : 'MISS'} (${retrieval.cache_path})\n`
         );
         process.stdout.write(
+          `ContextIndex: ${contextIndex.exists ? 'HIT' : 'MISS'} (${contextIndex.cache_path})\n`
+        );
+        process.stdout.write(
           `Semsearch(dims=${dims}): ${semsearch.exists ? 'HIT' : 'MISS'} (${semsearch.cache_path})\n`
         );
       }
@@ -726,13 +1273,9 @@ export function createContextCommands(): Command {
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--json', 'Output as JSON')
     .action(async (options: { root?: string; json?: boolean }) => {
-      const storeRoot = resolveStoreRoot(options.root);
-      const runtime = await loadContextRuntime(storeRoot);
-      if (!runtime.snapshot || !runtime.cacheKey) {
-        throw new Error(
-          'ctx cache clear currently requires the default Context store (run from project root without --root overrides)'
-        );
-      }
+      const layout = await resolveProjectLayout();
+      const storeRoot = resolveStoreRoot(layout, options.root);
+      const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
       const removed = await clearContextCachesForKey({
         key: runtime.cacheKey,
         projectRoot: runtime.projectRoot
@@ -795,6 +1338,7 @@ export function createContextCommands(): Command {
     )
     .option('--format <fmt>', 'Output format: summary|ids|yaml', 'summary')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--load-mode <mode>', 'Context load mode: full|index|auto', 'auto')
     .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option('--json', 'Output as JSON')
     .action(
@@ -824,28 +1368,90 @@ export function createContextCommands(): Command {
           explain?: boolean;
           format: string;
           root?: string;
+          loadMode: string;
           cache?: boolean;
           json?: boolean;
         }
       ) => {
-        const storeRoot = resolveStoreRoot(options.root);
-        const runtime = await loadContextRuntime(storeRoot);
-        const units = runtime.units;
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const requestedLoadMode = parseContextLoadMode(options.loadMode);
         let profile: RetrievalProfile | undefined;
         if (options.profile) {
-          profile = await requireRetrievalProfile(options.profile, options.profileFile);
+          profile = await requireRetrievalProfile(layout, options.profile, options.profileFile);
           if (!profile.package) {
             throw new Error(`Profile ${profile.name} does not define package settings`);
           }
         }
 
-        const canUseSnapshotGoals = !options.goalFile && runtime.snapshot !== undefined;
-        const snapshotGoalById = runtime.snapshot
-          ? new Map(runtime.snapshot.payload.goals.map((goal) => [goal.id, goal]))
+        const includeDeprecated =
+          options.includeDeprecated ?? profile?.package?.include_deprecated ?? false;
+        const cacheEnabled = options.cache !== false;
+
+        let effectiveLoadMode: Exclude<ContextLoadMode, 'auto'>;
+        let autoTip = false;
+        if (requestedLoadMode === 'index') {
+          effectiveLoadMode = 'index';
+        } else if (requestedLoadMode === 'full') {
+          effectiveLoadMode = 'full';
+        } else {
+          if (!cacheEnabled) {
+            effectiveLoadMode = 'full';
+          } else {
+            const fingerprinted = await computeContextCacheFingerprintKey(layout, storeRoot);
+            const [retrievalStatus, indexStatus] = await Promise.all([
+              getRetrievalCorpusCacheStatus({
+                key: fingerprinted.key,
+                includeDeprecated,
+                projectRoot: layout.projectRoot
+              }),
+              getContextIndexCacheStatus({
+                key: fingerprinted.key,
+                includeDeprecated,
+                projectRoot: layout.projectRoot
+              })
+            ]);
+            if (retrievalStatus.exists && indexStatus.exists) {
+              effectiveLoadMode = 'index';
+            } else {
+              effectiveLoadMode = 'full';
+              autoTip = true;
+            }
+          }
+        }
+        if (effectiveLoadMode === 'index' && !cacheEnabled) {
+          throw new Error(
+            'Index load mode requires retrieval cache usage. Remove --no-cache or use --load-mode full.'
+          );
+        }
+
+        if (autoTip) {
+          process.stderr.write(
+            'Tip: run \"cad ctx cache warm --index --embeddings\" for faster index-mode retrieval.\n'
+          );
+        }
+
+        let runtimeSnapshot: StoreSnapshot | undefined;
+        let units: ParsedContextUnit[] = [];
+        let cacheKey: string | undefined;
+        if (effectiveLoadMode === 'full') {
+          const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
+          runtimeSnapshot = runtime.snapshot;
+          units = runtime.units;
+          cacheKey = runtime.cacheKey;
+        }
+
+        const goalRegistryPath = options.goalFile
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.goalFile)
+          : path.join(layout.registriesRoot, 'goals_registry.md');
+
+        const canUseSnapshotGoals = !options.goalFile && runtimeSnapshot !== undefined;
+        const snapshotGoalById = runtimeSnapshot
+          ? new Map(runtimeSnapshot.payload.goals.map((goal) => [goal.id, goal]))
           : undefined;
         const goalStore = canUseSnapshotGoals
           ? undefined
-          : new GoalStore(options.goalFile ? { registryPath: options.goalFile } : undefined);
+          : new GoalStore({ registryPath: goalRegistryPath });
         let selectedGoals: ContextPackageGoal[] = [];
         if (options.goal.length > 0) {
           for (const goalId of options.goal) {
@@ -861,11 +1467,11 @@ export function createContextCommands(): Command {
           }
         } else {
           let allGoals: Awaited<ReturnType<GoalStore['list']>>;
-          if (canUseSnapshotGoals && runtime.snapshot) {
-            allGoals = runtime.snapshot.payload.goals;
+          if (canUseSnapshotGoals && runtimeSnapshot) {
+            allGoals = runtimeSnapshot.payload.goals;
           } else {
             const liveGoalStore =
-              goalStore ?? new GoalStore(options.goalFile ? { registryPath: options.goalFile } : undefined);
+              goalStore ?? new GoalStore({ registryPath: goalRegistryPath });
             allGoals = await liveGoalStore.list();
           }
           selectedGoals = allGoals
@@ -942,34 +1548,22 @@ export function createContextCommands(): Command {
         const hasHybridOverrides = Object.keys(hybridV2).length > 0;
         const taskRaw = (options.task ?? taskArg)?.trim();
         const task = taskRaw && taskRaw.length > 0 ? taskRaw : undefined;
-        const includeDeprecated =
-          options.includeDeprecated ?? profile?.package?.include_deprecated ?? false;
-        const cacheEnabled = options.cache !== false;
         let componentCatalog = [] as Awaited<ReturnType<ComponentStore['list']>>;
         if (strategy === 'adaptive-v1') {
-          if (runtime.snapshot) {
-            componentCatalog = runtime.snapshot.payload.components;
+          if (runtimeSnapshot) {
+            componentCatalog = runtimeSnapshot.payload.components;
           } else {
             try {
-              componentCatalog = await new ComponentStore().list();
+              componentCatalog = await new ComponentStore({
+                registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+              }).list();
             } catch {
               componentCatalog = [];
             }
           }
         }
 
-        const retrievalCaches =
-          cacheEnabled && runtime.cacheKey
-            ? await getOrCreateRetrievalCorpusCache({
-                units,
-                key: runtime.cacheKey,
-                includeDeprecated,
-                projectRoot: runtime.projectRoot
-              })
-            : undefined;
-
-        const pkg = buildContextPackage({
-          units,
+        const planOptionsBase = {
           ...(task ? { task } : {}),
           goals: selectedGoals,
           components: options.component,
@@ -982,15 +1576,211 @@ export function createContextCommands(): Command {
           ...(hasWeightOverrides ? { weights } : {}),
           ...(hasHybridOverrides ? { hybridV2 } : {}),
           ...(options.diagnostics ? { diagnostics: true } : {}),
-          ...(options.explain ? { explain: true } : {}),
-          ...(retrievalCaches
+          ...(options.explain ? { explain: true } : {})
+        };
+
+        let plan: ContextPackagePlan;
+        let retrievalCacheHit: boolean | null = null;
+        if (effectiveLoadMode === 'index') {
+          if (!cacheEnabled) {
+            throw new Error(
+              'Index load mode requires retrieval cache usage. Remove --no-cache or use --load-mode full.'
+            );
+          }
+          const indexRuntime = await loadContextIndexEntriesOrThrow({
+            layout,
+            contextRoot: storeRoot,
+            includeDeprecated
+          });
+          cacheKey = indexRuntime.key;
+          const retrievalLoaded = await loadRetrievalCorpusCache({
+            key: indexRuntime.key,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          });
+          if (!retrievalLoaded.cacheHit) {
+            throw new Error(
+              `Retrieval cache miss for key ${indexRuntime.key}. Rebuild with "cad ctx cache warm --index".`
+            );
+          }
+          retrievalCacheHit = true;
+
+          const indexUnits = indexRuntime.units.map((entry) => toParsedUnitFromCompiledIndex(entry));
+          plan = buildContextPackagePlan({
+            units: indexUnits,
+            ...planOptionsBase,
+            haystackCache: retrievalLoaded.caches.haystackCache,
+            tokenDocumentFrequency: retrievalLoaded.caches.token_df,
+            relatedGraph: retrievalLoaded.caches.related_graph,
+            costCharsById: retrievalLoaded.caches.cost_chars_by_id,
+            corpusIndex: retrievalLoaded.caches.index
+          });
+          const indexEntriesById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
+          const materialized = await materializeContextUnitsById({
+            projectRoot: layout.projectRoot,
+            contextRoot: storeRoot,
+            indexEntriesById,
+            ids: plan.units.map((entry) => entry.id)
+          });
+          const pkg = materializeContextPackageFromPlan({
+            plan,
+            unitsById: materialized
+          });
+
+          if (pkg.missing_context_ids.length > 0) {
+            process.stderr.write(
+              `Warning: missing context ids referenced by goals: ${pkg.missing_context_ids.join(', ')}\n`
+            );
+          }
+
+          if (options.json) {
+            process.stdout.write(
+              `${JSON.stringify(
+                {
+                  ...(profile ? { profile: profile.name } : {}),
+                  ...(cacheKey
+                    ? {
+                        cache: {
+                          key: cacheKey,
+                          enabled: cacheEnabled,
+                          retrieval_cache_hit: retrievalCacheHit
+                        }
+                      }
+                    : {}),
+                  load_mode: effectiveLoadMode,
+                  ...pkg
+                },
+                null,
+                2
+              )}\n`
+            );
+            return;
+          }
+
+          const fmt = options.format.trim().toLowerCase();
+          if (fmt === 'ids') {
+            for (const u of pkg.units) process.stdout.write(`${u.unit.id}\n`);
+            return;
+          }
+          if (fmt === 'yaml') {
+            for (const u of pkg.units) {
+              process.stdout.write(`---\n${formatContextUnitAsYaml(u.unit)}\n`);
+            }
+            return;
+          }
+          if (fmt !== 'summary') {
+            throw new Error(`Invalid --format ${options.format}; expected summary|ids|yaml`);
+          }
+
+          if (pkg.task) process.stdout.write(`Task: ${pkg.task}\n`);
+          if (profile) process.stdout.write(`Profile: ${profile.name}\n`);
+          process.stdout.write(`Load mode: ${effectiveLoadMode}\n`);
+          if (pkg.strategy !== 'legacy' || wasFlagProvided('--strategy')) {
+            process.stdout.write(`Strategy: ${pkg.strategy}\n`);
+          }
+          if (pkg.goals.length > 0)
+            process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
+          if (pkg.components.length > 0)
+            process.stdout.write(`Components: ${pkg.components.join(', ')}\n`);
+          process.stdout.write(
+            `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}\n`
+          );
+          if (options.diagnostics && pkg.diagnostics) {
+            const w = pkg.diagnostics.weights;
+            process.stdout.write(
+              `Weights: core_type=${w.core_type}, core_applies=${w.core_applies}, goal=${w.goal}, component=${w.component}, task_token=${w.task_token}, related=${w.related}\n`
+            );
+          }
+          process.stdout.write('Return:\n');
+          for (const entry of pkg.units) {
+            const why = entry.why.length > 0 ? entry.why.join('; ') : 'matched';
+            process.stdout.write(
+              `- ${entry.unit.id}: ${entry.summary} (${entry.unit.type}) - ${why}\n`
+            );
+            if (options.diagnostics && entry.score_breakdown && entry.score_breakdown.length > 0) {
+              const breakdownText = entry.score_breakdown
+                .map((item) => {
+                  const normalizedPct =
+                    item.normalized !== undefined ? `(${(item.normalized * 100).toFixed(1)}%)` : '';
+                  return `${item.reason}:${item.delta}${normalizedPct}`;
+                })
+                .join(', ');
+              process.stdout.write(`  score=${entry.score} [${breakdownText}]\n`);
+            }
+          }
+          if (options.diagnostics && pkg.diagnostics) {
+            process.stdout.write('Excluded:\n');
+            if (pkg.diagnostics.exclusions.length === 0) {
+              process.stdout.write('- none\n');
+            } else {
+              for (const item of pkg.diagnostics.exclusions) {
+                process.stdout.write(`- ${item.id}: ${item.reason}\n`);
+              }
+            }
+          }
+          if (options.explain && pkg.explanation) {
+            process.stdout.write('Explain:\n');
+            if (pkg.explanation.adaptive_v1) {
+              process.stdout.write(
+                `- adaptive task family: ${pkg.explanation.adaptive_v1.task_family}\n`
+              );
+              if (pkg.explanation.adaptive_v1.inferred_components.length > 0) {
+                process.stdout.write(
+                  `- inferred components: ${pkg.explanation.adaptive_v1.inferred_components.join(', ')}\n`
+                );
+              }
+            }
+            process.stdout.write(
+              `- layer=${pkg.explanation.layer}, budget=${pkg.explanation.budget.used}/${pkg.explanation.budget.chars}, truncated=${pkg.explanation.budget.truncated}\n`
+            );
+            process.stdout.write(
+              `- exclusions: ${pkg.explanation.exclusions.length === 0 ? 'none' : pkg.explanation.exclusions.map((item) => `${item.id}:${item.reason}`).join(', ')}\n`
+            );
+          }
+          return;
+        }
+
+        let retrievalCorpus: ReturnType<typeof precomputeRetrievalCorpusCaches> | undefined;
+        if (cacheEnabled && cacheKey) {
+          const loaded = await loadRetrievalCorpusCache({
+            key: cacheKey,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          });
+          if (loaded.cacheHit) {
+            retrievalCacheHit = true;
+            retrievalCorpus = loaded.caches;
+          } else if (requestedLoadMode === 'auto') {
+            retrievalCacheHit = false;
+            retrievalCorpus = precomputeRetrievalCorpusCaches(units, { includeDeprecated });
+          } else {
+            const created = await getOrCreateRetrievalCorpusCache({
+              units,
+              key: cacheKey,
+              includeDeprecated,
+              projectRoot: layout.projectRoot
+            });
+            retrievalCacheHit = created.cacheHit;
+            retrievalCorpus = created.caches;
+          }
+        }
+        plan = buildContextPackagePlan({
+          units,
+          ...planOptionsBase,
+          ...(retrievalCorpus
             ? {
-                haystackCache: retrievalCaches.caches.haystackCache,
-                tokenDocumentFrequency: retrievalCaches.caches.token_df,
-                relatedGraph: retrievalCaches.caches.related_graph,
-                costCharsById: retrievalCaches.caches.cost_chars_by_id
+                haystackCache: retrievalCorpus.haystackCache,
+                tokenDocumentFrequency: retrievalCorpus.token_df,
+                relatedGraph: retrievalCorpus.related_graph,
+                costCharsById: retrievalCorpus.cost_chars_by_id,
+                corpusIndex: retrievalCorpus.index
               }
             : {})
+        });
+        const unitsById = new Map(units.map((unit) => [unit.id, unit]));
+        const pkg = materializeContextPackageFromPlan({
+          plan,
+          unitsById
         });
 
         if (pkg.missing_context_ids.length > 0) {
@@ -1004,15 +1794,16 @@ export function createContextCommands(): Command {
             `${JSON.stringify(
               {
                 ...(profile ? { profile: profile.name } : {}),
-                ...(runtime.cacheKey
+                ...(cacheKey
                   ? {
                       cache: {
-                        key: runtime.cacheKey,
+                        key: cacheKey,
                         enabled: cacheEnabled,
-                        retrieval_cache_hit: retrievalCaches?.cacheHit ?? null
+                        retrieval_cache_hit: retrievalCacheHit
                       }
                     }
                   : {}),
+                load_mode: effectiveLoadMode,
                 ...pkg
               },
               null,
@@ -1122,9 +1913,12 @@ export function createContextCommands(): Command {
         dir?: string;
         json?: boolean;
       }) => {
+        const layout = await resolveProjectLayout();
         let componentLocations: Array<{ id: string; path: string }> = [];
         try {
-          const components = await new ComponentStore().list();
+          const components = await new ComponentStore({
+            registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+          }).list();
           componentLocations = components.map((comp) => ({
             id: comp.id,
             path: comp.location.path
@@ -1133,12 +1927,16 @@ export function createContextCommands(): Command {
           componentLocations = [];
         }
 
+        const suggestionsDir = options.dir
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.dir)
+          : path.join(layout.cadRuntimeRoot, 'suggestions');
+
         const batch = await generateContextSuggestionBatch({
           fromDiff: options.fromDiff ?? false,
           ...(options.since ? { since: options.since } : {}),
           ...(options.component.length > 0 ? { components: options.component } : {}),
           ...(componentLocations.length > 0 ? { componentLocations } : {}),
-          ...(options.dir ? { suggestionsDir: options.dir } : {})
+          suggestionsDir
         });
 
         if (options.json) {
@@ -1162,10 +1960,15 @@ export function createContextCommands(): Command {
     .option('--dir <path>', 'Suggestion store dir (default: .cad/suggestions)')
     .option('--json', 'Output as JSON')
     .action(async (options: { status?: string; dir?: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
       const status = options.status ? parseSuggestionStatusOrThrow(options.status) : undefined;
+      const suggestionsDir = options.dir
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.dir)
+        : path.join(layout.cadRuntimeRoot, 'suggestions');
       const suggestions = await listContextSuggestions({
+        projectRoot: layout.projectRoot,
         ...(status ? { status } : {}),
-        ...(options.dir ? { suggestionsDir: options.dir } : {})
+        suggestionsDir
       });
       if (options.json) {
         process.stdout.write(`${JSON.stringify(suggestions, null, 2)}\n`);
@@ -1189,10 +1992,16 @@ export function createContextCommands(): Command {
         id: string,
         options: { root?: string; dir?: string; index?: boolean; json?: boolean }
       ) => {
+        const layout = await resolveProjectLayout();
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const suggestionsDir = options.dir
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.dir)
+          : path.join(layout.cadRuntimeRoot, 'suggestions');
         const result = await applyContextSuggestion({
           id,
-          ...(options.root ? { contextRoot: options.root } : {}),
-          ...(options.dir ? { suggestionsDir: options.dir } : {}),
+          projectRoot: layout.projectRoot,
+          contextRoot: storeRoot,
+          suggestionsDir,
           ...(options.index !== undefined ? { writeIndex: options.index } : {})
         });
         if (options.json) {
@@ -1211,10 +2020,15 @@ export function createContextCommands(): Command {
     .option('--dir <path>', 'Suggestion store dir (default: .cad/suggestions)')
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { reason?: string; dir?: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const suggestionsDir = options.dir
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.dir)
+        : path.join(layout.cadRuntimeRoot, 'suggestions');
       const result = await dismissContextSuggestion({
         id,
         ...(options.reason ? { reason: options.reason } : {}),
-        ...(options.dir ? { suggestionsDir: options.dir } : {})
+        projectRoot: layout.projectRoot,
+        suggestionsDir
       });
       if (options.json) {
         process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
@@ -1254,6 +2068,7 @@ export function createContextCommands(): Command {
         if (options.accepted.length === 0 && options.rejected.length === 0) {
           throw new Error('At least one --accepted or --rejected id is required');
         }
+        const layout = await resolveProjectLayout();
         const strategy = options.strategy
           ? parseRetrievalStrategyOrThrow(options.strategy)
           : undefined;
@@ -1268,7 +2083,10 @@ export function createContextCommands(): Command {
             ...(topK !== undefined ? { top_k: topK } : {}),
             ...(options.notes ? { notes: options.notes } : {})
           },
-          options.file ? { filePath: options.file } : undefined
+          {
+            projectRoot: layout.projectRoot,
+            ...(options.file ? { filePath: options.file } : {})
+          }
         );
         if (options.json) {
           process.stdout.write(`${JSON.stringify(event, null, 2)}\n`);
@@ -1284,9 +2102,11 @@ export function createContextCommands(): Command {
     .option('--file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
     .option('--json', 'Output as JSON')
     .action(async (options: { file?: string; json?: boolean }) => {
-      const events = await readRetrievalFeedbackEvents(
-        options.file ? { filePath: options.file } : undefined
-      );
+      const layout = await resolveProjectLayout();
+      const events = await readRetrievalFeedbackEvents({
+        projectRoot: layout.projectRoot,
+        ...(options.file ? { filePath: options.file } : {})
+      });
       const summary = computeFeedbackAggregateMetrics(events);
       if (options.json) {
         process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
@@ -1313,11 +2133,14 @@ export function createContextCommands(): Command {
         out?: string;
         json?: boolean;
       }) => {
+        const layout = await resolveProjectLayout();
         const maxFindings = options.maxFindings
           ? parsePositiveIntOrThrow(options.maxFindings, '--max-findings')
           : undefined;
+        const storeRoot = resolveStoreRoot(layout, options.root);
         const report = await runContextDoctor({
-          ...(options.root ? { contextRoot: options.root } : {}),
+          projectRoot: layout.projectRoot,
+          contextRoot: storeRoot,
           ...(maxFindings !== undefined ? { maxFindings } : {})
         });
 
@@ -1361,10 +2184,10 @@ export function createContextCommands(): Command {
         }
 
         if (options.out) {
-          const outPath = path.resolve(process.cwd(), options.out);
+          const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
           await fs.mkdir(path.dirname(outPath), { recursive: true });
           await fs.writeFile(outPath, rendered, 'utf8');
-          process.stdout.write(`Wrote ${path.relative(process.cwd(), outPath)}\n`);
+          process.stdout.write(`Wrote ${path.relative(layout.projectRoot, outPath)}\n`);
           if (!options.json && requestedFormat === 'text') {
             return;
           }
@@ -1411,20 +2234,22 @@ export function createContextCommands(): Command {
         }
 
         const topK = parsePositiveIntOrThrow(options.topK, '--top-k');
-        const loadedSuite = await loadEvalSuiteFromPath(options.suite);
+        const layout = await resolveProjectLayout();
+        const loadedSuite = await loadEvalSuiteFromPath(layout, options.suite);
         const suitePath = loadedSuite.suitePath;
         const suite = loadedSuite.suite;
-        const storeRoot = resolveStoreRoot(options.root);
-        const runtime = await loadContextRuntime(storeRoot);
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
         const units = runtime.units;
         const cacheEnabled = options.cache !== false;
 
+        const goalRegistryPath = options.goalFile
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.goalFile)
+          : path.join(layout.registriesRoot, 'goals_registry.md');
         const goalsSource =
           !options.goalFile && runtime.snapshot
             ? runtime.snapshot.payload.goals
-            : await new GoalStore(
-                options.goalFile ? { registryPath: options.goalFile } : undefined
-              ).list();
+            : await new GoalStore({ registryPath: goalRegistryPath }).list();
         const goals = goalsSource.map(
           (goal): RetrievalEvalGoal => ({
             id: goal.id,
@@ -1437,19 +2262,13 @@ export function createContextCommands(): Command {
         let packageProfile: RetrievalProfile | undefined;
         let semsearchProfile: RetrievalProfile | undefined;
         if (options.packageProfile) {
-          packageProfile = await requireRetrievalProfile(
-            options.packageProfile,
-            options.profileFile
-          );
+          packageProfile = await requireRetrievalProfile(layout, options.packageProfile, options.profileFile);
           if (!packageProfile.package) {
             throw new Error(`Profile ${packageProfile.name} does not define package settings`);
           }
         }
         if (options.semsearchProfile) {
-          semsearchProfile = await requireRetrievalProfile(
-            options.semsearchProfile,
-            options.profileFile
-          );
+          semsearchProfile = await requireRetrievalProfile(layout, options.semsearchProfile, options.profileFile);
           if (!semsearchProfile.semsearch) {
             throw new Error(`Profile ${semsearchProfile.name} does not define semsearch settings`);
           }
@@ -1532,7 +2351,8 @@ export function createContextCommands(): Command {
                         haystackCache: retrievalCaches.caches.haystackCache,
                         tokenDocumentFrequency: retrievalCaches.caches.token_df,
                         relatedGraph: retrievalCaches.caches.related_graph,
-                        costCharsById: retrievalCaches.caches.cost_chars_by_id
+                        costCharsById: retrievalCaches.caches.cost_chars_by_id,
+                        corpusIndex: retrievalCaches.caches.index
                       }
                     : {})
                 }
@@ -1559,7 +2379,7 @@ export function createContextCommands(): Command {
         });
 
         if (options.out) {
-          const outPath = path.resolve(process.cwd(), options.out);
+          const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
           await fs.mkdir(path.dirname(outPath), { recursive: true });
           await fs.writeFile(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
         }
@@ -1617,7 +2437,7 @@ export function createContextCommands(): Command {
         }
         if (options.out) {
           process.stdout.write(
-            `Wrote ${path.relative(process.cwd(), path.resolve(process.cwd(), options.out))}\n`
+            `Wrote ${path.relative(layout.projectRoot, resolvePathFromProjectRoot(layout.projectRoot, options.out))}\n`
           );
         }
       }
@@ -1657,9 +2477,10 @@ export function createContextCommands(): Command {
           throw new Error(`Invalid --mode ${options.mode}; expected package|semsearch|both`);
         }
 
+        const layout = await resolveProjectLayout();
         const topK = parsePositiveIntOrThrow(options.topK, '--top-k');
         const loadedSuites = await Promise.all(
-          options.suite.map((suitePathLike) => loadEvalSuiteFromPath(suitePathLike))
+          options.suite.map((suitePathLike) => loadEvalSuiteFromPath(layout, suitePathLike))
         );
         const suiteNameCounts = new Map<string, number>();
         const suites = loadedSuites.map((entry) => {
@@ -1679,12 +2500,18 @@ export function createContextCommands(): Command {
             ? 'worst_suite_recall'
             : 'macro';
 
-        const ctxStore = new ContextStore({ rootDir: resolveStoreRoot(options.root) });
-        const units = await ctxStore.list();
-        const goalStore = new GoalStore(
-          options.goalFile ? { registryPath: options.goalFile } : undefined
-        );
-        const goals = (await goalStore.list()).map(
+        const storeRoot = resolveStoreRoot(layout, options.root);
+        const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
+        const units = runtime.units;
+
+        const goalRegistryPath = options.goalFile
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.goalFile)
+          : path.join(layout.registriesRoot, 'goals_registry.md');
+        const goalsSource =
+          !options.goalFile && runtime.snapshot
+            ? runtime.snapshot.payload.goals
+            : await new GoalStore({ registryPath: goalRegistryPath }).list();
+        const goals = goalsSource.map(
           (goal): RetrievalEvalGoal => ({
             id: goal.id,
             statement: goal.statement,
@@ -1694,10 +2521,13 @@ export function createContextCommands(): Command {
         );
 
         const candidates = options.profileFile
-          ? (await loadRetrievalProfilesDocument(options.profileFile)).profiles
+          ? (await loadRetrievalProfilesDocument(layout, options.profileFile)).profiles
           : undefined;
         const feedbackEvents = options.feedbackFile
-          ? await readRetrievalFeedbackEvents({ filePath: options.feedbackFile })
+          ? await readRetrievalFeedbackEvents({
+              projectRoot: layout.projectRoot,
+              filePath: options.feedbackFile
+            })
           : undefined;
 
         const result = tuneRetrievalProfile({
@@ -1711,7 +2541,7 @@ export function createContextCommands(): Command {
           ...(feedbackEvents ? { feedbackEvents } : {})
         });
 
-        const outPath = path.resolve(process.cwd(), options.out);
+        const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
         await fs.mkdir(path.dirname(outPath), { recursive: true });
         await fs.writeFile(outPath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
 
@@ -1736,7 +2566,7 @@ export function createContextCommands(): Command {
             `Worst-suite recall: ${result.best.worst_suite_recall.toFixed(3)} (${result.best.worst_suite.name})\n`
           );
         }
-        process.stdout.write(`Wrote ${path.relative(process.cwd(), outPath)}\n`);
+        process.stdout.write(`Wrote ${path.relative(layout.projectRoot, outPath)}\n`);
         process.stdout.write('Recommended profile block:\n');
         process.stdout.write(`${result.recommended_profile_yaml}\n`);
       }

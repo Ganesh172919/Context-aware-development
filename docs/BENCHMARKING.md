@@ -53,6 +53,33 @@ Current local policy target for this repo size:
 - p95 < 300ms for warm compute-oriented operations (`context_units_iterate`, package/semsearch variants, `metrics`, `check`)
 - treat `store_snapshot_load` and `store_snapshot_refresh` as IO-inclusive signals (track trends, not absolute SLOs)
 
+## Scale bench (synthetic stores)
+
+To understand how performance scales with larger context stores, run the synthetic scale bench:
+
+Smoke (1k only):
+
+```powershell
+npm run perf:scale:smoke
+```
+
+Full (1k, 5k, 10k):
+
+```powershell
+npm run perf:scale
+```
+
+Artifacts:
+
+- `docs/eval/latest/scale-bench.smoke.json` (smoke)
+- `docs/eval/latest/scale-bench.json` (full)
+- `docs/eval/latest/scale-bench.nightly.json` + `docs/eval/latest/scale-regression-check.nightly.json` (nightly CI)
+
+Regression policy:
+
+- Baseline file: `docs/eval/baselines/scale-bench-baseline.json`
+- Checker: `node scripts/ops/check-scale-regression.mjs ...` (fails when p95 latency or p95 RSS exceeds multiplier thresholds)
+
 ## PowerShell timing (Windows)
 
 Single run timing:

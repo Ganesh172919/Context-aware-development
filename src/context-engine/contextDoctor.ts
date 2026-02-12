@@ -9,6 +9,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { ContextStore } from './contextStore.js';
 import type { ParsedContextUnit } from './io.js';
+import { tokenizeOrdered } from '../shared/tokenization.js';
 
 export type ContextDoctorSeverity = 'low' | 'medium' | 'high';
 
@@ -54,14 +55,6 @@ export type RunContextDoctorOptions = {
 
 function increment(map: Record<string, number>, key: string): void {
   map[key] = (map[key] ?? 0) + 1;
-}
-
-function tokenize(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9_-]+/g)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
 }
 
 function severityRank(value: ContextDoctorSeverity): number {
@@ -138,8 +131,8 @@ async function findingsForUnit(
   unit: ParsedContextUnit
 ): Promise<ContextDoctorFinding[]> {
   const findings: ContextDoctorFinding[] = [];
-  const statementTokens = tokenize(unit.statement);
-  const rationaleTokens = tokenize(unit.rationale);
+  const statementTokens = tokenizeOrdered(unit.statement);
+  const rationaleTokens = tokenizeOrdered(unit.rationale);
 
   if (statementTokens.length < 8 || rationaleTokens.length < 12) {
     findings.push({

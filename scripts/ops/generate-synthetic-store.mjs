@@ -104,13 +104,14 @@ last_reviewed: 2026-02-11
 
 async function runCadCommand(repoRoot, cwd, args) {
   const cliPath = path.resolve(repoRoot, 'dist', 'cli.js');
+  const cadArgs = ['--project-root', '.', ...args];
 
   const cliModule = await import(pathToFileURL(cliPath).href);
   if (typeof cliModule.runCli === 'function') {
     const previousCwd = process.cwd();
     process.chdir(cwd);
     try {
-      await cliModule.runCli(['node', 'cad', ...args]);
+      await cliModule.runCli(['node', 'cad', ...cadArgs]);
       return;
     } finally {
       process.chdir(previousCwd);
@@ -118,7 +119,7 @@ async function runCadCommand(repoRoot, cwd, args) {
   }
 
   try {
-    await execFileAsync(process.execPath, [cliPath, ...args], {
+    await execFileAsync(process.execPath, [cliPath, ...cadArgs], {
       cwd,
       env: { ...process.env }
     });
@@ -130,7 +131,7 @@ async function runCadCommand(repoRoot, cwd, args) {
   return await new Promise((resolve, reject) => {
     let stdout = '';
     let stderr = '';
-    const child = spawn(process.execPath, [cliPath, ...args], {
+    const child = spawn(process.execPath, [cliPath, ...cadArgs], {
       cwd,
       env: { ...process.env },
       stdio: ['ignore', 'pipe', 'pipe']

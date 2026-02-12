@@ -22,6 +22,8 @@ import * as vscode from 'vscode';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import { resolveCadFromProjectRoot } from './cadResolution';
+import { findProjectRoot } from './projectRoot';
 import {
   buildPerfBenchArgs,
   buildProfiledContextPackageArgs,
@@ -32,8 +34,6 @@ import {
   type ProcessResult
 } from './cliInterop';
 
-type CadInvocation = { command: string; args: string[] };
-
 type ContextUnit = {
   id: string;
   type: string;
@@ -41,6 +41,25 @@ type ContextUnit = {
   validity: { state: string };
   statement: string;
   __meta?: { file: string };
+};
+
+type ContextSearchResult = {
+  id: string;
+  score: number;
+  summary: string;
+  meta?: {
+    type?: string;
+    scope_level?: string;
+    validity_state?: string;
+    file?: string;
+  };
+};
+
+type ContextSearchResponse = {
+  query: string;
+  mode: string;
+  limit: number;
+  results: ContextSearchResult[];
 };
 
 type GoalEntry = {
@@ -68,8 +87,14 @@ type ContextSuggestionEntry = {
   title: string;
 };
 
-function getWorkspaceRoot(): string | undefined {
+function getWorkspaceFolderRoot(): string | undefined {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+}
+
+async function getWorkspaceRoot(): Promise<string | undefined> {
+  const workspaceFolder = getWorkspaceFolderRoot();
+  if (!workspaceFolder) return undefined;
+  return findProjectRoot(workspaceFolder);
 }
 
 async function pathExists(filePath: string): Promise<boolean> {
@@ -81,35 +106,21 @@ async function pathExists(filePath: string): Promise<boolean> {
   }
 }
 
-async function resolveCad(workspaceRoot: string): Promise<CadInvocation> {
+async function resolveCad(workspaceRoot: string): Promise<{ command: string; args: string[] }> {
   const configured = vscode.workspace.getConfiguration('contextos').get<string>('cadCommand');
-  if (configured && configured.trim().length > 0) {
-    return { command: configured.trim(), args: [] };
-  }
-
-  const distCli = path.join(workspaceRoot, 'dist', 'cli.js');
-  if (await pathExists(distCli)) {
-    return { command: 'node', args: [distCli] };
-  }
-
-  const binDir = path.join(workspaceRoot, 'node_modules', '.bin');
-  const candidates =
-    process.platform === 'win32' ? ['cad.cmd', 'cad.ps1', 'cad.exe', 'cad'] : ['cad'];
-  for (const name of candidates) {
-    const candidate = path.join(binDir, name);
-    if (await pathExists(candidate)) {
-      return { command: candidate, args: [] };
-    }
-  }
-
-  throw new Error(
-    'cad CLI not found in this workspace. Run `npm install` and `npm run build`, or set `contextos.cadCommand` in settings.'
-  );
+  return resolveCadFromProjectRoot({
+    projectRoot: workspaceRoot,
+    configuredCommand: configured
+  });
 }
 
 async function runCad(workspaceRoot: string, cadArgs: string[]): Promise<ProcessResult> {
   const cad = await resolveCad(workspaceRoot);
-  return runProcess(cad.command, [...cad.args, ...cadArgs], workspaceRoot);
+  const hasProjectRootArg = cadArgs.some(
+    (arg) => arg === '--project-root' || arg.startsWith('--project-root=')
+  );
+  const runArgs = hasProjectRootArg ? cadArgs : ['--project-root', workspaceRoot, ...cadArgs];
+  return runProcess(cad.command, [...cad.args, ...runArgs], workspaceRoot);
 }
 
 async function runProcess(command: string, args: string[], cwd: string): Promise<ProcessResult> {
@@ -155,6 +166,14 @@ function outChannel(): vscode.OutputChannel {
 async function openFile(filePath: string): Promise<void> {
   const uri = vscode.Uri.file(filePath);
   const doc = await vscode.workspace.openTextDocument(uri);
+  await vscode.window.showTextDocument(doc, { preview: true });
+}
+
+async function openJsonPreview(value: unknown): Promise<void> {
+  const doc = await vscode.workspace.openTextDocument({
+    language: 'json',
+    content: `${JSON.stringify(value, null, 2)}\n`
+  });
   await vscode.window.showTextDocument(doc, { preview: true });
 }
 
@@ -220,7 +239,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(goalStatus);
 
   const updateGoalStatus = async (): Promise<void> => {
-    const root = getWorkspaceRoot();
+    const root = await getWorkspaceRoot();
     if (!root) {
       goalStatus.hide();
       return;
@@ -253,17 +272,55 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   void updateGoalStatus();
-  const goalWatcher = vscode.workspace.createFileSystemWatcher(
-    '**/agent-cognition-research/registries/goals_registry.md'
+  let rootWatchers: vscode.Disposable | undefined;
+  const refreshRootWatchers = async (): Promise<void> => {
+    rootWatchers?.dispose();
+    rootWatchers = undefined;
+
+    const root = await getWorkspaceRoot();
+    if (!root) return;
+
+    const goalWatcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(root, 'agent-cognition-research/registries/goals_registry.md')
+    );
+    const manifestWatcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(root, '.cad/project.json')
+    );
+
+    const onGoalChange = (): void => {
+      void updateGoalStatus();
+    };
+    const onManifestChange = (): void => {
+      void updateGoalStatus();
+      void refreshRootWatchers();
+    };
+
+    goalWatcher.onDidChange(onGoalChange);
+    goalWatcher.onDidCreate(onGoalChange);
+    goalWatcher.onDidDelete(onGoalChange);
+    manifestWatcher.onDidChange(onManifestChange);
+    manifestWatcher.onDidCreate(onManifestChange);
+    manifestWatcher.onDidDelete(onManifestChange);
+
+    rootWatchers = vscode.Disposable.from(goalWatcher, manifestWatcher);
+  };
+  void refreshRootWatchers();
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      void updateGoalStatus();
+      void refreshRootWatchers();
+    })
   );
-  goalWatcher.onDidChange(() => void updateGoalStatus());
-  goalWatcher.onDidCreate(() => void updateGoalStatus());
-  goalWatcher.onDidDelete(() => void updateGoalStatus());
-  context.subscriptions.push(goalWatcher);
+  context.subscriptions.push({
+    dispose: () => {
+      rootWatchers?.dispose();
+      rootWatchers = undefined;
+    }
+  });
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.runInvariantCheck', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -289,7 +346,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.openContextIndex', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -305,7 +362,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.contextSearch', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -329,9 +386,9 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      let units: ContextUnit[];
+      let payload: ContextSearchResponse;
       try {
-        units = JSON.parse(res.stdout) as ContextUnit[];
+        payload = JSON.parse(res.stdout) as ContextSearchResponse;
       } catch {
         out.appendLine(res.stdout.trimEnd());
         vscode.window.showErrorMessage(
@@ -340,33 +397,452 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      if (units.length === 0) {
+      const results = Array.isArray(payload.results) ? payload.results : [];
+      if (results.length === 0) {
         vscode.window.showInformationMessage('ContextOS: no context units matched.');
         return;
       }
 
-      type ContextUnitPickItem = vscode.QuickPickItem & { unit: ContextUnit };
-      const items: ContextUnitPickItem[] = units.map((u) => ({
-        label: `${u.id} - ${u.type} (${u.scope.level}, ${u.validity.state})`,
-        description: u.statement.split(/\r?\n/)[0],
-        detail: u.__meta?.file,
-        unit: u
+      type ContextResultPickItem = vscode.QuickPickItem & {
+        result: ContextSearchResult;
+      };
+      const items: ContextResultPickItem[] = results.map((r) => ({
+        label: `${r.id}${
+          r.meta?.type ? ` - ${r.meta.type}` : ''
+        } (${r.meta?.scope_level ?? '?'}, ${r.meta?.validity_state ?? '?'})`,
+        description: r.summary,
+        detail: r.meta?.file,
+        result: r
       }));
 
-      const picked = await vscode.window.showQuickPick<ContextUnitPickItem>(items, {
+      const picked = await vscode.window.showQuickPick<ContextResultPickItem>(items, {
         matchOnDescription: true,
         matchOnDetail: true,
         placeHolder: 'Select a context unit to open its file'
       });
 
-      if (!picked?.unit.__meta?.file) return;
-      await openFile(picked.unit.__meta.file);
+      const file = picked?.result.meta?.file;
+      if (!file) return;
+      await openFile(file);
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.warmContextCaches', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx cache warm --index --embeddings --json');
+
+      const res = await runCad(root, ['ctx', 'cache', 'warm', '--index', '--embeddings', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: cache warm failed', res);
+        return;
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(res.stdout) as unknown;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse cache warm output (expected JSON).');
+        return;
+      }
+
+      await openJsonPreview(payload);
+      vscode.window.showInformationMessage('ContextOS: warmed context caches.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.showContextCacheStatus', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx cache status --json');
+
+      const res = await runCad(root, ['ctx', 'cache', 'status', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: cache status failed', res);
+        return;
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(res.stdout) as unknown;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse cache status output (expected JSON).'
+        );
+        return;
+      }
+
+      await openJsonPreview(payload);
+      vscode.window.showInformationMessage('ContextOS: context cache status shown.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.clearContextCaches', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const choice = await vscode.window.showWarningMessage(
+        'Clear ContextOS context caches for this store fingerprint?',
+        { modal: true },
+        'Clear'
+      );
+      if (choice !== 'Clear') return;
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx cache clear --json');
+
+      const res = await runCad(root, ['ctx', 'cache', 'clear', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: cache clear failed', res);
+        return;
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(res.stdout) as unknown;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse cache clear output (expected JSON).');
+        return;
+      }
+
+      await openJsonPreview(payload);
+      vscode.window.showInformationMessage('ContextOS: cleared context caches.');
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.runGoalDoctor', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad goal doctor --json');
+
+      const res = await runCad(root, ['goal', 'doctor', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: goal doctor failed', res);
+        return;
+      }
+
+      let report: { findings?: unknown[] } | undefined;
+      try {
+        report = JSON.parse(res.stdout) as typeof report;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse goal doctor output (expected JSON).');
+        return;
+      }
+
+      await openJsonPreview(report);
+      const findings = Array.isArray(report?.findings) ? report.findings.length : 0;
+      if (findings > 0) {
+        vscode.window.showWarningMessage(`ContextOS: goal doctor found ${findings} issue(s).`);
+      } else {
+        vscode.window.showInformationMessage('ContextOS: goal doctor OK.');
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.runContextDoctor', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad ctx doctor --json');
+
+      const res = await runCad(root, ['ctx', 'doctor', '--json']);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: context doctor failed', res);
+        return;
+      }
+
+      let report: { summary?: { total?: number } } | undefined;
+      try {
+        report = JSON.parse(res.stdout) as typeof report;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse context doctor output (expected JSON).'
+        );
+        return;
+      }
+
+      await openJsonPreview(report);
+      const total = report?.summary?.total ?? 0;
+      if (total > 0) {
+        vscode.window.showWarningMessage(`ContextOS: context doctor found ${total} issue(s).`);
+      } else {
+        vscode.window.showInformationMessage('ContextOS: context doctor OK.');
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.startTaskSession', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const task = await vscode.window.showInputBox({
+        prompt: 'Task description',
+        placeHolder: 'e.g. Refactor cache key derivation'
+      });
+      if (!task || task.trim().length === 0) return;
+
+      const strategyPick = await vscode.window.showQuickPick(
+        [
+          { label: 'Adaptive (adaptive-v1)', value: 'adaptive-v1' },
+          { label: 'Hybrid (hybrid-v2)', value: 'hybrid-v2' },
+          { label: 'Legacy (legacy)', value: 'legacy' }
+        ],
+        { placeHolder: 'Select retrieval strategy' }
+      );
+      if (!strategyPick) return;
+
+      const goalsRaw = await vscode.window.showInputBox({
+        prompt: 'Goal ids (optional)',
+        placeHolder: 'e.g. GOAL-001 GOAL-002'
+      });
+      const componentsRaw = await vscode.window.showInputBox({
+        prompt: 'Component ids (optional)',
+        placeHolder: 'e.g. COMP-001 COMP-002'
+      });
+      const notes = await vscode.window.showInputBox({
+        prompt: 'Notes (optional)',
+        placeHolder: 'Optional session notes'
+      });
+
+      const goalIds = goalsRaw ? parseIdList(goalsRaw) : [];
+      const componentIds = componentsRaw ? parseIdList(componentsRaw) : [];
+
+      const args = ['task', 'start', '--task', task.trim(), '--strategy', strategyPick.value, '--json', '--analytics'];
+      if (goalIds.length > 0) args.push('--goal', ...goalIds);
+      if (componentIds.length > 0) args.push('--component', ...componentIds);
+      if (notes && notes.trim().length > 0) args.push('--notes', notes.trim());
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(`$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
+
+      const res = await runCad(root, args);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: task session start failed', res);
+        return;
+      }
+
+      let payload: { session?: { id?: string }; iteration_id?: string } | undefined;
+      try {
+        payload = JSON.parse(res.stdout) as typeof payload;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse task start output (expected JSON).');
+        return;
+      }
+
+      await openJsonPreview(payload);
+      const sessionId = payload?.session?.id;
+      const iterationId = payload?.iteration_id;
+      vscode.window.showInformationMessage(
+        `ContextOS: started task session ${sessionId ?? '(unknown)'}${iterationId ? ` (iteration ${iterationId})` : ''}.`
+      );
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.checkpointTaskSession', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const id = await vscode.window.showInputBox({
+        prompt: 'Task session id (optional)',
+        placeHolder: 'Leave blank to use current in-progress session'
+      });
+
+      const modePick = await vscode.window.showQuickPick(
+        [
+          { label: 'From git diff (staged + unstaged)', value: 'from-diff' },
+          { label: 'Since ref..HEAD', value: 'since' },
+          { label: 'No suggestions', value: 'none' }
+        ],
+        { placeHolder: 'Suggestion input for checkpoint' }
+      );
+      if (!modePick) return;
+
+      let sinceRef: string | undefined;
+      if (modePick.value === 'since') {
+        const ref = await vscode.window.showInputBox({
+          prompt: 'Git ref for --since <ref>',
+          placeHolder: 'e.g. origin/main'
+        });
+        if (!ref || ref.trim().length === 0) return;
+        sinceRef = ref.trim();
+      }
+
+      const note = await vscode.window.showInputBox({
+        prompt: 'Checkpoint note (optional)'
+      });
+
+      const args = ['task', 'checkpoint'];
+      if (id && id.trim().length > 0) args.push(id.trim());
+      if (modePick.value === 'from-diff') args.push('--from-diff');
+      if (modePick.value === 'since' && sinceRef) args.push('--since', sinceRef);
+      if (note && note.trim().length > 0) args.push('--note', note.trim());
+      args.push('--json', '--analytics');
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(`$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
+
+      const res = await runCad(root, args);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: task session checkpoint failed', res);
+        return;
+      }
+
+      let payload: { session_id?: string; suggestion_count?: number } | undefined;
+      try {
+        payload = JSON.parse(res.stdout) as typeof payload;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage(
+          'ContextOS: failed to parse task checkpoint output (expected JSON).'
+        );
+        return;
+      }
+
+      await openJsonPreview(payload);
+      vscode.window.showInformationMessage(
+        `ContextOS: checkpointed ${payload?.session_id ?? '(unknown)'} (suggestions: ${payload?.suggestion_count ?? 0}).`
+      );
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.closeTaskSession', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const id = await vscode.window.showInputBox({
+        prompt: 'Task session id (optional)',
+        placeHolder: 'Leave blank to use current in-progress session'
+      });
+
+      const successPick = await vscode.window.showQuickPick(
+        [
+          { label: 'Success (true)', value: 'true' },
+          { label: 'Failure (false)', value: 'false' }
+        ],
+        { placeHolder: 'Did the task session succeed?' }
+      );
+      if (!successPick) return;
+
+      const decisionsRaw = await vscode.window.showInputBox({
+        prompt: 'Decision ids created (optional)',
+        placeHolder: 'e.g. DEC-010 DEC-011'
+      });
+      const contextRaw = await vscode.window.showInputBox({
+        prompt: 'Context ids updated (optional)',
+        placeHolder: 'e.g. CTX-010 CTX-011'
+      });
+      const notes = await vscode.window.showInputBox({
+        prompt: 'Close notes (optional)'
+      });
+
+      const decisionIds = decisionsRaw ? parseIdList(decisionsRaw) : [];
+      const contextIds = contextRaw ? parseIdList(contextRaw) : [];
+
+      const args = ['task', 'close'];
+      if (id && id.trim().length > 0) args.push(id.trim());
+      args.push('--success', successPick.value);
+      if (decisionIds.length > 0) args.push('--decision', ...decisionIds);
+      if (contextIds.length > 0) args.push('--context', ...contextIds);
+      if (notes && notes.trim().length > 0) args.push('--notes', notes.trim());
+      args.push('--json', '--analytics');
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(`$ cad ${args.map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
+
+      const res = await runCad(root, args);
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: task session close failed', res);
+        return;
+      }
+
+      let payload: { session_id?: string; iteration_id?: string } | undefined;
+      try {
+        payload = JSON.parse(res.stdout) as typeof payload;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse task close output (expected JSON).');
+        return;
+      }
+
+      await openJsonPreview(payload);
+      vscode.window.showInformationMessage(
+        `ContextOS: closed session ${payload?.session_id ?? '(unknown)'}${payload?.iteration_id ? ` (iteration ${payload.iteration_id})` : ''}.`
+      );
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.showMetrics', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -390,7 +866,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.showComponentRegistryStatus', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -437,7 +913,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.showComponentGraph', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -465,7 +941,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.contextPackageForActiveFile', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -535,7 +1011,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.contextPackage', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -595,7 +1071,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.contextPackageProfiled', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -656,7 +1132,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.generateContextSuggestions', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -698,7 +1174,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.applyContextSuggestion', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -774,7 +1250,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.addRetrievalFeedback', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -858,7 +1334,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.runRetrievalEval', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -926,7 +1402,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.runRetrievalTune', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -996,7 +1472,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.compareRetrievalReport', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
@@ -1026,7 +1502,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('contextos.runLocalPerfBench', async () => {
-      const root = getWorkspaceRoot();
+      const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;

@@ -26,6 +26,9 @@ The extension contributes commands like:
 
 - "ContextOS: Run Invariant Check"
 - "ContextOS: Search Context Units"
+- "ContextOS: Warm Context Caches"
+- "ContextOS: Show Context Cache Status"
+- "ContextOS: Clear Context Caches"
 - "ContextOS: Show Metrics"
 - "ContextOS: Show Component Registry Status"
 - "ContextOS: Show Component Dependency Graph"
@@ -33,10 +36,15 @@ The extension contributes commands like:
 - "ContextOS: Build Context Package (Profile-Aware)"
 - "ContextOS: Build Context Package for Active File"
 - "ContextOS: Open Context Index"
+- "ContextOS: Run Goal Doctor"
+- "ContextOS: Run Context Doctor"
 - "ContextOS: Run Retrieval Eval"
 - "ContextOS: Run Retrieval Tune"
 - "ContextOS: Compare Retrieval Report"
 - "ContextOS: Run Local Performance Bench"
+- "ContextOS: Start Task Session"
+- "ContextOS: Checkpoint Task Session"
+- "ContextOS: Close Task Session"
 - "ContextOS: Generate Context Suggestions"
 - "ContextOS: Apply Context Suggestion"
 - "ContextOS: Record Retrieval Feedback"
@@ -62,11 +70,16 @@ Debug it:
 
 ## How CLI resolution works
 
-The extension attempts to find a working `cad` command in this order:
+The extension resolves a project root first, then finds `cad`:
+
+1. Walk up from the opened workspace folder until `.cad/project.json` is found.
+2. Use that discovered root as command `cwd` and pass `--project-root <root>` explicitly.
+
+Then it attempts to find a working `cad` command in this order:
 
 1. `contextos.cadCommand` setting (explicit override)
-2. workspace-local `dist/cli.js` (if present and built)
-3. workspace-local `node_modules/.bin/cad` (if installed as a dependency)
+2. project-root-local `dist/cli.js` (if present and built)
+3. project-root-local `node_modules/.bin/cad` (if installed as a dependency)
 
 If you see "cad not found" failures, set `contextos.cadCommand` explicitly.
 

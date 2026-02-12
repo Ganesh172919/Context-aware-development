@@ -12,4 +12,5 @@ yarn-error.log*
 pnpm-debug.log*
 .env
 .env.*
-.cad/
+.cad/*
+!.cad/project.json

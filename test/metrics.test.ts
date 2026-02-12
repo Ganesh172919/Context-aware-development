@@ -202,6 +202,8 @@ describe('computeMetricsSummary', () => {
 
     expect(summary.goals.active).toBe(1);
     expect(summary.goals.active_missing_related_context).toBe(1);
+    expect(summary.goals.broken_related_context_links).toBe(0);
+    expect(summary.goals.linked_overdue_context).toBe(0);
 
     expect(summary.iterations.last_completed).toBe('2026-02-05');
     expect(summary.warnings).toContain('Context review overdue: 1');

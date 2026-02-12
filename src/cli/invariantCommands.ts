@@ -20,6 +20,10 @@ import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { renderIterationIndexMarkdown } from '../iteration-memory/indexRenderer.js';
 import { IterationSchema } from '../iteration-memory/iterationSchema.js';
 import { loadStoreSnapshot, type StoreSnapshotPayload } from '../runtime/storeCache.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot
+} from '../runtime/projectLayout.js';
 import { stringifyYaml } from '../shared/yamlFile.js';
 
 /**
@@ -41,6 +45,7 @@ import { stringifyYaml } from '../shared/yamlFile.js';
 type CheckResult = { name: string; ok: boolean; details?: string };
 
 async function checkContextIndex(
+  projectRoot: string,
   storeRoot: string,
   units: StoreSnapshotPayload['context_units']
 ): Promise<CheckResult> {
@@ -53,7 +58,7 @@ async function checkContextIndex(
     return {
       name: 'Context index exists',
       ok: false,
-      details: `Missing ${path.relative(process.cwd(), indexPath)}`
+      details: `Missing ${path.relative(projectRoot, indexPath)}`
     };
   }
   if (actual !== expected) {
@@ -67,6 +72,7 @@ async function checkContextIndex(
 }
 
 async function checkIterationIndex(
+  projectRoot: string,
   storeRoot: string,
   records: StoreSnapshotPayload['iterations']
 ): Promise<CheckResult> {
@@ -79,7 +85,7 @@ async function checkIterationIndex(
     return {
       name: 'Iteration index exists',
       ok: false,
-      details: `Missing ${path.relative(process.cwd(), indexPath)}`
+      details: `Missing ${path.relative(projectRoot, indexPath)}`
     };
   }
   if (actual !== expected) {
@@ -370,16 +376,29 @@ function validateIterations(iterations: unknown[]): string[] {
   return errors;
 }
 
-async function loadStoresDirectly(): Promise<{
+async function loadStoresDirectly(layout: {
+  projectRoot: string;
+  contextRoot: string;
+  iterationsRoot: string;
+  registriesRoot: string;
+}): Promise<{
   payload: StoreSnapshotPayload;
   loadErrors: Partial<Record<keyof StoreSnapshotPayload, string>>;
 }> {
-  const contextStore = new ContextStore({ rootDir: path.resolve(process.cwd(), 'Context') });
-  const goalStore = new GoalStore();
-  const decisionStore = new DecisionHistoryStore();
-  const invariantStore = new InvariantStore();
-  const componentStore = new ComponentStore();
-  const iterationStore = new IterationStore();
+  const contextStore = new ContextStore({ rootDir: layout.contextRoot });
+  const goalStore = new GoalStore({
+    registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+  });
+  const decisionStore = new DecisionHistoryStore({
+    historyPath: path.join(layout.registriesRoot, 'decision_history.md')
+  });
+  const invariantStore = new InvariantStore({
+    registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
+  });
+  const componentStore = new ComponentStore({
+    registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+  });
+  const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
 
   const payload: StoreSnapshotPayload = {
     context_units: [],
@@ -449,8 +468,10 @@ export async function collectInvariantCheckResults(options?: {
   useCache?: boolean;
 }): Promise<{ ok: boolean; results: CheckResult[]; cache_hit: boolean }> {
   const results: CheckResult[] = [];
-  const contextRoot = path.resolve(process.cwd(), 'Context');
-  const iterationRoot = path.resolve(process.cwd(), 'Iterations');
+  const layout = await resolveProjectLayout();
+  const projectRoot = layout.projectRoot;
+  const contextRoot = layout.contextRoot;
+  const iterationRoot = layout.iterationsRoot;
 
   let payload: StoreSnapshotPayload | undefined;
   let loadErrors: Partial<Record<keyof StoreSnapshotPayload, string>> = {};
@@ -458,7 +479,10 @@ export async function collectInvariantCheckResults(options?: {
 
   if (options?.useCache !== false) {
     try {
-      const cached = await loadStoreSnapshot();
+      const cached = await loadStoreSnapshot({
+        projectRoot,
+        ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+      });
       payload = cached.snapshot.payload;
       cacheHit = cached.cacheHit;
     } catch {
@@ -467,7 +491,7 @@ export async function collectInvariantCheckResults(options?: {
   }
 
   if (!payload) {
-    const direct = await loadStoresDirectly();
+    const direct = await loadStoresDirectly(layout);
     payload = direct.payload;
     loadErrors = direct.loadErrors;
     cacheHit = false;
@@ -494,7 +518,7 @@ export async function collectInvariantCheckResults(options?: {
   results.push(errorsToCheckResult('Context units valid', contextErrors));
 
   if (!loadErrors.context_units) {
-    results.push(await checkContextIndex(contextRoot, payload.context_units));
+    results.push(await checkContextIndex(projectRoot, contextRoot, payload.context_units));
   } else {
     results.push({
       name: 'Context index up-to-date',
@@ -509,7 +533,7 @@ export async function collectInvariantCheckResults(options?: {
   results.push(errorsToCheckResult('Iteration records valid', iterationErrors));
 
   if (!loadErrors.iterations) {
-    results.push(await checkIterationIndex(iterationRoot, payload.iterations));
+    results.push(await checkIterationIndex(projectRoot, iterationRoot, payload.iterations));
   } else {
     results.push({
       name: 'Iteration index up-to-date',
@@ -616,7 +640,11 @@ export function createInvariantCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (options: { file?: string; json?: boolean }) => {
-      const store = new InvariantStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'invariants_registry.md');
+      const store = new InvariantStore({ registryPath });
       const invariants = await store.list();
       if (options.json) {
         process.stdout.write(`${JSON.stringify(invariants, null, 2)}\n`);
@@ -639,7 +667,11 @@ export function createInvariantCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { file?: string; json?: boolean }) => {
-      const store = new InvariantStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'invariants_registry.md');
+      const store = new InvariantStore({ registryPath });
       const inv = await store.get(id);
       if (!inv) {
         process.stderr.write(`Not found: ${id}\n`);
@@ -661,7 +693,11 @@ export function createInvariantCommands(): Command {
       'Invariants registry path (default: agent-cognition-research/registries/invariants_registry.md)'
     )
     .action(async (options: { file?: string }) => {
-      const store = new InvariantStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'invariants_registry.md');
+      const store = new InvariantStore({ registryPath });
       const { ok, errors } = await store.validate();
       if (ok) {
         process.stdout.write('OK\n');

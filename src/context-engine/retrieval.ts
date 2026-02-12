@@ -12,6 +12,7 @@
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
 import type { ComponentEntry } from '../component-registry/componentSchema.js';
+import { tokenizeOrdered, tokenizeUnique } from '../shared/tokenization.js';
 
 export type ContextPackageGoal = {
   id: string;
@@ -164,6 +165,28 @@ export type ContextPackage = {
   explanation?: ContextPackageExplanation;
 };
 
+export type ContextPackagePlanUnit = {
+  id: string;
+  summary: string;
+  why: string[];
+  score: number;
+  cost_chars: number;
+  score_breakdown?: ContextPackageScoreContribution[];
+};
+
+export type ContextPackagePlan = {
+  task?: string;
+  strategy: RetrievalStrategy;
+  goals: Array<{ id: string; statement: string }>;
+  components: string[];
+  budget: { chars: number; used: number; max_units: number };
+  truncated: boolean;
+  missing_context_ids: string[];
+  units: ContextPackagePlanUnit[];
+  diagnostics?: ContextPackageDiagnostics;
+  explanation?: ContextPackageExplanation;
+};
+
 type Candidate = {
   unit: ParsedContextUnit;
   score: number;
@@ -175,11 +198,20 @@ type Candidate = {
 
 export type RetrievalHaystackCache = Map<string, string>;
 
+export type RetrievalCorpusIndex = {
+  token_postings: Map<string, string[]>;
+  component_postings: Map<string, string[]>;
+  core_type_ids: Map<string, string[]>;
+  broad_applies_ids: string[];
+};
+
 export type RetrievalCorpusCaches = {
   haystackCache: RetrievalHaystackCache;
   token_df: Map<string, number>;
   related_graph: Map<string, string[]>;
   cost_chars_by_id: Map<string, number>;
+  doc_len_by_id: Map<string, number>;
+  index: RetrievalCorpusIndex;
 };
 
 export type BuildContextPackageOptions = {
@@ -201,20 +233,11 @@ export type BuildContextPackageOptions = {
   tokenDocumentFrequency?: Map<string, number>;
   relatedGraph?: Map<string, string[]>;
   costCharsById?: Map<string, number>;
+  corpusIndex?: RetrievalCorpusIndex;
 };
 
-const KNOWN_ID_TOKEN_PREFIXES = new Set([
-  'ctx',
-  'goal',
-  'dec',
-  'inv',
-  'comp',
-  'iter',
-  'sug',
-  'fdb',
-  'tsk',
-  'pev'
-]);
+const LAYER1_CORE_TYPES = ['purpose', 'principle', 'definition', 'invariant'] as const;
+const LAYER1_BROAD_APPLIES_TO = ['all_work', 'all_agent_actions', 'all_documents'] as const;
 
 function collapseWhitespace(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim();
@@ -255,77 +278,24 @@ export function precomputeRetrievalHaystacks(units: ParsedContextUnit[]): Retrie
   return cache;
 }
 
-function splitTokens(text: string): string[] {
-  const parseTokenVariants = (rawToken: string): string[] => {
-    const token = rawToken.trim().toLowerCase();
-    if (token.length < 3) return [];
-
-    const variants = [token];
-    const hasCompositeDelimiter = token.includes('-') || token.includes('_');
-    if (!hasCompositeDelimiter || isKnownIdToken(token)) return variants;
-
-    for (const part of token.split(/[-_]+/g)) {
-      const normalizedPart = part.trim();
-      if (normalizedPart.length < 3) continue;
-      if (/^\d+$/.test(normalizedPart)) continue;
-      variants.push(normalizedPart);
-    }
-    return variants;
-  };
-
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9_-]+/g)
-    .flatMap((token) => parseTokenVariants(token));
-}
-
-function isKnownIdToken(token: string): boolean {
-  const match = /^([a-z]+)-[a-z0-9]+(?:-\d+)?$/.exec(token);
-  if (!match) return false;
-  const prefix = match[1];
-  if (!prefix) return false;
-  return KNOWN_ID_TOKEN_PREFIXES.has(prefix);
-}
-
-function canonicalizeToken(token: string): string {
-  let t = token.trim().toLowerCase();
-  if (t.length < 3) return '';
-
-  if (t.endsWith('ies') && t.length > 5) t = `${t.slice(0, -3)}y`;
-  else if (t.endsWith('ing') && t.length > 6) t = t.slice(0, -3);
-  else if (t.endsWith('ed') && t.length > 5) t = t.slice(0, -2);
-  else if (t.endsWith('es') && t.length > 5) t = t.slice(0, -2);
-  else if (t.endsWith('s') && t.length > 4) t = t.slice(0, -1);
-
-  if (t === 'behaviour') return 'behavior';
-  if (t === 'optimise') return 'optimize';
-  if (t === 'optimised') return 'optimize';
-  if (t === 'optimisation') return 'optimization';
-  if (t === 'vscode') return 'extension';
-  if (t === 'sdk') return 'provider';
-  return t;
-}
-
 function extractOrderedCanonicalTokens(text: string): string[] {
-  return splitTokens(text)
-    .map((token) => canonicalizeToken(token))
-    .filter((token) => token.length >= 3);
+  return tokenizeOrdered(text);
 }
 
 function extractTokens(text: string): string[] {
-  return [...new Set(extractOrderedCanonicalTokens(text))];
+  return tokenizeUnique(text);
 }
 
 function canonicalizeTextForMatching(text: string): string {
-  return extractOrderedCanonicalTokens(text).join(' ');
+  return tokenizeOrdered(text).join(' ');
 }
 
 export function tokenizeRetrievalText(text: string): string[] {
-  return extractTokens(text);
+  return tokenizeUnique(text);
 }
 
 export function canonicalizeRetrievalText(text: string): string {
-  return canonicalizeTextForMatching(text);
+  return tokenizeOrdered(text).join(' ');
 }
 
 function buildTaskPhrases(tokens: string[]): string[] {
@@ -557,6 +527,72 @@ function buildRelatedGraph(units: ParsedContextUnit[]): Map<string, string[]> {
   return out;
 }
 
+function addPosting(postings: Map<string, Set<string>>, key: string, unitId: string): void {
+  const normalized = key.trim().toLowerCase();
+  if (!normalized) return;
+  const next = postings.get(normalized) ?? new Set<string>();
+  next.add(unitId);
+  postings.set(normalized, next);
+}
+
+function finalizePostings(postings: Map<string, Set<string>>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [key, values] of postings.entries()) {
+    out.set(
+      key,
+      [...values].sort((a, b) => a.localeCompare(b))
+    );
+  }
+  return out;
+}
+
+function buildRetrievalCorpusIndex(
+  units: ParsedContextUnit[],
+  haystackCache: RetrievalHaystackCache
+): RetrievalCorpusIndex {
+  const tokenPostings = new Map<string, Set<string>>();
+  const componentPostings = new Map<string, Set<string>>();
+  const coreTypeIds = new Map<string, Set<string>>();
+  const broadAppliesIds = new Set<string>();
+  const coreTypeSet = new Set<string>(LAYER1_CORE_TYPES);
+  const broadAppliesSet = new Set<string>(LAYER1_BROAD_APPLIES_TO);
+
+  for (const unit of units) {
+    const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
+    for (const token of extractTokens(haystack)) {
+      addPosting(tokenPostings, token, unit.id);
+    }
+    for (const componentId of unit.scope.components) {
+      addPosting(componentPostings, componentId, unit.id);
+    }
+    if (coreTypeSet.has(unit.type)) {
+      addPosting(coreTypeIds, unit.type, unit.id);
+    }
+    if (unit.scope.applies_to.some((value) => broadAppliesSet.has(value))) {
+      broadAppliesIds.add(unit.id);
+    }
+  }
+
+  return {
+    token_postings: finalizePostings(tokenPostings),
+    component_postings: finalizePostings(componentPostings),
+    core_type_ids: finalizePostings(coreTypeIds),
+    broad_applies_ids: [...broadAppliesIds].sort((a, b) => a.localeCompare(b))
+  };
+}
+
+export function precomputeRetrievalCorpusIndex(
+  units: ParsedContextUnit[],
+  options?: { includeDeprecated?: boolean; haystackCache?: RetrievalHaystackCache }
+): RetrievalCorpusIndex {
+  const includeDeprecated = options?.includeDeprecated ?? false;
+  const eligibleUnits = includeDeprecated
+    ? units
+    : units.filter((unit) => unit.validity.state !== 'deprecated');
+  const haystackCache = options?.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
+  return buildRetrievalCorpusIndex(eligibleUnits, haystackCache);
+}
+
 export function precomputeRetrievalCorpusCaches(
   units: ParsedContextUnit[],
   options?: { includeDeprecated?: boolean }
@@ -569,14 +605,22 @@ export function precomputeRetrievalCorpusCaches(
   const tokenDf = computeTokenDocumentFrequency(eligibleUnits, haystackCache);
   const relatedGraph = buildRelatedGraph(eligibleUnits);
   const costCharsById = new Map<string, number>();
+  const docLenById = new Map<string, number>();
   for (const unit of eligibleUnits) {
     costCharsById.set(unit.id, formatContextUnitAsYaml(unit).length);
+    const haystack = haystackCache.get(unit.id);
+    if (haystack) {
+      docLenById.set(unit.id, tokenizeOrdered(haystack).length);
+    }
   }
+  const index = buildRetrievalCorpusIndex(eligibleUnits, haystackCache);
   return {
     haystackCache: haystackCache,
     token_df: tokenDf,
     related_graph: relatedGraph,
-    cost_chars_by_id: costCharsById
+    cost_chars_by_id: costCharsById,
+    doc_len_by_id: docLenById,
+    index
   };
 }
 
@@ -644,6 +688,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     ? options.units
     : options.units.filter((u) => u.validity.state !== 'deprecated');
   const byId = new Map(eligibleUnits.map((u) => [u.id, u]));
+  const corpusIndex = options.corpusIndex;
   const exclusions: ContextPackageExclusion[] = [];
   if (!includeDeprecated && diagnosticsEnabled) {
     for (const unit of options.units) {
@@ -705,15 +750,31 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   }
 
   if (effectiveLayer >= 1) {
-    const coreTypes = new Set<string>(['purpose', 'principle', 'definition', 'invariant']);
-    const broadAppliesTo = new Set<string>(['all_work', 'all_agent_actions', 'all_documents']);
-
-    for (const unit of eligibleUnits) {
-      if (coreTypes.has(unit.type)) {
-        upsertCandidate(candidates, unit, weights.core_type, `core:${unit.type}`);
+    if (corpusIndex) {
+      for (const coreType of LAYER1_CORE_TYPES) {
+        const ids = corpusIndex.core_type_ids.get(coreType) ?? [];
+        for (const id of ids) {
+          const unit = byId.get(id);
+          if (!unit) continue;
+          upsertCandidate(candidates, unit, weights.core_type, `core:${coreType}`);
+        }
       }
-      if (unit.scope.applies_to.some((s) => broadAppliesTo.has(s))) {
+      for (const id of corpusIndex.broad_applies_ids) {
+        const unit = byId.get(id);
+        if (!unit) continue;
         upsertCandidate(candidates, unit, weights.core_applies, 'core:applies_to');
+      }
+    } else {
+      const coreTypes = new Set<string>(LAYER1_CORE_TYPES);
+      const broadAppliesTo = new Set<string>(LAYER1_BROAD_APPLIES_TO);
+
+      for (const unit of eligibleUnits) {
+        if (coreTypes.has(unit.type)) {
+          upsertCandidate(candidates, unit, weights.core_type, `core:${unit.type}`);
+        }
+        if (unit.scope.applies_to.some((s) => broadAppliesTo.has(s))) {
+          upsertCandidate(candidates, unit, weights.core_applies, 'core:applies_to');
+        }
       }
     }
   }
@@ -733,19 +794,47 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   if (effectiveLayer >= 2 && effectiveComponents.length > 0) {
     const componentSet = new Set(effectiveComponents);
-    for (const unit of eligibleUnits) {
-      for (const compId of unit.scope.components) {
-        if (!componentSet.has(compId)) continue;
+    if (corpusIndex) {
+      for (const compId of componentSet) {
+        const unitIds = corpusIndex.component_postings.get(compId) ?? [];
         const reason =
           strategy === 'adaptive-v1' && !components.includes(compId)
             ? `adaptive:component_infer:${compId}`
             : `component:${compId}`;
-        upsertCandidate(candidates, unit, weights.component, reason, { markAnchor: true });
+        for (const unitId of unitIds) {
+          const unit = byId.get(unitId);
+          if (!unit) continue;
+          upsertCandidate(candidates, unit, weights.component, reason, { markAnchor: true });
+        }
+      }
+    } else {
+      for (const unit of eligibleUnits) {
+        for (const compId of unit.scope.components) {
+          if (!componentSet.has(compId)) continue;
+          const reason =
+            strategy === 'adaptive-v1' && !components.includes(compId)
+              ? `adaptive:component_infer:${compId}`
+              : `component:${compId}`;
+          upsertCandidate(candidates, unit, weights.component, reason, { markAnchor: true });
+        }
       }
     }
   }
   if (effectiveLayer >= 3 && taskTokens.length > 0) {
-    for (const unit of eligibleUnits) {
+    const unitsForTaskMatch =
+      corpusIndex && taskTokens.length > 0
+        ? (() => {
+            const matchedIds = new Set<string>();
+            for (const token of taskTokens) {
+              const ids = corpusIndex.token_postings.get(token) ?? [];
+              for (const id of ids) matchedIds.add(id);
+            }
+            if (matchedIds.size === 0) return [] as ParsedContextUnit[];
+            return eligibleUnits.filter((unit) => matchedIds.has(unit.id));
+          })()
+        : eligibleUnits;
+
+    for (const unit of unitsForTaskMatch) {
       const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
       const haystackTokenSet = getHaystackTokenSet(unit.id, haystack);
       const matchedTokens = taskTokens.filter((token) => haystackTokenSet.has(token));
@@ -952,4 +1041,146 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     };
   }
   return result;
+}
+
+export function buildContextPackagePlan(options: BuildContextPackageOptions): ContextPackagePlan {
+  const pkg = buildContextPackage(options);
+  return {
+    ...(pkg.task ? { task: pkg.task } : {}),
+    strategy: pkg.strategy,
+    goals: pkg.goals.map((goal) => ({ id: goal.id, statement: goal.statement })),
+    components: [...pkg.components],
+    budget: { ...pkg.budget },
+    truncated: pkg.truncated,
+    missing_context_ids: [...pkg.missing_context_ids],
+    units: pkg.units.map((entry) => ({
+      id: entry.unit.id,
+      summary: entry.summary,
+      why: [...entry.why],
+      score: entry.score,
+      cost_chars: entry.cost_chars,
+      ...(entry.score_breakdown ? { score_breakdown: entry.score_breakdown.map((item) => ({ ...item })) } : {})
+    })),
+    ...(pkg.diagnostics
+      ? {
+          diagnostics: {
+            ...pkg.diagnostics,
+            weights: { ...pkg.diagnostics.weights },
+            ...(pkg.diagnostics.hybrid_v2 ? { hybrid_v2: { ...pkg.diagnostics.hybrid_v2 } } : {}),
+            ...(pkg.diagnostics.adaptive_v1
+              ? {
+                  adaptive_v1: {
+                    task_family: pkg.diagnostics.adaptive_v1.task_family,
+                    inferred_components: [...pkg.diagnostics.adaptive_v1.inferred_components],
+                    inferred_tokens: [...pkg.diagnostics.adaptive_v1.inferred_tokens]
+                  }
+                }
+              : {}),
+            exclusions: pkg.diagnostics.exclusions.map((item) => ({ ...item }))
+          }
+        }
+      : {}),
+    ...(pkg.explanation
+      ? {
+          explanation: {
+            ...pkg.explanation,
+            budget: { ...pkg.explanation.budget },
+            missing_context_ids: [...pkg.explanation.missing_context_ids],
+            selected_units: pkg.explanation.selected_units.map((item) => ({
+              ...item,
+              why: [...item.why],
+              contributions: item.contributions.map((contribution) => ({ ...contribution }))
+            })),
+            exclusions: pkg.explanation.exclusions.map((item) => ({ ...item })),
+            ...(pkg.explanation.adaptive_v1
+              ? {
+                  adaptive_v1: {
+                    task_family: pkg.explanation.adaptive_v1.task_family,
+                    inferred_components: [...pkg.explanation.adaptive_v1.inferred_components],
+                    inferred_tokens: [...pkg.explanation.adaptive_v1.inferred_tokens]
+                  }
+                }
+              : {})
+          }
+        }
+      : {})
+  };
+}
+
+export function materializeContextPackageFromPlan(options: {
+  plan: ContextPackagePlan;
+  unitsById: ReadonlyMap<string, ParsedContextUnit>;
+}): ContextPackage {
+  const selected = options.plan.units.map((entry) => {
+    const unit = options.unitsById.get(entry.id);
+    if (!unit) {
+      throw new Error(`Context unit not found while materializing package plan: ${entry.id}`);
+    }
+    return {
+      unit,
+      summary: entry.summary,
+      why: [...entry.why],
+      score: entry.score,
+      cost_chars: entry.cost_chars,
+      ...(entry.score_breakdown
+        ? { score_breakdown: entry.score_breakdown.map((item) => ({ ...item })) }
+        : {})
+    };
+  });
+
+  return {
+    ...(options.plan.task ? { task: options.plan.task } : {}),
+    strategy: options.plan.strategy,
+    goals: options.plan.goals.map((goal) => ({ id: goal.id, statement: goal.statement })),
+    components: [...options.plan.components],
+    budget: { ...options.plan.budget },
+    truncated: options.plan.truncated,
+    missing_context_ids: [...options.plan.missing_context_ids],
+    units: selected,
+    ...(options.plan.diagnostics
+      ? {
+          diagnostics: {
+            ...options.plan.diagnostics,
+            weights: { ...options.plan.diagnostics.weights },
+            ...(options.plan.diagnostics.hybrid_v2
+              ? { hybrid_v2: { ...options.plan.diagnostics.hybrid_v2 } }
+              : {}),
+            ...(options.plan.diagnostics.adaptive_v1
+              ? {
+                  adaptive_v1: {
+                    task_family: options.plan.diagnostics.adaptive_v1.task_family,
+                    inferred_components: [...options.plan.diagnostics.adaptive_v1.inferred_components],
+                    inferred_tokens: [...options.plan.diagnostics.adaptive_v1.inferred_tokens]
+                  }
+                }
+              : {}),
+            exclusions: options.plan.diagnostics.exclusions.map((item) => ({ ...item }))
+          }
+        }
+      : {}),
+    ...(options.plan.explanation
+      ? {
+          explanation: {
+            ...options.plan.explanation,
+            budget: { ...options.plan.explanation.budget },
+            missing_context_ids: [...options.plan.explanation.missing_context_ids],
+            selected_units: options.plan.explanation.selected_units.map((item) => ({
+              ...item,
+              why: [...item.why],
+              contributions: item.contributions.map((contribution) => ({ ...contribution }))
+            })),
+            exclusions: options.plan.explanation.exclusions.map((item) => ({ ...item })),
+            ...(options.plan.explanation.adaptive_v1
+              ? {
+                  adaptive_v1: {
+                    task_family: options.plan.explanation.adaptive_v1.task_family,
+                    inferred_components: [...options.plan.explanation.adaptive_v1.inferred_components],
+                    inferred_tokens: [...options.plan.explanation.adaptive_v1.inferred_tokens]
+                  }
+                }
+              : {})
+          }
+        }
+      : {})
+  };
 }

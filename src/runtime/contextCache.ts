@@ -11,6 +11,7 @@ import type { Dirent } from 'node:fs';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import {
   precomputeRetrievalCorpusCaches,
+  type RetrievalCorpusIndex,
   type RetrievalCorpusCaches
 } from '../context-engine/retrieval.js';
 import {
@@ -22,7 +23,7 @@ import { hashStoreFingerprints, type FileFingerprint } from './storeCache.js';
 
 const CONTEXT_CACHE_ROOT = '.cad/cache/context';
 
-export const RETRIEVAL_CORPUS_CACHE_VERSION = 'retrieval-corpus.v1';
+export const RETRIEVAL_CORPUS_CACHE_VERSION = 'retrieval-corpus.v3';
 export const SEMSEARCH_EMBEDDING_CACHE_VERSION = 'semsearch-embeddings.v1';
 
 type RetrievalCorpusCacheFile = {
@@ -35,6 +36,11 @@ type RetrievalCorpusCacheFile = {
   token_df: Record<string, number>;
   related_graph: Record<string, string[]>;
   cost_chars_by_id: Record<string, number>;
+  doc_len_by_id: Record<string, number>;
+  token_postings: Record<string, string[]>;
+  component_postings: Record<string, string[]>;
+  core_type_ids: Record<string, string[]>;
+  broad_applies_ids: string[];
 };
 
 type SemsearchEmbeddingCacheFile = {
@@ -192,7 +198,12 @@ function buildRetrievalCacheFile(
     haystack_by_id: toSortedRecordString(caches.haystackCache),
     token_df: toSortedRecordNumber(caches.token_df),
     related_graph: toSortedRecordStringArray(caches.related_graph),
-    cost_chars_by_id: toSortedRecordNumber(caches.cost_chars_by_id)
+    cost_chars_by_id: toSortedRecordNumber(caches.cost_chars_by_id),
+    doc_len_by_id: toSortedRecordNumber(caches.doc_len_by_id),
+    token_postings: toSortedRecordStringArray(caches.index.token_postings),
+    component_postings: toSortedRecordStringArray(caches.index.component_postings),
+    core_type_ids: toSortedRecordStringArray(caches.index.core_type_ids),
+    broad_applies_ids: caches.index.broad_applies_ids.slice().sort((a, b) => a.localeCompare(b))
   };
 }
 
@@ -211,15 +222,47 @@ function parseRetrievalCacheFile(
   const tokenDf = asRecord(obj.token_df);
   const relatedGraph = asRecord(obj.related_graph);
   const costCharsById = asRecord(obj.cost_chars_by_id);
-  if (!haystackById || !tokenDf || !relatedGraph || !costCharsById) return undefined;
+  const docLenById = asRecord(obj.doc_len_by_id);
+  const tokenPostings = asRecord(obj.token_postings);
+  const componentPostings = asRecord(obj.component_postings);
+  const coreTypeIds = asRecord(obj.core_type_ids);
+  const broadAppliesIdsRaw = obj.broad_applies_ids;
+  if (
+    !haystackById ||
+    !tokenDf ||
+    !relatedGraph ||
+    !costCharsById ||
+    !docLenById ||
+    !tokenPostings ||
+    !componentPostings ||
+    !coreTypeIds ||
+    !Array.isArray(broadAppliesIdsRaw) ||
+    !broadAppliesIdsRaw.every((item) => typeof item === 'string')
+  ) {
+    return undefined;
+  }
 
   const parsedHaystack = fromRecordString(haystackById);
   const parsedTokenDf = fromRecordNumber(tokenDf);
   const parsedRelatedGraph = fromRecordStringArray(relatedGraph);
   const parsedCostChars = fromRecordNumber(costCharsById);
-  if (!parsedHaystack || !parsedTokenDf || !parsedRelatedGraph || !parsedCostChars) {
+  const parsedDocLen = fromRecordNumber(docLenById);
+  const parsedTokenPostings = fromRecordStringArray(tokenPostings);
+  const parsedComponentPostings = fromRecordStringArray(componentPostings);
+  const parsedCoreTypeIds = fromRecordStringArray(coreTypeIds);
+  if (
+    !parsedHaystack ||
+    !parsedTokenDf ||
+    !parsedRelatedGraph ||
+    !parsedCostChars ||
+    !parsedDocLen ||
+    !parsedTokenPostings ||
+    !parsedComponentPostings ||
+    !parsedCoreTypeIds
+  ) {
     return undefined;
   }
+  const broadAppliesIds = [...new Set(broadAppliesIdsRaw)].sort((a, b) => a.localeCompare(b));
   return {
     version: RETRIEVAL_CORPUS_CACHE_VERSION,
     key: expected.key,
@@ -229,7 +272,12 @@ function parseRetrievalCacheFile(
     haystack_by_id: toSortedRecordString(parsedHaystack),
     token_df: toSortedRecordNumber(parsedTokenDf),
     related_graph: toSortedRecordStringArray(parsedRelatedGraph),
-    cost_chars_by_id: toSortedRecordNumber(parsedCostChars)
+    cost_chars_by_id: toSortedRecordNumber(parsedCostChars),
+    doc_len_by_id: toSortedRecordNumber(parsedDocLen),
+    token_postings: toSortedRecordStringArray(parsedTokenPostings),
+    component_postings: toSortedRecordStringArray(parsedComponentPostings),
+    core_type_ids: toSortedRecordStringArray(parsedCoreTypeIds),
+    broad_applies_ids: broadAppliesIds
   };
 }
 
@@ -328,9 +376,28 @@ export async function loadRetrievalCorpusCache(options: {
   const tokenDf = fromRecordNumber(parsed.token_df);
   const relatedGraph = fromRecordStringArray(parsed.related_graph);
   const costCharsById = fromRecordNumber(parsed.cost_chars_by_id);
-  if (!haystackCache || !tokenDf || !relatedGraph || !costCharsById) {
+  const docLenById = fromRecordNumber(parsed.doc_len_by_id);
+  const tokenPostings = fromRecordStringArray(parsed.token_postings);
+  const componentPostings = fromRecordStringArray(parsed.component_postings);
+  const coreTypeIds = fromRecordStringArray(parsed.core_type_ids);
+  if (
+    !haystackCache ||
+    !tokenDf ||
+    !relatedGraph ||
+    !costCharsById ||
+    !docLenById ||
+    !tokenPostings ||
+    !componentPostings ||
+    !coreTypeIds
+  ) {
     return { cacheHit: false, cachePath };
   }
+  const index: RetrievalCorpusIndex = {
+    token_postings: tokenPostings,
+    component_postings: componentPostings,
+    core_type_ids: coreTypeIds,
+    broad_applies_ids: parsed.broad_applies_ids.slice().sort((a, b) => a.localeCompare(b))
+  };
 
   return {
     cacheHit: true,
@@ -339,7 +406,9 @@ export async function loadRetrievalCorpusCache(options: {
       haystackCache,
       token_df: tokenDf,
       related_graph: relatedGraph,
-      cost_chars_by_id: costCharsById
+      cost_chars_by_id: costCharsById,
+      doc_len_by_id: docLenById,
+      index
     },
     generated_at: parsed.generated_at,
     units_count: parsed.units_count
@@ -373,11 +442,12 @@ export async function getOrCreateRetrievalCorpusCache(options: {
   }
 
   const computed = precomputeRetrievalCorpusCaches(options.units, { includeDeprecated });
+  const unitsCount = computed.cost_chars_by_id.size;
   const filePayload = buildRetrievalCacheFile(
     options.key,
     includeDeprecated,
     computed,
-    options.units.length
+    unitsCount
   );
   try {
     await writeJson(loaded.cachePath, filePayload);
@@ -388,7 +458,7 @@ export async function getOrCreateRetrievalCorpusCache(options: {
     cacheHit: false,
     cachePath: loaded.cachePath,
     caches: computed,
-    units_count: options.units.length
+    units_count: unitsCount
   };
 }
 
@@ -408,12 +478,13 @@ export async function warmRetrievalCorpusCache(options: {
   const key = resolveContextCacheKey(options.fingerprints);
   const cachePath = retrievalCachePath(projectRoot, key, includeDeprecated);
   const computed = precomputeRetrievalCorpusCaches(options.units, { includeDeprecated });
-  const payload = buildRetrievalCacheFile(key, includeDeprecated, computed, options.units.length);
+  const unitsCount = computed.cost_chars_by_id.size;
+  const payload = buildRetrievalCacheFile(key, includeDeprecated, computed, unitsCount);
   await writeJson(cachePath, payload);
   return {
     key,
     cachePath,
-    units_count: options.units.length,
+    units_count: unitsCount,
     include_deprecated: includeDeprecated
   };
 }

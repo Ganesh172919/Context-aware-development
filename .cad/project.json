@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "stores": {
+    "context": "Context",
+    "iterations": "Iterations",
+    "registries": "agent-cognition-research/registries"
+  }
+}

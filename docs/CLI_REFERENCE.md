@@ -21,7 +21,7 @@ This document is a **verifiable reference** based on `cad --help` output and cur
 ## Global
 
 ```text
-cad [command]
+cad [options] [command]
 ```
 
 Commands:
@@ -39,6 +39,18 @@ Commands:
 - `init` - bootstrap ContextOS scaffolding in a repository
 - `ops` - maintainer operations and evidence tooling
 - `check` - shortcut for `cad inv check`
+
+### Project root resolution (monorepo/subdir-friendly)
+
+Most `cad` commands resolve store paths relative to a discovered **project root**:
+
+1. `cad --project-root <path> ...` (note: place this before the subcommand)
+2. `CAD_PROJECT_ROOT` env var
+3. Walk up from `cwd` to find `.cad/project.json`
+4. Fallback: `cwd`
+
+The manifest file `.cad/project.json` (schema v1) defines the default relative locations of:
+`Context/`, `Iterations/`, and `agent-cognition-research/registries/`.
 
 ## `cad ctx`
 
@@ -74,11 +86,22 @@ Options:
 
 ### `cad ctx search <query>`
 
-Simple full-text search across fields.
+Lexical search across context units.
+
+Modes:
+
+- `contains` (default): simple match, stable ordering
+- `bm25`: deterministic ranked search (with optional diagnostics)
 
 Options:
 
+- `--mode <contains|bm25>` (default: `contains`)
 - `--root <path>`
+- `--load-mode <mode>`: `full|index|auto` (default: `auto`, used by `bm25`)
+- `--limit <n>` (default: `10`)
+- `--include-deprecated`
+- `--diagnostics` include ranked-search diagnostics (BM25)
+- `--no-cache` disable persistent cache lookup for this run
 - `--json`
 
 ### `cad ctx semsearch <query>`
@@ -88,12 +111,14 @@ Options:
 Options:
 
 - `--root <path>`
+- `--load-mode <mode>`: `full|index|auto` (default: `auto`)
 - `--limit <n>` (default: `10`)
 - `--dims <n>` embedding dimensions (default: `512`)
 - `--profile <name>` named retrieval profile for semsearch settings
 - `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
 - `--include-deprecated`
 - `--diagnostics` include query token count, dims, and raw ranking scores
+- `--no-cache` disable persistent cache lookup for this run
 - `--json`
 
 ### `cad ctx add`
@@ -137,6 +162,17 @@ Regenerate `Context/index.md` from stored units.
 Options:
 
 - `--root <path>`
+- `--mode <mode>`: `markdown|json|both` (default: `markdown`)
+
+### `cad ctx cache`
+
+Manage persistent retrieval/search caches for Context commands.
+
+Subcommands:
+
+- `warm` - options: `--root <path>`, `--include-deprecated`, `--index`, `--embeddings`, `--dims <n>`, `--json`
+- `status` - options: `--root <path>`, `--include-deprecated`, `--dims <n>`, `--json`
+- `clear` - options: `--root <path>`, `--json`
 
 ### `cad ctx package [task]`
 
@@ -166,6 +202,8 @@ Options:
 - `--diagnostics` include normalized score breakdowns and exclusion reasons (`deprecated|budget|max_units|not_matched`)
 - `--format <fmt>`: `summary|ids|yaml` (default: `summary`)
 - `--root <path>`
+- `--load-mode <mode>`: `full|index|auto` (default: `auto`)
+- `--no-cache` disable persistent cache lookup for this run
 - `--json`
 
 ### `cad ctx suggest`
@@ -265,6 +303,7 @@ Subcommands:
 - `list` - options: `--file <path>`, `--json`
 - `get <id>` - options: `--file <path>`, `--json`
 - `validate` - options: `--file <path>`
+- `doctor` - options: `--file <path>`, `--root <path>`, `--include-deprecated-context`, `--out <file>`, `--json`
 - `add` - options: `--from <file>`, `--file <path>`, `--id <id>`
 - `update <id>` - options: `--from <file>`, `--file <path>`
 
@@ -370,6 +409,8 @@ Options:
 
 Computes a local "health" snapshot from all stores.
 
+Defaults are resolved relative to the project root and the `.cad/` runtime directory.
+
 Options:
 
 - `--json`
@@ -382,6 +423,7 @@ Options:
 
 JSON output now includes additive adoption sections:
 
+- `cache.store_snapshot_cache_hit`: indicates whether the store snapshot cache was reused
 - `task_sessions`: total/by-status counts, completion rate, and last completed date
 - `productivity`: event counts by type and last recorded event timestamp
 
@@ -409,12 +451,26 @@ Options:
 
 - `--out <file>` (default `cad-bundle.json`)
 
+Exported bundles include: context units, goals, invariants, decisions, components, and iterations.
+
+### `cad bundle diff`
+
+Diff a bundle against local stores and output a structured conflict report.
+
+Options:
+
+- `--from <file>` (required)
+- `--out <file>` write conflict report JSON to a file
+- `--json` print conflict report JSON to stdout
+
 ### `cad bundle import`
 
 Options:
 
 - `--from <file>` (required)
 - `--dry-run` print changes without writing
+- `--conflicts-out <file>` write conflict report JSON to a file (even when failing)
+- `--conflict-strategy <strategy>` one of: `fail|keep-local|keep-incoming` (default `fail`)
 - `--no-index` do not regenerate `Context/index.md` or `Iterations/index.md`
 
 ## `cad ops`
@@ -428,7 +484,6 @@ Verify evidence manifest schema and artifact references.
 Options:
 
 - `--manifest <path>` (required)
-- `--project-root <path>` artifact resolution root (default: current working directory)
 - `--no-artifact-check` skip on-disk artifact existence checks
 - `--json`
 
@@ -461,6 +516,8 @@ Context-Aware Development CLI (ContextOS)
 
 Options:
   -V, --version            output the version number
+  --project-root <path>    Project root override (default: CAD_PROJECT_ROOT env
+                           var, then .cad/project.json discovery)
   -h, --help               display help for command
 
 Commands:
@@ -471,7 +528,7 @@ Commands:
   comp|component           Manage component registry
   iter|iteration           Iteration memory (records + index)
   metrics|stats [options]  Analytics / observability (local metrics)
-  bundle|share             Multi-agent sharing: export/import a CAD bundle
+  bundle|share             Multi-agent sharing: export/import/diff CAD bundles
                            (JSON)
   perf                     Performance tools for local benchmarking
   task                     Task-session workflow automation for productivity
@@ -497,7 +554,7 @@ Commands:
   list [options]               List all context units
   get [options] <id>           Get a context unit by id
   validate [options]           Validate all context units against the schema
-  search [options] <query>     Search context units (simple full-text)
+  search [options] <query>     Search context units (contains or bm25)
   semsearch [options] <query>  Search context units (hashed embeddings; vector
                                similarity)
   add [options]                Add a new context unit from a YAML file
@@ -568,6 +625,8 @@ Options:
   --format <fmt>                  Output format: summary|ids|yaml (default:
                                   "summary")
   --root <path>                   Context store root (default: ./Context)
+  --load-mode <mode>              Context load mode: full|index|auto (default:
+                                  "auto")
   --no-cache                      Disable persistent cache lookup for this run
   --json                          Output as JSON
   -h, --help                      display help for command
@@ -702,6 +761,8 @@ Commands:
   list [options]         List goals
   get [options] <id>     Get a goal by id
   validate [options]     Validate goals registry (schema + hierarchy checks)
+  doctor [options]       Report goal↔context drift signals (missing links,
+                         broken links, overdue reviews)
   add [options]          Add a new goal from a YAML file
   update [options] <id>  Replace an existing goal from a YAML file
   help [command]         display help for command
@@ -807,8 +868,6 @@ Analytics / observability (local metrics)
 
 Options:
   --json                        Output as JSON
-  --project-root <path>         Project root (default: current working
-                                directory)
   --today <date>                Override today (YYYY-MM-DD) for staleness
                                 metrics
   --overdue <n>                 Max overdue context units to list (text output)
@@ -852,16 +911,70 @@ Command: `cad bundle --help`
 ```text
 Usage: cad bundle|share [options] [command]
 
-Multi-agent sharing: export/import a CAD bundle (JSON)
+Multi-agent sharing: export/import/diff CAD bundles (JSON)
 
 Options:
   -h, --help        display help for command
 
 Commands:
   export [options]  Export local registries to a portable JSON bundle
-  import [options]  Import a JSON bundle (adds missing entries; detects
-                    conflicts)
+  diff [options]    Diff a bundle against local stores and output structured
+                    conflicts
+  import [options]  Import a JSON bundle with deterministic conflict handling
   help [command]    display help for command
+```
+
+### Help: bundle export
+
+Command: `cad bundle export --help`
+
+```text
+Usage: cad bundle export [options]
+
+Export local registries to a portable JSON bundle
+
+Options:
+  --out <file>  Output file path (default: "cad-bundle.json")
+  -h, --help    display help for command
+```
+
+### Help: bundle diff
+
+Command: `cad bundle diff --help`
+
+```text
+Usage: cad bundle diff [options]
+
+Diff a bundle against local stores and output structured conflicts
+
+Options:
+  --from <file>  Input bundle path
+  --out <file>   Write structured conflict report to file
+  --json         Print structured conflict report as JSON
+  -h, --help     display help for command
+```
+
+### Help: bundle import
+
+Command: `cad bundle import --help`
+
+```text
+Usage: cad bundle import [options]
+
+Import a JSON bundle with deterministic conflict handling
+
+Options:
+  --from <file>                   Input bundle path
+  --dry-run                       Print what would change without writing
+  --conflicts-out <file>          Write structured conflict report to file
+  --conflict-strategy <strategy>  Conflict strategy:
+                                  fail|keep-local|keep-incoming (default:
+                                  "fail")
+  --on-conflict <policy>          Alias for --conflict-strategy:
+                                  error|keep-local|keep-incoming
+  --no-index                      Do not regenerate Context/index.md or
+                                  Iterations/index.md
+  -h, --help                      display help for command
 ```
 
 ### Help: task
@@ -933,6 +1046,22 @@ Options:
 Commands:
   verify [options]  Verify evidence manifest schema and artifact references
   help [command]    display help for command
+```
+
+### Help: ops evidence verify
+
+Command: `cad ops evidence verify --help`
+
+```text
+Usage: cad ops evidence verify [options]
+
+Verify evidence manifest schema and artifact references
+
+Options:
+  --manifest <path>    Path to evidence manifest JSON file
+  --no-artifact-check  Skip on-disk artifact existence checks
+  --json               Output as JSON
+  -h, --help           display help for command
 ```
 
 <!-- END GENERATED:cli-help-snapshots -->

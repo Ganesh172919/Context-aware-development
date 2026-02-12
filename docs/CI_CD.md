@@ -58,6 +58,12 @@ npm run evidence:refresh -- --include-changelog-check
 cad ops evidence verify --manifest docs/eval/latest/evidence-manifest.json
 ```
 
+Optional (adds a 1k synthetic scale smoke artifact to the evidence refresh):
+
+```powershell
+npm run evidence:refresh -- --include-scale
+```
+
 `evidence:refresh` is the canonical maintainer workflow for coherent release artifacts. It writes:
 
 - `docs/eval/latest/evidence-manifest.json` (git/environment + command + artifact manifest)
@@ -90,6 +96,11 @@ Nightly stability trend gate:
 ```powershell
 npm run test:stability
 ```
+
+Nightly scale envelope workflow:
+
+- `.github/workflows/nightly-scale.yml`
+- Runs `scripts/ops/scale-bench.mjs` (synthetic stores) and checks regression against `docs/eval/baselines/scale-bench-baseline.json` via `scripts/ops/check-scale-regression.mjs`.
 
 Note on restricted environments:
 

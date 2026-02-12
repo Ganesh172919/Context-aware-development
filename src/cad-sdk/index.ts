@@ -21,13 +21,19 @@ export type {
   CheckpointTaskSessionResult,
   CloseTaskSessionOptions,
   CloseTaskSessionResult,
+  ClearContextCachesResult,
   ContextProviderOptions,
+  ContextCacheStatusResult,
   ExplainPackageOptions,
+  GetContextCacheStatusOptions,
   RecordRetrievalFeedbackOptions,
   RunContextDoctorOptions,
+  RunGoalDoctorOptions,
   StartTaskSessionOptions,
   StartTaskSessionResult,
-  SuggestContextOptions
+  SuggestContextOptions,
+  WarmContextCachesOptions,
+  WarmContextCachesResult
 } from './contextProvider.js';
 
 export { ContextStore } from '../context-engine/contextStore.js';
@@ -138,3 +144,60 @@ export type {
   TaskSessionStoreOptions
 } from '../runtime/taskSession.js';
 export { CadBundleSchema, stableStringify } from '../bundle/bundleSchema.js';
+export {
+  buildBundleConflictEntry,
+  buildBundleConflictReport,
+  normalizeBundleValue,
+  sortBundleConflictEntries
+} from '../bundle/bundleDiff.js';
+export type {
+  BundleConflictEntry,
+  BundleConflictReport,
+  BundleConflictStrategy,
+  BundleFieldDiff,
+  BundleStoreName
+} from '../bundle/bundleDiff.js';
+
+export {
+  resolveProjectLayout,
+  resolveProjectRoot,
+  resolvePathFromProjectRoot
+} from '../runtime/projectLayout.js';
+export type { ProjectLayout, ProjectRootSource } from '../runtime/projectLayout.js';
+
+export {
+  CONTEXT_INDEX_CACHE_VERSION,
+  getContextIndexCacheStatus,
+  loadContextIndexCache,
+  warmContextIndexCache
+} from '../runtime/contextIndexCache.js';
+export type { ContextIndexCacheStatus } from '../runtime/contextIndexCache.js';
+
+export {
+  RETRIEVAL_CORPUS_CACHE_VERSION,
+  SEMSEARCH_EMBEDDING_CACHE_VERSION,
+  clearContextCachesForKey,
+  getOrCreateRetrievalCorpusCache,
+  getRetrievalCorpusCacheStatus,
+  getSemsearchEmbeddingCacheStatus,
+  loadRetrievalCorpusCache,
+  loadSemsearchEmbeddingCache,
+  resolveContextCacheKey,
+  warmRetrievalCorpusCache,
+  warmSemsearchEmbeddingCache
+} from '../runtime/contextCache.js';
+export type {
+  RetrievalCorpusCacheStatus,
+  SemsearchEmbeddingCacheStatus
+} from '../runtime/contextCache.js';
+
+export { runGoalDoctor } from '../goal-tracker/goalDoctor.js';
+export type {
+  GoalDoctorCategory,
+  GoalDoctorFinding,
+  GoalDoctorGoalReport,
+  GoalDoctorOverdueContext,
+  GoalDoctorReport,
+  GoalDoctorSeverity,
+  RunGoalDoctorOptions as EngineRunGoalDoctorOptions
+} from '../goal-tracker/goalDoctor.js';

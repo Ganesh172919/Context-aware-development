@@ -20,7 +20,8 @@ const execFileAsync = promisify(execFile);
 function parseArgs(argv) {
   const out = {
     outJson: 'docs/eval/latest/baseline-dashboard.json',
-    outMd: 'docs/eval/latest/baseline-dashboard.md'
+    outMd: 'docs/eval/latest/baseline-dashboard.md',
+    artifactOnly: false
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -34,6 +35,10 @@ function parseArgs(argv) {
     if (token === '--out-md') {
       out.outMd = argv[i + 1] ?? out.outMd;
       i += 1;
+      continue;
+    }
+    if (token === '--artifact-only') {
+      out.artifactOnly = true;
       continue;
     }
   }
@@ -80,8 +85,35 @@ async function runGit(args) {
   }
 }
 
+function toPosixPath(input) {
+  return input.replaceAll('\\', '/');
+}
+
+function asErrorMessage(error) {
+  if (!error) return 'Unknown error';
+  if (error instanceof Error && error.message) return error.message;
+  if (typeof error === 'object' && typeof error.message === 'string') return error.message;
+  return String(error);
+}
+
+function makeMissingArtifact(relPath, hint, details) {
+  return {
+    path: toPosixPath(relPath),
+    hint,
+    ...(details ? { details } : {})
+  };
+}
+
 function formatNum(value) {
   return Number.isFinite(value) ? Number(value).toFixed(6) : String(value);
+}
+
+function formatMs(value) {
+  return Number.isFinite(value) ? `${Math.round(Number(value))}ms` : '(missing)';
+}
+
+function formatMb(value) {
+  return Number.isFinite(value) ? `${Math.round(Number(value))}MB` : '(missing)';
 }
 
 function summarizeScorecard(scorecard) {
@@ -118,6 +150,65 @@ function summarizeScorecard(scorecard) {
   return out;
 }
 
+function summarizeScaleReport(report) {
+  const scenarios = [];
+  for (const scenario of report?.scenarios ?? []) {
+    if (!scenario || typeof scenario !== 'object') continue;
+    const units = Number(scenario.units);
+    if (!Number.isFinite(units)) continue;
+    const operations = {};
+    for (const [name, op] of Object.entries(scenario.operations ?? {})) {
+      operations[name] = {
+        latency_p95_ms: op?.latency_ms?.p95_ms ?? undefined,
+        rss_p95_mb: op?.rss_mb?.p95_mb ?? undefined
+      };
+    }
+    scenarios.push({
+      units,
+      ...(typeof scenario.cache_hit === 'boolean' ? { cache_hit: scenario.cache_hit } : {}),
+      operations
+    });
+  }
+
+  return {
+    sizes: Array.isArray(report?.sizes) ? report.sizes : undefined,
+    iterations: report?.iterations ?? undefined,
+    warmup: report?.warmup ?? undefined,
+    scenarios: scenarios.sort((a, b) => a.units - b.units)
+  };
+}
+
+function summarizePerfReport(report) {
+  if (!report || !Array.isArray(report.operations)) return undefined;
+  const operations = {};
+  for (const op of report.operations) {
+    if (!op || typeof op !== 'object' || typeof op.name !== 'string') continue;
+    operations[op.name] = {
+      latency_p95_ms: op?.stats?.p95_ms ?? undefined,
+      rss_p95_mb: op?.rss_mb?.p95_mb ?? undefined
+    };
+  }
+  return {
+    iterations: report.iterations ?? undefined,
+    warmup: report.warmup ?? undefined,
+    operations
+  };
+}
+
+function summarizeGoalDoctor(report) {
+  if (!report || typeof report !== 'object') return undefined;
+  const summary = report.summary ?? {};
+  return {
+    generated_at: typeof report.generated_at === 'string' ? report.generated_at : undefined,
+    summary: {
+      active_goals_total: summary.active_goals_total ?? undefined,
+      active_missing_related_context: summary.active_missing_related_context ?? undefined,
+      active_broken_related_context_links: summary.active_broken_related_context_links ?? undefined,
+      active_linked_context_overdue: summary.active_linked_context_overdue ?? undefined
+    }
+  };
+}
+
 function markdown(payload) {
   const lines = [];
   lines.push('# Baseline Dashboard');
@@ -131,11 +222,28 @@ function markdown(payload) {
   if (payload.adoption) {
     lines.push('## Adoption');
     lines.push('');
-    lines.push(`- ok: \`${payload.adoption.ok ? 'PASS' : 'FAIL'}\``);
-    lines.push(`- iterations total: \`${payload.adoption.metrics.iterations_total}\``);
-    lines.push(`- retrieval feedback events: \`${payload.adoption.metrics.feedback_events}\``);
-    lines.push(`- task sessions total: \`${payload.adoption.metrics.task_sessions_total}\``);
-    lines.push(`- task completion rate: \`${formatNum(payload.adoption.metrics.task_completion_rate)}\``);
+    if (payload.adoption.missing_artifact) {
+      lines.push(`- status: \`MISSING\``);
+      lines.push(`- artifact: \`${payload.adoption.missing_artifact}\``);
+      if (payload.adoption.hint) {
+        lines.push(`- hint: \`${payload.adoption.hint}\``);
+      }
+      if (payload.adoption.error) {
+        lines.push(`- note: \`${payload.adoption.error}\``);
+      }
+    } else {
+      lines.push(`- ok: \`${payload.adoption.ok ? 'PASS' : 'FAIL'}\``);
+    }
+    if (payload.adoption.metrics) {
+      lines.push(`- iterations total: \`${payload.adoption.metrics.iterations_total}\``);
+      lines.push(`- retrieval feedback events: \`${payload.adoption.metrics.feedback_events}\``);
+      lines.push(`- task sessions total: \`${payload.adoption.metrics.task_sessions_total}\``);
+      lines.push(
+        `- task completion rate: \`${formatNum(payload.adoption.metrics.task_completion_rate)}\``
+      );
+    } else if (payload.adoption.error) {
+      lines.push(`- error: \`${payload.adoption.error}\``);
+    }
     lines.push('');
   }
 
@@ -146,8 +254,15 @@ function markdown(payload) {
     lines.push(
       `- bench: median \`${Math.round(s.median_ms)}ms\`, p95 \`${Math.round(s.p95_ms)}ms\`, failures \`${s.fail_runs}/${payload.local_verify.bench.runs}\``
     );
+  } else if (payload.local_verify?.perf) {
+    const ops = payload.local_verify.perf.operations ?? {};
+    lines.push(
+      `- perf bench: hybrid-v2 p95 \`${formatMs(ops.ctx_package_hybrid_v2?.latency_p95_ms)}\`, semsearch p95 \`${formatMs(ops.ctx_semsearch?.latency_p95_ms)}\`, check p95 \`${formatMs(ops.check?.latency_p95_ms)}\``
+    );
   } else {
-    lines.push('- bench: (missing) run `node scripts/ops/bench-local-verify.mjs`');
+    lines.push(
+      '- bench: (missing) run `node scripts/ops/bench-local-verify.mjs` or `npm run perf:bench`'
+    );
   }
   lines.push('');
 
@@ -160,6 +275,45 @@ function markdown(payload) {
     );
     lines.push('');
   }
+
+  lines.push('## Goal Doctor');
+  lines.push('');
+  if (payload.goal_doctor) {
+    lines.push(`- report: \`${payload.goal_doctor.report_file}\``);
+    const s = payload.goal_doctor.summary ?? {};
+    lines.push(`- active goals: \`${s.active_goals_total}\``);
+    lines.push(`- missing related_context: \`${s.active_missing_related_context}\``);
+    lines.push(`- broken related_context links: \`${s.active_broken_related_context_links}\``);
+    lines.push(`- overdue linked context: \`${s.active_linked_context_overdue}\``);
+  } else {
+    lines.push(
+      '- goal doctor: (missing) run `node dist/cli.js goal doctor --json --out docs/eval/latest/goal-doctor.json`'
+    );
+  }
+  lines.push('');
+
+  lines.push('## Scale (if present)');
+  lines.push('');
+  if (payload.scale) {
+    lines.push(`- report: \`${payload.scale.report_file}\``);
+    if (payload.scale_regression) {
+      lines.push(
+        `- regression: \`${payload.scale_regression.ok ? 'PASS' : 'FAIL'}\`, failures: \`${payload.scale_regression.failures}\`, thresholds: latency<=\`${payload.scale_regression.thresholds.latency_multiplier}x\`, rss<=\`${payload.scale_regression.thresholds.rss_multiplier}x\``
+      );
+    }
+    lines.push('');
+    lines.push('| Units | Package (hybrid-v2) p95 | Semsearch p95 | Check p95 | Semsearch RSS p95 |');
+    lines.push('| ---: | ---: | ---: | ---: | ---: |');
+    for (const scenario of payload.scale.scenarios ?? []) {
+      const ops = scenario.operations ?? {};
+      lines.push(
+        `| ${scenario.units} | ${formatMs(ops.ctx_package_hybrid_v2?.latency_p95_ms)} | ${formatMs(ops.ctx_semsearch?.latency_p95_ms)} | ${formatMs(ops.check?.latency_p95_ms)} | ${formatMb(ops.ctx_semsearch?.rss_p95_mb)} |`
+      );
+    }
+  } else {
+    lines.push('- scale: (missing) run `npm run perf:scale:smoke`');
+  }
+  lines.push('');
 
   if (payload.retrieval?.suites) {
     lines.push('## Retrieval');
@@ -183,6 +337,15 @@ function markdown(payload) {
   lines.push(`- frontmatter findings: \`${payload.docs.frontmatter_findings}\``);
   lines.push('');
 
+  if (Array.isArray(payload.missing_artifacts) && payload.missing_artifacts.length > 0) {
+    lines.push('## Missing Artifacts');
+    lines.push('');
+    for (const missing of payload.missing_artifacts) {
+      lines.push(`- \`${missing.path}\`: ${missing.hint}`);
+    }
+    lines.push('');
+  }
+
   return `${lines.join('\n')}\n`;
 }
 
@@ -198,34 +361,82 @@ async function main() {
   const head = await runGit(['rev-parse', 'HEAD']);
   const status = await runGit(['status', '--porcelain']);
 
+  const missingArtifacts = [];
+
+  const adoptionArtifact = 'docs/eval/latest/adoption-check.json';
   let adoption;
-  try {
-    const res = await runNode([
-      'scripts/ops/check-adoption-signals.mjs',
-      '--json',
-      '--snapshot',
-      'docs/eval/adoption/adoption-snapshot.v1.json'
-    ]);
-    adoption = JSON.parse(res.stdout);
-  } catch (error) {
+  const adoptionFromArtifact = await readJsonIfExists(path.resolve(repoRoot, adoptionArtifact));
+  if (adoptionFromArtifact) {
+    adoption = adoptionFromArtifact;
+  } else if (args.artifactOnly) {
+    missingArtifacts.push(
+      makeMissingArtifact(adoptionArtifact, 'Run `npm run adoption:check` to generate it.')
+    );
     adoption = {
       ok: false,
-      error: error instanceof Error ? error.message : String(error)
+      missing_artifact: adoptionArtifact,
+      hint: 'Run `npm run adoption:check` to generate it.'
     };
+  } else {
+    try {
+      const res = await runNode([
+        'scripts/ops/check-adoption-signals.mjs',
+        '--json',
+        '--snapshot',
+        'docs/eval/adoption/adoption-snapshot.v1.json'
+      ]);
+      adoption = JSON.parse(res.stdout);
+    } catch (error) {
+      const details = asErrorMessage(error);
+      missingArtifacts.push(
+        makeMissingArtifact(
+          adoptionArtifact,
+          'Run `npm run adoption:check` to generate it.',
+          details
+        )
+      );
+      adoption = {
+        ok: false,
+        missing_artifact: adoptionArtifact,
+        hint: 'Run `npm run adoption:check` to generate it.',
+        error: details
+      };
+    }
   }
 
   let frontmatterFindings = -1;
-  try {
-    const res = await runNode(['scripts/docs/check-frontmatter.mjs', '--json']);
-    const payload = JSON.parse(res.stdout);
-    frontmatterFindings = Array.isArray(payload.findings) ? payload.findings.length : -1;
-  } catch {
-    frontmatterFindings = -1;
+  if (!args.artifactOnly) {
+    try {
+      const res = await runNode(['scripts/docs/check-frontmatter.mjs', '--json']);
+      const payload = JSON.parse(res.stdout);
+      frontmatterFindings = Array.isArray(payload.findings) ? payload.findings.length : -1;
+    } catch {
+      frontmatterFindings = -1;
+    }
   }
 
   const stability =
     (await readJsonIfExists(path.resolve(repoRoot, 'docs/eval/latest/stability-baseline.json'))) ??
     (await readJsonIfExists(path.resolve(repoRoot, 'docs/eval/baselines/stability-baseline.json')));
+
+  const perfArtifact = 'docs/eval/latest/perf-bench.json';
+  const perfBenchRaw = await readJsonIfExists(path.resolve(repoRoot, perfArtifact));
+  if (!perfBenchRaw) {
+    missingArtifacts.push(makeMissingArtifact(perfArtifact, 'Run `npm run perf:bench` to generate it.'));
+  }
+  const perfBench = summarizePerfReport(perfBenchRaw);
+
+  const goalDoctorArtifact = 'docs/eval/latest/goal-doctor.json';
+  const goalDoctorRaw = await readJsonIfExists(path.resolve(repoRoot, goalDoctorArtifact));
+  if (!goalDoctorRaw) {
+    missingArtifacts.push(
+      makeMissingArtifact(
+        goalDoctorArtifact,
+        'Run `node dist/cli.js goal doctor --json --out docs/eval/latest/goal-doctor.json` to generate it.'
+      )
+    );
+  }
+  const goalDoctor = summarizeGoalDoctor(goalDoctorRaw);
 
   const localVerifyBench = await readJsonIfExists(
     path.resolve(repoRoot, 'docs/eval/latest/bench-local-verify.json')
@@ -241,12 +452,56 @@ async function main() {
   for (const [suiteName, scorecardPath] of Object.entries(suiteScorecards)) {
     const full = path.resolve(repoRoot, scorecardPath);
     const scorecard = await readJsonIfExists(full);
-    if (!scorecard) continue;
+    if (!scorecard) {
+      missingArtifacts.push(
+        makeMissingArtifact(
+          scorecardPath,
+          'Run `npm run retrieval:gate:recall` to generate scorecards.'
+        )
+      );
+      continue;
+    }
     retrievalSuites[suiteName] = {
       scorecard_file: scorecardPath.replaceAll('\\', '/'),
       methods: summarizeScorecard(scorecard)
     };
   }
+
+  const scaleCandidates = [
+    'docs/eval/latest/scale-bench.smoke.json',
+    'docs/eval/latest/scale-bench.json',
+    'docs/eval/latest/scale-bench.nightly.json'
+  ];
+  let scaleReport;
+  let scaleReportFile;
+  for (const relPath of scaleCandidates) {
+    const json = await readJsonIfExists(path.resolve(repoRoot, relPath));
+    if (!json) continue;
+    scaleReport = json;
+    scaleReportFile = relPath.replaceAll('\\', '/');
+    break;
+  }
+  if (!scaleReport) {
+    missingArtifacts.push(
+      makeMissingArtifact(
+        'docs/eval/latest/scale-bench.smoke.json',
+        'Run `npm run perf:scale:smoke` to generate a scale artifact.'
+      )
+    );
+  }
+
+  const scaleRegressionRaw = await readJsonIfExists(
+    path.resolve(repoRoot, 'docs/eval/latest/scale-regression-check.nightly.json')
+  );
+  const scaleRegression = scaleRegressionRaw
+    ? {
+        ok: Boolean(scaleRegressionRaw.ok),
+        thresholds: scaleRegressionRaw.thresholds ?? { latency_multiplier: null, rss_multiplier: null },
+        failures: Array.isArray(scaleRegressionRaw.checks)
+          ? scaleRegressionRaw.checks.filter((check) => !check.ok).length
+          : 0
+      }
+    : undefined;
 
   const payload = {
     generated_at: new Date().toISOString(),
@@ -258,15 +513,34 @@ async function main() {
       : undefined,
     adoption,
     local_verify: {
-      bench: localVerifyBench
+      bench: localVerifyBench,
+      perf: perfBench
     },
     stability,
+    ...(goalDoctor
+      ? {
+          goal_doctor: {
+            report_file: goalDoctorArtifact.replaceAll('\\', '/'),
+            ...goalDoctor
+          }
+        }
+      : {}),
+    ...(scaleReport && scaleReportFile
+      ? {
+          scale: {
+            report_file: scaleReportFile,
+            ...summarizeScaleReport(scaleReport)
+          },
+          ...(scaleRegression ? { scale_regression: scaleRegression } : {})
+        }
+      : {}),
     retrieval: {
       suites: retrievalSuites
     },
     docs: {
       frontmatter_findings: frontmatterFindings
-    }
+    },
+    ...(missingArtifacts.length > 0 ? { missing_artifacts: missingArtifacts } : {})
   };
 
   await fs.writeFile(outJsonPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');

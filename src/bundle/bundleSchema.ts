@@ -22,6 +22,7 @@ import { ComponentEntrySchema } from '../component-registry/componentSchema.js';
 import { ContextUnitSchema } from '../context-engine/contextUnitSchema.js';
 import { DecisionEntrySchema } from '../decision-recorder/decisionSchema.js';
 import { GoalEntrySchema } from '../goal-tracker/goalSchema.js';
+import { InvariantEntrySchema } from '../invariant-guardian/invariantSchema.js';
 import { IterationSchema } from '../iteration-memory/iterationSchema.js';
 
 export const CadBundleSchema = z
@@ -30,6 +31,7 @@ export const CadBundleSchema = z
     generated_at: z.string().min(1),
     context_units: z.array(ContextUnitSchema).optional(),
     goals: z.array(GoalEntrySchema).optional(),
+    invariants: z.array(InvariantEntrySchema).optional(),
     decisions: z.array(DecisionEntrySchema).optional(),
     components: z.array(ComponentEntrySchema).optional(),
     iterations: z.array(IterationSchema).optional()

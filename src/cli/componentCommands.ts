@@ -25,6 +25,10 @@ import {
 } from '../component-registry/componentIntelligence.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot
+} from '../runtime/projectLayout.js';
 
 export function createComponentCommands(): Command {
   const cmd = new Command('comp').alias('component').description('Manage component registry');
@@ -38,7 +42,11 @@ export function createComponentCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (options: { file?: string; json?: boolean }) => {
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const components = await store.list();
       if (options.json) {
         process.stdout.write(`${JSON.stringify(components, null, 2)}\n`);
@@ -59,7 +67,11 @@ export function createComponentCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { file?: string; json?: boolean }) => {
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const component = await store.get(id);
       if (!component) {
         process.stderr.write(`Not found: ${id}\n`);
@@ -83,7 +95,11 @@ export function createComponentCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (query: string, options: { file?: string; json?: boolean }) => {
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const results = await store.search(query);
       if (options.json) {
         process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
@@ -102,7 +118,11 @@ export function createComponentCommands(): Command {
       'Component registry path (default: agent-cognition-research/registries/component_registry.md)'
     )
     .action(async (options: { file?: string }) => {
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const { ok, errors } = await store.validate();
       if (ok) {
         process.stdout.write('OK\n');
@@ -123,11 +143,16 @@ export function createComponentCommands(): Command {
     .option('--repo-root <path>', 'Repository root to scan (default: .)', '.')
     .option('--json', 'Output as JSON')
     .action(async (options: { file?: string; repoRoot?: string; json?: boolean }) => {
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const components = await store.list();
+      const repoRoot = resolvePathFromProjectRoot(layout.projectRoot, options.repoRoot ?? '.');
       const report = await auditComponentCoverage(
         components,
-        options.repoRoot ? { repoRoot: options.repoRoot } : undefined
+        repoRoot ? { repoRoot } : undefined
       );
 
       if (options.json) {
@@ -174,7 +199,11 @@ export function createComponentCommands(): Command {
     .option('--format <format>', 'Output format: mermaid|json', 'mermaid')
     .option('--out <file>', 'Write output to file instead of stdout')
     .action(async (options: { file?: string; format?: string; out?: string }) => {
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const components = await store.list();
       const graph = buildComponentDependencyGraph(components);
 
@@ -190,9 +219,9 @@ export function createComponentCommands(): Command {
       }
 
       if (options.out) {
-        const outPath = path.resolve(process.cwd(), options.out);
+        const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
         await atomicWriteFile(outPath, content, { encoding: 'utf8' });
-        process.stdout.write(`Wrote graph to ${path.relative(process.cwd(), outPath)}\n`);
+        process.stdout.write(`Wrote graph to ${path.relative(layout.projectRoot, outPath)}\n`);
         return;
       }
 
@@ -216,7 +245,11 @@ export function createComponentCommands(): Command {
         process.exitCode = 1;
         return;
       }
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       const addOptions: { idOverride?: string } = {};
       if (options.id) addOptions.idOverride = options.id;
       const component = await store.add(parsed.data, addOptions);
@@ -240,7 +273,11 @@ export function createComponentCommands(): Command {
         process.exitCode = 1;
         return;
       }
-      const store = new ComponentStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'component_registry.md');
+      const store = new ComponentStore({ registryPath });
       await store.update(id, parsed.data);
       process.stdout.write(`Updated ${id}\n`);
     });

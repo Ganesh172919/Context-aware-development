@@ -24,6 +24,8 @@ import {
   type ContextPackage,
   type ContextPackageExplanation,
   type ContextPackageGoal,
+  precomputeRetrievalCorpusCaches,
+  type RetrievalCorpusCaches,
   type RetrievalStrategy,
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
@@ -36,10 +38,34 @@ import {
   runContextDoctor as runContextDoctorEngine,
   type ContextDoctorReport
 } from '../context-engine/contextDoctor.js';
+import type { ParsedContextUnit } from '../context-engine/io.js';
 import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
+import { runGoalDoctor, type GoalDoctorReport } from '../goal-tracker/goalDoctor.js';
+import {
+  clearContextCachesForKey,
+  getOrCreateRetrievalCorpusCache,
+  getRetrievalCorpusCacheStatus,
+  getSemsearchEmbeddingCacheStatus,
+  resolveContextCacheKey,
+  warmRetrievalCorpusCache,
+  warmSemsearchEmbeddingCache,
+  type RetrievalCorpusCacheStatus,
+  type SemsearchEmbeddingCacheStatus
+} from '../runtime/contextCache.js';
+import {
+  getContextIndexCacheStatus,
+  warmContextIndexCache,
+  type ContextIndexCacheStatus
+} from '../runtime/contextIndexCache.js';
+import {
+  computeStoreFingerprints,
+  loadStoreSnapshot,
+  type FileFingerprint
+} from '../runtime/storeCache.js';
+import { resolveProjectLayout, type ProjectLayout } from '../runtime/projectLayout.js';
 import {
   recordRetrievalFeedback as recordRetrievalFeedbackEvent,
   type RetrievalFeedbackEvent,
@@ -59,6 +85,7 @@ export type ContextProviderOptions = {
   projectRoot?: string;
   contextRootDir?: string;
   goalsRegistryPath?: string;
+  cache?: boolean;
 };
 
 export type BuildPackageOptions = {
@@ -74,6 +101,7 @@ export type BuildPackageOptions = {
   retrievalWeights?: Partial<RetrievalWeights>;
   diagnostics?: boolean;
   explain?: boolean;
+  cache?: boolean;
 };
 
 export type BuildPackageTextOptions = BuildPackageOptions & {
@@ -102,6 +130,55 @@ export type RecordRetrievalFeedbackOptions = {
 export type RunContextDoctorOptions = {
   contextRootDir?: string;
   maxFindings?: number;
+};
+
+export type WarmContextCachesOptions = {
+  includeDeprecated?: boolean;
+  index?: boolean;
+  embeddings?: boolean;
+  dims?: number;
+};
+
+export type WarmContextCachesResult = {
+  key: string;
+  retrieval: {
+    cache_path: string;
+    units_count: number;
+    include_deprecated: boolean;
+  };
+  context_index?: {
+    cache_path: string;
+    units_count: number;
+    include_deprecated: boolean;
+  };
+  semsearch?: {
+    cache_path: string;
+    dims: number;
+    units_count: number;
+    include_deprecated: boolean;
+  };
+};
+
+export type GetContextCacheStatusOptions = {
+  includeDeprecated?: boolean;
+  dims?: number;
+};
+
+export type ContextCacheStatusResult = {
+  key: string;
+  retrieval: RetrievalCorpusCacheStatus;
+  context_index: ContextIndexCacheStatus;
+  semsearch: SemsearchEmbeddingCacheStatus;
+};
+
+export type ClearContextCachesResult = {
+  key: string;
+  removed: string[];
+};
+
+export type RunGoalDoctorOptions = {
+  includeDeprecatedContext?: boolean;
+  today?: string;
 };
 
 export type StartTaskSessionOptions = BuildPackageOptions & {
@@ -156,14 +233,32 @@ function resolveFromRoot(projectRoot: string, p: string): string {
   return path.isAbsolute(p) ? p : path.resolve(projectRoot, p);
 }
 
+function toPosixPath(input: string): string {
+  return input.replaceAll('\\', '/');
+}
+
+function parsePositiveInt(raw: unknown, fallback: number): number {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return Math.floor(raw);
+  if (typeof raw !== 'string') return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return parsed;
+}
+
 export class ContextProvider {
   private readonly projectRoot: string;
   private readonly contextRootDir: string;
   private readonly goalsRegistryPath: string;
   private readonly componentRegistryPath: string;
+  private readonly cacheEnabledByDefault: boolean;
+  private readonly hasContextRootOverride: boolean;
+  private readonly hasGoalsRegistryOverride: boolean;
+  private layoutPromise?: Promise<ProjectLayout>;
 
   constructor(options?: ContextProviderOptions) {
     this.projectRoot = options?.projectRoot ? path.resolve(options.projectRoot) : process.cwd();
+    this.hasContextRootOverride = options?.contextRootDir !== undefined;
+    this.hasGoalsRegistryOverride = options?.goalsRegistryPath !== undefined;
     this.contextRootDir = resolveFromRoot(this.projectRoot, options?.contextRootDir ?? 'Context');
     this.goalsRegistryPath = resolveFromRoot(
       this.projectRoot,
@@ -173,37 +268,190 @@ export class ContextProvider {
       this.projectRoot,
       'agent-cognition-research/registries/component_registry.md'
     );
+    this.cacheEnabledByDefault = options?.cache ?? true;
+  }
+
+  private async resolveLayout(): Promise<ProjectLayout> {
+    if (!this.layoutPromise) {
+      const argv = ['node', 'cad', '--project-root', this.projectRoot];
+      this.layoutPromise = resolveProjectLayout({
+        cwd: this.projectRoot,
+        argv,
+        env: process.env
+      });
+    }
+    return this.layoutPromise;
+  }
+
+  private buildFingerprintStoreRoots(layout: ProjectLayout): {
+    context?: string;
+    iterations?: string;
+    registries?: string;
+  } {
+    const storeRoots: { context?: string; iterations?: string; registries?: string } = layout.manifest
+      ?.stores
+      ? { ...layout.manifest.stores }
+      : {};
+    if (this.hasContextRootOverride) {
+      const resolvedOverride = path.resolve(this.contextRootDir);
+      const relativeOverride = path.relative(layout.projectRoot, resolvedOverride) || '.';
+      storeRoots.context = relativeOverride;
+    }
+    return storeRoots;
+  }
+
+  private async computeContextCacheFingerprintKey(layout: ProjectLayout): Promise<{
+    fingerprints: FileFingerprint[];
+    key: string;
+  }> {
+    const fingerprints = await computeStoreFingerprints(
+      layout.projectRoot,
+      this.buildFingerprintStoreRoots(layout)
+    );
+    const key = resolveContextCacheKey(fingerprints);
+    return { fingerprints, key };
+  }
+
+  private buildPackageFromState(options: {
+    units: ParsedContextUnit[];
+    goals: ContextPackageGoal[];
+    components: string[];
+    strategy?: RetrievalStrategy;
+    componentCatalog?: Awaited<ReturnType<ComponentStore['list']>>;
+    buildOptions?: BuildPackageOptions;
+    retrievalCaches?: RetrievalCorpusCaches;
+  }): ContextPackage {
+    const task = options.buildOptions?.task?.trim();
+    const packageOptions: Parameters<typeof buildContextPackage>[0] = {
+      units: options.units,
+      goals: options.goals,
+      components: options.components,
+      ...(options.strategy === 'adaptive-v1' && options.componentCatalog
+        ? { componentCatalog: options.componentCatalog }
+        : {})
+    };
+    if (task && task.length > 0) packageOptions.task = task;
+    if (options.buildOptions?.layer !== undefined) packageOptions.layer = options.buildOptions.layer;
+    if (options.buildOptions?.budgetChars !== undefined)
+      packageOptions.budgetChars = options.buildOptions.budgetChars;
+    if (options.buildOptions?.maxUnits !== undefined)
+      packageOptions.maxUnits = options.buildOptions.maxUnits;
+    if (options.buildOptions?.includeDeprecated !== undefined)
+      packageOptions.includeDeprecated = options.buildOptions.includeDeprecated;
+    if (options.buildOptions?.strategy !== undefined)
+      packageOptions.strategy = options.buildOptions.strategy;
+    if (options.buildOptions?.hybridV2 !== undefined)
+      packageOptions.hybridV2 = options.buildOptions.hybridV2;
+    if (options.buildOptions?.retrievalWeights !== undefined)
+      packageOptions.weights = options.buildOptions.retrievalWeights;
+    if (options.buildOptions?.diagnostics !== undefined)
+      packageOptions.diagnostics = options.buildOptions.diagnostics;
+    if (options.buildOptions?.explain !== undefined)
+      packageOptions.explain = options.buildOptions.explain;
+
+    const retrievalCaches =
+      options.retrievalCaches ??
+      precomputeRetrievalCorpusCaches(options.units, {
+        ...(options.buildOptions?.includeDeprecated !== undefined
+          ? { includeDeprecated: options.buildOptions.includeDeprecated }
+          : {})
+      });
+    packageOptions.haystackCache = retrievalCaches.haystackCache;
+    packageOptions.tokenDocumentFrequency = retrievalCaches.token_df;
+    packageOptions.relatedGraph = retrievalCaches.related_graph;
+    packageOptions.costCharsById = retrievalCaches.cost_chars_by_id;
+    packageOptions.corpusIndex = retrievalCaches.index;
+
+    return buildContextPackage(packageOptions);
   }
 
   async buildPackage(options?: BuildPackageOptions): Promise<ContextPackage> {
-    const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
-    const units = await ctxStore.list();
-
-    const goalStore = new GoalStore({ registryPath: this.goalsRegistryPath });
+    const cacheEnabled = options?.cache ?? this.cacheEnabledByDefault;
+    const components = options?.components?.map((c) => c.trim()).filter(Boolean) ?? [];
     const goalIds = options?.goalIds?.map((g) => g.trim()).filter(Boolean) ?? [];
+    const strategy = options?.strategy;
 
-    let selectedGoals: ContextPackageGoal[] = [];
-    if (goalIds.length > 0) {
-      for (const goalId of goalIds) {
-        const goal = await goalStore.get(goalId);
-        if (!goal) throw new Error(`Goal not found: ${goalId}`);
-        selectedGoals.push({
-          id: goal.id,
-          statement: goal.statement,
-          related_context: goal.related_context
-        });
-      }
-    } else {
-      const all = await goalStore.list();
-      selectedGoals = all
-        .filter((g) => g.status === 'active')
-        .map((g) => ({ id: g.id, statement: g.statement, related_context: g.related_context }));
+    const useSnapshotPath = !this.hasContextRootOverride && !this.hasGoalsRegistryOverride;
+    if (useSnapshotPath) {
+      const layout = await this.resolveLayout();
+      const snapshotResult = await loadStoreSnapshot({
+        projectRoot: layout.projectRoot,
+        ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+      });
+      const snapshot = snapshotResult.snapshot;
+      const units = snapshot.payload.context_units;
+      const goalsById = new Map(snapshot.payload.goals.map((goal) => [goal.id, goal]));
+      const selectedGoals: ContextPackageGoal[] =
+        goalIds.length > 0
+          ? goalIds.map((goalId) => {
+              const goal = goalsById.get(goalId);
+              if (!goal) throw new Error(`Goal not found: ${goalId}`);
+              return {
+                id: goal.id,
+                statement: goal.statement,
+                related_context: goal.related_context
+              };
+            })
+          : snapshot.payload.goals
+              .filter((goal) => goal.status === 'active')
+              .map((goal) => ({
+                id: goal.id,
+                statement: goal.statement,
+                related_context: goal.related_context
+              }));
+
+      const componentCatalog =
+        strategy === 'adaptive-v1' ? snapshot.payload.components : undefined;
+
+      const retrievalCaches =
+        cacheEnabled && snapshot.fingerprints.length > 0
+          ? (
+              await getOrCreateRetrievalCorpusCache({
+                units,
+                key: resolveContextCacheKey(snapshot.fingerprints),
+                includeDeprecated: options?.includeDeprecated ?? false,
+                projectRoot: layout.projectRoot
+              })
+            ).caches
+          : undefined;
+
+      return this.buildPackageFromState({
+        units,
+        goals: selectedGoals,
+        components,
+        ...(strategy ? { strategy } : {}),
+        ...(componentCatalog ? { componentCatalog } : {}),
+        ...(options ? { buildOptions: options } : {}),
+        ...(retrievalCaches ? { retrievalCaches } : {})
+      });
     }
 
-    const task = options?.task?.trim();
-    const components = options?.components?.map((c) => c.trim()).filter(Boolean) ?? [];
-    let componentCatalog = [] as Awaited<ReturnType<ComponentStore['list']>>;
-    if (options?.strategy === 'adaptive-v1') {
+    const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
+    const units = await ctxStore.list();
+    const goalStore = new GoalStore({ registryPath: this.goalsRegistryPath });
+    const selectedGoals: ContextPackageGoal[] =
+      goalIds.length > 0
+        ? await Promise.all(
+            goalIds.map(async (goalId) => {
+              const goal = await goalStore.get(goalId);
+              if (!goal) throw new Error(`Goal not found: ${goalId}`);
+              return {
+                id: goal.id,
+                statement: goal.statement,
+                related_context: goal.related_context
+              };
+            })
+          )
+        : (await goalStore.list())
+            .filter((goal) => goal.status === 'active')
+            .map((goal) => ({
+              id: goal.id,
+              statement: goal.statement,
+              related_context: goal.related_context
+            }));
+
+    let componentCatalog: Awaited<ReturnType<ComponentStore['list']>> | undefined;
+    if (strategy === 'adaptive-v1') {
       try {
         componentCatalog = await new ComponentStore({
           registryPath: this.componentRegistryPath
@@ -213,25 +461,14 @@ export class ContextProvider {
       }
     }
 
-    const packageOptions: Parameters<typeof buildContextPackage>[0] = {
+    return this.buildPackageFromState({
       units,
       goals: selectedGoals,
       components,
-      ...(options?.strategy === 'adaptive-v1' ? { componentCatalog } : {})
-    };
-    if (task && task.length > 0) packageOptions.task = task;
-    if (options?.layer !== undefined) packageOptions.layer = options.layer;
-    if (options?.budgetChars !== undefined) packageOptions.budgetChars = options.budgetChars;
-    if (options?.maxUnits !== undefined) packageOptions.maxUnits = options.maxUnits;
-    if (options?.includeDeprecated !== undefined)
-      packageOptions.includeDeprecated = options.includeDeprecated;
-    if (options?.strategy !== undefined) packageOptions.strategy = options.strategy;
-    if (options?.hybridV2 !== undefined) packageOptions.hybridV2 = options.hybridV2;
-    if (options?.retrievalWeights !== undefined) packageOptions.weights = options.retrievalWeights;
-    if (options?.diagnostics !== undefined) packageOptions.diagnostics = options.diagnostics;
-    if (options?.explain !== undefined) packageOptions.explain = options.explain;
-
-    return buildContextPackage(packageOptions);
+      ...(strategy ? { strategy } : {}),
+      ...(componentCatalog ? { componentCatalog } : {}),
+      ...(options ? { buildOptions: options } : {})
+    });
   }
 
   async explainPackage(options?: ExplainPackageOptions): Promise<ContextPackageExplanation> {
@@ -488,5 +725,149 @@ export class ContextProvider {
     );
 
     return { session: nextSession };
+  }
+
+  async warmContextCaches(options?: WarmContextCachesOptions): Promise<WarmContextCachesResult> {
+    const layout = await this.resolveLayout();
+    const includeDeprecated = options?.includeDeprecated ?? false;
+    const dims = parsePositiveInt(options?.dims, 512);
+
+    const [units, fingerprinted] = await Promise.all([
+      new ContextStore({ rootDir: this.contextRootDir }).list(),
+      this.computeContextCacheFingerprintKey(layout)
+    ]);
+
+    const retrieval = await warmRetrievalCorpusCache({
+      units,
+      fingerprints: fingerprinted.fingerprints,
+      includeDeprecated,
+      projectRoot: layout.projectRoot
+    });
+
+    let contextIndex:
+      | {
+          key: string;
+          cachePath: string;
+          units_count: number;
+          include_deprecated: boolean;
+        }
+      | undefined;
+    if (options?.index) {
+      contextIndex = await warmContextIndexCache({
+        units,
+        fingerprints: fingerprinted.fingerprints,
+        includeDeprecated,
+        projectRoot: layout.projectRoot,
+        contextRoot: this.contextRootDir
+      });
+    }
+
+    let semsearch:
+      | {
+          key: string;
+          cachePath: string;
+          dims: number;
+          units_count: number;
+          include_deprecated: boolean;
+        }
+      | undefined;
+    if (options?.embeddings) {
+      semsearch = await warmSemsearchEmbeddingCache({
+        units,
+        fingerprints: fingerprinted.fingerprints,
+        dims,
+        includeDeprecated,
+        projectRoot: layout.projectRoot
+      });
+    }
+
+    return {
+      key: retrieval.key,
+      retrieval: {
+        cache_path: toPosixPath(path.relative(layout.projectRoot, retrieval.cachePath)),
+        units_count: retrieval.units_count,
+        include_deprecated: retrieval.include_deprecated
+      },
+      ...(contextIndex
+        ? {
+            context_index: {
+              cache_path: toPosixPath(path.relative(layout.projectRoot, contextIndex.cachePath)),
+              units_count: contextIndex.units_count,
+              include_deprecated: contextIndex.include_deprecated
+            }
+          }
+        : {}),
+      ...(semsearch
+        ? {
+            semsearch: {
+              cache_path: toPosixPath(path.relative(layout.projectRoot, semsearch.cachePath)),
+              dims: semsearch.dims,
+              units_count: semsearch.units_count,
+              include_deprecated: semsearch.include_deprecated
+            }
+          }
+        : {})
+    };
+  }
+
+  async getContextCacheStatus(options?: GetContextCacheStatusOptions): Promise<ContextCacheStatusResult> {
+    const layout = await this.resolveLayout();
+    const includeDeprecated = options?.includeDeprecated ?? false;
+    const dims = parsePositiveInt(options?.dims, 512);
+    const fingerprinted = await this.computeContextCacheFingerprintKey(layout);
+
+    const [retrieval, contextIndex, semsearch] = await Promise.all([
+      getRetrievalCorpusCacheStatus({
+        key: fingerprinted.key,
+        includeDeprecated,
+        projectRoot: layout.projectRoot
+      }),
+      getContextIndexCacheStatus({
+        key: fingerprinted.key,
+        includeDeprecated,
+        projectRoot: layout.projectRoot
+      }),
+      getSemsearchEmbeddingCacheStatus({
+        key: fingerprinted.key,
+        dims,
+        includeDeprecated,
+        projectRoot: layout.projectRoot
+      })
+    ]);
+
+    return {
+      key: fingerprinted.key,
+      retrieval,
+      context_index: contextIndex,
+      semsearch
+    };
+  }
+
+  async clearContextCaches(): Promise<ClearContextCachesResult> {
+    const layout = await this.resolveLayout();
+    const fingerprinted = await this.computeContextCacheFingerprintKey(layout);
+    const removed = await clearContextCachesForKey({
+      key: fingerprinted.key,
+      projectRoot: layout.projectRoot
+    });
+    return {
+      key: fingerprinted.key,
+      removed
+    };
+  }
+
+  async runGoalDoctor(options?: RunGoalDoctorOptions): Promise<GoalDoctorReport> {
+    const [goals, contextUnits] = await Promise.all([
+      new GoalStore({ registryPath: this.goalsRegistryPath }).list(),
+      new ContextStore({ rootDir: this.contextRootDir }).list()
+    ]);
+    return runGoalDoctor({
+      goals,
+      context_units: contextUnits,
+      ...(options?.includeDeprecatedContext !== undefined
+        ? { includeDeprecatedContext: options.includeDeprecatedContext }
+        : {}),
+      ...(options?.today ? { today: options.today } : {})
+    });
   }
 }

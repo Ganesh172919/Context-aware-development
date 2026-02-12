@@ -54,6 +54,17 @@ metrics:
       - npm run ctx:eval
       - npm run ctx:eval:solo
 
+  - metric: context_overload_threshold_proxy
+    research_refs:
+      - agent-cognition-research/research/research_agenda.md
+      - docs/eval/CONTEXT_BUDGET_CURVES.md
+    commands:
+      - node scripts/ops/context-budget-curve.mjs --suite docs/eval/suites/retrieval-core.yml --budgets 1000,2000,4000,6000,8000 --strategy hybrid-v2 --top-k 10
+    artifacts:
+      - docs/eval/latest/context-budget-curve.json
+    ci_controls:
+      - node scripts/ops/context-budget-curve.mjs --help
+
   - metric: context_review_staleness
     research_refs:
       - agent-cognition-research/research/context_value_and_decay.md
@@ -69,6 +80,22 @@ metrics:
     ci_controls:
       - node dist/cli.js check
       - npm test
+
+  - metric: goal_context_link_integrity
+    research_refs:
+      - agent-cognition-research/core-concepts/goal_context_interaction.md
+      - agent-cognition-research/core-concepts/goal_system.md
+    commands:
+      - cad goal doctor --json
+      - cad metrics --json
+    artifacts:
+      - docs/eval/latest/goal-doctor.json
+    tests:
+      - test/goalDoctor.test.ts
+      - test/metrics.test.ts
+    ci_controls:
+      - node dist/cli.js goal doctor --json
+      - node dist/cli.js metrics --json
 
   - metric: docs_link_integrity
     research_refs:

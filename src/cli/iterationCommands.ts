@@ -22,6 +22,11 @@ import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { generateContextSuggestionBatch } from '../context-engine/contextSuggestion.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
 import { tryGetGitHead, tryGetGitStatusPorcelain } from '../shared/git.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot,
+  type ProjectLayout
+} from '../runtime/projectLayout.js';
 
 function today(): string {
   // Use local date for now; consistent with other registries using YYYY-MM-DD.
@@ -37,6 +42,11 @@ function filesFromPorcelain(porcelain: string[]): string[] {
   return [...new Set(files)].sort();
 }
 
+function resolveIterationsRoot(layout: ProjectLayout, providedRoot?: string): string {
+  if (providedRoot) return resolvePathFromProjectRoot(layout.projectRoot, providedRoot);
+  return layout.iterationsRoot;
+}
+
 export function createIterationCommands(): Command {
   const cmd = new Command('iter')
     .alias('iteration')
@@ -48,7 +58,8 @@ export function createIterationCommands(): Command {
     .option('--root <path>', 'Iterations root (default: ./Iterations)')
     .option('--json', 'Output as JSON')
     .action(async (options: { root?: string; json?: boolean }) => {
-      const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
+      const layout = await resolveProjectLayout();
+      const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
       const records = await store.list();
       if (options.json) {
         process.stdout.write(`${JSON.stringify(records, null, 2)}\n`);
@@ -68,7 +79,8 @@ export function createIterationCommands(): Command {
     .option('--root <path>', 'Iterations root (default: ./Iterations)')
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { root?: string; json?: boolean }) => {
-      const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
+      const layout = await resolveProjectLayout();
+      const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
       const record = await store.get(id);
       if (!record) {
         process.stderr.write(`Not found: ${id}\n`);
@@ -87,7 +99,8 @@ export function createIterationCommands(): Command {
     .description('Validate iteration records (schema + single in_progress)')
     .option('--root <path>', 'Iterations root (default: ./Iterations)')
     .action(async (options: { root?: string }) => {
-      const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
+      const layout = await resolveProjectLayout();
+      const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
       const { ok, errors } = await store.validate();
       if (ok) {
         process.stdout.write('OK\n');
@@ -103,14 +116,12 @@ export function createIterationCommands(): Command {
     .description('Regenerate Iterations/index.md')
     .option('--root <path>', 'Iterations root (default: ./Iterations)')
     .action(async (options: { root?: string }) => {
-      const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
+      const layout = await resolveProjectLayout();
+      const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
       const records = await store.list();
       await store.writeIndex(records);
-      const indexPath = path.join(
-        path.resolve(process.cwd(), options.root ?? 'Iterations'),
-        'index.md'
-      );
-      process.stdout.write(`Wrote ${path.relative(process.cwd(), indexPath)}\n`);
+      const indexPath = path.join(store.rootDir, 'index.md');
+      process.stdout.write(`Wrote ${path.relative(layout.projectRoot, indexPath)}\n`);
     });
 
   cmd
@@ -133,10 +144,10 @@ export function createIterationCommands(): Command {
         notes?: string;
         index?: boolean;
       }) => {
-        const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
-        const cwd = process.cwd();
-        const head = await tryGetGitHead(cwd);
-        const status = await tryGetGitStatusPorcelain(cwd);
+        const layout = await resolveProjectLayout();
+        const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
+        const head = await tryGetGitHead(layout.projectRoot);
+        const status = await tryGetGitStatusPorcelain(layout.projectRoot);
 
         const recordDraft = IterationDraftSchema.parse({
           objective: options.objective,
@@ -190,7 +201,8 @@ export function createIterationCommands(): Command {
           index?: boolean;
         }
       ) => {
-        const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
+        const layout = await resolveProjectLayout();
+        const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
         const existing = await store.get(id);
         if (!existing) {
           process.stderr.write(`Not found: ${id}\n`);
@@ -203,9 +215,8 @@ export function createIterationCommands(): Command {
           return;
         }
 
-        const cwd = process.cwd();
-        const head = await tryGetGitHead(cwd);
-        const status = await tryGetGitStatusPorcelain(cwd);
+        const head = await tryGetGitHead(layout.projectRoot);
+        const status = await tryGetGitStatusPorcelain(layout.projectRoot);
 
         const success = options.success.trim().toLowerCase() === 'true';
 
@@ -233,7 +244,10 @@ export function createIterationCommands(): Command {
         process.stdout.write(`Completed ${id}\n`);
 
         if (options.suggestContext) {
-          const batch = await generateContextSuggestionBatch({ fromDiff: true });
+          const batch = await generateContextSuggestionBatch({
+            fromDiff: true,
+            projectRoot: layout.projectRoot
+          });
           process.stdout.write(
             `Generated ${batch.suggestions.length} context suggestion(s) from current changes.\n`
           );
@@ -253,7 +267,8 @@ export function createIterationCommands(): Command {
     .option('--id <id>', 'Override id (otherwise auto-assign next ITER-XXX)')
     .option('--no-index', 'Do not regenerate Iterations/index.md')
     .action(async (options: { from: string; root?: string; id?: string; index?: boolean }) => {
-      const store = new IterationStore(options.root ? { rootDir: options.root } : undefined);
+      const layout = await resolveProjectLayout();
+      const store = new IterationStore({ rootDir: resolveIterationsRoot(layout, options.root) });
       const raw = await readYamlDocumentFile(path.resolve(process.cwd(), options.from));
       const parsed = IterationDraftSchema.safeParse(raw);
       if (!parsed.success) {

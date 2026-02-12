@@ -14,11 +14,18 @@
  * - Storage rules and invariants: `docs/SCHEMA_REFERENCE.md` and `docs/EDGE_CASES.md`
  */
 import { Command } from 'commander';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { ContextStore } from '../context-engine/contextStore.js';
+import { runGoalDoctor } from '../goal-tracker/goalDoctor.js';
 import { GoalDraftSchema } from '../goal-tracker/goalSchema.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
+import {
+  resolveProjectLayout,
+  resolvePathFromProjectRoot
+} from '../runtime/projectLayout.js';
 
 export function createGoalCommands(): Command {
   const cmd = new Command('goal').description('Manage the goals registry');
@@ -32,7 +39,11 @@ export function createGoalCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (options: { file?: string; json?: boolean }) => {
-      const store = new GoalStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'goals_registry.md');
+      const store = new GoalStore({ registryPath });
       const goals = await store.list();
 
       if (options.json) {
@@ -57,7 +68,11 @@ export function createGoalCommands(): Command {
     )
     .option('--json', 'Output as JSON')
     .action(async (id: string, options: { file?: string; json?: boolean }) => {
-      const store = new GoalStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'goals_registry.md');
+      const store = new GoalStore({ registryPath });
       const goal = await store.get(id);
       if (!goal) {
         process.stderr.write(`Not found: ${id}\n`);
@@ -79,7 +94,11 @@ export function createGoalCommands(): Command {
       'Goals registry path (default: agent-cognition-research/registries/goals_registry.md)'
     )
     .action(async (options: { file?: string }) => {
-      const store = new GoalStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'goals_registry.md');
+      const store = new GoalStore({ registryPath });
       const { ok, errors } = await store.validate();
       if (ok) {
         process.stdout.write('OK\n');
@@ -89,6 +108,94 @@ export function createGoalCommands(): Command {
       for (const err of errors) process.stderr.write(`- ${err}\n`);
       process.exitCode = 1;
     });
+
+  cmd
+    .command('doctor')
+    .description('Report goal↔context drift signals (missing links, broken links, overdue reviews)')
+    .option('--goal-file <path>', 'Goals registry path')
+    .option('--file <path>', 'Alias for --goal-file')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--include-deprecated-context', 'Include deprecated context units when validating links')
+    .option('--format <fmt>', 'Output format: text|json', 'text')
+    .option('--out <file>', 'Write report output to file')
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        goalFile?: string;
+        file?: string;
+        root?: string;
+        includeDeprecatedContext?: boolean;
+        format?: string;
+        out?: string;
+        json?: boolean;
+      }) => {
+        const layout = await resolveProjectLayout();
+        const goalFile = options.goalFile ?? options.file;
+        const registryPath = goalFile
+          ? resolvePathFromProjectRoot(layout.projectRoot, goalFile)
+          : path.join(layout.registriesRoot, 'goals_registry.md');
+        const storeRoot = options.root
+          ? resolvePathFromProjectRoot(layout.projectRoot, options.root)
+          : layout.contextRoot;
+
+        const goals = await new GoalStore({ registryPath }).list();
+        const contextUnits = await new ContextStore({ rootDir: storeRoot }).list();
+        const report = runGoalDoctor({
+          goals,
+          context_units: contextUnits,
+          includeDeprecatedContext: options.includeDeprecatedContext ?? false
+        });
+
+        const requestedFormat = options.json
+          ? 'json'
+          : (options.format ?? 'text').trim().toLowerCase();
+        if (requestedFormat !== 'text' && requestedFormat !== 'json') {
+          throw new Error(`Invalid --format ${options.format}; expected text|json`);
+        }
+
+        let rendered = '';
+        if (requestedFormat === 'json') {
+          rendered = `${JSON.stringify(report, null, 2)}\n`;
+        } else {
+          const lines: string[] = [];
+          lines.push('Goal doctor report');
+          lines.push(`Generated at: ${report.generated_at}`);
+          lines.push(`Active goals: ${report.summary.active_goals_total}`);
+          lines.push(
+            `Missing related_context: ${report.summary.active_missing_related_context}`
+          );
+          lines.push(
+            `Broken related_context links: ${report.summary.active_broken_related_context_links}`
+          );
+          lines.push(
+            `Overdue linked context: ${report.summary.active_linked_context_overdue}`
+          );
+          if (report.findings.length > 0) {
+            lines.push('Findings:');
+            for (const finding of report.findings) {
+              lines.push(
+                `- ${finding.severity.toUpperCase()} ${finding.goal_id}${
+                  finding.context_id ? ` ${finding.context_id}` : ''
+                } ${finding.category}: ${finding.message}`
+              );
+            }
+          }
+          rendered = `${lines.join('\n')}\n`;
+        }
+
+        if (options.out) {
+          const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
+          await fs.mkdir(path.dirname(outPath), { recursive: true });
+          await fs.writeFile(outPath, rendered, 'utf8');
+          process.stdout.write(`Wrote ${path.relative(layout.projectRoot, outPath)}\n`);
+          if (!options.json && requestedFormat === 'text') {
+            return;
+          }
+        }
+
+        process.stdout.write(rendered);
+      }
+    );
 
   cmd
     .command('add')
@@ -107,7 +214,11 @@ export function createGoalCommands(): Command {
         process.exitCode = 1;
         return;
       }
-      const store = new GoalStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'goals_registry.md');
+      const store = new GoalStore({ registryPath });
       const addOptions: { idOverride?: string } = {};
       if (options.id) addOptions.idOverride = options.id;
       const goal = await store.add(parsed.data, addOptions);
@@ -131,7 +242,11 @@ export function createGoalCommands(): Command {
         process.exitCode = 1;
         return;
       }
-      const store = new GoalStore(options.file ? { registryPath: options.file } : undefined);
+      const layout = await resolveProjectLayout();
+      const registryPath = options.file
+        ? resolvePathFromProjectRoot(layout.projectRoot, options.file)
+        : path.join(layout.registriesRoot, 'goals_registry.md');
+      const store = new GoalStore({ registryPath });
       await store.update(id, parsed.data);
       process.stdout.write(`Updated ${id}\n`);
     });

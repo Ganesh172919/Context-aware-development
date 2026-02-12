@@ -27,7 +27,15 @@
     "onCommand:contextos.contextPackageProfiled",
     "onCommand:contextos.generateContextSuggestions",
     "onCommand:contextos.applyContextSuggestion",
-    "onCommand:contextos.addRetrievalFeedback"
+    "onCommand:contextos.addRetrievalFeedback",
+    "onCommand:contextos.warmContextCaches",
+    "onCommand:contextos.showContextCacheStatus",
+    "onCommand:contextos.clearContextCaches",
+    "onCommand:contextos.runGoalDoctor",
+    "onCommand:contextos.runContextDoctor",
+    "onCommand:contextos.startTaskSession",
+    "onCommand:contextos.checkpointTaskSession",
+    "onCommand:contextos.closeTaskSession"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -95,6 +103,38 @@
       {
         "command": "contextos.addRetrievalFeedback",
         "title": "ContextOS: Record Retrieval Feedback"
+      },
+      {
+        "command": "contextos.warmContextCaches",
+        "title": "ContextOS: Warm Context Caches"
+      },
+      {
+        "command": "contextos.showContextCacheStatus",
+        "title": "ContextOS: Show Context Cache Status"
+      },
+      {
+        "command": "contextos.clearContextCaches",
+        "title": "ContextOS: Clear Context Caches"
+      },
+      {
+        "command": "contextos.runGoalDoctor",
+        "title": "ContextOS: Run Goal Doctor"
+      },
+      {
+        "command": "contextos.runContextDoctor",
+        "title": "ContextOS: Run Context Doctor"
+      },
+      {
+        "command": "contextos.startTaskSession",
+        "title": "ContextOS: Start Task Session"
+      },
+      {
+        "command": "contextos.checkpointTaskSession",
+        "title": "ContextOS: Checkpoint Task Session"
+      },
+      {
+        "command": "contextos.closeTaskSession",
+        "title": "ContextOS: Close Task Session"
       }
     ],
     "configuration": {

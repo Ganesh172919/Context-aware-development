@@ -1,0 +1,62 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { runNode } from './helpers/exec.js';
+
+const tempDirs: string[] = [];
+
+async function makeTempRoot(): Promise<string> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-baseline-dashboard-'));
+  tempDirs.push(root);
+  return root;
+}
+
+describe('baseline-dashboard script', () => {
+  afterEach(async () => {
+    for (const dir of tempDirs.splice(0)) {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('uses adoption artifact-first when docs/eval/latest/adoption-check.json exists', async () => {
+    const repoRoot = process.cwd();
+    const scriptPath = path.resolve(repoRoot, 'scripts/ops/baseline-dashboard.mjs');
+    const root = await makeTempRoot();
+
+    const latestDir = path.join(root, 'docs', 'eval', 'latest');
+    await fs.mkdir(latestDir, { recursive: true });
+    await fs.writeFile(
+      path.join(latestDir, 'adoption-check.json'),
+      `${JSON.stringify({ ok: true, metrics: { iterations_total: 1, feedback_events: 0, task_sessions_total: 1, task_completion_rate: 1 } })}\n`,
+      'utf8'
+    );
+
+    await runNode([scriptPath], { cwd: root, timeoutMs: 40_000 });
+    const dashboardRaw = await fs.readFile(path.join(latestDir, 'baseline-dashboard.json'), 'utf8');
+    const dashboard = JSON.parse(dashboardRaw) as {
+      adoption?: { ok?: boolean; missing_artifact?: string };
+    };
+    expect(dashboard.adoption?.ok).toBe(true);
+    expect(dashboard.adoption?.missing_artifact).toBeUndefined();
+  });
+
+  it('supports artifact-only mode with partial output and missing artifact guidance', async () => {
+    const repoRoot = process.cwd();
+    const scriptPath = path.resolve(repoRoot, 'scripts/ops/baseline-dashboard.mjs');
+    const root = await makeTempRoot();
+
+    await runNode([scriptPath, '--artifact-only'], { cwd: root, timeoutMs: 40_000 });
+    const outPath = path.join(root, 'docs', 'eval', 'latest', 'baseline-dashboard.json');
+    const dashboardRaw = await fs.readFile(outPath, 'utf8');
+    const dashboard = JSON.parse(dashboardRaw) as {
+      missing_artifacts?: Array<{ path: string }>;
+      adoption?: { missing_artifact?: string };
+    };
+
+    expect(Array.isArray(dashboard.missing_artifacts)).toBe(true);
+    expect(dashboard.missing_artifacts?.some((item) => item.path === 'docs/eval/latest/adoption-check.json')).toBe(true);
+    expect(dashboard.adoption?.missing_artifact).toBe('docs/eval/latest/adoption-check.json');
+  });
+});
+

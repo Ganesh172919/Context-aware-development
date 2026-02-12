@@ -34,6 +34,7 @@ import {
 } from '../context-engine/semanticSearch.js';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { loadStoreSnapshot } from '../runtime/storeCache.js';
+import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
 
 type PerfStats = {
@@ -149,6 +150,10 @@ export function createPerfCommands(): Command {
     .option('--iterations <n>', 'Measured iterations per operation', '20')
     .option('--warmup <n>', 'Warmup iterations per operation', '5')
     .option('--assert-p95 <ms>', 'Fail if any operation p95 exceeds this threshold (ms)')
+    .option(
+      '--measure-incremental-refresh',
+      'Measure incremental store snapshot refresh by mutating one context unit file'
+    )
     .option('--json', 'Output JSON')
     .option('--out <file>', 'Write JSON report to file')
     .action(
@@ -156,6 +161,7 @@ export function createPerfCommands(): Command {
         iterations: string;
         warmup: string;
         assertP95?: string;
+        measureIncrementalRefresh?: boolean;
         json?: boolean;
         out?: string;
       }) => {
@@ -167,7 +173,14 @@ export function createPerfCommands(): Command {
           throw new Error(`Invalid --assert-p95 ${options.assertP95}; expected a positive number`);
         }
 
-        const snapshotResult = await loadStoreSnapshot();
+        const layout = await resolveProjectLayout();
+        const projectRoot = layout.projectRoot;
+        const snapshotOptions = {
+          projectRoot,
+          ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
+        };
+
+        const snapshotResult = await loadStoreSnapshot(snapshotOptions);
         const payload = snapshotResult.snapshot.payload;
 
         const activeGoals = payload.goals
@@ -181,21 +194,49 @@ export function createPerfCommands(): Command {
         const retrievalCaches = precomputeRetrievalCorpusCaches(payload.context_units);
         const embeddingCache = precomputeSemanticEmbeddings(payload.context_units, 512);
         const componentCatalog = payload.components;
+        const incrementalRefreshMarker = '# cad-perf:incremental-refresh';
+        const incrementalRefreshTargetPath = options.measureIncrementalRefresh
+          ? payload.context_units.at(0)?.__meta.file
+          : undefined;
+        const mutateIncrementalRefreshTarget = async (): Promise<void> => {
+          if (!incrementalRefreshTargetPath) return;
+          const original = await fs.readFile(incrementalRefreshTargetPath, 'utf8');
+          const trimmed = original.trimEnd();
+          const mutated = trimmed.endsWith(incrementalRefreshMarker)
+            ? `${trimmed.slice(0, -incrementalRefreshMarker.length).trimEnd()}\n`
+            : `${trimmed}\n${incrementalRefreshMarker}\n`;
+          await fs.writeFile(incrementalRefreshTargetPath, mutated, 'utf8');
+          try {
+            await loadStoreSnapshot(snapshotOptions);
+          } finally {
+            await fs.writeFile(incrementalRefreshTargetPath, original, 'utf8');
+          }
+        };
         let contextIterChecksum = 0;
 
         const operations: Array<{ name: string; fn: () => void | Promise<void> }> = [
           {
             name: 'store_snapshot_load',
             fn: async () => {
-              await loadStoreSnapshot();
+              await loadStoreSnapshot(snapshotOptions);
             }
           },
           {
             name: 'store_snapshot_refresh',
             fn: async () => {
-              await loadStoreSnapshot({ forceRefresh: true });
+              await loadStoreSnapshot({ ...snapshotOptions, forceRefresh: true });
             }
           },
+          ...(incrementalRefreshTargetPath
+            ? [
+                {
+                  name: 'store_snapshot_incremental_refresh',
+                  fn: async () => {
+                    await mutateIncrementalRefreshTarget();
+                  }
+                }
+              ]
+            : []),
           {
             name: 'context_units_iterate',
             fn: () => {
@@ -227,7 +268,8 @@ export function createPerfCommands(): Command {
                 haystackCache: retrievalCaches.haystackCache,
                 tokenDocumentFrequency: retrievalCaches.token_df,
                 relatedGraph: retrievalCaches.related_graph,
-                costCharsById: retrievalCaches.cost_chars_by_id
+                costCharsById: retrievalCaches.cost_chars_by_id,
+                corpusIndex: retrievalCaches.index
               });
             }
           },
@@ -245,7 +287,8 @@ export function createPerfCommands(): Command {
                 haystackCache: retrievalCaches.haystackCache,
                 tokenDocumentFrequency: retrievalCaches.token_df,
                 relatedGraph: retrievalCaches.related_graph,
-                costCharsById: retrievalCaches.cost_chars_by_id
+                costCharsById: retrievalCaches.cost_chars_by_id,
+                corpusIndex: retrievalCaches.index
               });
             }
           },
@@ -264,7 +307,8 @@ export function createPerfCommands(): Command {
                 haystackCache: retrievalCaches.haystackCache,
                 tokenDocumentFrequency: retrievalCaches.token_df,
                 relatedGraph: retrievalCaches.related_graph,
-                costCharsById: retrievalCaches.cost_chars_by_id
+                costCharsById: retrievalCaches.cost_chars_by_id,
+                corpusIndex: retrievalCaches.index
               });
             }
           },
@@ -314,7 +358,7 @@ export function createPerfCommands(): Command {
         };
 
         if (options.out) {
-          const outPath = path.resolve(process.cwd(), options.out);
+          const outPath = resolvePathFromProjectRoot(projectRoot, options.out);
           await fs.mkdir(path.dirname(outPath), { recursive: true });
           await fs.writeFile(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
         }
@@ -345,7 +389,7 @@ export function createPerfCommands(): Command {
         }
         if (options.out) {
           process.stdout.write(
-            `Wrote ${path.relative(process.cwd(), path.resolve(process.cwd(), options.out))}\n`
+            `Wrote ${path.relative(projectRoot, resolvePathFromProjectRoot(projectRoot, options.out))}\n`
           );
         }
       }

@@ -21,7 +21,8 @@ import {
   findCodeFenceByMarker,
   findCodeFenceAfterHeading,
   getFenceContent,
-  insertBeforeFenceEnd
+  insertBeforeFenceEnd,
+  replaceFenceContent
 } from '../shared/markdownCodeFence.js';
 import { stringifyYaml } from '../shared/yamlFile.js';
 import { DecisionEntrySchema, type DecisionDraft, type DecisionEntry } from './decisionSchema.js';
@@ -84,6 +85,19 @@ export class DecisionHistoryStore {
     const nextMarkdown = insertBeforeFenceEnd(markdown, fence, insertion);
     await atomicWriteFile(this.historyPath, nextMarkdown, { encoding: 'utf8' });
     return entry;
+  }
+
+  async update(id: string, draft: DecisionDraft): Promise<DecisionEntry> {
+    const { markdown, fence, decisions } = await this.loadRaw();
+    const idx = decisions.findIndex((decision) => decision.id === id);
+    if (idx === -1) throw new Error(`Not found: ${id}`);
+
+    const updated: DecisionEntry = DecisionEntrySchema.parse({ ...draft, id });
+    decisions[idx] = updated;
+
+    const nextMarkdown = replaceFenceContent(markdown, fence, stringifyYaml(decisions));
+    await atomicWriteFile(this.historyPath, nextMarkdown, { encoding: 'utf8' });
+    return updated;
   }
 
   private resolveId(requestedId: string | undefined, existing: string[]): string {

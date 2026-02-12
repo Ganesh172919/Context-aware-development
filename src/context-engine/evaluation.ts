@@ -108,6 +108,7 @@ export type EvaluateRetrievalSuiteOptions = {
     tokenDocumentFrequency?: Map<string, number>;
     relatedGraph?: Map<string, string[]>;
     costCharsById?: Map<string, number>;
+    corpusIndex?: RetrievalCorpusCaches['index'];
   };
   semsearchOptions?: {
     dims?: number;
@@ -207,6 +208,7 @@ function buildPackageCaseReport(
     tokenDocumentFrequency: Map<string, number>;
     relatedGraph: Map<string, string[]>;
     costCharsById: Map<string, number>;
+    corpusIndex: RetrievalCorpusCaches['index'];
   }
 ): RetrievalEvalCaseReport {
   const task = entry.task?.trim();
@@ -237,7 +239,8 @@ function buildPackageCaseReport(
     haystackCache: caches.haystackCache,
     tokenDocumentFrequency: caches.tokenDocumentFrequency,
     relatedGraph: caches.relatedGraph,
-    costCharsById: caches.costCharsById
+    costCharsById: caches.costCharsById,
+    corpusIndex: caches.corpusIndex
   });
 
   const retrievedIds = pkg.units.map((unit) => unit.unit.id);
@@ -399,7 +402,8 @@ export function evaluateRetrievalSuite(
       options.packageOptions?.haystackCache !== undefined &&
       options.packageOptions.tokenDocumentFrequency !== undefined &&
       options.packageOptions.relatedGraph !== undefined &&
-      options.packageOptions.costCharsById !== undefined;
+      options.packageOptions.costCharsById !== undefined &&
+      options.packageOptions.corpusIndex !== undefined;
     if (!hasAllProvidedCaches) {
       corpusCaches = precomputeRetrievalCorpusCaches(options.units, {
         includeDeprecated: options.packageOptions?.includeDeprecated ?? false
@@ -417,7 +421,13 @@ export function evaluateRetrievalSuite(
       relatedGraph:
         options.packageOptions?.relatedGraph ?? corpusCaches?.related_graph ?? new Map<string, string[]>(),
       costCharsById:
-        options.packageOptions?.costCharsById ?? corpusCaches?.cost_chars_by_id ?? new Map<string, number>()
+        options.packageOptions?.costCharsById ?? corpusCaches?.cost_chars_by_id ?? new Map<string, number>(),
+      corpusIndex:
+        options.packageOptions?.corpusIndex ??
+        corpusCaches?.index ??
+        precomputeRetrievalCorpusCaches(options.units, {
+          includeDeprecated: options.packageOptions?.includeDeprecated ?? false
+        }).index
     };
     const pkgCases = options.suite.cases.map((entry) =>
       buildPackageCaseReport(entry, options, topK, retrievalCaches)

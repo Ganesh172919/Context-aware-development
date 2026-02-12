@@ -49,6 +49,8 @@ export type MetricsSummary = {
     by_status: Record<string, number>;
     active: number;
     active_missing_related_context: number;
+    broken_related_context_links: number;
+    linked_overdue_context: number;
   };
   decisions: {
     total: number;
@@ -171,15 +173,36 @@ export function computeMetricsSummary(options: {
   const goalByStatus: Record<string, number> = {};
   let activeGoals = 0;
   let activeMissingContext = 0;
+  let activeBrokenRelatedContextLinks = 0;
+  let activeLinkedOverdueContext = 0;
+  const contextById = new Map(contextUnits.map((unit) => [unit.id, unit]));
+  const overdueContextIds = new Set(overdueUnits.map((unit) => unit.id));
   for (const goal of options.goals) {
     increment(goalByStatus, goal.status);
     if (goal.status === 'active') {
       activeGoals += 1;
       if (goal.related_context.length === 0) activeMissingContext += 1;
+      for (const ctxId of goal.related_context) {
+        if (!contextById.has(ctxId)) {
+          activeBrokenRelatedContextLinks += 1;
+          continue;
+        }
+        if (overdueContextIds.has(ctxId)) {
+          activeLinkedOverdueContext += 1;
+        }
+      }
     }
   }
   if (activeMissingContext > 0) {
     warnings.push(`Active goals missing related_context: ${activeMissingContext}`);
+  }
+  if (activeBrokenRelatedContextLinks > 0) {
+    warnings.push(
+      `Active goals have broken related_context links: ${activeBrokenRelatedContextLinks}`
+    );
+  }
+  if (activeLinkedOverdueContext > 0) {
+    warnings.push(`Active goals link overdue context: ${activeLinkedOverdueContext}`);
   }
 
   const decisionByStatus: Record<string, number> = {};
@@ -295,7 +318,9 @@ export function computeMetricsSummary(options: {
       total: options.goals.length,
       by_status: goalByStatus,
       active: activeGoals,
-      active_missing_related_context: activeMissingContext
+      active_missing_related_context: activeMissingContext,
+      broken_related_context_links: activeBrokenRelatedContextLinks,
+      linked_overdue_context: activeLinkedOverdueContext
     },
     decisions: {
       total: options.decisions.length,

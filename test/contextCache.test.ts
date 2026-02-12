@@ -70,6 +70,8 @@ describe('context cache', () => {
       expect(retrieval.caches.token_df.size).toBeGreaterThan(0);
       expect(retrieval.caches.related_graph.size).toBeGreaterThan(0);
       expect(retrieval.caches.cost_chars_by_id.size).toBeGreaterThan(0);
+      expect(retrieval.caches.index.token_postings.size).toBeGreaterThan(0);
+      expect(retrieval.caches.index.component_postings.size).toBeGreaterThan(0);
     }
 
     await warmSemsearchEmbeddingCache({
@@ -162,7 +164,8 @@ describe('context cache', () => {
       haystackCache: loadedRetrieval.caches.haystackCache,
       tokenDocumentFrequency: loadedRetrieval.caches.token_df,
       relatedGraph: loadedRetrieval.caches.related_graph,
-      costCharsById: loadedRetrieval.caches.cost_chars_by_id
+      costCharsById: loadedRetrieval.caches.cost_chars_by_id,
+      corpusIndex: loadedRetrieval.caches.index
     });
     expect(cachedPackage.units.map((item) => item.unit.id)).toEqual(
       baselinePackage.units.map((item) => item.unit.id)

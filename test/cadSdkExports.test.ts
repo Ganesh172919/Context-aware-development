@@ -25,6 +25,7 @@ describe('cad-sdk public exports', () => {
     expect(typeof sdk.applyContextSuggestion).toBe('function');
     expect(typeof sdk.recordRetrievalFeedback).toBe('function');
     expect(typeof sdk.runContextDoctor).toBe('function');
+    expect(typeof sdk.runGoalDoctor).toBe('function');
     expect(typeof sdk.startTaskSession).toBe('function');
     expect(typeof sdk.checkpointTaskSession).toBe('function');
     expect(typeof sdk.closeTaskSession).toBe('function');
@@ -33,6 +34,11 @@ describe('cad-sdk public exports', () => {
     expect(typeof sdk.formatContextUnitAsYaml).toBe('function');
     expect(typeof sdk.computeMetricsSummary).toBe('function');
     expect(typeof sdk.stableStringify).toBe('function');
+
+    expect(typeof sdk.resolveProjectLayout).toBe('function');
+    expect(typeof sdk.getContextIndexCacheStatus).toBe('function');
+    expect(typeof sdk.warmRetrievalCorpusCache).toBe('function');
+    expect(typeof sdk.clearContextCachesForKey).toBe('function');
 
     expect(sdk.CadBundleSchema).toBeTruthy();
     expect(sdk.TaskSessionSchema).toBeTruthy();

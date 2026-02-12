@@ -32,6 +32,7 @@ describe.sequential('cad init', () => {
       await runCad(['init']);
 
       const requiredFiles = [
+        '.cad/project.json',
         'Context/seed_context.md',
         'Context/README.md',
         'Context/index.md',

@@ -22,6 +22,8 @@ import process from 'node:process';
 import { ContextStore } from '../context-engine/contextStore.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
+import { resolveProjectLayout } from '../runtime/projectLayout.js';
+import { writeProjectManifestIfMissing } from '../runtime/projectManifest.js';
 
 type FileSeed = { path: string; content: string };
 
@@ -204,63 +206,60 @@ async function writeIfMissing(filePath: string, content: string): Promise<boolea
   }
 }
 
-async function writeIndexes(projectRoot: string): Promise<void> {
-  const contextRoot = path.join(projectRoot, 'Context');
-  const contextStore = new ContextStore({ rootDir: contextRoot });
+async function writeIndexes(layout: { contextRoot: string; iterationsRoot: string }): Promise<void> {
+  const contextStore = new ContextStore({ rootDir: layout.contextRoot });
   const contextUnits = await contextStore.list();
-  const contextIndex = renderContextIndexMarkdown(contextUnits, { rootDir: contextRoot });
-  await contextStore.writeFile(path.join(contextRoot, 'index.md'), contextIndex);
+  const contextIndex = renderContextIndexMarkdown(contextUnits, { rootDir: layout.contextRoot });
+  await contextStore.writeFile(path.join(layout.contextRoot, 'index.md'), contextIndex);
 
-  const iterationStore = new IterationStore({ rootDir: path.join(projectRoot, 'Iterations') });
+  const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
   await iterationStore.writeIndex();
 }
 
-async function initializeScaffolding(projectRoot: string, options?: { noIndex?: boolean }) {
+async function initializeScaffolding(
+  layout: {
+    projectRoot: string;
+    contextRoot: string;
+    iterationsRoot: string;
+    registriesRoot: string;
+  },
+  options?: { noIndex?: boolean }
+) {
   const date = today();
 
+  const projectRoot = layout.projectRoot;
+  const contextRoot = layout.contextRoot;
+  const iterationsRoot = layout.iterationsRoot;
+  const registriesRoot = layout.registriesRoot;
+
   const directories = [
-    path.join(projectRoot, 'Context'),
-    path.join(projectRoot, 'Context', 'units'),
-    path.join(projectRoot, 'Iterations'),
-    path.join(projectRoot, 'Iterations', 'units'),
-    path.join(projectRoot, 'agent-cognition-research'),
-    path.join(projectRoot, 'agent-cognition-research', 'registries')
+    contextRoot,
+    path.join(contextRoot, 'units'),
+    iterationsRoot,
+    path.join(iterationsRoot, 'units'),
+    path.dirname(registriesRoot),
+    registriesRoot
   ];
   await Promise.all(directories.map((dir) => fs.mkdir(dir, { recursive: true })));
 
   const files: FileSeed[] = [
-    { path: path.join(projectRoot, 'Context', 'seed_context.md'), content: renderSeedContext(date) },
-    { path: path.join(projectRoot, 'Context', 'README.md'), content: renderContextReadme() },
-    { path: path.join(projectRoot, 'Iterations', 'README.md'), content: renderIterationsReadme() },
+    { path: path.join(contextRoot, 'seed_context.md'), content: renderSeedContext(date) },
+    { path: path.join(contextRoot, 'README.md'), content: renderContextReadme() },
+    { path: path.join(iterationsRoot, 'README.md'), content: renderIterationsReadme() },
     {
-      path: path.join(projectRoot, 'agent-cognition-research', 'registries', 'goals_registry.md'),
+      path: path.join(registriesRoot, 'goals_registry.md'),
       content: renderGoalsRegistry(date)
     },
     {
-      path: path.join(
-        projectRoot,
-        'agent-cognition-research',
-        'registries',
-        'decision_history.md'
-      ),
+      path: path.join(registriesRoot, 'decision_history.md'),
       content: renderDecisionHistoryRegistry()
     },
     {
-      path: path.join(
-        projectRoot,
-        'agent-cognition-research',
-        'registries',
-        'invariants_registry.md'
-      ),
+      path: path.join(registriesRoot, 'invariants_registry.md'),
       content: renderInvariantsRegistry()
     },
     {
-      path: path.join(
-        projectRoot,
-        'agent-cognition-research',
-        'registries',
-        'component_registry.md'
-      ),
+      path: path.join(registriesRoot, 'component_registry.md'),
       content: renderComponentRegistry(date)
     }
   ];
@@ -276,7 +275,7 @@ async function initializeScaffolding(projectRoot: string, options?: { noIndex?: 
 
   let indexesGenerated = false;
   if (!options?.noIndex) {
-    await writeIndexes(projectRoot);
+    await writeIndexes({ contextRoot, iterationsRoot });
     indexesGenerated = true;
   }
 
@@ -289,8 +288,10 @@ export function createInitCommands(): Command {
   cmd
     .option('--no-index', 'Do not generate Context/index.md and Iterations/index.md')
     .action(async (options: { index?: boolean }) => {
-      const projectRoot = process.cwd();
-      const result = await initializeScaffolding(projectRoot, {
+      const layout = await resolveProjectLayout();
+      await writeProjectManifestIfMissing({ projectRoot: layout.projectRoot });
+
+      const result = await initializeScaffolding(layout, {
         noIndex: options.index === false
       });
 
