@@ -990,6 +990,80 @@ DECISION_ENTRY:
       - cache
       - policy
       - reproducibility
+
+- id: DEC-016
+  title: Promote cognition-layer research artifacts and adaptive-v2 eval controls
+  type: design
+  status: decided
+  decision:
+    statement: |
+      Treat cognition graph outputs, feedback calibration, adaptive-v2 ablations, and deterministic
+      task plans as first-class evidence artifacts. Extend `cad ctx eval` with fixture-driven
+      adaptive-v2 controls (`--feedback-file`, `--feedback-min-events`, `--acceptance-weight`)
+      and record requested/effective strategy metadata for deterministic research runs.
+    rationale: |
+      Cognition-layer capabilities existed but were not fully observable or reproducible in the
+      shared eval harness. Making artifacts and fallback behavior explicit closes the loop between
+      theory, implementation, and CI governance.
+  context:
+    situation: |
+      The repository added typed cognition graphs, Bayesian acceptance priors, and deterministic
+      planning, but evidence flows and eval harnesses lagged behind these capabilities.
+    constraints:
+      - Preserve local-first deterministic behavior (no remote dependencies)
+      - Keep report/schema changes additive for compatibility
+      - Ensure adaptive-v2 gracefully falls back when feedback is insufficient
+    goals_active:
+      - GOAL-001
+    system_state: |
+      Existing evidence refresh already emitted core retrieval/perf artifacts; cognition-layer
+      artifacts and adaptive-v2 eval metadata needed stronger integration and gating.
+  alternatives:
+    - option: Keep adaptive-v2 evaluation only in `ctx package`
+      pros:
+        - Smaller CLI surface
+      cons:
+        - Retrieval suites cannot evaluate adaptive-v2 deterministically
+      rejection_reason: Research comparisons require suite-level evaluation parity.
+    - option: Add non-deterministic online feedback/model services
+      pros:
+        - Potentially richer model behavior
+      cons:
+        - Breaks local-first determinism and reproducibility guarantees
+      rejection_reason: Conflicts with foundational ContextOS invariants.
+  consequences:
+    expected:
+      - Evidence refresh and dashboards expose cognition/connectivity and calibration signals
+      - Adaptive-v2 can be evaluated reproducibly in `cad ctx eval`
+      - Suggestion graph connectivity becomes measurable via `SUG_DRAFT_RELATED` edges
+      - Scale/perf gates include cognition operations and acceptance-model costs
+    actual: []
+  relationships:
+    components_affected:
+      - COMP-003
+      - COMP-014
+      - COMP-015
+      - COMP-016
+      - COMP-017
+    supersedes: null
+    superseded_by: null
+    related_decisions:
+      - DEC-014
+      - DEC-015
+  timeline:
+    proposed: 2026-02-13
+    decided: 2026-02-13
+    implemented: 2026-02-13
+    reviewed: null
+  metadata:
+    decision_maker: project_agent
+    confidence: high
+    reversibility: moderate
+    tags:
+      - cognition
+      - retrieval
+      - evidence
+      - determinism
 ```
 <!-- CAD:END decisions-current -->
 

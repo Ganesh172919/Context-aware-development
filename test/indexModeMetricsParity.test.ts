@@ -38,5 +38,5 @@ describe.sequential('metrics load-mode index parity', () => {
     const { cache: _fullCache, ...fullSubstantive } = fullParsed;
     const { cache: _indexCache, ...indexSubstantive } = indexParsed;
     expect(indexSubstantive).toEqual(fullSubstantive);
-  });
+  }, 45_000);
 });

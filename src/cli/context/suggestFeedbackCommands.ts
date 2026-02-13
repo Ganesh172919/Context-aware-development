@@ -16,6 +16,7 @@ import {
   readRetrievalFeedbackEvents,
   recordRetrievalFeedback
 } from '../../runtime/feedbackStore.js';
+import { GoalStore } from '../../goal-tracker/goalStore.js';
 import { resolveProjectLayout, resolvePathFromProjectRoot } from '../../runtime/projectLayout.js';
 import {
   parsePositiveIntOrThrow,
@@ -58,13 +59,24 @@ export function registerContextSuggestFeedbackCommands(cmd: Command): void {
         const suggestionsDir = options.dir
           ? resolvePathFromProjectRoot(layout.projectRoot, options.dir)
           : path.join(layout.cadRuntimeRoot, 'suggestions');
+        const activeGoalRelatedContext = await new GoalStore({
+          registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+        })
+          .list()
+          .then((goals) =>
+            [...new Set(goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context))]
+              .filter((id) => id.trim().length > 0)
+              .sort((left, right) => left.localeCompare(right))
+          )
+          .catch(() => []);
 
         const batch = await generateContextSuggestionBatch({
           fromDiff: options.fromDiff ?? false,
           ...(options.since ? { since: options.since } : {}),
           ...(options.component.length > 0 ? { components: options.component } : {}),
           ...(componentLocations.length > 0 ? { componentLocations } : {}),
-          suggestionsDir
+          suggestionsDir,
+          activeGoalRelatedContext
         });
 
         if (options.json) {

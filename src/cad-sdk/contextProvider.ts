@@ -664,6 +664,15 @@ export class ContextProvider {
   }
 
   async suggestContext(options?: SuggestContextOptions): Promise<ContextSuggestionBatch> {
+    const activeGoalRelatedContext = await new GoalStore({ registryPath: this.goalsRegistryPath })
+      .list()
+      .then((goals) =>
+        [...new Set(goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context))]
+          .filter((id) => id.trim().length > 0)
+          .sort((left, right) => left.localeCompare(right))
+      )
+      .catch(() => []);
+
     return generateContextSuggestionBatch({
       projectRoot: this.projectRoot,
       ...(options?.fromDiff !== undefined ? { fromDiff: options.fromDiff } : {}),
@@ -671,7 +680,8 @@ export class ContextProvider {
       ...(options?.components && options.components.length > 0
         ? { components: options.components }
         : {}),
-      ...(options?.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+      ...(options?.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {}),
+      activeGoalRelatedContext
     });
   }
 

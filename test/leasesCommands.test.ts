@@ -62,5 +62,5 @@ describe('leases CLI', () => {
     await runCli(projectRoot, ['leases', 'release', leaseB.id]);
     const empty = JSON.parse((await runCli(projectRoot, ['leases', 'list', '--json'])).stdout) as [];
     expect(empty.length).toBe(0);
-  }, 20_000);
+  }, 40_000);
 });

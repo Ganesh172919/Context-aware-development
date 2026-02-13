@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateRetrievalSuite } from '../src/context-engine/evaluation.js';
 import { RetrievalEvalSuiteSchema } from '../src/context-engine/evalSchema.js';
 import type { ParsedContextUnit } from '../src/context-engine/io.js';
+import { fitAcceptanceModel } from '../src/cognition/acceptanceModel.js';
 
 function makeUnit(id: string, statement: string, component: string): ParsedContextUnit {
   return {
@@ -199,5 +200,62 @@ describe('retrieval evaluation harness', () => {
 
     expect(report.package?.cases[0]?.hits).toContain('CTX-018');
     expect(report.semsearch?.cases[0]?.hits).toContain('CTX-018');
+  });
+
+  it('includes optional package_run metadata for adaptive-v2 runs', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-201', 'Adaptive-v2 context for acceptance priors.', 'COMP-201'),
+      makeUnit('CTX-202', 'Secondary context item.', 'COMP-202')
+    ];
+    const suite = RetrievalEvalSuiteSchema.parse({
+      version: 1,
+      metadata: { name: 'adaptive-v2-metadata' },
+      cases: [
+        {
+          id: 'EVAL-ADAPT-001',
+          task: 'adaptive acceptance priors',
+          goal_ids: [],
+          components: ['COMP-201'],
+          expected_ids: ['CTX-201']
+        }
+      ]
+    });
+    const acceptanceModel = fitAcceptanceModel(
+      [{ id: 'FDB-TEST-001', accepted_ids: ['CTX-201'], rejected_ids: ['CTX-202'] }],
+      units.map((unit) => ({
+        id: unit.id,
+        type: unit.type,
+        components: unit.scope.components.map((component) => component.trim().toLowerCase()),
+        tags: unit.tags.map((tag) => tag.trim().toLowerCase())
+      })),
+      { generatedAt: '2026-02-13T00:00:00.000Z' }
+    );
+
+    const report = evaluateRetrievalSuite({
+      suite,
+      units,
+      goals: [],
+      mode: 'package',
+      topK: 5,
+      packageOptions: {
+        strategy: 'adaptive-v2',
+        acceptanceModel,
+        acceptanceWeight: 120
+      },
+      packageRunMetadata: {
+        requested_strategy: 'adaptive-v2',
+        effective_strategy: 'adaptive-v2',
+        feedback_file: 'docs/eval/fixtures/feedback/events.sample.jsonl',
+        feedback_events: 1,
+        feedback_model_applied: true,
+        acceptance_weight: 120
+      }
+    });
+
+    expect(report.package_run).toBeTruthy();
+    expect(report.package_run?.requested_strategy).toBe('adaptive-v2');
+    expect(report.package_run?.effective_strategy).toBe('adaptive-v2');
+    expect(report.package_run?.feedback_model_applied).toBe(true);
+    expect(report.package_run?.acceptance_weight).toBe(120);
   });
 });

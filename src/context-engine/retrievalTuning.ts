@@ -316,6 +316,9 @@ function toEvalReport(
             ...(profile.package.strategy !== undefined
               ? { strategy: profile.package.strategy }
               : {}),
+            ...(profile.package.acceptance_weight !== undefined
+              ? { acceptanceWeight: profile.package.acceptance_weight }
+              : {}),
             ...(profile.package.hybrid_v2 !== undefined
               ? {
                   hybridV2: {

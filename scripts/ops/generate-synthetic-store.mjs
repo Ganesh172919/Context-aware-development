@@ -47,6 +47,21 @@ function formatContextId(index) {
   return `CTX-${String(index).padStart(3, '0')}`;
 }
 
+function syntheticFeedbackEvent(index, units) {
+  const acceptedIndex = (index % units) + 1;
+  const rejectedIndex = ((index + 1) % units) + 1;
+  return {
+    id: `FDB-SYN${String(index + 1).padStart(5, '0')}`,
+    recorded_at: new Date(Date.UTC(2026, 1, 11, 0, index % 60, 0)).toISOString(),
+    task: `Synthetic feedback event ${index + 1}`,
+    accepted_ids: [formatContextId(acceptedIndex)],
+    rejected_ids: [formatContextId(rejectedIndex)],
+    profile: 'synthetic-adaptive-v2',
+    strategy: 'adaptive-v2',
+    top_k: 10
+  };
+}
+
 function renderContextUnit(index, totalUnits) {
   const types = [
     'purpose',
@@ -162,6 +177,13 @@ export async function generateSyntheticStore(options) {
   const repoRoot = path.resolve(options.repoRoot ?? process.cwd());
   const outDir = path.resolve(repoRoot, options.outDir);
   const units = options.units;
+  const withFeedback = options.withFeedback === true;
+  const feedbackEvents = Number.isFinite(options.feedbackEvents)
+    ? Math.max(0, Math.floor(options.feedbackEvents))
+    : 50;
+  if (withFeedback && units < 2) {
+    throw new Error('Synthetic feedback generation requires --units >= 2.');
+  }
 
   if (options.overwrite) {
     await fs.rm(outDir, { recursive: true, force: true });
@@ -181,10 +203,27 @@ export async function generateSyntheticStore(options) {
   await runCadCommand(repoRoot, outDir, ['ctx', 'index']);
   await runCadCommand(repoRoot, outDir, ['iter', 'index']);
 
+  let feedbackFile;
+  if (withFeedback) {
+    feedbackFile = path.join(outDir, '.cad', 'feedback', 'events.jsonl');
+    await fs.mkdir(path.dirname(feedbackFile), { recursive: true });
+    const lines = Array.from({ length: feedbackEvents }, (_, index) =>
+      JSON.stringify(syntheticFeedbackEvent(index, units))
+    );
+    await fs.writeFile(feedbackFile, `${lines.join('\n')}\n`, 'utf8');
+  }
+
   return {
     out_dir: path.relative(repoRoot, outDir).replaceAll('\\', '/'),
     units,
-    generated_at: new Date().toISOString()
+    generated_at: new Date().toISOString(),
+    with_feedback: withFeedback,
+    ...(withFeedback
+      ? {
+          feedback_events: feedbackEvents,
+          feedback_file: path.relative(repoRoot, feedbackFile).replaceAll('\\', '/')
+        }
+      : {})
   };
 }
 
@@ -193,13 +232,20 @@ async function main() {
   const units = parsePositiveInt(String(args.get('--units') ?? '1000'), '--units');
   const outDir = String(args.get('--out') ?? '.cad/scale/store');
   const overwrite = args.has('--overwrite');
+  const withFeedback = args.has('--with-feedback');
+  const feedbackEvents = parsePositiveInt(
+    String(args.get('--feedback-events') ?? '50'),
+    '--feedback-events'
+  );
   const repoRoot = path.resolve(String(args.get('--project-root') ?? process.cwd()));
 
   const payload = await generateSyntheticStore({
     repoRoot,
     outDir,
     units,
-    overwrite
+    overwrite,
+    withFeedback,
+    feedbackEvents
   });
   process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
 }

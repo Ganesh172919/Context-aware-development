@@ -39,7 +39,8 @@ describe('retrievalProfileSchema', () => {
           name: 'AdaptiveV2',
           package: {
             strategy: 'adaptive-v2',
-            layer: 4
+            layer: 4,
+            acceptance_weight: 120
           }
         }
       ]
@@ -55,6 +56,7 @@ describe('retrievalProfileSchema', () => {
     expect(adaptive?.package?.strategy).toBe('adaptive-v1');
     const adaptiveV2 = findRetrievalProfile(doc, 'adaptivev2');
     expect(adaptiveV2?.package?.strategy).toBe('adaptive-v2');
+    expect(adaptiveV2?.package?.acceptance_weight).toBe(120);
   });
 
   it('rejects duplicate profile names case-insensitively', () => {

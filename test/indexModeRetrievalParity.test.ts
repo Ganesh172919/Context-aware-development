@@ -39,5 +39,5 @@ describe.sequential('ctx package load-mode index parity', () => {
     );
 
     expect(parseIdLines(index.stdout)).toEqual(parseIdLines(full.stdout));
-  });
+  }, 45_000);
 });

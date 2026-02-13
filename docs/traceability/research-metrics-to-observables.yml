@@ -127,3 +127,73 @@ metrics:
       - test/docsGenerationDeterminism.test.ts
     ci_controls:
       - node scripts/docs/check-generated-drift.mjs
+
+  - metric: feedback_model_calibration_auc
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/ROADMAP.md
+    commands:
+      - cad ctx feedback eval --file docs/eval/fixtures/feedback/events.sample.jsonl --json --out docs/eval/latest/feedback-calibration.json
+    artifacts:
+      - docs/eval/latest/feedback-calibration.json
+    tests:
+      - test/acceptanceModel.test.ts
+      - test/refreshEvidenceQuick.test.ts
+    ci_controls:
+      - node scripts/refresh-evidence.mjs --quick
+
+  - metric: feedback_model_calibration_brier
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/ROADMAP.md
+    commands:
+      - cad ctx feedback eval --file docs/eval/fixtures/feedback/events.sample.jsonl --json --out docs/eval/latest/feedback-calibration.json
+    artifacts:
+      - docs/eval/latest/feedback-calibration.json
+    tests:
+      - test/acceptanceModel.test.ts
+      - test/refreshEvidenceQuick.test.ts
+    ci_controls:
+      - node scripts/refresh-evidence.mjs --quick
+
+  - metric: cognition_graph_orphan_context_count
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/ROADMAP.md
+    commands:
+      - cad graph stats --json > docs/eval/latest/cognition-graph.stats.json
+    artifacts:
+      - docs/eval/latest/cognition-graph.stats.json
+    tests:
+      - test/cognitionGraph.test.ts
+      - test/graphSuggestionConnectivity.test.ts
+    ci_controls:
+      - node scripts/refresh-evidence.mjs --quick
+
+  - metric: cognition_graph_component_coverage
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/ROADMAP.md
+    commands:
+      - cad graph stats --json > docs/eval/latest/cognition-graph.stats.json
+    artifacts:
+      - docs/eval/latest/cognition-graph.stats.json
+    tests:
+      - test/cognitionGraph.test.ts
+      - test/graphSuggestionConnectivity.test.ts
+    ci_controls:
+      - node scripts/refresh-evidence.mjs --quick
+
+  - metric: protocol_compliance_full_rate
+    research_refs:
+      - agent-cognition-research/protocols/agent_protocols.md
+      - docs/THEORY_TO_PRACTICE.md
+    commands:
+      - cad metrics --json > docs/eval/latest/metrics-summary.json
+    artifacts:
+      - docs/eval/latest/metrics-summary.json
+    tests:
+      - test/metrics.test.ts
+      - test/metricsCliIntegration.test.ts
+    ci_controls:
+      - node dist/cli.js metrics --json

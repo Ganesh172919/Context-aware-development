@@ -21,6 +21,7 @@ function parseArgs(argv) {
     topK: 10,
     perfIterations: 15,
     perfWarmup: 5,
+    perfAssertP95: 300,
     includeChangelogCheck: false,
     includeScale: false,
     includeBudgetCurve: false,
@@ -28,6 +29,7 @@ function parseArgs(argv) {
   };
   let perfIterationsProvided = false;
   let perfWarmupProvided = false;
+  let perfAssertP95Provided = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
@@ -54,6 +56,12 @@ function parseArgs(argv) {
       i += 1;
       continue;
     }
+    if (token === '--perf-assert-p95') {
+      out.perfAssertP95 = Number.parseInt(argv[i + 1] ?? '', 10);
+      perfAssertP95Provided = true;
+      i += 1;
+      continue;
+    }
     if (token === '--include-changelog-check') {
       out.includeChangelogCheck = true;
       continue;
@@ -74,6 +82,8 @@ function parseArgs(argv) {
   if (out.quick) {
     if (!perfIterationsProvided) out.perfIterations = 3;
     if (!perfWarmupProvided) out.perfWarmup = 1;
+    // Quick mode is a smoke signal and runs under shared test load; skip perf gates unless explicit.
+    if (!perfAssertP95Provided) out.perfAssertP95 = undefined;
   }
   if (!Number.isFinite(out.topK) || out.topK <= 0) {
     throw new Error(`Invalid --top-k ${String(out.topK)}; expected a positive integer`);
@@ -86,6 +96,14 @@ function parseArgs(argv) {
   if (!Number.isFinite(out.perfWarmup) || out.perfWarmup < 0) {
     throw new Error(
       `Invalid --perf-warmup ${String(out.perfWarmup)}; expected a non-negative integer`
+    );
+  }
+  if (
+    out.perfAssertP95 !== undefined &&
+    (!Number.isFinite(out.perfAssertP95) || out.perfAssertP95 <= 0)
+  ) {
+    throw new Error(
+      `Invalid --perf-assert-p95 ${String(out.perfAssertP95)}; expected a positive integer`
     );
   }
   return out;
@@ -192,9 +210,11 @@ async function main() {
   const checkOut = 'docs/eval/latest/check-summary.json';
   const docsFrontmatterOut = 'docs/eval/latest/docs-frontmatter.json';
   const goalDoctorOut = 'docs/eval/latest/goal-doctor.json';
+  const metricsOut = 'docs/eval/latest/metrics-summary.json';
   const graphOut = 'docs/eval/latest/cognition-graph.json';
   const graphStatsOut = 'docs/eval/latest/cognition-graph.stats.json';
   const feedbackCalibrationOut = 'docs/eval/latest/feedback-calibration.json';
+  const adaptiveAblationOut = 'docs/eval/latest/adaptive-v2-ablation.json';
   const planOut = 'docs/eval/latest/task-plan.sample.json';
   const commandLog = [];
 
@@ -265,6 +285,16 @@ async function main() {
     artifacts: [goalDoctorOut]
   });
 
+  process.stdout.write('==> node dist/cli.js metrics --json\n');
+  const metricsResult = await runNode(['dist/cli.js', 'metrics', '--json'], { silent: true });
+  await fs.writeFile(path.resolve(repoRoot, metricsOut), `${metricsResult.stdout.trim()}\n`, 'utf8');
+  pushCommand({
+    id: 'metrics_summary',
+    command: 'node dist/cli.js metrics --json',
+    args: {},
+    artifacts: [metricsOut]
+  });
+
   process.stdout.write(
     `==> node dist/cli.js graph build --out ${graphOut.replaceAll('\\', '/')}\n`
   );
@@ -300,6 +330,99 @@ async function main() {
     command: `node dist/cli.js ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}`,
     args: {},
     artifacts: [feedbackCalibrationOut]
+  });
+
+  process.stdout.write(
+    `==> node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k ${args.topK} --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --json\n`
+  );
+  const adaptiveEvalResult = await runNode(
+    [
+      'dist/cli.js',
+      'ctx',
+      'eval',
+      '--suite',
+      'docs/eval/suites/retrieval-core.yml',
+      '--mode',
+      'package',
+      '--top-k',
+      String(args.topK),
+      '--package-profile',
+      'adaptive-v2-eval',
+      '--profile-file',
+      'docs/eval/profiles/retrieval-profiles.yml',
+      '--feedback-file',
+      'docs/eval/fixtures/feedback/events.sample.jsonl',
+      '--feedback-min-events',
+      '1',
+      '--json'
+    ],
+    { silent: true }
+  );
+  const baselineEvalResult = await runNode(
+    [
+      'dist/cli.js',
+      'ctx',
+      'eval',
+      '--suite',
+      'docs/eval/suites/retrieval-core.yml',
+      '--mode',
+      'package',
+      '--top-k',
+      String(args.topK),
+      '--package-profile',
+      'default',
+      '--profile-file',
+      'docs/eval/profiles/retrieval-profiles.yml',
+      '--json'
+    ],
+    { silent: true }
+  );
+  const adaptiveReport = JSON.parse(adaptiveEvalResult.stdout);
+  const baselineReport = JSON.parse(baselineEvalResult.stdout);
+  const adaptiveMacro = adaptiveReport?.package?.macro ?? {};
+  const baselineMacro = baselineReport?.package?.macro ?? {};
+  const adaptiveAblation = {
+    version: 'adaptive-v2-ablation.v1',
+    generated_at: new Date().toISOString(),
+    suite: 'docs/eval/suites/retrieval-core.yml',
+    top_k: args.topK,
+    feedback_file: 'docs/eval/fixtures/feedback/events.sample.jsonl',
+    baseline: {
+      profile: 'default',
+      strategy: baselineReport?.package_run?.effective_strategy ?? 'hybrid-v2',
+      package_macro: baselineMacro,
+      package_run: baselineReport?.package_run ?? null
+    },
+    adaptive: {
+      profile: 'adaptive-v2-eval',
+      strategy: adaptiveReport?.package_run?.effective_strategy ?? 'adaptive-v2',
+      package_macro: adaptiveMacro,
+      package_run: adaptiveReport?.package_run ?? null
+    },
+    delta: {
+      precision_at_k:
+        Number(adaptiveMacro.precision_at_k ?? 0) - Number(baselineMacro.precision_at_k ?? 0),
+      recall_at_k: Number(adaptiveMacro.recall_at_k ?? 0) - Number(baselineMacro.recall_at_k ?? 0),
+      mrr_at_k: Number(adaptiveMacro.mrr_at_k ?? 0) - Number(baselineMacro.mrr_at_k ?? 0)
+    }
+  };
+  await fs.writeFile(
+    path.resolve(repoRoot, adaptiveAblationOut),
+    `${JSON.stringify(adaptiveAblation, null, 2)}\n`,
+    'utf8'
+  );
+  pushCommand({
+    id: 'adaptive_v2_ablation',
+    command: `node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k ${args.topK} --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --json`,
+    args: {
+      mode: 'package',
+      top_k: args.topK,
+      suite: 'docs/eval/suites/retrieval-core.yml',
+      package_profile: 'adaptive-v2-eval',
+      feedback_file: 'docs/eval/fixtures/feedback/events.sample.jsonl',
+      feedback_min_events: 1
+    },
+    artifacts: [adaptiveAblationOut]
   });
 
   process.stdout.write(
@@ -368,29 +491,31 @@ async function main() {
     });
   }
 
-  process.stdout.write(
-    `==> node dist/cli.js perf bench --iterations ${args.perfIterations} --warmup ${args.perfWarmup} --assert-p95 300 --json --out docs/eval/latest/perf-bench.json\n`
-  );
-  await runCad([
+  const perfBenchArgs = [
     'perf',
     'bench',
     '--iterations',
     String(args.perfIterations),
     '--warmup',
     String(args.perfWarmup),
-    '--assert-p95',
-    '300',
     '--json',
     '--out',
     'docs/eval/latest/perf-bench.json'
-  ]);
+  ];
+  if (args.perfAssertP95 !== undefined) {
+    perfBenchArgs.splice(6, 0, '--assert-p95', String(args.perfAssertP95));
+  }
+  process.stdout.write(
+    `==> node dist/cli.js ${perfBenchArgs.join(' ')}\n`
+  );
+  await runCad(perfBenchArgs);
   pushCommand({
     id: 'perf_bench',
-    command: `node dist/cli.js perf bench --iterations ${args.perfIterations} --warmup ${args.perfWarmup} --assert-p95 300 --json --out docs/eval/latest/perf-bench.json`,
+    command: `node dist/cli.js ${perfBenchArgs.join(' ')}`,
     args: {
       iterations: args.perfIterations,
       warmup: args.perfWarmup,
-      assert_p95: 300
+      ...(args.perfAssertP95 !== undefined ? { assert_p95: args.perfAssertP95 } : {})
     },
     artifacts: ['docs/eval/latest/perf-bench.json']
   });

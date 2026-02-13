@@ -565,7 +565,7 @@ export async function collectInvariantCheckResults(options?: {
   }
 
   if (componentErrors.length === 0) {
-    const coverage = await auditComponentCoverage(payload.components);
+    const coverage = await auditComponentCoverage(payload.components, { repoRoot: projectRoot });
     const coverageErrors: string[] = [];
     if (coverage.unregistered_modules.length > 0) {
       coverageErrors.push(`unregistered: ${coverage.unregistered_modules.join(', ')}`);
@@ -589,7 +589,7 @@ export async function collectInvariantCheckResults(options?: {
     });
   }
 
-  const boundaries = await checkCoreModuleBoundaries();
+  const boundaries = await checkCoreModuleBoundaries({ repoRoot: projectRoot });
   const boundaryCheck: CheckResult = {
     name: 'Core module boundaries (architectural)',
     ok: boundaries.ok

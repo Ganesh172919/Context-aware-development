@@ -51,6 +51,7 @@ async function createDuplicateFixture(): Promise<string> {
   tempDirs.push(root);
   const contextDir = path.join(root, 'Context', 'units');
   await fs.mkdir(contextDir, { recursive: true });
+  await fs.writeFile(path.join(root, 'README.md'), '# duplicate fixture\n', 'utf8');
   const unitOne = `id: CTX-101
 type: decision
 scope:
@@ -73,7 +74,7 @@ validity:
   review_interval_days: 7
 confidence: medium
 tags: [retrieval, deterministic]
-related: []
+related: [CTX-102]
 last_reviewed: 2025-01-01
 `;
   const unitTwo = `id: CTX-102
@@ -98,7 +99,7 @@ validity:
   review_interval_days: 90
 confidence: medium
 tags: [retrieval, deterministic]
-related: []
+related: [CTX-101]
 last_reviewed: 2026-02-10
 `;
   await fs.writeFile(path.join(contextDir, 'CTX-101.md'), `${unitOne}\n`, 'utf8');

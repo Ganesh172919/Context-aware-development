@@ -23,6 +23,8 @@ const HELP_COMMANDS = [
   ['inv'],
   ['comp'],
   ['iter'],
+  ['graph'],
+  ['plan'],
   ['metrics'],
   ['perf'],
   ['bundle'],

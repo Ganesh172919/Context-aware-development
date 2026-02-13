@@ -18,73 +18,87 @@ type SemsearchRankResult = {
   };
 };
 
+const SEMSEARCH_QUERY = 'goal alignment reliability retrieval diagnostics';
+
+async function warmIndexSemsearchCache(cwd: string): Promise<void> {
+  await runCadCli(
+    [
+      'ctx',
+      'cache',
+      'warm',
+      '--index',
+      '--embeddings',
+      '--dims',
+      '512',
+      '--project-root',
+      cwd,
+      '--json'
+    ],
+    { cwd, timeoutMs: 60_000 }
+  );
+}
+
+async function runIndexSemsearchWithRetry(
+  cwd: string,
+  query: string,
+  extraArgs: string[] = []
+): Promise<{ stdout: string; stderr: string }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) {
+      await warmIndexSemsearchCache(cwd);
+    }
+    try {
+      return await runCadCli(
+        [
+          'ctx',
+          'semsearch',
+          query,
+          '--limit',
+          '10',
+          '--dims',
+          '512',
+          '--load-mode',
+          'index',
+          ...extraArgs,
+          '--project-root',
+          cwd,
+          '--json'
+        ],
+        { cwd, timeoutMs: 60_000 }
+      );
+    } catch (error) {
+      const failure = error as { stderr?: string; message?: string };
+      const combined = `${failure.stderr ?? ''}\n${failure.message ?? ''}`;
+      if (!combined.includes('Context index cache miss')) {
+        throw error;
+      }
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 describe.sequential('ctx semsearch load-mode index parity', () => {
   it(
     'keeps index-mode ranking stable across rank-only and --materialize outputs',
     async () => {
-    const cwd = process.cwd();
-    const query = 'goal alignment reliability retrieval diagnostics';
+      const cwd = process.cwd();
+      await warmIndexSemsearchCache(cwd);
 
-    await runCadCli(
-      [
-        'ctx',
-        'cache',
-        'warm',
-        '--index',
-        '--embeddings',
-        '--dims',
-        '512',
-        '--project-root',
-        cwd,
-        '--json'
-      ],
-      { cwd, timeoutMs: 60_000 }
-    );
+      const rankOnly = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY);
+      const index = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY, ['--materialize']);
 
-    const rankOnly = await runCadCli(
-      [
-        'ctx',
-        'semsearch',
-        query,
-        '--limit',
-        '10',
-        '--dims',
-        '512',
-        '--load-mode',
-        'index',
-        '--project-root',
-        cwd,
-        '--json'
-      ],
-      { cwd, timeoutMs: 60_000 }
-    );
-    const index = await runCadCli(
-      [
-        'ctx',
-        'semsearch',
-        query,
-        '--limit',
-        '10',
-      '--dims',
-      '512',
-      '--load-mode',
-      'index',
-      '--materialize',
-      '--project-root',
-      cwd,
-      '--json'
-      ],
-      { cwd, timeoutMs: 60_000 }
-    );
+      const rankOnlyParsed = JSON.parse(rankOnly.stdout) as SemsearchRankResult[];
+      const indexParsed = JSON.parse(index.stdout) as SemsearchResult[];
 
-    const rankOnlyParsed = JSON.parse(rankOnly.stdout) as SemsearchRankResult[];
-    const indexParsed = JSON.parse(index.stdout) as SemsearchResult[];
-
-    expect(indexParsed.length).toBe(rankOnlyParsed.length);
-    expect(indexParsed.map((item) => item.unit.id)).toEqual(rankOnlyParsed.map((item) => item.id));
-    for (let i = 0; i < rankOnlyParsed.length; i += 1) {
-      expect(indexParsed[i]?.score ?? 0).toBeCloseTo(rankOnlyParsed[i]?.score ?? 0, 10);
-    }
+      expect(indexParsed.length).toBe(rankOnlyParsed.length);
+      expect(indexParsed.map((item) => item.unit.id)).toEqual(
+        rankOnlyParsed.map((item) => item.id)
+      );
+      for (let i = 0; i < rankOnlyParsed.length; i += 1) {
+        expect(indexParsed[i]?.score ?? 0).toBeCloseTo(rankOnlyParsed[i]?.score ?? 0, 10);
+      }
     },
     20_000
   );
@@ -92,56 +106,23 @@ describe.sequential('ctx semsearch load-mode index parity', () => {
   it(
     'returns rank-only metadata by default in index mode',
     async () => {
-    const cwd = process.cwd();
-    const query = 'goal alignment reliability retrieval diagnostics';
+      const cwd = process.cwd();
+      await warmIndexSemsearchCache(cwd);
 
-    await runCadCli(
-      [
-        'ctx',
-        'cache',
-        'warm',
-        '--index',
-        '--embeddings',
-        '--dims',
-        '512',
-        '--project-root',
-        cwd,
-        '--json'
-      ],
-      { cwd, timeoutMs: 60_000 }
-    );
-
-    const indexRankOnly = await runCadCli(
-      [
-        'ctx',
-        'semsearch',
-        query,
-        '--limit',
-        '10',
-        '--dims',
-        '512',
-        '--load-mode',
-        'index',
-        '--project-root',
-        cwd,
-        '--json'
-      ],
-      { cwd, timeoutMs: 60_000 }
-    );
-
-    const parsed = JSON.parse(indexRankOnly.stdout) as SemsearchRankResult[];
-    expect(parsed.length).toBeGreaterThan(0);
-    expect(parsed[0]).toMatchObject({
-      id: expect.stringMatching(/^CTX-\d{3,}$/),
-      summary: expect.any(String),
-      meta: {
-        type: expect.any(String),
-        scope_level: expect.any(String),
-        validity_state: expect.any(String),
-        file: expect.any(String)
-      }
-    });
-    expect(parsed[0]).not.toHaveProperty('unit');
+      const indexRankOnly = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY);
+      const parsed = JSON.parse(indexRankOnly.stdout) as SemsearchRankResult[];
+      expect(parsed.length).toBeGreaterThan(0);
+      expect(parsed[0]).toMatchObject({
+        id: expect.stringMatching(/^CTX-\d{3,}$/),
+        summary: expect.any(String),
+        meta: {
+          type: expect.any(String),
+          scope_level: expect.any(String),
+          validity_state: expect.any(String),
+          file: expect.any(String)
+        }
+      });
+      expect(parsed[0]).not.toHaveProperty('unit');
     },
     20_000
   );

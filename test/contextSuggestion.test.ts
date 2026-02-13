@@ -10,6 +10,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_EXEC_TIMEOUT_MS } from './helpers/exec.js';
+import { ContextStore } from '../src/context-engine/contextStore.js';
 import {
   applyContextSuggestion,
   dismissContextSuggestion,
@@ -122,5 +123,58 @@ describe('context suggestions', () => {
       reason: 'not useful'
     });
     expect(dismissed.status).toBe('dismissed');
+  }, 20_000);
+
+  it('links changed_component suggestions to scoped context ids', async () => {
+    const root = await initFixtureRepo();
+    const contextStore = new ContextStore({ rootDir: path.join(root, 'Context') });
+    await contextStore.add({
+      id: 'CTX-001',
+      type: 'decision',
+      scope: {
+        level: 'component',
+        components: ['COMP-001'],
+        applies_to: ['context_retrieval'],
+        temporal: 'always'
+      },
+      statement: 'Track component-level change intent for COMP-001.',
+      rationale: 'Synthetic test fixture for suggestion related-context linking.',
+      source: { origin: 'repository', references: ['src/demo.ts'] },
+      evidence: { kind: 'paraphrase', details: 'Generated for context suggestion integration test.' },
+      validity: { state: 'confirmed', reviewed: '2026-02-13', review_interval_days: 30 },
+      confidence: 'medium',
+      tags: ['test'],
+      related: [],
+      last_reviewed: '2026-02-13'
+    });
+
+    await fs.writeFile(path.join(root, 'src', 'demo.ts'), 'export const demo = 5;\n', 'utf8');
+    const batch = await generateContextSuggestionBatch({
+      projectRoot: root,
+      fromDiff: true,
+      componentLocations: [{ id: 'COMP-001', path: 'src' }]
+    });
+
+    const changedComponentSuggestion = batch.suggestions.find(
+      (item) => item.reason === 'changed_component' && item.metadata.component_id === 'COMP-001'
+    );
+    expect(changedComponentSuggestion).toBeTruthy();
+    expect(changedComponentSuggestion?.draft.related).toContain('CTX-001');
+  }, 20_000);
+
+  it('links working-tree suggestions to active-goal related_context ids', async () => {
+    const root = await initFixtureRepo();
+    await fs.writeFile(path.join(root, 'src', 'demo.ts'), 'export const demo = 6;\n', 'utf8');
+
+    const batch = await generateContextSuggestionBatch({
+      projectRoot: root,
+      fromDiff: true,
+      activeGoalRelatedContext: ['CTX-007', 'CTX-042', 'CTX-042']
+    });
+    const workingTreeSuggestion = batch.suggestions.find(
+      (item) => item.reason === 'working_tree_summary'
+    );
+    expect(workingTreeSuggestion).toBeTruthy();
+    expect(workingTreeSuggestion?.draft.related).toEqual(['CTX-007', 'CTX-042']);
   }, 20_000);
 });

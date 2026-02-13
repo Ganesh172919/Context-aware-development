@@ -4,14 +4,25 @@ import path from 'node:path';
 import process from 'node:process';
 import { evaluateRetrievalSuite, type RetrievalEvalGoal, type RetrievalEvalMode } from '../../context-engine/evaluation.js';
 import { precomputeSemanticEmbeddings } from '../../context-engine/semanticSearch.js';
-import { precomputeRetrievalCorpusCaches } from '../../context-engine/retrieval.js';
+import {
+  DEFAULT_ACCEPTANCE_WEIGHT,
+  DEFAULT_RETRIEVAL_DEFAULTS,
+  precomputeRetrievalCorpusCaches
+} from '../../context-engine/retrieval.js';
 import {
   profileWeightsToRetrievalWeights,
   RetrievalTuneObjectiveSchema,
   type RetrievalProfile
 } from '../../context-engine/retrievalProfileSchema.js';
 import { tuneRetrievalProfile } from '../../context-engine/retrievalTuning.js';
+import type { AcceptanceModel } from '../../cognition/acceptanceModel.js';
+import { toAcceptanceFeedbackEvents, toAcceptanceModelUnits } from '../../cognition/kernel.js';
 import { GoalStore } from '../../goal-tracker/goalStore.js';
+import {
+  computeFeedbackFileFingerprint,
+  getOrCreateAcceptanceModelCache,
+  resolveAcceptanceModelCacheKey
+} from '../../runtime/acceptanceModelCache.js';
 import {
   getOrCreateRetrievalCorpusCache,
   loadRetrievalCorpusCache,
@@ -25,10 +36,15 @@ import {
   loadEvalSuiteFromPath,
   loadRetrievalProfilesDocument,
   loadContextRuntimeWithLayout,
+  parseFloatOrThrow,
   parsePositiveIntOrThrow,
   requireRetrievalProfile,
   resolveStoreRoot
 } from './common.js';
+
+function toPosixRelative(projectRoot: string, absolutePath: string): string {
+  return path.relative(projectRoot, absolutePath).replaceAll('\\', '/');
+}
 
 export function registerContextEvalTuneCommands(cmd: Command): void {
   cmd
@@ -45,6 +61,13 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
     )
     .option('--goal-file <path>', 'Goals registry path')
     .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--feedback-file <path>', 'Feedback JSONL path for adaptive-v2 priors')
+    .option(
+      '--feedback-min-events <n>',
+      'Minimum feedback events required for adaptive-v2 before fallback to hybrid-v2',
+      '10'
+    )
+    .option('--acceptance-weight <n>', 'Adaptive-v2 acceptance prior weight override')
     .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option(
       '--cache-policy <policy>',
@@ -62,6 +85,9 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
         profileFile?: string;
         goalFile?: string;
         root?: string;
+        feedbackFile?: string;
+        feedbackMinEvents: string;
+        acceptanceWeight?: string;
         cache?: boolean;
         cachePolicy?: string;
         json?: boolean;
@@ -121,6 +147,73 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
         const semsearchModeEnabled = mode === 'semsearch' || mode === 'both';
         const packageProfileConfig = packageProfile?.package;
         const semsearchProfileConfig = semsearchProfile?.semsearch;
+        const feedbackMinEvents = parsePositiveIntOrThrow(
+          options.feedbackMinEvents,
+          '--feedback-min-events'
+        );
+        const packageRequestedStrategy = packageProfileConfig?.strategy ?? DEFAULT_RETRIEVAL_DEFAULTS.strategy;
+        const feedbackFile = resolvePathFromProjectRoot(
+          layout.projectRoot,
+          options.feedbackFile ?? '.cad/feedback/events.jsonl'
+        );
+        const acceptanceWeight =
+          options.acceptanceWeight !== undefined
+            ? parseFloatOrThrow(options.acceptanceWeight, '--acceptance-weight')
+            : packageProfileConfig?.acceptance_weight;
+        if (acceptanceWeight !== undefined && acceptanceWeight < 0) {
+          throw new Error(
+            `Invalid --acceptance-weight ${options.acceptanceWeight}; expected a non-negative number`
+          );
+        }
+        let packageEffectiveStrategy = packageRequestedStrategy;
+        let packageFeedbackEvents = 0;
+        let packageFeedbackModelApplied = false;
+        let packageFallbackReason: string | undefined;
+        let packageAcceptanceModel: AcceptanceModel | undefined;
+        if (packageModeEnabled && packageRequestedStrategy === 'adaptive-v2') {
+          const feedbackEvents = await readRetrievalFeedbackEvents({
+            projectRoot: layout.projectRoot,
+            ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+          }).catch(() => []);
+          packageFeedbackEvents = feedbackEvents.length;
+          if (feedbackEvents.length < feedbackMinEvents) {
+            packageEffectiveStrategy = 'hybrid-v2';
+            packageFallbackReason = `insufficient_feedback_events:${feedbackEvents.length}<${feedbackMinEvents}`;
+          } else {
+            const feedbackFingerprint = await computeFeedbackFileFingerprint({
+              projectRoot: layout.projectRoot,
+              ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+            });
+            const acceptanceModelKey = resolveAcceptanceModelCacheKey({
+              store_fingerprint_key: runtime.cacheKey,
+              feedback_fingerprint: feedbackFingerprint,
+              feedback_min_events: feedbackMinEvents
+            });
+            const cachedModel = await getOrCreateAcceptanceModelCache({
+              key: acceptanceModelKey,
+              events: toAcceptanceFeedbackEvents(feedbackEvents),
+              units: toAcceptanceModelUnits(units),
+              projectRoot: layout.projectRoot,
+              cachePolicy
+            });
+            packageAcceptanceModel = cachedModel.model;
+            packageFeedbackModelApplied = true;
+          }
+        }
+        const packageRunMetadata =
+          packageModeEnabled
+            ? {
+                requested_strategy: packageRequestedStrategy,
+                effective_strategy: packageEffectiveStrategy,
+                ...(packageRequestedStrategy === 'adaptive-v2'
+                  ? { feedback_file: toPosixRelative(layout.projectRoot, feedbackFile) }
+                  : {}),
+                feedback_events: packageFeedbackEvents,
+                feedback_model_applied: packageFeedbackModelApplied,
+                acceptance_weight: acceptanceWeight ?? DEFAULT_ACCEPTANCE_WEIGHT,
+                ...(packageFallbackReason ? { fallback_reason: packageFallbackReason } : {})
+              }
+            : undefined;
 
         let retrievalCaches:
           | {
@@ -238,7 +331,7 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
                   ...(packageProfileConfig?.include_deprecated !== undefined
                     ? { includeDeprecated: packageProfileConfig.include_deprecated }
                     : {}),
-                  ...(packageProfileConfig?.strategy !== undefined ? { strategy: packageProfileConfig.strategy } : {}),
+                  strategy: packageEffectiveStrategy,
                   ...(packageProfileConfig?.hybrid_v2 !== undefined
                     ? {
                         hybridV2: {
@@ -254,6 +347,8 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
                       }
                     : {}),
                   ...(packageProfileWeights ? { weights: packageProfileWeights } : {}),
+                  ...(packageAcceptanceModel ? { acceptanceModel: packageAcceptanceModel } : {}),
+                  ...(acceptanceWeight !== undefined ? { acceptanceWeight } : {}),
                   ...(retrievalCaches
                     ? {
                         haystackCache: retrievalCaches.caches.haystackCache,
@@ -277,7 +372,8 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
                   ...(semsearchEmbedding ? { embeddingCache: semsearchEmbedding.cache } : {})
                 }
               }
-            : {})
+            : {}),
+          ...(packageRunMetadata ? { packageRunMetadata } : {})
         });
 
         if (options.out) {
@@ -316,6 +412,14 @@ export function registerContextEvalTuneCommands(cmd: Command): void {
         );
         if (packageProfile) process.stdout.write(`Package profile: ${packageProfile.name}\n`);
         if (semsearchProfile) process.stdout.write(`Semsearch profile: ${semsearchProfile.name}\n`);
+        if (report.package_run) {
+          process.stdout.write(
+            `package run: requested=${report.package_run.requested_strategy}, effective=${report.package_run.effective_strategy}, feedback_events=${report.package_run.feedback_events}, feedback_model_applied=${report.package_run.feedback_model_applied}, acceptance_weight=${report.package_run.acceptance_weight}\n`
+          );
+          if (report.package_run.fallback_reason) {
+            process.stdout.write(`package fallback: ${report.package_run.fallback_reason}\n`);
+          }
+        }
         if (report.package) {
           process.stdout.write(
             `package: P@k=${report.package.macro.precision_at_k.toFixed(3)} R@k=${report.package.macro.recall_at_k.toFixed(3)} MRR@k=${report.package.macro.mrr_at_k.toFixed(3)}\n`

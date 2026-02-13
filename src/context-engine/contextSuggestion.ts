@@ -28,6 +28,7 @@ import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { withFileLock } from '../shared/fileLock.js';
 
 const DEFAULT_SUGGESTIONS_DIR = '.cad/suggestions';
+const DEFAULT_RELATED_LIMIT = 5;
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -100,6 +101,26 @@ function suggestionIdFromFingerprint(
   }
 }
 
+function dedupeStable(values: string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of values) {
+    const value = raw.trim();
+    if (value.length === 0) continue;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
+function resolveRelatedLimit(value?: number): number {
+  const fallback = DEFAULT_RELATED_LIMIT;
+  const limit = value ?? fallback;
+  if (!Number.isFinite(limit) || limit <= 0) return fallback;
+  return Math.floor(limit);
+}
+
 async function listSuggestionFiles(dir: string): Promise<string[]> {
   try {
     const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -134,7 +155,7 @@ function defaultDraftFromSignals(
   title: string,
   rationale: string,
   signal: ChangeSignalSnapshot,
-  options?: { componentId?: string; references?: string[] }
+  options?: { componentId?: string; references?: string[]; related?: string[] }
 ): ContextUnitDraft {
   const today = todayDateString();
   const componentId = options?.componentId;
@@ -179,7 +200,7 @@ function defaultDraftFromSignals(
       reason,
       ...(componentId ? [componentId.toLowerCase()] : [])
     ],
-    related: [],
+    related: dedupeStable(options?.related ?? []),
     last_reviewed: today
   };
 }
@@ -265,6 +286,58 @@ async function loadExistingSuggestionsMap(suggestionsDir: string): Promise<{
   return { byId, byFingerprintOpen, fingerprintById };
 }
 
+type SuggestionDraftContext = {
+  contextUnits: ParsedContextUnit[];
+  activeGoalRelatedContext: string[];
+};
+
+function sortUnitsForRelatedContext(units: ParsedContextUnit[]): ParsedContextUnit[] {
+  return units
+    .slice()
+    .sort((left, right) => right.last_reviewed.localeCompare(left.last_reviewed) || left.id.localeCompare(right.id));
+}
+
+function computeDraftRelatedContext(options: {
+  reason: ContextSuggestionReason;
+  componentId?: string;
+  context: SuggestionDraftContext;
+  relatedLimit: number;
+}): string[] {
+  if (options.reason === 'changed_component' && options.componentId) {
+    const matching = sortUnitsForRelatedContext(
+      options.context.contextUnits.filter((unit) =>
+        unit.scope.components.some((component) => component === options.componentId)
+      )
+    )
+      .map((unit) => unit.id)
+      .slice(0, options.relatedLimit);
+    return dedupeStable(matching);
+  }
+
+  if (options.reason === 'registry_update' || options.reason === 'working_tree_summary') {
+    return dedupeStable(options.context.activeGoalRelatedContext).slice(0, options.relatedLimit);
+  }
+
+  return [];
+}
+
+async function loadSuggestionDraftContext(options: {
+  projectRoot: string;
+  contextRoot?: string;
+  activeGoalRelatedContext?: string[];
+}): Promise<SuggestionDraftContext> {
+  const contextRoot = path.resolve(options.projectRoot, options.contextRoot ?? 'Context');
+  const [contextUnits] = await Promise.all([
+    new ContextStore({ rootDir: contextRoot }).list().catch(() => [])
+  ]);
+  const activeGoalRelatedContext = dedupeStable(options.activeGoalRelatedContext ?? []);
+
+  return {
+    contextUnits,
+    activeGoalRelatedContext
+  };
+}
+
 function sortSuggestions(items: ContextSuggestion[]): ContextSuggestion[] {
   return items
     .slice()
@@ -274,6 +347,9 @@ function sortSuggestions(items: ContextSuggestion[]): ContextSuggestion[] {
 export type GenerateContextSuggestionOptions = CollectChangeSignalsOptions & {
   projectRoot?: string;
   suggestionsDir?: string;
+  contextRoot?: string;
+  activeGoalRelatedContext?: string[];
+  relatedLimit?: number;
   persist?: boolean;
 };
 
@@ -290,6 +366,14 @@ export async function generateContextSuggestionBatch(
       const now = new Date().toISOString();
       const existing = await loadExistingSuggestionsMap(suggestionsDir);
       const items = buildSuggestionsFromSignal(signal);
+      const relatedLimit = resolveRelatedLimit(options?.relatedLimit);
+      const draftContext = await loadSuggestionDraftContext({
+        projectRoot,
+        ...(options?.contextRoot ? { contextRoot: options.contextRoot } : {}),
+        ...(options?.activeGoalRelatedContext
+          ? { activeGoalRelatedContext: options.activeGoalRelatedContext }
+          : {})
+      });
       const created: ContextSuggestion[] = [];
 
       for (const seed of items) {
@@ -324,7 +408,13 @@ export async function generateContextSuggestionBatch(
           signal,
           draft: defaultDraftFromSignals(seed.reason, seed.title, seed.rationale, signal, {
             ...(seed.componentId ? { componentId: seed.componentId } : {}),
-            references
+            references,
+            related: computeDraftRelatedContext({
+              reason: seed.reason,
+              ...(seed.componentId ? { componentId: seed.componentId } : {}),
+              context: draftContext,
+              relatedLimit
+            })
           }),
           metadata: {
             source: 'change_signals',

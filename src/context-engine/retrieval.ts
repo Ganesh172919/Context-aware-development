@@ -102,6 +102,8 @@ export const DEFAULT_HYBRID_V2_SETTINGS: HybridV2Settings = {
   related_proximity_boost: 1.3
 };
 
+export const DEFAULT_ACCEPTANCE_WEIGHT = 100;
+
 export type RetrievalDefaults = {
   layer: number;
   budgetChars: number;
@@ -534,7 +536,7 @@ function adaptiveWeightDeltas(family: AdaptiveTaskFamily): Partial<RetrievalWeig
 }
 
 function resolveAcceptanceWeight(raw: number | undefined): number {
-  const fallback = 100;
+  const fallback = DEFAULT_ACCEPTANCE_WEIGHT;
   const value = raw ?? fallback;
   if (!Number.isFinite(value) || value < 0) {
     throw new Error(`Invalid acceptanceWeight ${String(raw)}; expected a non-negative number`);

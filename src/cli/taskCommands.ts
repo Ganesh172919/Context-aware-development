@@ -22,6 +22,7 @@
  * - `src/runtime/taskSession.ts` (on-disk task session + productivity schemas).
  */
 import { Command } from 'commander';
+import path from 'node:path';
 import process from 'node:process';
 import {
   buildCognitionState,
@@ -44,6 +45,7 @@ import { planTask } from '../planning/htnPlanner.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
 import { IterationDraftSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
+import { GoalStore } from '../goal-tracker/goalStore.js';
 import { tryGetGitHead, tryGetGitStatusPorcelain } from '../shared/git.js';
 import { generateContextSuggestionBatch } from '../context-engine/contextSuggestion.js';
 import { resolveProjectLayout } from '../runtime/projectLayout.js';
@@ -538,13 +540,24 @@ export function createTaskCommands(): Command {
         if (session.status !== 'in_progress') {
           throw new Error(`Task session ${session.id} is already ${session.status}`);
         }
+        const activeGoalRelatedContext = await new GoalStore({
+          registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+        })
+          .list()
+          .then((goals) =>
+            [...new Set(goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context))]
+              .filter((contextId) => contextId.trim().length > 0)
+              .sort((left, right) => left.localeCompare(right))
+          )
+          .catch(() => []);
 
         const batch = await generateContextSuggestionBatch({
           projectRoot,
           fromDiff: options.fromDiff ?? true,
           ...(options.since ? { since: options.since } : {}),
           ...(options.component.length > 0 ? { components: options.component } : {}),
-          ...(componentLocations.length > 0 ? { componentLocations } : {})
+          ...(componentLocations.length > 0 ? { componentLocations } : {}),
+          activeGoalRelatedContext
         });
 
         const nextSession = await checkpointTaskSession(

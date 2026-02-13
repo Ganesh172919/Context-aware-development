@@ -88,3 +88,22 @@ profiles:
       limit: 10
       dims: 512
       include_deprecated: false
+  - name: adaptive-v2-eval
+    description: Adaptive-v2 profile for fixture-based acceptance-prior evaluation.
+    package:
+      layer: 4
+      budget_chars: 6500
+      max_units: 24
+      include_deprecated: false
+      strategy: adaptive-v2
+      acceptance_weight: 110
+      hybrid_v2:
+        lexical_rarity_boost: 1.8
+        related_proximity_boost: 1.3
+      weights:
+        core_type: 100
+        core_applies: 60
+        goal: 95
+        component: 80
+        task_token: 12
+        related: 35

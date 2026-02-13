@@ -83,6 +83,7 @@ export type {
   RetrievalEvalHardestCase,
   RetrievalEvalMethodReport,
   RetrievalEvalMode,
+  RetrievalEvalPackageRunMetadata,
   RetrievalEvalReport,
   RetrievalEvalTagMacro
 } from '../context-engine/evaluation.js';

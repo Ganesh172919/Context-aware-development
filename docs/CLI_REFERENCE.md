@@ -826,6 +826,10 @@ Options:
                               docs/eval/profiles/retrieval-profiles.yml)
   --goal-file <path>          Goals registry path
   --root <path>               Context store root (default: ./Context)
+  --feedback-file <path>      Feedback JSONL path for adaptive-v2 priors
+  --feedback-min-events <n>   Minimum feedback events required for adaptive-v2
+                              before fallback to hybrid-v2 (default: "10")
+  --acceptance-weight <n>     Adaptive-v2 acceptance prior weight override
   --no-cache                  Disable persistent cache lookup for this run
   --cache-policy <policy>     Cache policy: read-write|read-only (default:
                               CAD_CACHE_POLICY or read-write)
@@ -969,6 +973,43 @@ Commands:
   end [options] <id>  Complete an iteration record (auto-captures git snapshot)
   add [options]       Add an iteration record from a YAML file
   help [command]      display help for command
+```
+
+### Help: graph
+
+Command: `cad graph --help`
+
+```text
+Usage: cad graph [options] [command]
+
+Typed cognition graph tools
+
+Options:
+  -h, --help                display help for command
+
+Commands:
+  build [options]           Build typed cognition graph from stores
+  stats [options]           Compute cognition graph metrics
+  neighbors [options] <id>  Query graph neighbors around a node
+  cache                     Manage store-only cognition graph cache
+  help [command]            display help for command
+```
+
+### Help: plan
+
+Command: `cad plan --help`
+
+```text
+Usage: cad plan [options] [command]
+
+Deterministic task planning tools
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  task [options]  Generate a deterministic HTN task plan
+  help [command]  display help for command
 ```
 
 ### Help: metrics

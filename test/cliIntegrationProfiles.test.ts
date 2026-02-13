@@ -179,6 +179,94 @@ describe('CLI profile/perf integration', () => {
     }
   }, 30_000);
 
+  it('supports adaptive-v2 eval feedback controls and package_run metadata', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-cli-eval-adaptive-v2-'));
+    try {
+      const profilePath = path.join(tempDir, 'profiles.yml');
+      await fs.writeFile(
+        profilePath,
+        [
+          'version: 1',
+          'profiles:',
+          '  - name: adaptive-v2-eval',
+          '    package:',
+          '      strategy: adaptive-v2',
+          '      layer: 4',
+          '      acceptance_weight: 110'
+        ].join('\n'),
+        'utf8'
+      );
+
+      const res = await runCli([
+        'ctx',
+        'eval',
+        '--suite',
+        'docs/eval/suites/retrieval-core.yml',
+        '--mode',
+        'package',
+        '--top-k',
+        '10',
+        '--package-profile',
+        'adaptive-v2-eval',
+        '--profile-file',
+        profilePath,
+        '--feedback-file',
+        'docs/eval/fixtures/feedback/events.sample.jsonl',
+        '--feedback-min-events',
+        '1',
+        '--acceptance-weight',
+        '125',
+        '--json'
+      ]);
+      const json = JSON.parse(res.stdout) as {
+        package_run?: {
+          requested_strategy: string;
+          effective_strategy: string;
+          feedback_events: number;
+          feedback_model_applied: boolean;
+          acceptance_weight: number;
+        };
+      };
+      expect(json.package_run?.requested_strategy).toBe('adaptive-v2');
+      expect(json.package_run?.effective_strategy).toBe('adaptive-v2');
+      expect(json.package_run?.feedback_events).toBeGreaterThan(0);
+      expect(json.package_run?.feedback_model_applied).toBe(true);
+      expect(json.package_run?.acceptance_weight).toBe(125);
+
+      const fallbackRes = await runCli([
+        'ctx',
+        'eval',
+        '--suite',
+        'docs/eval/suites/retrieval-core.yml',
+        '--mode',
+        'package',
+        '--top-k',
+        '10',
+        '--package-profile',
+        'adaptive-v2-eval',
+        '--profile-file',
+        profilePath,
+        '--feedback-file',
+        'docs/eval/fixtures/feedback/events.sample.jsonl',
+        '--feedback-min-events',
+        '100000',
+        '--json'
+      ]);
+      const fallbackJson = JSON.parse(fallbackRes.stdout) as {
+        package_run?: {
+          effective_strategy: string;
+          feedback_model_applied: boolean;
+          fallback_reason?: string;
+        };
+      };
+      expect(fallbackJson.package_run?.effective_strategy).toBe('hybrid-v2');
+      expect(fallbackJson.package_run?.feedback_model_applied).toBe(false);
+      expect(fallbackJson.package_run?.fallback_reason).toContain('insufficient_feedback_events');
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   it('emits structured JSON errors for invalid profile/suite inputs', async () => {
     const profileErr = await runCliExpectFailure(
       ['ctx', 'package', '--task', 'goal alignment', '--profile', 'missing-profile', '--json'],

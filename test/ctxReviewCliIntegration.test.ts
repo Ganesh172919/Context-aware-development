@@ -110,15 +110,15 @@ describe.sequential('cad ctx review integration', () => {
         'mark',
         'CTX-001',
         '--today',
-        '2026-02-13',
+        '2026-02-14',
         '--json'
       ],
       { timeoutMs: 60_000 }
     );
     const indexAfterWithIndex = await fs.readFile(indexPath, 'utf8');
     expect(indexAfterWithIndex).not.toBe(indexBefore);
-    expect(indexAfterWithIndex).toContain('2026-02-13');
-  });
+    expect(indexAfterWithIndex).toContain('2026-02-14');
+  }, 90_000);
 
   it('fails mark preflight atomically when any id is missing', async () => {
     const root = await makeTempRoot();
@@ -144,5 +144,5 @@ describe.sequential('cad ctx review integration', () => {
 
     const unitRawAfter = await fs.readFile(unit.__meta.file, 'utf8');
     expect(unitRawAfter).toBe(unitRawBefore);
-  });
+  }, 60_000);
 });

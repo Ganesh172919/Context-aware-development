@@ -37,6 +37,11 @@ describe.sequential('refresh-evidence quick mode', () => {
       const artifactPaths = new Set(manifest.artifacts.map((artifact) => artifact.path));
       expect(artifactPaths.has('docs/eval/latest/docs-frontmatter.json')).toBe(true);
       expect(artifactPaths.has('docs/eval/latest/goal-doctor.json')).toBe(true);
+      expect(artifactPaths.has('docs/eval/latest/cognition-graph.json')).toBe(true);
+      expect(artifactPaths.has('docs/eval/latest/cognition-graph.stats.json')).toBe(true);
+      expect(artifactPaths.has('docs/eval/latest/feedback-calibration.json')).toBe(true);
+      expect(artifactPaths.has('docs/eval/latest/task-plan.sample.json')).toBe(true);
+      expect(artifactPaths.has('docs/eval/latest/adaptive-v2-ablation.json')).toBe(true);
       expect(artifactPaths.has('docs/eval/latest/baseline-dashboard.json')).toBe(true);
       expect(artifactPaths.has('docs/eval/latest/baseline-dashboard.md')).toBe(true);
     },

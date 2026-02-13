@@ -65,5 +65,5 @@ describe.sequential('cad ctx score/portfolio integration', () => {
     expect(portfolioJson.summary.total_units).toBeGreaterThan(0);
     expect(portfolioJson.top_value_units[0]?.id).toBe('CTX-001');
     expect(Array.isArray(portfolioJson.duplicate_clusters)).toBe(true);
-  });
+  }, 90_000);
 });

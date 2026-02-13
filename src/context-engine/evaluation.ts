@@ -16,6 +16,7 @@ import {
   type RetrievalStrategy,
   type RetrievalWeights
 } from './retrieval.js';
+import type { AcceptanceModel } from '../cognition/acceptanceModel.js';
 import {
   precomputeSemanticEmbeddings,
   semanticSearchContextUnits,
@@ -77,6 +78,16 @@ export type RetrievalEvalMethodReport = {
   hardest_cases?: RetrievalEvalHardestCase[];
 };
 
+export type RetrievalEvalPackageRunMetadata = {
+  requested_strategy: RetrievalStrategy;
+  effective_strategy: RetrievalStrategy;
+  feedback_file?: string;
+  feedback_events: number;
+  feedback_model_applied: boolean;
+  acceptance_weight: number;
+  fallback_reason?: string;
+};
+
 export type RetrievalEvalReport = {
   generated_at: string;
   mode: RetrievalEvalMode;
@@ -86,6 +97,7 @@ export type RetrievalEvalReport = {
     case_count: number;
     metadata?: RetrievalEvalSuite['metadata'];
   };
+  package_run?: RetrievalEvalPackageRunMetadata;
   package?: RetrievalEvalMethodReport;
   semsearch?: RetrievalEvalMethodReport;
 };
@@ -104,12 +116,15 @@ export type EvaluateRetrievalSuiteOptions = {
     weights?: Partial<RetrievalWeights>;
     strategy?: RetrievalStrategy;
     hybridV2?: Partial<HybridV2Settings>;
+    acceptanceModel?: AcceptanceModel;
+    acceptanceWeight?: number;
     haystackCache?: RetrievalHaystackCache;
     tokenDocumentFrequency?: Map<string, number>;
     relatedGraph?: Map<string, string[]>;
     costCharsById?: Map<string, number>;
     corpusIndex?: RetrievalCorpusCaches['index'];
   };
+  packageRunMetadata?: RetrievalEvalPackageRunMetadata;
   semsearchOptions?: {
     dims?: number;
     limit?: number;
@@ -235,6 +250,12 @@ function buildPackageCaseReport(
       : {}),
     ...(options.packageOptions?.weights !== undefined
       ? { weights: options.packageOptions.weights }
+      : {}),
+    ...(options.packageOptions?.acceptanceModel !== undefined
+      ? { acceptanceModel: options.packageOptions.acceptanceModel }
+      : {}),
+    ...(options.packageOptions?.acceptanceWeight !== undefined
+      ? { acceptanceWeight: options.packageOptions.acceptanceWeight }
       : {}),
     haystackCache: caches.haystackCache,
     tokenDocumentFrequency: caches.tokenDocumentFrequency,
@@ -437,6 +458,9 @@ export function evaluateRetrievalSuite(
       buildPackageCaseReport(entry, options, topK, retrievalCaches)
     );
     report.package = buildMethodReport(topK, pkgCases);
+    if (options.packageRunMetadata) {
+      report.package_run = options.packageRunMetadata;
+    }
   }
 
   if (mode === 'semsearch' || mode === 'both') {

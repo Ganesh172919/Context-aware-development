@@ -30,11 +30,25 @@ function parsePositiveInt(raw: string, flag: string): number {
   return value;
 }
 
-async function loadRuntimeSignals(projectRoot: string): Promise<CognitionRuntimeSignals> {
+async function loadRuntimeSignalsWithOverrides(options: {
+  projectRoot: string;
+  sessionsDir?: string;
+  feedbackFile?: string;
+  suggestionsDir?: string;
+}): Promise<CognitionRuntimeSignals> {
   const [sessions, feedbackEvents, suggestions] = await Promise.all([
-    listTaskSessions({ projectRoot }).catch(() => []),
-    readRetrievalFeedbackEvents({ projectRoot }).catch(() => []),
-    listContextSuggestions({ projectRoot }).catch(() => [])
+    listTaskSessions({
+      projectRoot: options.projectRoot,
+      ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+    }).catch(() => []),
+    readRetrievalFeedbackEvents({
+      projectRoot: options.projectRoot,
+      ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+    }).catch(() => []),
+    listContextSuggestions({
+      projectRoot: options.projectRoot,
+      ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+    }).catch(() => [])
   ]);
 
   return {
@@ -146,6 +160,9 @@ export function createGraphCommands(): Command {
     .description('Build typed cognition graph from stores')
     .option('--out <path>', 'Write graph JSON to file')
     .option('--no-runtime', 'Exclude task sessions, feedback, and suggestions')
+    .option('--sessions-dir <path>', 'Task session directory (default: .cad/task-sessions)')
+    .option('--feedback-file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--suggestions-dir <path>', 'Suggestions directory (default: .cad/suggestions)')
     .option('--no-cache', 'Disable persistent graph cache lookup for store-only graph builds')
     .option(
       '--cache-policy <policy>',
@@ -156,6 +173,9 @@ export function createGraphCommands(): Command {
       async (options: {
         out?: string;
         runtime?: boolean;
+        sessionsDir?: string;
+        feedbackFile?: string;
+        suggestionsDir?: string;
         cache?: boolean;
         cachePolicy?: string;
         json?: boolean;
@@ -165,7 +185,12 @@ export function createGraphCommands(): Command {
         const includeRuntime = options.runtime !== false;
         const cachePolicy = resolveCachePolicy(options.cachePolicy);
         const runtimeSignals = includeRuntime
-          ? await loadRuntimeSignals(layout.projectRoot)
+          ? await loadRuntimeSignalsWithOverrides({
+              projectRoot: layout.projectRoot,
+              ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {}),
+              ...(options.feedbackFile ? { feedbackFile: options.feedbackFile } : {}),
+              ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+            })
           : undefined;
         const artifacts = await resolveGraphArtifacts({
           snapshot,
@@ -198,6 +223,9 @@ export function createGraphCommands(): Command {
     .command('stats')
     .description('Compute cognition graph metrics')
     .option('--no-runtime', 'Exclude task sessions, feedback, and suggestions')
+    .option('--sessions-dir <path>', 'Task session directory (default: .cad/task-sessions)')
+    .option('--feedback-file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--suggestions-dir <path>', 'Suggestions directory (default: .cad/suggestions)')
     .option('--no-cache', 'Disable persistent graph cache lookup for store-only graph stats')
     .option(
       '--cache-policy <policy>',
@@ -207,6 +235,9 @@ export function createGraphCommands(): Command {
     .action(
       async (options: {
         runtime?: boolean;
+        sessionsDir?: string;
+        feedbackFile?: string;
+        suggestionsDir?: string;
         cache?: boolean;
         cachePolicy?: string;
         json?: boolean;
@@ -216,7 +247,12 @@ export function createGraphCommands(): Command {
         const includeRuntime = options.runtime !== false;
         const cachePolicy = resolveCachePolicy(options.cachePolicy);
         const runtimeSignals = includeRuntime
-          ? await loadRuntimeSignals(layout.projectRoot)
+          ? await loadRuntimeSignalsWithOverrides({
+              projectRoot: layout.projectRoot,
+              ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {}),
+              ...(options.feedbackFile ? { feedbackFile: options.feedbackFile } : {}),
+              ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+            })
           : undefined;
         const artifacts = await resolveGraphArtifacts({
           snapshot,
@@ -226,6 +262,9 @@ export function createGraphCommands(): Command {
           cacheEnabled: options.cache !== false,
           cachePolicy
         });
+        const suggestionCount = runtimeSignals?.suggestions?.length ?? 0;
+        const suggestionsWithRelatedCount =
+          runtimeSignals?.suggestions?.filter((suggestion) => suggestion.draft_related.length > 0).length ?? 0;
 
         if (options.json) {
           process.stdout.write(
@@ -233,6 +272,11 @@ export function createGraphCommands(): Command {
               {
                 graph: { nodes: artifacts.graph.nodes.length, edges: artifacts.graph.edges.length },
                 metrics: artifacts.metrics,
+                quality: {
+                  suggestion_related_edges_total: artifacts.metrics.edge_counts.SUG_DRAFT_RELATED,
+                  suggestions_with_related_rate:
+                    suggestionCount > 0 ? suggestionsWithRelatedCount / suggestionCount : 0
+                },
                 ...(artifacts.cacheHit !== null ? { cache_hit: artifacts.cacheHit } : {})
               },
               null,
@@ -255,6 +299,9 @@ export function createGraphCommands(): Command {
     .argument('<id>', 'Node id (e.g., CTX-001)')
     .option('--depth <n>', 'Traversal depth', '1')
     .option('--no-runtime', 'Exclude task sessions, feedback, and suggestions')
+    .option('--sessions-dir <path>', 'Task session directory (default: .cad/task-sessions)')
+    .option('--feedback-file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--suggestions-dir <path>', 'Suggestions directory (default: .cad/suggestions)')
     .option('--no-cache', 'Disable persistent graph cache lookup for store-only graph queries')
     .option(
       '--cache-policy <policy>',
@@ -267,6 +314,9 @@ export function createGraphCommands(): Command {
         options: {
           depth: string;
           runtime?: boolean;
+          sessionsDir?: string;
+          feedbackFile?: string;
+          suggestionsDir?: string;
           cache?: boolean;
           cachePolicy?: string;
           json?: boolean;
@@ -278,7 +328,12 @@ export function createGraphCommands(): Command {
         const includeRuntime = options.runtime !== false;
         const cachePolicy = resolveCachePolicy(options.cachePolicy);
         const runtimeSignals = includeRuntime
-          ? await loadRuntimeSignals(layout.projectRoot)
+          ? await loadRuntimeSignalsWithOverrides({
+              projectRoot: layout.projectRoot,
+              ...(options.sessionsDir ? { sessionsDir: options.sessionsDir } : {}),
+              ...(options.feedbackFile ? { feedbackFile: options.feedbackFile } : {}),
+              ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+            })
           : undefined;
         const artifacts = await resolveGraphArtifacts({
           snapshot,

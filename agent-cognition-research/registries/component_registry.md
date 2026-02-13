@@ -278,6 +278,9 @@ STABILITY_LEVELS:
       - COMP-010
       - COMP-011
       - COMP-013
+      - COMP-015
+      - COMP-016
+      - COMP-017
       
   relationships:
     dependencies:
@@ -290,6 +293,9 @@ STABILITY_LEVELS:
       - COMP-010
       - COMP-011
       - COMP-013
+      - COMP-015
+      - COMP-016
+      - COMP-017
     dependents:
       - COMP-009
     related: []
@@ -558,10 +564,12 @@ STABILITY_LEVELS:
     provides:
       - computeMetricsSummary (library)
       - "`cad metrics` command output"
-    requires: []
+    requires:
+      - COMP-017
       
   relationships:
-    dependencies: []
+    dependencies:
+      - COMP-017
     dependents:
       - COMP-003
       - COMP-012
@@ -643,6 +651,9 @@ STABILITY_LEVELS:
       - COMP-008
       - COMP-010
       - COMP-011
+      - COMP-015
+      - COMP-016
+      - COMP-017
       
   relationships:
     dependencies:
@@ -654,6 +665,9 @@ STABILITY_LEVELS:
       - COMP-008
       - COMP-010
       - COMP-011
+      - COMP-015
+      - COMP-016
+      - COMP-017
     dependents: []
     related: []
     
@@ -714,16 +728,20 @@ STABILITY_LEVELS:
     path: /src/runtime/
     module: runtime
   purpose:
-    description: Cross-process cached snapshots for parsed local stores used by read-heavy commands.
-    intent: Reduce repeated parsing cost for local invariant checks, benchmarking, and retrieval workflows.
+    description: Cross-process cache layer for store snapshots plus retrieval, semsearch, graph, and acceptance-model artifacts.
+    intent: Reduce repeated parsing/compute cost for local checks, retrieval, cognition graph operations, and adaptive-v2 feedback modeling.
   interfaces:
     provides:
       - loadStoreSnapshot cache API
       - fingerprint-based cache invalidation by path, size, and mtime
+      - retrieval corpus + semsearch embedding caches
+      - cognition graph cache + acceptance model cache
     requires: []
   relationships:
     dependencies: []
-    dependents: []
+    dependents:
+      - COMP-015
+      - COMP-017
     related:
       - COMP-003
       - COMP-006
@@ -737,6 +755,139 @@ STABILITY_LEVELS:
     tags: [runtime, cache, performance]
     owner: project
     notes: Added for deterministic cache-backed local read optimization.
+
+- id: COMP-015
+  name: Cognition Kernel
+  type: structural/library
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/cognition/
+    module: tooling
+
+  purpose:
+    description: Builds typed cognition graph state and Bayesian acceptance priors from deterministic local artifacts.
+    intent: Make cognition-layer reasoning explicit, measurable, and reproducible in local-first workflows.
+
+  interfaces:
+    provides:
+      - typed cognition graph builder + metrics
+      - acceptance model fit + scoring utilities
+      - cognition state assembly from store snapshots
+    requires:
+      - COMP-014
+
+  relationships:
+    dependencies:
+      - COMP-014
+    dependents:
+      - COMP-003
+      - COMP-012
+      - COMP-016
+    related:
+      - COMP-002
+      - COMP-010
+
+  history:
+    created: 2026-02-13
+    created_by: DEC-016
+    last_modified: 2026-02-13
+    modification_count: 1
+
+  metadata:
+    tags: [cognition, graph, acceptance, feedback]
+    owner: project
+    notes: Encapsulates cognition graph and acceptance-prior modeling primitives.
+
+- id: COMP-016
+  name: Deterministic Planning
+  type: behavioral/orchestrator
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/planning/
+    module: tooling
+
+  purpose:
+    description: Deterministic HTN-style planning for task execution protocols.
+    intent: Produce reproducible, reviewable work plans anchored to goals, invariants, and graph signals.
+
+  interfaces:
+    provides:
+      - planTask planner
+      - task-plan markdown renderer
+      - planning summary metadata for task sessions
+    requires:
+      - COMP-015
+
+  relationships:
+    dependencies:
+      - COMP-015
+    dependents:
+      - COMP-003
+      - COMP-012
+      - COMP-017
+    related:
+      - COMP-008
+      - COMP-010
+
+  history:
+    created: 2026-02-13
+    created_by: DEC-016
+    last_modified: 2026-02-13
+    modification_count: 1
+
+  metadata:
+    tags: [planning, htn, protocol, determinism]
+    owner: project
+    notes: Deterministic planner for operational task protocols.
+
+- id: COMP-017
+  name: Task Sessions & Productivity Runtime
+  type: infrastructure/utility
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/runtime/taskSession.ts
+    module: runtime
+
+  purpose:
+    description: Persistent task session state and productivity telemetry for protocol compliance and adoption analytics.
+    intent: Connect planned work, executed checkpoints, and feedback loops to measurable runtime evidence.
+
+  interfaces:
+    provides:
+      - task session lifecycle store
+      - protocol event logging
+      - productivity event logging
+    requires:
+      - COMP-014
+      - COMP-016
+
+  relationships:
+    dependencies:
+      - COMP-014
+      - COMP-016
+    dependents:
+      - COMP-003
+      - COMP-010
+      - COMP-012
+    related:
+      - COMP-008
+
+  history:
+    created: 2026-02-13
+    created_by: DEC-016
+    last_modified: 2026-02-13
+    modification_count: 1
+
+  metadata:
+    tags: [task-session, productivity, protocol, runtime]
+    owner: project
+    notes: Session/protocol runtime substrate used by CLI commands and analytics.
 ```
 <!-- CAD:END components-active -->
 
@@ -957,4 +1108,3 @@ Generate with:
 ---
 
 *A component not in the registry might as well not exist. An agent that doesn't check the registry might rebuild what already exists.*
-

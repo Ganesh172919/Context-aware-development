@@ -518,6 +518,9 @@ export function registerContextPackageCommands(cmd: Command): void {
           maxUnits,
           strategy: effectiveStrategy,
           includeDeprecated,
+          ...(profile?.package?.acceptance_weight !== undefined
+            ? { acceptanceWeight: profile.package.acceptance_weight }
+            : {}),
           ...(hasWeightOverrides ? { weights } : {}),
           ...(hasHybridOverrides ? { hybridV2 } : {}),
           ...(options.diagnostics ? { diagnostics: true } : {}),

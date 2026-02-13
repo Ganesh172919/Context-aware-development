@@ -18,7 +18,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseFrontmatter, repoRoot, toPosix, writeGeneratedBlock } from './common.mjs';
 
-const SKIP_DIR_NAMES = new Set(['.git', 'node_modules']);
+const SKIP_DIR_NAMES = new Set(['.git', 'node_modules', '.cad']);
 const BINARY_EXTS = new Set([
   '.tgz',
   '.png',
@@ -231,6 +231,7 @@ async function describeFile(relPath) {
 
 async function listRepoFiles() {
   const out = [];
+  const SKIP_PATH_PREFIXES = ['docs/eval/latest/'];
 
   async function walk(absDir, relDir) {
     const entries = await fs.readdir(absDir, { withFileTypes: true });
@@ -239,14 +240,16 @@ async function listRepoFiles() {
 
       const absPath = path.join(absDir, entry.name);
       const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
+      const relPosix = toPosix(relPath);
+      if (SKIP_PATH_PREFIXES.some((prefix) => relPosix.startsWith(prefix))) continue;
 
       if (entry.isDirectory()) {
-        await walk(absPath, relPath);
+        await walk(absPath, relPosix);
         continue;
       }
 
       if (entry.isFile()) {
-        out.push(toPosix(relPath));
+        out.push(relPosix);
       }
     }
   }
@@ -311,7 +314,7 @@ export async function generateFileInventory(options = {}) {
   rendered.push(`Files indexed: **${totalFiles}**`);
   rendered.push('');
   rendered.push(
-    '_Note: `node_modules/` and `.git/` are intentionally excluded to keep this inventory focused on repository intent._'
+    '_Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentionally excluded to keep this inventory focused on durable repository intent._'
   );
   rendered.push('');
 

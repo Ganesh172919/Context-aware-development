@@ -203,7 +203,7 @@ entries:
       - docs/DOCS_STANDARDS.md
       - docs/DOCS_GOVERNANCE.md
 
-  - concept: Typed cognition graph
+  - concept: Typed cognition graph / connectivity
     research_refs:
       - docs/THEORY_TO_PRACTICE.md
       - docs/ROADMAP.md
@@ -224,7 +224,7 @@ entries:
       - docs/ARCHITECTURE.md
       - docs/SCHEMA_REFERENCE.md
 
-  - concept: Probabilistic retrieval feedback model
+  - concept: Acceptance priors / feedback loop
     research_refs:
       - docs/ROADMAP.md
       - docs/THEORY_TO_PRACTICE.md
@@ -244,7 +244,7 @@ entries:
       - docs/EXPERIMENTS.md
       - docs/BENCHMARKING.md
 
-  - concept: Deterministic planning-as-protocol
+  - concept: Deterministic task planning
     research_refs:
       - docs/THEORY_TO_PRACTICE.md
       - docs/ROADMAP.md

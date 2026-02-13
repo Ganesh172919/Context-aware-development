@@ -160,7 +160,8 @@ async function runScenario(options) {
     repoRoot,
     outDir: storeRoot,
     units: size,
-    overwrite: true
+    overwrite: true,
+    withFeedback: options.withFeedback === true
   });
 
   const measureGitTransition = options.measureGitTransition ?? false;
@@ -238,6 +239,7 @@ async function main() {
     String(args.get('--out') ?? 'docs/eval/latest/scale-bench.json')
   );
   const measureGitTransition = args.has('--measure-git-transition');
+  const withFeedback = args.has('--with-feedback');
 
   await fs.mkdir(workdir, { recursive: true });
 
@@ -250,7 +252,8 @@ async function main() {
       iterations,
       warmup,
       workdir,
-      measureGitTransition
+      measureGitTransition,
+      withFeedback
     });
     scenarios.push(result);
     process.stdout.write(`Completed units=${size}\n`);
@@ -261,6 +264,7 @@ async function main() {
     sizes,
     iterations,
     warmup,
+    with_feedback: withFeedback,
     scenarios
   };
 

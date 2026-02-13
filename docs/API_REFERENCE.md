@@ -308,7 +308,7 @@ Guidance:
 
 <!-- BEGIN GENERATED:sdk-export-table -->
 
-Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **132 type exports**.
+Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **133 type exports**.
 
 | Kind  | Exported Symbol                     | Source Module                                  | Alias                     |
 | ----- | ----------------------------------- | ---------------------------------------------- | ------------------------- |
@@ -409,6 +409,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **132 type ex
 | type  | `RetrievalEvalHardestCase`          | `../context-engine/evaluation.js`              | -                         |
 | type  | `RetrievalEvalMethodReport`         | `../context-engine/evaluation.js`              | -                         |
 | type  | `RetrievalEvalMode`                 | `../context-engine/evaluation.js`              | -                         |
+| type  | `RetrievalEvalPackageRunMetadata`   | `../context-engine/evaluation.js`              | -                         |
 | type  | `RetrievalEvalReport`               | `../context-engine/evaluation.js`              | -                         |
 | type  | `RetrievalEvalTagMacro`             | `../context-engine/evaluation.js`              | -                         |
 | type  | `RetrievalFeedbackEvent`            | `../runtime/feedbackStore.js`                  | -                         |

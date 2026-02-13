@@ -20,6 +20,7 @@ import process from 'node:process';
 import { IterationDraftSchema } from '../iteration-memory/iterationSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { generateContextSuggestionBatch } from '../context-engine/contextSuggestion.js';
+import { GoalStore } from '../goal-tracker/goalStore.js';
 import { readYamlDocumentFile, stringifyYaml } from '../shared/yamlFile.js';
 import { tryGetGitHead, tryGetGitStatusPorcelain } from '../shared/git.js';
 import {
@@ -244,9 +245,20 @@ export function createIterationCommands(): Command {
         process.stdout.write(`Completed ${id}\n`);
 
         if (options.suggestContext) {
+          const activeGoalRelatedContext = await new GoalStore({
+            registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+          })
+            .list()
+            .then((goals) =>
+              [...new Set(goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context))]
+                .filter((contextId) => contextId.trim().length > 0)
+                .sort((left, right) => left.localeCompare(right))
+            )
+            .catch(() => []);
           const batch = await generateContextSuggestionBatch({
             fromDiff: true,
-            projectRoot: layout.projectRoot
+            projectRoot: layout.projectRoot,
+            activeGoalRelatedContext
           });
           process.stdout.write(
             `Generated ${batch.suggestions.length} context suggestion(s) from current changes.\n`

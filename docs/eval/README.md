@@ -58,6 +58,14 @@ npm run adoption:snapshot
 npm run adoption:check
 ```
 
+## Adaptive-v2 Reproducible Eval (Fixture-Based)
+
+```powershell
+node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --acceptance-weight 125 --json
+```
+
+The output includes `package_run` metadata with requested/effective strategy and whether the feedback model was applied.
+
 ## Baseline Dashboard (Local Verify Speed + Health)
 
 ```powershell

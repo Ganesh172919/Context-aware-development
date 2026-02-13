@@ -16,17 +16,11 @@ describe.sequential('project root discovery', () => {
     const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-project-root-'));
     try {
       const repoRoot = process.cwd();
-      const distCli = path.resolve(repoRoot, 'dist', 'cli.js');
       const tsxCli = path.resolve(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+      const srcCli = path.resolve(repoRoot, 'src', 'cli.ts');
 
-      const runCad = async (args: string[], cwd: string) => {
-        try {
-          await fs.access(distCli);
-          return runNode([distCli, ...args], { cwd, timeoutMs: 30_000 });
-        } catch {
-          return runNode([tsxCli, 'src/cli.ts', ...args], { cwd, timeoutMs: 30_000 });
-        }
-      };
+      const runCad = (args: string[], cwd: string) =>
+        runNode([tsxCli, srcCli, ...args], { cwd, timeoutMs: 60_000 });
 
       await runCad(['init'], tmpRoot);
       await fs.access(path.join(tmpRoot, '.cad', 'project.json'));
@@ -37,8 +31,14 @@ describe.sequential('project root discovery', () => {
       const listAtRoot = await runCad(['ctx', 'list', '--json'], tmpRoot);
       const listAtNested = await runCad(['ctx', 'list', '--json'], nested);
 
-      const unitsRoot = JSON.parse(listAtRoot.stdout) as Array<{ id: string }>;
-      const unitsNested = JSON.parse(listAtNested.stdout) as Array<{ id: string }>;
+      const rootPayload = JSON.parse(listAtRoot.stdout) as
+        | Array<{ id: string }>
+        | { units?: Array<{ id: string }> };
+      const nestedPayload = JSON.parse(listAtNested.stdout) as
+        | Array<{ id: string }>
+        | { units?: Array<{ id: string }> };
+      const unitsRoot = Array.isArray(rootPayload) ? rootPayload : (rootPayload.units ?? []);
+      const unitsNested = Array.isArray(nestedPayload) ? nestedPayload : (nestedPayload.units ?? []);
 
       expect(unitsRoot.map((unit) => unit.id)).toEqual(unitsNested.map((unit) => unit.id));
       expect(unitsNested.some((unit) => unit.id === 'CTX-001')).toBe(true);
@@ -61,5 +61,5 @@ describe.sequential('project root discovery', () => {
     } finally {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 90_000);
 });

@@ -31,9 +31,33 @@
           "latency_ms": { "p95_ms": 98 },
           "rss_mb": { "p95_mb": 166 }
         },
+        "ctx_package_adaptive_v2": {
+          "latency_ms": { "p95_ms": 120 },
+          "rss_mb": { "p95_mb": 166 }
+        },
+        "ctx_semsearch_rank": {
+          "latency_ms": { "p95_ms": 105 },
+          "rss_mb": { "p95_mb": 170 }
+        },
+        "ctx_semsearch_materialize": {
+          "latency_ms": { "p95_ms": 130 },
+          "rss_mb": { "p95_mb": 170 }
+        },
         "ctx_semsearch": {
           "latency_ms": { "p95_ms": 130 },
           "rss_mb": { "p95_mb": 170 }
+        },
+        "acceptance_model_fit": {
+          "latency_ms": { "p95_ms": 18 },
+          "rss_mb": { "p95_mb": 166 }
+        },
+        "graph_build": {
+          "latency_ms": { "p95_ms": 28 },
+          "rss_mb": { "p95_mb": 168 }
+        },
+        "plan_task": {
+          "latency_ms": { "p95_ms": 12 },
+          "rss_mb": { "p95_mb": 166 }
         },
         "check": {
           "latency_ms": { "p95_ms": 40 },
@@ -68,9 +92,33 @@
           "latency_ms": { "p95_ms": 275 },
           "rss_mb": { "p95_mb": 280 }
         },
+        "ctx_package_adaptive_v2": {
+          "latency_ms": { "p95_ms": 320 },
+          "rss_mb": { "p95_mb": 280 }
+        },
+        "ctx_semsearch_rank": {
+          "latency_ms": { "p95_ms": 320 },
+          "rss_mb": { "p95_mb": 290 }
+        },
+        "ctx_semsearch_materialize": {
+          "latency_ms": { "p95_ms": 360 },
+          "rss_mb": { "p95_mb": 290 }
+        },
         "ctx_semsearch": {
           "latency_ms": { "p95_ms": 360 },
           "rss_mb": { "p95_mb": 290 }
+        },
+        "acceptance_model_fit": {
+          "latency_ms": { "p95_ms": 26 },
+          "rss_mb": { "p95_mb": 280 }
+        },
+        "graph_build": {
+          "latency_ms": { "p95_ms": 54 },
+          "rss_mb": { "p95_mb": 284 }
+        },
+        "plan_task": {
+          "latency_ms": { "p95_ms": 16 },
+          "rss_mb": { "p95_mb": 280 }
         },
         "check": {
           "latency_ms": { "p95_ms": 85 },
@@ -105,9 +153,33 @@
           "latency_ms": { "p95_ms": 590 },
           "rss_mb": { "p95_mb": 460 }
         },
+        "ctx_package_adaptive_v2": {
+          "latency_ms": { "p95_ms": 690 },
+          "rss_mb": { "p95_mb": 460 }
+        },
+        "ctx_semsearch_rank": {
+          "latency_ms": { "p95_ms": 680 },
+          "rss_mb": { "p95_mb": 475 }
+        },
+        "ctx_semsearch_materialize": {
+          "latency_ms": { "p95_ms": 740 },
+          "rss_mb": { "p95_mb": 475 }
+        },
         "ctx_semsearch": {
           "latency_ms": { "p95_ms": 740 },
           "rss_mb": { "p95_mb": 475 }
+        },
+        "acceptance_model_fit": {
+          "latency_ms": { "p95_ms": 34 },
+          "rss_mb": { "p95_mb": 460 }
+        },
+        "graph_build": {
+          "latency_ms": { "p95_ms": 82 },
+          "rss_mb": { "p95_mb": 468 }
+        },
+        "plan_task": {
+          "latency_ms": { "p95_ms": 21 },
+          "rss_mb": { "p95_mb": 460 }
         },
         "check": {
           "latency_ms": { "p95_ms": 130 },

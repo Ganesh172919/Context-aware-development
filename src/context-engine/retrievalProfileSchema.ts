@@ -35,6 +35,7 @@ export const RetrievalProfilePackageSchema = z
     max_units: PositiveInt.optional(),
     include_deprecated: z.boolean().optional(),
     strategy: RetrievalStrategySchema.optional(),
+    acceptance_weight: z.number().finite().nonnegative().optional(),
     hybrid_v2: RetrievalProfileHybridV2Schema.optional(),
     weights: z
       .object({

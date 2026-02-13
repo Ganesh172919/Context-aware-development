@@ -210,6 +210,61 @@ function summarizeGoalDoctor(report) {
   };
 }
 
+function summarizeCognitionGraphStats(report) {
+  if (!report || typeof report !== 'object') return undefined;
+  const graph = report.graph ?? {};
+  const metrics = report.metrics ?? {};
+  const coverage = metrics.coverage ?? {};
+  const hotspots = Array.isArray(metrics.hotspots)
+    ? metrics.hotspots.slice(0, 5).map((entry) => ({
+        id: entry?.id,
+        type: entry?.type,
+        total_degree: entry?.total_degree
+      }))
+    : [];
+  return {
+    nodes: graph.nodes ?? undefined,
+    edges: graph.edges ?? undefined,
+    orphan_context_count: Array.isArray(metrics.orphan_context_ids)
+      ? metrics.orphan_context_ids.length
+      : undefined,
+    coverage: {
+      components_with_context: coverage.components_with_context ?? undefined,
+      components_total: coverage.components_total ?? undefined,
+      active_goals_with_context: coverage.active_goals_with_context ?? undefined,
+      active_goals_total: coverage.active_goals_total ?? undefined
+    },
+    edge_counts: metrics.edge_counts ?? {},
+    hotspots
+  };
+}
+
+function summarizeFeedbackCalibration(report) {
+  if (!report || typeof report !== 'object') return undefined;
+  const metrics = report.metrics ?? {};
+  return {
+    events: report.events ?? undefined,
+    auc_accepted_outranks_rejected: metrics.auc_accepted_outranks_rejected ?? undefined,
+    brier_score: metrics.brier_score ?? undefined
+  };
+}
+
+function summarizeTaskPlanSample(report) {
+  if (!report || typeof report !== 'object') return undefined;
+  const summary = report.summary ?? {};
+  return {
+    family: report.family ?? undefined,
+    steps: Array.isArray(report.steps) ? report.steps.length : undefined,
+    summary: {
+      pre_steps: summary.pre_steps ?? undefined,
+      action_steps: summary.action_steps ?? undefined,
+      post_steps: summary.post_steps ?? undefined,
+      checklist_items: summary.checklist_items ?? undefined,
+      evidence_hooks: summary.evidence_hooks ?? undefined
+    }
+  };
+}
+
 function markdown(payload) {
   const lines = [];
   lines.push('# Baseline Dashboard');
@@ -293,6 +348,43 @@ function markdown(payload) {
   } else {
     lines.push(
       '- goal doctor: (missing) run `node dist/cli.js goal doctor --json --out docs/eval/latest/goal-doctor.json`'
+    );
+  }
+  lines.push('');
+
+  lines.push('## Cognition');
+  lines.push('');
+  if (payload.cognition) {
+    lines.push(`- graph nodes: \`${payload.cognition.nodes}\``);
+    lines.push(`- graph edges: \`${payload.cognition.edges}\``);
+    lines.push(`- orphan context: \`${payload.cognition.orphan_context_count}\``);
+    lines.push(
+      `- component coverage: \`${payload.cognition.coverage.components_with_context}/${payload.cognition.coverage.components_total}\``
+    );
+    lines.push(
+      `- suggestion related edges: \`${payload.cognition.edge_counts?.SUG_DRAFT_RELATED ?? 0}\``
+    );
+  } else {
+    lines.push(
+      '- cognition graph stats: (missing) run `node dist/cli.js graph stats --json > docs/eval/latest/cognition-graph.stats.json`'
+    );
+  }
+  if (payload.feedback_calibration) {
+    lines.push(
+      `- feedback calibration: auc=\`${formatNum(payload.feedback_calibration.auc_accepted_outranks_rejected)}\`, brier=\`${formatNum(payload.feedback_calibration.brier_score)}\`, events=\`${payload.feedback_calibration.events}\``
+    );
+  } else {
+    lines.push(
+      '- feedback calibration: (missing) run `node dist/cli.js ctx feedback eval --json --out docs/eval/latest/feedback-calibration.json`'
+    );
+  }
+  if (payload.task_plan_sample) {
+    lines.push(
+      `- task plan sample: family=\`${payload.task_plan_sample.family}\`, steps=\`${payload.task_plan_sample.steps}\`, pre/action/post=\`${payload.task_plan_sample.summary.pre_steps}/${payload.task_plan_sample.summary.action_steps}/${payload.task_plan_sample.summary.post_steps}\``
+    );
+  } else {
+    lines.push(
+      '- task plan sample: (missing) run `node dist/cli.js plan task --task "Refresh evidence validation pipeline" --json --out docs/eval/latest/task-plan.sample.json`'
     );
   }
   lines.push('');
@@ -488,6 +580,46 @@ async function main() {
   }
   const goalDoctor = summarizeGoalDoctor(goalDoctorRaw);
 
+  const cognitionGraphStatsArtifact = 'docs/eval/latest/cognition-graph.stats.json';
+  const cognitionGraphStatsRaw = await readJsonIfExists(
+    path.resolve(repoRoot, cognitionGraphStatsArtifact)
+  );
+  if (!cognitionGraphStatsRaw) {
+    missingArtifacts.push(
+      makeMissingArtifact(
+        cognitionGraphStatsArtifact,
+        'Run `node dist/cli.js graph stats --json > docs/eval/latest/cognition-graph.stats.json` to generate it.'
+      )
+    );
+  }
+  const cognitionGraphStats = summarizeCognitionGraphStats(cognitionGraphStatsRaw);
+
+  const feedbackCalibrationArtifact = 'docs/eval/latest/feedback-calibration.json';
+  const feedbackCalibrationRaw = await readJsonIfExists(
+    path.resolve(repoRoot, feedbackCalibrationArtifact)
+  );
+  if (!feedbackCalibrationRaw) {
+    missingArtifacts.push(
+      makeMissingArtifact(
+        feedbackCalibrationArtifact,
+        'Run `node dist/cli.js ctx feedback eval --json --out docs/eval/latest/feedback-calibration.json` to generate it.'
+      )
+    );
+  }
+  const feedbackCalibration = summarizeFeedbackCalibration(feedbackCalibrationRaw);
+
+  const taskPlanSampleArtifact = 'docs/eval/latest/task-plan.sample.json';
+  const taskPlanSampleRaw = await readJsonIfExists(path.resolve(repoRoot, taskPlanSampleArtifact));
+  if (!taskPlanSampleRaw) {
+    missingArtifacts.push(
+      makeMissingArtifact(
+        taskPlanSampleArtifact,
+        'Run `node dist/cli.js plan task --task "Refresh evidence validation pipeline" --json --out docs/eval/latest/task-plan.sample.json` to generate it.'
+      )
+    );
+  }
+  const taskPlanSample = summarizeTaskPlanSample(taskPlanSampleRaw);
+
   const localVerifyBench = await readJsonIfExists(
     path.resolve(repoRoot, 'docs/eval/latest/bench-local-verify.json')
   );
@@ -575,6 +707,30 @@ async function main() {
           goal_doctor: {
             report_file: goalDoctorArtifact.replaceAll('\\', '/'),
             ...goalDoctor
+          }
+        }
+      : {}),
+    ...(cognitionGraphStats
+      ? {
+          cognition: {
+            report_file: cognitionGraphStatsArtifact.replaceAll('\\', '/'),
+            ...cognitionGraphStats
+          }
+        }
+      : {}),
+    ...(feedbackCalibration
+      ? {
+          feedback_calibration: {
+            report_file: feedbackCalibrationArtifact.replaceAll('\\', '/'),
+            ...feedbackCalibration
+          }
+        }
+      : {}),
+    ...(taskPlanSample
+      ? {
+          task_plan_sample: {
+            report_file: taskPlanSampleArtifact.replaceAll('\\', '/'),
+            ...taskPlanSample
           }
         }
       : {}),
