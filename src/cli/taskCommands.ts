@@ -23,12 +23,23 @@
  */
 import { Command } from 'commander';
 import process from 'node:process';
-import { buildCognitionGraph, computeGraphMetrics } from '../cognition/graph.js';
+import {
+  buildCognitionState,
+  toAcceptanceFeedbackEvents,
+  toAcceptanceModelUnits
+} from '../cognition/kernel.js';
 import {
   buildContextPackage,
   type ContextPackageGoal,
   type RetrievalStrategy
 } from '../context-engine/retrieval.js';
+import { readRetrievalFeedbackEvents } from '../runtime/feedbackStore.js';
+import {
+  computeFeedbackFileFingerprint,
+  getOrCreateAcceptanceModelCache,
+  resolveAcceptanceModelCacheKey
+} from '../runtime/acceptanceModelCache.js';
+import { loadGraphCache, warmGraphCache } from '../runtime/graphCache.js';
 import { planTask } from '../planning/htnPlanner.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
 import { IterationDraftSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
@@ -83,9 +94,7 @@ function parseBooleanString(raw: string, flag: string): boolean {
   throw new Error(`Invalid ${flag} ${raw}; expected true|false`);
 }
 
-function parseProtocolEvents(raw: string[] | undefined): Array<
-  ProtocolEventType
-> {
+function parseProtocolEvents(raw: string[] | undefined): Array<ProtocolEventType> {
   const values = raw ?? [];
   return values.map((value) => ProtocolEventTypeSchema.parse(value.trim().toLowerCase()));
 }
@@ -105,7 +114,9 @@ function parsePlanFamily(
   ) {
     return value;
   }
-  throw new Error(`Invalid --family ${raw}; expected setup|refactor|debugging|release|extension|general`);
+  throw new Error(
+    `Invalid --family ${raw}; expected setup|refactor|debugging|release|extension|general`
+  );
 }
 
 function dedupeSorted(values: string[]): string[] {
@@ -215,7 +226,10 @@ export function createTaskCommands(): Command {
       'Retrieval strategy: legacy|hybrid-v2|adaptive-v1|adaptive-v2',
       'adaptive-v1'
     )
-    .option('--family <name>', 'Plan family override: setup|refactor|debugging|release|extension|general')
+    .option(
+      '--family <name>',
+      'Plan family override: setup|refactor|debugging|release|extension|general'
+    )
     .option('--goal <id...>', 'Goal ids to anchor retrieval', [])
     .option('--component <id...>', 'Component ids to anchor retrieval', [])
     .option('--layer <n>', 'Retrieval depth (1-4)', '4')
@@ -246,7 +260,8 @@ export function createTaskCommands(): Command {
           projectRoot,
           ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
         });
-        const storePayload = storeSnapshotResult.snapshot.payload;
+        const snapshot = storeSnapshotResult.snapshot;
+        const storePayload = snapshot.payload;
 
         const task = options.task.trim();
         if (task.length === 0) throw new Error('Task must not be empty');
@@ -262,6 +277,28 @@ export function createTaskCommands(): Command {
 
         const goals = resolveGoals(storePayload.goals, options.goal);
         const units = storePayload.context_units;
+        let acceptanceModel:
+          | Awaited<ReturnType<typeof getOrCreateAcceptanceModelCache>>['model']
+          | undefined;
+        if (strategy === 'adaptive-v2') {
+          const feedbackEvents = await readRetrievalFeedbackEvents({ projectRoot }).catch(() => []);
+          const feedbackMinEvents = 10;
+          if (feedbackEvents.length >= feedbackMinEvents) {
+            const feedbackFingerprint = await computeFeedbackFileFingerprint({ projectRoot });
+            const acceptanceModelKey = resolveAcceptanceModelCacheKey({
+              store_fingerprint_key: snapshot.fingerprint_key,
+              feedback_fingerprint: feedbackFingerprint,
+              feedback_min_events: feedbackMinEvents
+            });
+            const resolvedModel = await getOrCreateAcceptanceModelCache({
+              key: acceptanceModelKey,
+              events: toAcceptanceFeedbackEvents(feedbackEvents),
+              units: toAcceptanceModelUnits(units),
+              projectRoot
+            });
+            acceptanceModel = resolvedModel.model;
+          }
+        }
         const pkg = buildContextPackage({
           units,
           task,
@@ -271,50 +308,36 @@ export function createTaskCommands(): Command {
           budgetChars,
           maxUnits,
           strategy,
+          ...(acceptanceModel ? { acceptanceModel } : {}),
           diagnostics: true,
           explain: true
         });
 
         const invariants = await collectInvariantCheckResults();
         const failingChecks = invariants.results.filter((result) => !result.ok).length;
-        const graph = buildCognitionGraph({
-          context_units: storePayload.context_units.map((unit) => ({
-            id: unit.id,
-            type: unit.type,
-            related: unit.related,
-            scope_components: unit.scope.components
-          })),
-          goals: storePayload.goals.map((goal) => ({
-            id: goal.id,
-            status: goal.status,
-            related_context: goal.related_context
-          })),
-          decisions: storePayload.decisions.map((decision) => ({
-            id: decision.id,
-            status: decision.status,
-            type: decision.type
-          })),
-          invariants: storePayload.invariants.map((invariant) => ({
-            id: invariant.id,
-            category: invariant.category,
-            severity: invariant.violation.severity
-          })),
-          components: storePayload.components.map((component) => ({
-            id: component.id,
-            status: component.status,
-            dependencies: component.relationships.dependencies,
-            related: component.relationships.related
-          })),
-          iterations: storePayload.iterations.map((iteration) => ({
-            id: iteration.id,
-            status: iteration.status,
-            goals_served: iteration.goals_served,
-            decisions_created: iteration.decisions_created,
-            components_touched: iteration.components_touched,
-            context_updated: iteration.context_updated
-          }))
+        let graphMetrics: ReturnType<typeof buildCognitionState>['metrics'];
+        const loadedGraph = await loadGraphCache({
+          key: snapshot.fingerprint_key,
+          projectRoot
         });
-        const graphMetrics = computeGraphMetrics(graph);
+        if (loadedGraph.cacheHit) {
+          graphMetrics = loadedGraph.metrics;
+        } else {
+          const cognitionState = buildCognitionState({
+            snapshot: {
+              fingerprint_key: snapshot.fingerprint_key,
+              payload: storePayload
+            },
+            options: { includeRuntimeInGraph: false }
+          });
+          graphMetrics = cognitionState.metrics;
+          await warmGraphCache({
+            key: snapshot.fingerprint_key,
+            graph: cognitionState.graph,
+            metrics: cognitionState.metrics,
+            projectRoot
+          }).catch(() => undefined);
+        }
         const plan = planTask({
           task,
           ...(family ? { family } : {}),

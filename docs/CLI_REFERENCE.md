@@ -231,7 +231,7 @@ Options:
 - `--w-component <n>` score weight for component-linked matches (default: `70`)
 - `--w-task-token <n>` score weight per matched task token (default: `30`)
 - `--w-related <n>` score weight for related-context expansion (default: `30`)
-- `--strategy <name>` retrieval strategy: `legacy|hybrid-v2|adaptive-v1` (default: `hybrid-v2`)
+- `--strategy <name>` retrieval strategy: `legacy|hybrid-v2|adaptive-v1|adaptive-v2` (default: `hybrid-v2`)
 - `--hybrid-lexical-rarity <n>` override hybrid lexical rarity boost
 - `--hybrid-related-proximity <n>` override hybrid related-proximity boost
 - `--include-deprecated`
@@ -270,7 +270,7 @@ Subcommands:
 
 - `cad ctx feedback add`
   - required: `--task <text>`
-  - options: `--accepted <id...>`, `--rejected <id...>`, `--profile <name>`, `--strategy <legacy|hybrid-v2|adaptive-v1>`, `--top-k <n>`, `--notes <text>`, `--file <path>`, `--json`
+  - options: `--accepted <id...>`, `--rejected <id...>`, `--profile <name>`, `--strategy <legacy|hybrid-v2|adaptive-v1|adaptive-v2>`, `--top-k <n>`, `--notes <text>`, `--file <path>`, `--json`
 - `cad ctx feedback summary`
   - options: `--file <path>`, `--json`
 
@@ -625,7 +625,10 @@ Commands:
   bundle|share             Multi-agent sharing: export/import/diff CAD bundles
                            (JSON)
   perf                     Performance tools for local benchmarking
+  graph                    Typed cognition graph tools
+  plan                     Deterministic task planning tools
   task                     Task-session workflow automation for productivity
+  leases                   Runtime coordination leases
   init [options]           Bootstrap ContextOS scaffolding for a repository
   ops                      Maintainer operations and evidence tooling
   check [options]          Shortcut for `cad inv check`
@@ -712,8 +715,13 @@ Options:
   --w-task-token <n>              Score weight per matched task token
   --w-related <n>                 Score weight for related-context expansion
   --strategy <name>               Retrieval strategy:
-                                  legacy|hybrid-v2|adaptive-v1 (default:
-                                  "hybrid-v2")
+                                  legacy|hybrid-v2|adaptive-v1|adaptive-v2
+                                  (default: "hybrid-v2")
+  --feedback-file <path>          Feedback JSONL path for adaptive-v2 priors
+                                  (default: .cad/feedback/events.jsonl)
+  --feedback-min-events <n>       Minimum feedback events required for
+                                  adaptive-v2 before fallback to hybrid-v2
+                                  (default: "10")
   --hybrid-lexical-rarity <n>     Hybrid-v2 lexical rarity boost
   --hybrid-related-proximity <n>  Hybrid-v2 related proximity boost
   --include-deprecated            Include deprecated context units
@@ -773,6 +781,8 @@ Commands:
   add [options]      Record retrieval feedback event (accepted/rejected context
                      ids)
   summary [options]  Summarize stored retrieval feedback events
+  eval [options]     Evaluate feedback calibration metrics (AUC-style outrank +
+                     Brier score)
   help [command]     display help for command
 ```
 
@@ -1041,8 +1051,12 @@ Usage: cad bundle export [options]
 Export local registries to a portable JSON bundle
 
 Options:
-  --out <file>  Output file path (default: "cad-bundle.json")
-  -h, --help    display help for command
+  --out <file>           Output file path (default: "cad-bundle.json")
+  --include-runtime      Include runtime logs/sessions in bundle runtime section
+                         (schema v2)
+  --include-suggestions  Include suggestions in runtime section (requires
+                         --include-runtime)
+  -h, --help             display help for command
 ```
 
 ### Help: bundle diff
@@ -1079,6 +1093,9 @@ Options:
                                   "fail")
   --on-conflict <policy>          Alias for --conflict-strategy:
                                   error|keep-local|keep-incoming
+  --merge-runtime                 Merge bundle.runtime logs/sessions into local
+                                  .cad runtime stores using deterministic merge
+                                  semantics
   --no-index                      Do not regenerate Context/index.md or
                                   Iterations/index.md
   -h, --help                      display help for command

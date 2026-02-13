@@ -67,7 +67,7 @@ artifact      = packaged output (e.g. .tgz); treat as read-only
 
 <!-- BEGIN GENERATED:file-inventory -->
 
-Files indexed: **8047**
+Files indexed: **8123**
 
 _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inventory focused on repository intent._
 
@@ -98,7 +98,7 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `tsconfig.json`                       | `json`      | `source`    | JSON configuration/data file                         |
 | `vitest.config.ts`                    | `ts`        | `source`    |                                                      |
 
-### src (80)
+### src (91)
 
 | Path                                              | Kind | Status   | Summary                                                                       |
 | ------------------------------------------------- | ---- | -------- | ----------------------------------------------------------------------------- |
@@ -126,14 +126,20 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `src/cli/decisionCommands.ts`                     | `ts` | `source` | `cad decision\|dec` — Decision Recorder commands.                             |
 | `src/cli/errorEnvelope.ts`                        | `ts` | `source` | CLI error envelope (human + machine-friendly).                                |
 | `src/cli/goalCommands.ts`                         | `ts` | `source` | `cad goal` — Goal Tracker commands.                                           |
+| `src/cli/graphCommands.ts`                        | `ts` | `source` |                                                                               |
 | `src/cli/initCommands.ts`                         | `ts` | `source` | `cad init` command (bootstrap scaffolding).                                   |
 | `src/cli/invariantCommands.ts`                    | `ts` | `source` | Invariant Guardian CLI implementation (see module docstring below).           |
 | `src/cli/iterationCommands.ts`                    | `ts` | `source` | `cad iter\|iteration` — Iteration Memory commands.                            |
+| `src/cli/leasesCommands.ts`                       | `ts` | `source` |                                                                               |
 | `src/cli/loadMode.ts`                             | `ts` | `source` |                                                                               |
 | `src/cli/metricsCommands.ts`                      | `ts` | `source` | `cad metrics\|stats` — Local observability and “repo health” reporting.       |
 | `src/cli/opsCommands.ts`                          | `ts` | `source` | `cad ops` command surface for maintainer workflows.                           |
 | `src/cli/perfCommands.ts`                         | `ts` | `source` | `cad perf` commands (local benchmarking).                                     |
+| `src/cli/planCommands.ts`                         | `ts` | `source` |                                                                               |
 | `src/cli/taskCommands.ts`                         | `ts` | `source` | `cad task` commands (task-session workflow automation).                       |
+| `src/cognition/acceptanceModel.ts`                | `ts` | `source` |                                                                               |
+| `src/cognition/graph.ts`                          | `ts` | `source` |                                                                               |
+| `src/cognition/kernel.ts`                         | `ts` | `source` |                                                                               |
 | `src/component-registry/componentIntelligence.ts` | `ts` | `source` | Component intelligence helpers.                                               |
 | `src/component-registry/componentSchema.ts`       | `ts` | `source` | Component Registry schema (Zod).                                              |
 | `src/component-registry/componentStore.ts`        | `ts` | `source` | Component Registry store (Markdown + YAML code fences).                       |
@@ -166,18 +172,23 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `src/iteration-memory/indexRenderer.ts`           | `ts` | `source` | Iteration index renderer.                                                     |
 | `src/iteration-memory/iterationSchema.ts`         | `ts` | `source` | Iteration record schema (Zod).                                                |
 | `src/iteration-memory/iterationStore.ts`          | `ts` | `source` | Iteration store (file-backed).                                                |
+| `src/planning/htnPlanner.ts`                      | `ts` | `source` |                                                                               |
+| `src/runtime/acceptanceModelCache.ts`             | `ts` | `source` |                                                                               |
 | `src/runtime/cachePolicy.ts`                      | `ts` | `source` |                                                                               |
 | `src/runtime/contextCache.ts`                     | `ts` | `source` | Persistent retrieval/search caches keyed by store fingerprints.               |
 | `src/runtime/contextIndexCache.ts`                | `ts` | `source` | Persistent compiled-context index cache keyed by store fingerprints.          |
 | `src/runtime/evidenceManifest.ts`                 | `ts` | `source` | Evidence manifest schema + validation helpers.                                |
 | `src/runtime/feedbackStore.ts`                    | `ts` | `source` | Local retrieval feedback event store.                                         |
 | `src/runtime/gitTreeFingerprint.ts`               | `ts` | `source` |                                                                               |
+| `src/runtime/graphCache.ts`                       | `ts` | `source` |                                                                               |
+| `src/runtime/leases.ts`                           | `ts` | `source` |                                                                               |
 | `src/runtime/projectLayout.ts`                    | `ts` | `source` | Project root + store layout resolver.                                         |
 | `src/runtime/projectManifest.ts`                  | `ts` | `source` | Project manifest (workspace layout marker).                                   |
 | `src/runtime/storeCache.ts`                       | `ts` | `source` | Cross-process store snapshot cache.                                           |
 | `src/runtime/taskSession.ts`                      | `ts` | `source` | Task sessions + productivity event storage (local-first runtime state).       |
 | `src/shared/atomicWrite.ts`                       | `ts` | `source` | Atomically write a file by writing to a temp file in the same directory, then |
 | `src/shared/concurrency.ts`                       | `ts` | `source` | Deterministic bounded-concurrency mapper for async workloads.                 |
+| `src/shared/fileLock.ts`                          | `ts` | `source` |                                                                               |
 | `src/shared/git.ts`                               | `ts` | `source` | Optional git metadata helpers.                                                |
 | `src/shared/markdownCodeFence.ts`                 | `ts` | `source` | Markdown code fence helpers (format-sensitive).                               |
 | `src/shared/tokenization.ts`                      | `ts` | `source` | Shared tokenization / canonicalization helpers.                               |
@@ -455,7 +466,7 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.vscode/launch.json` | `json` | `source` | VS Code workspace configuration |
 | `.vscode/tasks.json`  | `json` | `source` | VS Code workspace configuration |
 
-### .cad (7218)
+### .cad (7231)
 
 | Path                                                                                                                          | Kind   | Status        | Summary                                     |
 | ----------------------------------------------------------------------------------------------------------------------------- | ------ | ------------- | ------------------------------------------- |
@@ -466,7 +477,6 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.cad/cache/context/retrieval-corpus.v3.active.ae078c9a40d84813463d2e6668f2bb79164971fcb1fae6b7443f5b17c2ebe359.json`         | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/cache/context/retrieval-corpus.v3.all.a109b1f54e3f3794fb17cad852f83cd92c40723173a390cd8b39c45399a1a3a1.json`            | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/cache/context/semsearch-embeddings.v1.512.active.a109b1f54e3f3794fb17cad852f83cd92c40723173a390cd8b39c45399a1a3a1.json` | `json` | `local-state` | local runtime state (cad suggestions/cache) |
-| `.cad/cache/context/semsearch-embeddings.v1.512.active.ae078c9a40d84813463d2e6668f2bb79164971fcb1fae6b7443f5b17c2ebe359.json` | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/cache/retrieval-eval-cache.json`                                                                                        | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/cache/store-snapshot.json`                                                                                              | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/cache/store-snapshot.perf.git-tree.json`                                                                                | `json` | `local-state` | local runtime state (cad suggestions/cache) |
@@ -7583,10 +7593,14 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.cad/suggestions/SUG-228B06B9.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-23377DFA.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-294F937F.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-29C16D88.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-2A78EB61.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-2EA315F0.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-307D9AB5.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-3226E63B.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-32EFD706.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-3449E4D9.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-34D2F91C.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-35D318C1.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-36908F17.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-36F48D71.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
@@ -7616,6 +7630,7 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.cad/suggestions/SUG-5DB045EA.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-5DC42345.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-5F9AC438.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-616B528C.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-62F80369.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-669D1902.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-681FA105.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
@@ -7636,8 +7651,10 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.cad/suggestions/SUG-82429DA1.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-854F001F.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-86DB7E5A.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-8A28E3BE.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-8A7ED8FF.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-910AE6BF.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-914A59CA.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-9572795B.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-95A0F3A0.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-99ADFE66.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
@@ -7646,18 +7663,22 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.cad/suggestions/SUG-9B3D3A2A.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-9B9E7001.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-9D49D9CB.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-9DC8D6A4.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-9F9390F8.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-A15672D5.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-A78285FE.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-AB2ABE9C.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-AC9117EA.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-AEDBBF75.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-B0F33840.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-B69D51D0.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-B6B42CF2.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-B833D11D.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-BC115339.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-C2BE5EE3.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-C3C3AEC9.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-C43B94EC.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-C6EEABB0.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-C74A9012.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-C7E437D4.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-C87FBAA9.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
@@ -7672,13 +7693,16 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `.cad/suggestions/SUG-DA483E1D.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-DD63C465.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-DE2CFC08.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-E263F2EA.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-EE1E86C8.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-EF077A9C.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-EF22EB0A.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-F429B16F.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
+| `.cad/suggestions/SUG-FD5C05A3.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/suggestions/SUG-FE492A91.json`                                                                                          | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 | `.cad/tmp-unicode-hygiene.json`                                                                                               | `json` | `local-state` | local runtime state (cad suggestions/cache) |
 
-### dist (320)
+### dist (364)
 
 | Path                                                     | Kind  | Status         | Summary                                                                       |
 | -------------------------------------------------------- | ----- | -------------- | ----------------------------------------------------------------------------- |
@@ -7778,6 +7802,10 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `dist/cli/goalCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/goalCommands.js`                               | `js`  | `build-output` | `cad goal` — Goal Tracker commands.                                           |
 | `dist/cli/goalCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/graphCommands.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cli/graphCommands.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/graphCommands.js`                              | `js`  | `build-output` |                                                                               |
+| `dist/cli/graphCommands.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/initCommands.d.ts`                             | `ts`  | `build-output` | `cad init` command (bootstrap scaffolding).                                   |
 | `dist/cli/initCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/initCommands.js`                               | `js`  | `build-output` | `cad init` command (bootstrap scaffolding).                                   |
@@ -7790,6 +7818,10 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `dist/cli/iterationCommands.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/iterationCommands.js`                          | `js`  | `build-output` | `cad iter\|iteration` — Iteration Memory commands.                            |
 | `dist/cli/iterationCommands.js.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/leasesCommands.d.ts`                           | `ts`  | `build-output` |                                                                               |
+| `dist/cli/leasesCommands.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/leasesCommands.js`                             | `js`  | `build-output` |                                                                               |
+| `dist/cli/leasesCommands.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/loadMode.d.ts`                                 | `ts`  | `build-output` |                                                                               |
 | `dist/cli/loadMode.d.ts.map`                             | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/loadMode.js`                                   | `js`  | `build-output` |                                                                               |
@@ -7806,10 +7838,26 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `dist/cli/perfCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/perfCommands.js`                               | `js`  | `build-output` | `cad perf` commands (local benchmarking).                                     |
 | `dist/cli/perfCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/planCommands.d.ts`                             | `ts`  | `build-output` |                                                                               |
+| `dist/cli/planCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/planCommands.js`                               | `js`  | `build-output` |                                                                               |
+| `dist/cli/planCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/taskCommands.d.ts`                             | `ts`  | `build-output` | `cad task` commands (task-session workflow automation).                       |
 | `dist/cli/taskCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/taskCommands.js`                               | `js`  | `build-output` | `cad task` commands (task-session workflow automation).                       |
 | `dist/cli/taskCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cognition/acceptanceModel.d.ts`                    | `ts`  | `build-output` |                                                                               |
+| `dist/cognition/acceptanceModel.d.ts.map`                | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cognition/acceptanceModel.js`                      | `js`  | `build-output` |                                                                               |
+| `dist/cognition/acceptanceModel.js.map`                  | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cognition/graph.d.ts`                              | `ts`  | `build-output` |                                                                               |
+| `dist/cognition/graph.d.ts.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cognition/graph.js`                                | `js`  | `build-output` |                                                                               |
+| `dist/cognition/graph.js.map`                            | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cognition/kernel.d.ts`                             | `ts`  | `build-output` |                                                                               |
+| `dist/cognition/kernel.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cognition/kernel.js`                               | `js`  | `build-output` |                                                                               |
+| `dist/cognition/kernel.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/component-registry/componentIntelligence.d.ts`     | `ts`  | `build-output` |                                                                               |
 | `dist/component-registry/componentIntelligence.d.ts.map` | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/component-registry/componentIntelligence.js`       | `js`  | `build-output` | Component intelligence helpers.                                               |
@@ -7938,6 +7986,14 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `dist/iteration-memory/iterationStore.d.ts.map`          | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/iteration-memory/iterationStore.js`                | `js`  | `build-output` | Iteration store (file-backed).                                                |
 | `dist/iteration-memory/iterationStore.js.map`            | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/planning/htnPlanner.d.ts`                          | `ts`  | `build-output` |                                                                               |
+| `dist/planning/htnPlanner.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/planning/htnPlanner.js`                            | `js`  | `build-output` |                                                                               |
+| `dist/planning/htnPlanner.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/acceptanceModelCache.d.ts`                 | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/acceptanceModelCache.d.ts.map`             | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/acceptanceModelCache.js`                   | `js`  | `build-output` |                                                                               |
+| `dist/runtime/acceptanceModelCache.js.map`               | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/cachePolicy.d.ts`                          | `ts`  | `build-output` |                                                                               |
 | `dist/runtime/cachePolicy.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/cachePolicy.js`                            | `js`  | `build-output` |                                                                               |
@@ -7962,6 +8018,14 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `dist/runtime/gitTreeFingerprint.d.ts.map`               | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/gitTreeFingerprint.js`                     | `js`  | `build-output` |                                                                               |
 | `dist/runtime/gitTreeFingerprint.js.map`                 | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/graphCache.d.ts`                           | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/graphCache.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/graphCache.js`                             | `js`  | `build-output` |                                                                               |
+| `dist/runtime/graphCache.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/leases.d.ts`                               | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/leases.d.ts.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/leases.js`                                 | `js`  | `build-output` |                                                                               |
+| `dist/runtime/leases.js.map`                             | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/projectLayout.d.ts`                        | `ts`  | `build-output` |                                                                               |
 | `dist/runtime/projectLayout.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/projectLayout.js`                          | `js`  | `build-output` | Project root + store layout resolver.                                         |
@@ -7986,6 +8050,10 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `dist/shared/concurrency.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/shared/concurrency.js`                             | `js`  | `build-output` | Deterministic bounded-concurrency mapper for async workloads.                 |
 | `dist/shared/concurrency.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/fileLock.d.ts`                              | `ts`  | `build-output` |                                                                               |
+| `dist/shared/fileLock.d.ts.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/shared/fileLock.js`                                | `js`  | `build-output` |                                                                               |
+| `dist/shared/fileLock.js.map`                            | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/shared/git.d.ts`                                   | `ts`  | `build-output` |                                                                               |
 | `dist/shared/git.d.ts.map`                               | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/shared/git.js`                                     | `js`  | `build-output` | Optional git metadata helpers.                                                |
@@ -8127,17 +8195,22 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `coverage/sort-arrow-sprite.png`                                        | `png`  | `build-output` | binary artifact |
 | `coverage/sorter.js`                                                    | `js`   | `build-output` |                 |
 
-### test (61)
+### test (69)
 
 | Path                                             | Kind | Status   | Summary                                                                               |
 | ------------------------------------------------ | ---- | -------- | ------------------------------------------------------------------------------------- |
+| `test/acceptanceModel.test.ts`                   | `ts` | `source` |                                                                                       |
+| `test/acceptanceModelCache.test.ts`              | `ts` | `source` |                                                                                       |
 | `test/adoptionCheckScript.test.ts`               | `ts` | `source` | Integration-ish tests for the adoption signals checker script.                        |
 | `test/baselineDashboardScript.test.ts`           | `ts` | `source` |                                                                                       |
 | `test/bm25Search.test.ts`                        | `ts` | `source` |                                                                                       |
 | `test/bundleImportConflicts.test.ts`             | `ts` | `source` | Tests for bundle conflict visibility and deterministic import strategies.             |
+| `test/bundleRuntimeMerge.test.ts`                | `ts` | `source` |                                                                                       |
 | `test/cachePolicy.test.ts`                       | `ts` | `source` |                                                                                       |
 | `test/cadSdkExports.test.ts`                     | `ts` | `source` | Tests for the published SDK surface.                                                  |
 | `test/cliIntegrationProfiles.test.ts`            | `ts` | `source` | CLI integration tests for profiled retrieval workflows.                               |
+| `test/cognitionGraph.test.ts`                    | `ts` | `source` |                                                                                       |
+| `test/cognitionKernel.test.ts`                   | `ts` | `source` |                                                                                       |
 | `test/componentIntelligence.test.ts`             | `ts` | `source` | Tests for component intelligence helpers.                                             |
 | `test/componentStore.test.ts`                    | `ts` | `source` | Tests for the Component Store (registry parsing + validation).                        |
 | `test/contextCache.test.ts`                      | `ts` | `source` | Tests for persistent context retrieval/search caches (`src/runtime/contextCache.ts`). |
@@ -8164,7 +8237,9 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `test/feedbackStore.test.ts`                     | `ts` | `source` | Tests for retrieval feedback storage + aggregation.                                   |
 | `test/goalDoctor.test.ts`                        | `ts` | `source` | Tests for Goal Doctor (goal↔context drift signals).                                   |
 | `test/goalStore.test.ts`                         | `ts` | `source` | Tests for Goal Store (registry parsing + validation).                                 |
+| `test/graphCache.test.ts`                        | `ts` | `source` |                                                                                       |
 | `test/helpers/exec.ts`                           | `ts` | `source` | Test helper for executing CLI and Node scripts.                                       |
+| `test/htnPlanner.test.ts`                        | `ts` | `source` |                                                                                       |
 | `test/indexModeMetricsParity.test.ts`            | `ts` | `source` |                                                                                       |
 | `test/indexModeRetrievalParity.test.ts`          | `ts` | `source` |                                                                                       |
 | `test/indexModeSemsearchParity.test.ts`          | `ts` | `source` |                                                                                       |
@@ -8172,6 +8247,7 @@ _Note: `node_modules/` and `.git/` are intentionally excluded to keep this inven
 | `test/invariantCheckCache.test.ts`               | `ts` | `source` | Tests for invariant check caching / store snapshot behavior.                          |
 | `test/invariantStore.test.ts`                    | `ts` | `source` | Tests for Invariant Store (registry parsing + validation).                            |
 | `test/iterationStore.test.ts`                    | `ts` | `source` | Tests for Iteration Store CRUD + index generation.                                    |
+| `test/leasesCommands.test.ts`                    | `ts` | `source` |                                                                                       |
 | `test/metrics.test.ts`                           | `ts` | `source` | Unit tests for repository metrics computation.                                        |
 | `test/metricsCliIntegration.test.ts`             | `ts` | `source` | Integration tests for the `cad metrics` CLI surface.                                  |
 | `test/moduleBoundaryCheck.test.ts`               | `ts` | `source` | Tests for the core module boundary checker invariant.                                 |

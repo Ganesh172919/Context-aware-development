@@ -4,6 +4,10 @@ import path from 'node:path';
 import process from 'node:process';
 import { ComponentStore } from '../../component-registry/componentStore.js';
 import { fitAcceptanceModel, type AcceptanceModel } from '../../cognition/acceptanceModel.js';
+import {
+  toAcceptanceFeedbackEvents,
+  toAcceptanceModelUnits
+} from '../../cognition/kernel.js';
 import type { ParsedContextUnit } from '../../context-engine/io.js';
 import { materializeContextUnitsById } from '../../context-engine/contextMaterializer.js';
 import { formatContextUnitAsYaml } from '../../context-engine/serialize.js';
@@ -23,6 +27,11 @@ import {
   type RetrievalProfile
 } from '../../context-engine/retrievalProfileSchema.js';
 import { GoalStore } from '../../goal-tracker/goalStore.js';
+import {
+  computeFeedbackFileFingerprint,
+  getOrCreateAcceptanceModelCache,
+  resolveAcceptanceModelCacheKey
+} from '../../runtime/acceptanceModelCache.js';
 import {
   getOrCreateRetrievalCorpusCache,
   getRetrievalCorpusCacheStatus,
@@ -57,15 +66,13 @@ type FeedbackModelMeta = {
   requested_strategy: RetrievalStrategy;
   effective_strategy: RetrievalStrategy;
   model_file?: string;
+  cache_key?: string;
+  cache_hit?: boolean;
   fallback_reason?: string;
 };
 
 function toPosixRelative(projectRoot: string, absolutePath: string): string {
   return path.relative(projectRoot, absolutePath).replaceAll('\\', '/');
-}
-
-function normalizeFeatureValues(values: string[]): string[] {
-  return values.map((value) => value.trim().toLowerCase()).filter(Boolean);
 }
 
 async function writeAcceptanceModelArtifact(options: {
@@ -96,6 +103,73 @@ async function writeAcceptanceModelArtifact(options: {
   await fs.mkdir(path.dirname(outPath), { recursive: true });
   await atomicWriteFile(outPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8' });
   return toPosixRelative(options.projectRoot, outPath);
+}
+
+async function resolveAcceptanceModelForAdaptiveV2(options: {
+  strategy: RetrievalStrategy;
+  feedbackEvents: Awaited<ReturnType<typeof readRetrievalFeedbackEvents>>;
+  feedbackMinEvents: number;
+  units: ParsedContextUnit[];
+  storeFingerprintKey: string | undefined;
+  projectRoot: string;
+  feedbackFile: string;
+  feedbackModelMeta: FeedbackModelMeta;
+}): Promise<AcceptanceModel | undefined> {
+  if (options.strategy !== 'adaptive-v2') return undefined;
+  if (options.feedbackEvents.length < options.feedbackMinEvents) return undefined;
+
+  if (options.storeFingerprintKey) {
+    const feedbackFingerprint = await computeFeedbackFileFingerprint({
+      projectRoot: options.projectRoot,
+      filePath: options.feedbackFile
+    });
+    const modelKey = resolveAcceptanceModelCacheKey({
+      store_fingerprint_key: options.storeFingerprintKey,
+      feedback_fingerprint: feedbackFingerprint,
+      feedback_min_events: options.feedbackMinEvents
+    });
+    const cached = await getOrCreateAcceptanceModelCache({
+      key: modelKey,
+      events: toAcceptanceFeedbackEvents(options.feedbackEvents),
+      units: toAcceptanceModelUnits(options.units),
+      projectRoot: options.projectRoot
+    });
+    options.feedbackModelMeta.cache_key = modelKey;
+    options.feedbackModelMeta.cache_hit = cached.cacheHit;
+    options.feedbackModelMeta.applied = true;
+    options.feedbackModelMeta.effective_strategy = 'adaptive-v2';
+    try {
+      options.feedbackModelMeta.model_file = await writeAcceptanceModelArtifact({
+        projectRoot: options.projectRoot,
+        key: modelKey,
+        feedbackFile: options.feedbackFile,
+        feedbackEvents: options.feedbackEvents.length,
+        model: cached.model
+      });
+    } catch {
+      // Non-fatal: retrieval can proceed with in-memory model.
+    }
+    return cached.model;
+  }
+
+  const model = fitAcceptanceModel(
+    toAcceptanceFeedbackEvents(options.feedbackEvents),
+    toAcceptanceModelUnits(options.units)
+  );
+  options.feedbackModelMeta.applied = true;
+  options.feedbackModelMeta.effective_strategy = 'adaptive-v2';
+  try {
+    options.feedbackModelMeta.model_file = await writeAcceptanceModelArtifact({
+      projectRoot: options.projectRoot,
+      key: model.inputs_sha256.slice(0, 16),
+      feedbackFile: options.feedbackFile,
+      feedbackEvents: options.feedbackEvents.length,
+      model
+    });
+  } catch {
+    // Non-fatal: retrieval can proceed with in-memory model.
+  }
+  return model;
 }
 
 export function registerContextPackageCommands(cmd: Command): void {
@@ -487,39 +561,20 @@ export function registerContextPackageCommands(cmd: Command): void {
                 `Retrieval cache miss for key ${indexRuntime.key}. Rebuild with "cad ctx cache warm --index".`
               );
             }
-          } else {
-            retrievalCacheHit = true;
-          }
+	          } else {
+	            retrievalCacheHit = true;
+	          }
 
-          let acceptanceModel: AcceptanceModel | undefined;
-          if (effectiveStrategy === 'adaptive-v2' && feedbackEvents.length >= feedbackMinEvents) {
-            acceptanceModel = fitAcceptanceModel(
-              feedbackEvents.map((event) => ({
-                id: event.id,
-                accepted_ids: event.accepted_ids,
-                rejected_ids: event.rejected_ids
-              })),
-              indexUnits.map((unit) => ({
-                id: unit.id,
-                type: unit.type,
-                components: normalizeFeatureValues(unit.scope.components),
-                tags: normalizeFeatureValues(unit.tags)
-              }))
-            );
-            feedbackModelMeta.applied = true;
-            feedbackModelMeta.effective_strategy = 'adaptive-v2';
-            try {
-              feedbackModelMeta.model_file = await writeAcceptanceModelArtifact({
-                projectRoot: layout.projectRoot,
-                key: indexRuntime.key,
-                feedbackFile,
-                feedbackEvents: feedbackEvents.length,
-                model: acceptanceModel
-              });
-            } catch {
-              // Non-fatal: retrieval can proceed with in-memory model.
-            }
-          }
+	          const acceptanceModel = await resolveAcceptanceModelForAdaptiveV2({
+	            strategy: effectiveStrategy,
+	            feedbackEvents,
+	            feedbackMinEvents,
+	            units: indexUnits,
+	            storeFingerprintKey: indexRuntime.key,
+	            projectRoot: layout.projectRoot,
+	            feedbackFile,
+	            feedbackModelMeta
+	          });
 
           plan = buildContextPackagePlan({
             units: indexUnits,
@@ -668,8 +723,8 @@ export function registerContextPackageCommands(cmd: Command): void {
           return;
         }
 
-        let retrievalCorpus: ReturnType<typeof precomputeRetrievalCorpusCaches> | undefined;
-        if (cacheEnabled && cacheKey) {
+	        let retrievalCorpus: ReturnType<typeof precomputeRetrievalCorpusCaches> | undefined;
+	        if (cacheEnabled && cacheKey) {
           const loaded = await loadRetrievalCorpusCache({
             key: cacheKey,
             includeDeprecated,
@@ -690,42 +745,21 @@ export function registerContextPackageCommands(cmd: Command): void {
             retrievalCorpus = created.caches;
           } else {
             retrievalCacheHit = false;
-            retrievalCorpus = precomputeRetrievalCorpusCaches(units, { includeDeprecated });
-          }
-        }
-        let acceptanceModel: AcceptanceModel | undefined;
-        if (effectiveStrategy === 'adaptive-v2' && feedbackEvents.length >= feedbackMinEvents) {
-          acceptanceModel = fitAcceptanceModel(
-            feedbackEvents.map((event) => ({
-              id: event.id,
-              accepted_ids: event.accepted_ids,
-              rejected_ids: event.rejected_ids
-            })),
-            units.map((unit) => ({
-              id: unit.id,
-              type: unit.type,
-              components: normalizeFeatureValues(unit.scope.components),
-              tags: normalizeFeatureValues(unit.tags)
-            }))
-          );
-          feedbackModelMeta.applied = true;
-          feedbackModelMeta.effective_strategy = 'adaptive-v2';
-          if (cacheKey) {
-            try {
-              feedbackModelMeta.model_file = await writeAcceptanceModelArtifact({
-                projectRoot: layout.projectRoot,
-                key: cacheKey,
-                feedbackFile,
-                feedbackEvents: feedbackEvents.length,
-                model: acceptanceModel
-              });
-            } catch {
-              // Non-fatal: retrieval can proceed with in-memory model.
-            }
-          }
-        }
-        plan = buildContextPackagePlan({
-          units,
+	            retrievalCorpus = precomputeRetrievalCorpusCaches(units, { includeDeprecated });
+	          }
+	        }
+	        const acceptanceModel = await resolveAcceptanceModelForAdaptiveV2({
+	          strategy: effectiveStrategy,
+	          feedbackEvents,
+	          feedbackMinEvents,
+	          units,
+	          storeFingerprintKey: cacheKey,
+	          projectRoot: layout.projectRoot,
+	          feedbackFile,
+	          feedbackModelMeta
+	        });
+	        plan = buildContextPackagePlan({
+	          units,
           ...planOptionsBase,
           ...(retrievalCorpus
             ? {

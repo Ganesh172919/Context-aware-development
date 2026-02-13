@@ -83,7 +83,7 @@ Behavior:
 
 - if `goalIds` is omitted or empty, it uses all active goals from the goals registry.
 - `retrievalWeights` is additive and optional; omitted weights keep defaults.
-- `strategy` supports `legacy|hybrid-v2|adaptive-v1` and defaults to `hybrid-v2`.
+- `strategy` supports `legacy|hybrid-v2|adaptive-v1|adaptive-v2` and defaults to `hybrid-v2`.
 - legacy-compatible behavior remains available via explicit `strategy: 'legacy'` or the `legacy-default` profile.
 - diagnostics are opt-in; when enabled, package units include score breakdown and exclusions.
 
@@ -308,13 +308,20 @@ Guidance:
 
 <!-- BEGIN GENERATED:sdk-export-table -->
 
-Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type exports**.
+Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **132 type exports**.
 
 | Kind  | Exported Symbol                     | Source Module                                  | Alias                     |
 | ----- | ----------------------------------- | ---------------------------------------------- | ------------------------- |
+| type  | `AcceptanceFeedbackEvent`           | `../cognition/acceptanceModel.js`              | -                         |
+| type  | `AcceptanceModel`                   | `../cognition/acceptanceModel.js`              | -                         |
+| type  | `AcceptanceModelPosterior`          | `../cognition/acceptanceModel.js`              | -                         |
+| type  | `AcceptanceModelUnit`               | `../cognition/acceptanceModel.js`              | -                         |
+| type  | `AcceptanceScore`                   | `../cognition/acceptanceModel.js`              | -                         |
 | type  | `AdaptiveTaskFamily`                | `../context-engine/retrieval.js`               | -                         |
 | type  | `AdaptiveV1Diagnostics`             | `../context-engine/retrieval.js`               | -                         |
+| type  | `AdaptiveV2Diagnostics`             | `../context-engine/retrieval.js`               | -                         |
 | type  | `ApplySuggestionOptions`            | `./contextProvider.js`                         | -                         |
+| type  | `BuildCognitionGraphInput`          | `../cognition/graph.js`                        | -                         |
 | type  | `BuildContextPackageOptions`        | `../context-engine/retrieval.js`               | -                         |
 | type  | `BuildPackageOptions`               | `./contextProvider.js`                         | -                         |
 | type  | `BuildPackageTextOptions`           | `./contextProvider.js`                         | -                         |
@@ -323,6 +330,8 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | type  | `BundleConflictStrategy`            | `../bundle/bundleDiff.js`                      | -                         |
 | type  | `BundleFieldDiff`                   | `../bundle/bundleDiff.js`                      | -                         |
 | type  | `BundleStoreName`                   | `../bundle/bundleDiff.js`                      | -                         |
+| type  | `CadBundle`                         | `../bundle/bundleSchema.js`                    | -                         |
+| type  | `CadBundleRuntime`                  | `../bundle/bundleSchema.js`                    | -                         |
 | type  | `CheckpointTaskSessionInput`        | `../runtime/taskSession.js`                    | -                         |
 | type  | `CheckpointTaskSessionOptions`      | `./contextProvider.js`                         | -                         |
 | type  | `CheckpointTaskSessionResult`       | `./contextProvider.js`                         | -                         |
@@ -330,6 +339,12 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | type  | `CloseTaskSessionInput`             | `../runtime/taskSession.js`                    | -                         |
 | type  | `CloseTaskSessionOptions`           | `./contextProvider.js`                         | -                         |
 | type  | `CloseTaskSessionResult`            | `./contextProvider.js`                         | -                         |
+| type  | `CognitionEdgeType`                 | `../cognition/graph.js`                        | -                         |
+| type  | `CognitionGraph`                    | `../cognition/graph.js`                        | -                         |
+| type  | `CognitionGraphEdge`                | `../cognition/graph.js`                        | -                         |
+| type  | `CognitionGraphMetrics`             | `../cognition/graph.js`                        | -                         |
+| type  | `CognitionGraphNode`                | `../cognition/graph.js`                        | -                         |
+| type  | `CognitionNodeType`                 | `../cognition/graph.js`                        | -                         |
 | type  | `ContextCacheStatusResult`          | `./contextProvider.js`                         | -                         |
 | type  | `ContextDoctorCategory`             | `../context-engine/contextDoctor.js`           | -                         |
 | type  | `ContextDoctorFinding`              | `../context-engine/contextDoctor.js`           | -                         |
@@ -358,6 +373,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | type  | `ExplainPackageOptions`             | `./contextProvider.js`                         | -                         |
 | type  | `FeedbackAggregateMetrics`          | `../runtime/feedbackStore.js`                  | -                         |
 | type  | `FeedbackStoreOptions`              | `../runtime/feedbackStore.js`                  | -                         |
+| type  | `FitAcceptanceModelOptions`         | `../cognition/acceptanceModel.js`              | -                         |
 | type  | `GetContextCacheStatusOptions`      | `./contextProvider.js`                         | -                         |
 | type  | `GoalDoctorCategory`                | `../goal-tracker/goalDoctor.js`                | -                         |
 | type  | `GoalDoctorFinding`                 | `../goal-tracker/goalDoctor.js`                | -                         |
@@ -365,16 +381,26 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | type  | `GoalDoctorOverdueContext`          | `../goal-tracker/goalDoctor.js`                | -                         |
 | type  | `GoalDoctorReport`                  | `../goal-tracker/goalDoctor.js`                | -                         |
 | type  | `GoalDoctorSeverity`                | `../goal-tracker/goalDoctor.js`                | -                         |
+| type  | `GraphNeighborsResult`              | `../cognition/graph.js`                        | -                         |
 | type  | `HybridV2Settings`                  | `../context-engine/retrieval.js`               | -                         |
+| type  | `LeaseRecord`                       | `../runtime/leases.js`                         | -                         |
+| type  | `LeaseResourceType`                 | `../runtime/leases.js`                         | -                         |
 | type  | `ListReviewDueOptions`              | `./contextProvider.js`                         | -                         |
 | type  | `ListReviewDueResult`               | `./contextProvider.js`                         | -                         |
 | type  | `MarkReviewedOptions`               | `./contextProvider.js`                         | -                         |
 | type  | `MarkReviewedResult`                | `./contextProvider.js`                         | -                         |
+| type  | `PlannerComponentInput`             | `../planning/htnPlanner.js`                    | -                         |
+| type  | `PlannerGoalInput`                  | `../planning/htnPlanner.js`                    | -                         |
+| type  | `PlannerGraphMetricsInput`          | `../planning/htnPlanner.js`                    | -                         |
+| type  | `PlannerInvariantInput`             | `../planning/htnPlanner.js`                    | -                         |
+| type  | `PlannerTaskFamily`                 | `../planning/htnPlanner.js`                    | -                         |
+| type  | `PlanTaskInput`                     | `../planning/htnPlanner.js`                    | -                         |
 | type  | `PortfolioReportOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `ProductivityEvent`                 | `../runtime/taskSession.js`                    | -                         |
 | type  | `ProductivityStoreOptions`          | `../runtime/taskSession.js`                    | -                         |
 | type  | `ProjectLayout`                     | `../runtime/projectLayout.js`                  | -                         |
 | type  | `ProjectRootSource`                 | `../runtime/projectLayout.js`                  | -                         |
+| type  | `ProtocolEventType`                 | `../runtime/taskSession.js`                    | -                         |
 | type  | `RecordRetrievalFeedbackOptions`    | `./contextProvider.js`                         | -                         |
 | type  | `RetrievalCorpusCacheStatus`        | `../runtime/contextCache.js`                   | -                         |
 | type  | `RetrievalEvalCaseMetrics`          | `../context-engine/evaluation.js`              | -                         |
@@ -398,6 +424,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | type  | `RetrievalWeights`                  | `../context-engine/retrieval.js`               | -                         |
 | type  | `RunContextDoctorOptions`           | `./contextProvider.js`                         | -                         |
 | type  | `RunGoalDoctorOptions`              | `./contextProvider.js`                         | -                         |
+| type  | `ScoreAcceptanceFeatures`           | `../cognition/acceptanceModel.js`              | -                         |
 | type  | `ScoreContextOptions`               | `./contextProvider.js`                         | -                         |
 | type  | `ScoreContextResult`                | `./contextProvider.js`                         | -                         |
 | type  | `SemsearchEmbeddingCacheStatus`     | `../runtime/contextCache.js`                   | -                         |
@@ -405,23 +432,32 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | type  | `StartTaskSessionOptions`           | `./contextProvider.js`                         | -                         |
 | type  | `StartTaskSessionResult`            | `./contextProvider.js`                         | -                         |
 | type  | `SuggestContextOptions`             | `./contextProvider.js`                         | -                         |
+| type  | `TaskPlan`                          | `../planning/htnPlanner.js`                    | -                         |
+| type  | `TaskPlanStep`                      | `../planning/htnPlanner.js`                    | -                         |
+| type  | `TaskPlanSummary`                   | `../planning/htnPlanner.js`                    | -                         |
 | type  | `TaskSession`                       | `../runtime/taskSession.js`                    | -                         |
 | type  | `TaskSessionCheckpoint`             | `../runtime/taskSession.js`                    | -                         |
+| type  | `TaskSessionPlanSummary`            | `../runtime/taskSession.js`                    | -                         |
+| type  | `TaskSessionProtocolEvent`          | `../runtime/taskSession.js`                    | -                         |
 | type  | `TaskSessionStatus`                 | `../runtime/taskSession.js`                    | -                         |
 | type  | `TaskSessionStoreOptions`           | `../runtime/taskSession.js`                    | -                         |
 | type  | `TuneRetrievalProfileOptions`       | `../context-engine/retrievalTuning.js`         | -                         |
 | type  | `WarmContextCachesOptions`          | `./contextProvider.js`                         | -                         |
 | type  | `WarmContextCachesResult`           | `./contextProvider.js`                         | -                         |
+| value | `acquireLease`                      | `../runtime/leases.js`                         | -                         |
 | value | `applyContextSuggestion`            | `../context-engine/contextSuggestion.js`       | -                         |
 | value | `buildBundleConflictEntry`          | `../bundle/bundleDiff.js`                      | -                         |
 | value | `buildBundleConflictReport`         | `../bundle/bundleDiff.js`                      | -                         |
+| value | `buildCognitionGraph`               | `../cognition/graph.js`                        | -                         |
 | value | `buildContextPackage`               | `../context-engine/retrieval.js`               | -                         |
+| value | `CadBundleRuntimeSchema`            | `../bundle/bundleSchema.js`                    | -                         |
 | value | `CadBundleSchema`                   | `../bundle/bundleSchema.js`                    | -                         |
 | value | `checkpointTaskSession`             | `../runtime/taskSession.js`                    | -                         |
 | value | `clearContextCachesForKey`          | `../runtime/contextCache.js`                   | -                         |
 | value | `closeTaskSession`                  | `../runtime/taskSession.js`                    | -                         |
 | value | `ComponentStore`                    | `../component-registry/componentStore.js`      | -                         |
 | value | `computeFeedbackAggregateMetrics`   | `../runtime/feedbackStore.js`                  | -                         |
+| value | `computeGraphMetrics`               | `../cognition/graph.js`                        | -                         |
 | value | `computeMetricsSummary`             | `../analytics/metrics.js`                      | -                         |
 | value | `CONTEXT_INDEX_CACHE_VERSION`       | `../runtime/contextIndexCache.js`              | -                         |
 | value | `ContextProvider`                   | `./contextProvider.js`                         | -                         |
@@ -430,6 +466,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | value | `DEFAULT_RETRIEVAL_WEIGHTS`         | `../context-engine/retrieval.js`               | -                         |
 | value | `dismissContextSuggestion`          | `../context-engine/contextSuggestion.js`       | -                         |
 | value | `evaluateRetrievalSuite`            | `../context-engine/evaluation.js`              | -                         |
+| value | `fitAcceptanceModel`                | `../cognition/acceptanceModel.js`              | -                         |
 | value | `formatContextUnitAsYaml`           | `../context-engine/serialize.js`               | -                         |
 | value | `generateContextSuggestionBatch`    | `../context-engine/contextSuggestion.js`       | -                         |
 | value | `getContextIndexCacheStatus`        | `../runtime/contextIndexCache.js`              | -                         |
@@ -440,17 +477,25 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | value | `GoalStore`                         | `../goal-tracker/goalStore.js`                 | -                         |
 | value | `InvariantStore`                    | `../invariant-guardian/invariantStore.js`      | -                         |
 | value | `IterationStore`                    | `../iteration-memory/iterationStore.js`        | -                         |
+| value | `LeaseResourceTypeSchema`           | `../runtime/leases.js`                         | -                         |
+| value | `LeaseSchema`                       | `../runtime/leases.js`                         | -                         |
 | value | `listContextSuggestions`            | `../context-engine/contextSuggestion.js`       | -                         |
+| value | `listLeases`                        | `../runtime/leases.js`                         | -                         |
 | value | `listTaskSessions`                  | `../runtime/taskSession.js`                    | -                         |
 | value | `loadContextIndexCache`             | `../runtime/contextIndexCache.js`              | -                         |
 | value | `loadRetrievalCorpusCache`          | `../runtime/contextCache.js`                   | -                         |
 | value | `loadSemsearchEmbeddingCache`       | `../runtime/contextCache.js`                   | -                         |
 | value | `normalizeBundleValue`              | `../bundle/bundleDiff.js`                      | -                         |
+| value | `planTask`                          | `../planning/htnPlanner.js`                    | -                         |
 | value | `ProductivityEventSchema`           | `../runtime/taskSession.js`                    | -                         |
+| value | `queryGraphNeighbors`               | `../cognition/graph.js`                        | -                         |
 | value | `readProductivityEvents`            | `../runtime/taskSession.js`                    | -                         |
 | value | `readRetrievalFeedbackEvents`       | `../runtime/feedbackStore.js`                  | -                         |
 | value | `recordProductivityEvent`           | `../runtime/taskSession.js`                    | -                         |
 | value | `recordRetrievalFeedback`           | `../runtime/feedbackStore.js`                  | -                         |
+| value | `releaseLeaseById`                  | `../runtime/leases.js`                         | -                         |
+| value | `releaseLeaseByResource`            | `../runtime/leases.js`                         | -                         |
+| value | `renderTaskPlanMarkdown`            | `../planning/htnPlanner.js`                    | -                         |
 | value | `resolveContextCacheKey`            | `../runtime/contextCache.js`                   | -                         |
 | value | `resolvePathFromProjectRoot`        | `../runtime/projectLayout.js`                  | -                         |
 | value | `resolveProjectLayout`              | `../runtime/projectLayout.js`                  | -                         |
@@ -458,6 +503,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **58 value exports**, **100 type ex
 | value | `RETRIEVAL_CORPUS_CACHE_VERSION`    | `../runtime/contextCache.js`                   | -                         |
 | value | `runContextDoctor`                  | `../context-engine/contextDoctor.js`           | -                         |
 | value | `runGoalDoctor`                     | `../goal-tracker/goalDoctor.js`                | -                         |
+| value | `scoreAcceptancePrior`              | `../cognition/acceptanceModel.js`              | -                         |
 | value | `semanticSearchContextUnits`        | `../context-engine/semanticSearch.js`          | -                         |
 | value | `SEMSEARCH_EMBEDDING_CACHE_VERSION` | `../runtime/contextCache.js`                   | -                         |
 | value | `sortBundleConflictEntries`         | `../bundle/bundleDiff.js`                      | -                         |

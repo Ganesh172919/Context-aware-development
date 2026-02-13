@@ -2,15 +2,14 @@ import { Command } from 'commander';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import {
-  buildCognitionGraph,
-  computeGraphMetrics
-} from '../cognition/graph.js';
+import { buildCognitionState } from '../cognition/kernel.js';
 import {
   planTask,
   renderTaskPlanMarkdown,
   type PlannerTaskFamily
 } from '../planning/htnPlanner.js';
+import { loadGraphCache, warmGraphCache } from '../runtime/graphCache.js';
+import { resolveCachePolicy } from '../runtime/cachePolicy.js';
 import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 import { loadStoreSnapshot } from '../runtime/storeCache.js';
 
@@ -26,7 +25,9 @@ function parseFamily(raw: string): PlannerTaskFamily {
   ) {
     return value;
   }
-  throw new Error(`Invalid --family ${raw}; expected setup|refactor|debugging|release|extension|general`);
+  throw new Error(
+    `Invalid --family ${raw}; expected setup|refactor|debugging|release|extension|general`
+  );
 }
 
 function parseFormat(raw: string): 'markdown' | 'json' {
@@ -42,7 +43,10 @@ export function createPlanCommands(): Command {
     .command('task')
     .description('Generate a deterministic HTN task plan')
     .requiredOption('--task <text>', 'Task description')
-    .option('--family <name>', 'Task family override: setup|refactor|debugging|release|extension|general')
+    .option(
+      '--family <name>',
+      'Task family override: setup|refactor|debugging|release|extension|general'
+    )
     .option('--goal <id...>', 'Goal ids to anchor planning', [])
     .option('--component <id...>', 'Component ids to prioritize', [])
     .option('--format <fmt>', 'Output format: markdown|json', 'markdown')
@@ -59,11 +63,12 @@ export function createPlanCommands(): Command {
         json?: boolean;
       }) => {
         const layout = await resolveProjectLayout();
-        const snapshot = await loadStoreSnapshot({
+        const snapshotResult = await loadStoreSnapshot({
           projectRoot: layout.projectRoot,
           ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
         });
-        const payload = snapshot.snapshot.payload;
+        const snapshot = snapshotResult.snapshot;
+        const payload = snapshot.payload;
         const family = options.family ? parseFamily(options.family) : undefined;
 
         const goalSet = new Set(options.goal.map((goal) => goal.trim()).filter(Boolean));
@@ -82,44 +87,31 @@ export function createPlanCommands(): Command {
             dependencies: component.relationships.dependencies
           }));
 
-        const graph = buildCognitionGraph({
-          context_units: payload.context_units.map((unit) => ({
-            id: unit.id,
-            type: unit.type,
-            related: unit.related,
-            scope_components: unit.scope.components
-          })),
-          goals: payload.goals.map((goal) => ({
-            id: goal.id,
-            status: goal.status,
-            related_context: goal.related_context
-          })),
-          decisions: payload.decisions.map((decision) => ({
-            id: decision.id,
-            status: decision.status,
-            type: decision.type
-          })),
-          invariants: payload.invariants.map((invariant) => ({
-            id: invariant.id,
-            category: invariant.category,
-            severity: invariant.violation.severity
-          })),
-          components: payload.components.map((component) => ({
-            id: component.id,
-            status: component.status,
-            dependencies: component.relationships.dependencies,
-            related: component.relationships.related
-          })),
-          iterations: payload.iterations.map((iteration) => ({
-            id: iteration.id,
-            status: iteration.status,
-            goals_served: iteration.goals_served,
-            decisions_created: iteration.decisions_created,
-            components_touched: iteration.components_touched,
-            context_updated: iteration.context_updated
-          }))
+        let graphMetrics: ReturnType<typeof buildCognitionState>['metrics'];
+        const graphCache = await loadGraphCache({
+          key: snapshot.fingerprint_key,
+          projectRoot: layout.projectRoot
         });
-        const graphMetrics = computeGraphMetrics(graph);
+        if (graphCache.cacheHit) {
+          graphMetrics = graphCache.metrics;
+        } else {
+          const state = buildCognitionState({
+            snapshot: {
+              fingerprint_key: snapshot.fingerprint_key,
+              payload
+            },
+            options: { includeRuntimeInGraph: false }
+          });
+          graphMetrics = state.metrics;
+          if (resolveCachePolicy() === 'read-write') {
+            await warmGraphCache({
+              key: snapshot.fingerprint_key,
+              graph: state.graph,
+              metrics: state.metrics,
+              projectRoot: layout.projectRoot
+            }).catch(() => undefined);
+          }
+        }
 
         const plan = planTask({
           task: options.task,

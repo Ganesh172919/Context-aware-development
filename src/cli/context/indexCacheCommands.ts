@@ -2,6 +2,16 @@ import type { Command } from 'commander';
 import path from 'node:path';
 import process from 'node:process';
 import {
+  toAcceptanceFeedbackEvents,
+  toAcceptanceModelUnits
+} from '../../cognition/kernel.js';
+import {
+  computeFeedbackFileFingerprint,
+  getAcceptanceModelCacheStatus,
+  resolveAcceptanceModelCacheKey,
+  warmAcceptanceModelCache
+} from '../../runtime/acceptanceModelCache.js';
+import {
   clearContextCachesForKey,
   gcContextCaches,
   getRetrievalCorpusCacheStatus,
@@ -13,6 +23,8 @@ import {
   getContextIndexCacheStatus,
   warmContextIndexCache
 } from '../../runtime/contextIndexCache.js';
+import { resolveCachePolicy } from '../../runtime/cachePolicy.js';
+import { readRetrievalFeedbackEvents } from '../../runtime/feedbackStore.js';
 import { resolveProjectLayout } from '../../runtime/projectLayout.js';
 import {
   loadContextRuntimeWithLayout,
@@ -52,6 +64,21 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
     .option('--include-deprecated', 'Build caches including deprecated units')
     .option('--index', 'Also warm compiled context index cache')
     .option('--embeddings', 'Also warm semsearch embedding cache')
+    .option('--acceptance-model', 'Also warm acceptance model cache for adaptive-v2 priors')
+    .option('--all', 'Warm retrieval, context index, semsearch embeddings, and acceptance model caches')
+    .option(
+      '--feedback-file <path>',
+      'Feedback JSONL path for acceptance model cache (default: .cad/feedback/events.jsonl)'
+    )
+    .option(
+      '--feedback-min-events <n>',
+      'Minimum feedback events required before warming acceptance model cache',
+      '10'
+    )
+    .option(
+      '--cache-policy <policy>',
+      'Cache policy: read-write|read-only (default: CAD_CACHE_POLICY or read-write)'
+    )
     .option('--dims <n>', 'Embedding dimensions for semsearch cache', '512')
     .option('--json', 'Output as JSON')
     .action(
@@ -60,6 +87,11 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
         includeDeprecated?: boolean;
         index?: boolean;
         embeddings?: boolean;
+        acceptanceModel?: boolean;
+        all?: boolean;
+        feedbackFile?: string;
+        feedbackMinEvents: string;
+        cachePolicy?: string;
         dims: string;
         json?: boolean;
       }) => {
@@ -68,11 +100,121 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
         const runtime = await loadContextRuntimeWithLayout(layout, storeRoot);
         const includeDeprecated = options.includeDeprecated ?? false;
         const dims = parsePositiveIntOrThrow(options.dims, '--dims');
+        const feedbackMinEvents = parsePositiveIntOrThrow(
+          options.feedbackMinEvents,
+          '--feedback-min-events'
+        );
+        const cachePolicy = resolveCachePolicy(options.cachePolicy);
+        const warmIndex = options.all === true || options.index === true;
+        const warmEmbeddings = options.all === true || options.embeddings === true;
+        const warmAcceptanceModel = options.all === true || options.acceptanceModel === true;
+
+        if (options.all && cachePolicy === 'read-only') {
+          const retrievalStatus = await getRetrievalCorpusCacheStatus({
+            key: runtime.cacheKey,
+            includeDeprecated,
+            projectRoot: runtime.projectRoot
+          });
+          const contextIndexStatus = await getContextIndexCacheStatus({
+            key: runtime.cacheKey,
+            includeDeprecated,
+            projectRoot: runtime.projectRoot
+          });
+          const semsearchStatus = await getSemsearchEmbeddingCacheStatus({
+            key: runtime.cacheKey,
+            dims,
+            includeDeprecated,
+            projectRoot: runtime.projectRoot
+          });
+          let acceptanceModel:
+            | {
+                key: string;
+                cache_path: string;
+                feedback_events: number;
+              }
+            | {
+                skipped_reason: string;
+              }
+            | undefined;
+          if (warmAcceptanceModel) {
+            const feedbackEvents = await readRetrievalFeedbackEvents({
+              projectRoot: runtime.projectRoot,
+              ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+            }).catch(() => []);
+            if (feedbackEvents.length < feedbackMinEvents) {
+              acceptanceModel = {
+                skipped_reason: `insufficient_feedback_events:${feedbackEvents.length}<${feedbackMinEvents}`
+              };
+            } else {
+              const feedbackFingerprint = await computeFeedbackFileFingerprint({
+                projectRoot: runtime.projectRoot,
+                ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+              });
+              const modelKey = resolveAcceptanceModelCacheKey({
+                store_fingerprint_key: runtime.cacheKey,
+                feedback_fingerprint: feedbackFingerprint,
+                feedback_min_events: feedbackMinEvents
+              });
+              const modelStatus = await getAcceptanceModelCacheStatus({
+                key: modelKey,
+                projectRoot: runtime.projectRoot
+              });
+              acceptanceModel = {
+                key: modelKey,
+                cache_path: modelStatus.cache_path,
+                feedback_events: feedbackEvents.length
+              };
+            }
+          }
+          if (options.json) {
+            process.stdout.write(
+              `${JSON.stringify(
+                {
+                  key: runtime.cacheKey,
+                  cache_policy: cachePolicy,
+                  would_write: {
+                    retrieval: retrievalStatus.cache_path,
+                    context_index: contextIndexStatus.cache_path,
+                    semsearch: semsearchStatus.cache_path,
+                    ...(acceptanceModel ? { acceptance_model: acceptanceModel } : {})
+                  }
+                },
+                null,
+                2
+              )}\n`
+            );
+            return;
+          }
+          process.stdout.write(`Cache key: ${runtime.cacheKey}\n`);
+          process.stdout.write(
+            `Cache policy is read-only; would write retrieval cache: ${retrievalStatus.cache_path}\n`
+          );
+          process.stdout.write(
+            `Cache policy is read-only; would write context index cache: ${contextIndexStatus.cache_path}\n`
+          );
+          process.stdout.write(
+            `Cache policy is read-only; would write semsearch cache: ${semsearchStatus.cache_path}\n`
+          );
+          if (acceptanceModel) {
+            if ('skipped_reason' in acceptanceModel) {
+              process.stdout.write(
+                `Cache policy is read-only; acceptance model skipped (${acceptanceModel.skipped_reason})\n`
+              );
+            } else {
+              process.stdout.write(
+                `Cache policy is read-only; would write acceptance model cache: ${acceptanceModel.cache_path}\n`
+              );
+            }
+          }
+          return;
+        }
+
         const retrieval = await warmRetrievalCorpusCache({
           units: runtime.units,
           fingerprints: runtime.fingerprints,
           includeDeprecated,
-          projectRoot: runtime.projectRoot
+          projectRoot: runtime.projectRoot,
+          cachePolicy
         });
 
         let contextIndex:
@@ -83,13 +225,14 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
               include_deprecated: boolean;
             }
           | undefined;
-        if (options.index) {
+        if (warmIndex) {
           contextIndex = await warmContextIndexCache({
             units: runtime.units,
             fingerprints: runtime.fingerprints,
             includeDeprecated,
             projectRoot: runtime.projectRoot,
-            contextRoot: storeRoot
+            contextRoot: storeRoot,
+            cachePolicy
           });
         }
 
@@ -102,14 +245,50 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
               include_deprecated: boolean;
             }
           | undefined;
-        if (options.embeddings) {
+        if (warmEmbeddings) {
           embeddings = await warmSemsearchEmbeddingCache({
             units: runtime.units,
             fingerprints: runtime.fingerprints,
             dims,
             includeDeprecated,
-            projectRoot: runtime.projectRoot
+            projectRoot: runtime.projectRoot,
+            cachePolicy
           });
+        }
+
+        let acceptanceModel:
+          | {
+              key: string;
+              cachePath: string;
+              feedback_events: number;
+            }
+          | undefined;
+        let acceptanceModelSkippedReason: string | undefined;
+        if (warmAcceptanceModel) {
+          const feedbackEvents = await readRetrievalFeedbackEvents({
+            projectRoot: runtime.projectRoot,
+            ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+          }).catch(() => []);
+          if (feedbackEvents.length < feedbackMinEvents) {
+            acceptanceModelSkippedReason = `insufficient_feedback_events:${feedbackEvents.length}<${feedbackMinEvents}`;
+          } else {
+            const feedbackFingerprint = await computeFeedbackFileFingerprint({
+              projectRoot: runtime.projectRoot,
+              ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+            });
+            const modelKey = resolveAcceptanceModelCacheKey({
+              store_fingerprint_key: runtime.cacheKey,
+              feedback_fingerprint: feedbackFingerprint,
+              feedback_min_events: feedbackMinEvents
+            });
+            acceptanceModel = await warmAcceptanceModelCache({
+              key: modelKey,
+              events: toAcceptanceFeedbackEvents(feedbackEvents),
+              units: toAcceptanceModelUnits(runtime.units),
+              projectRoot: runtime.projectRoot,
+              cachePolicy
+            });
+          }
         }
 
         if (options.json) {
@@ -117,6 +296,7 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
             `${JSON.stringify(
               {
                 key: runtime.cacheKey,
+                cache_policy: cachePolicy,
                 retrieval: {
                   cache_path: path.relative(runtime.projectRoot, retrieval.cachePath).replaceAll('\\', '/'),
                   units_count: retrieval.units_count,
@@ -144,6 +324,20 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
                         include_deprecated: embeddings.include_deprecated
                       }
                     }
+                  : {}),
+                ...(acceptanceModel
+                  ? {
+                      acceptance_model: {
+                        key: acceptanceModel.key,
+                        cache_path: path
+                          .relative(runtime.projectRoot, acceptanceModel.cachePath)
+                          .replaceAll('\\', '/'),
+                        feedback_events: acceptanceModel.feedback_events
+                      }
+                    }
+                  : {}),
+                ...(acceptanceModelSkippedReason
+                  ? { acceptance_model_skipped: acceptanceModelSkippedReason }
                   : {})
               },
               null,
@@ -170,6 +364,15 @@ export function registerContextIndexCacheCommands(cmd: Command): void {
               .relative(runtime.projectRoot, embeddings.cachePath)
               .replaceAll('\\', '/')} (dims=${embeddings.dims})\n`
           );
+        }
+        if (acceptanceModel) {
+          process.stdout.write(
+            `Wrote acceptance model cache: ${path
+              .relative(runtime.projectRoot, acceptanceModel.cachePath)
+              .replaceAll('\\', '/')} (events=${acceptanceModel.feedback_events})\n`
+          );
+        } else if (acceptanceModelSkippedReason) {
+          process.stdout.write(`Acceptance model cache skipped: ${acceptanceModelSkippedReason}\n`);
         }
       }
     );
