@@ -24,21 +24,35 @@ import { DecisionEntrySchema } from '../decision-recorder/decisionSchema.js';
 import { GoalEntrySchema } from '../goal-tracker/goalSchema.js';
 import { InvariantEntrySchema } from '../invariant-guardian/invariantSchema.js';
 import { IterationSchema } from '../iteration-memory/iterationSchema.js';
+import { ContextSuggestionSchema } from '../context-engine/contextSuggestionSchema.js';
+import { RetrievalFeedbackEventSchema } from '../runtime/feedbackStore.js';
+import { ProductivityEventSchema, TaskSessionSchema } from '../runtime/taskSession.js';
+
+export const CadBundleRuntimeSchema = z
+  .object({
+    feedback_events: z.array(RetrievalFeedbackEventSchema).optional(),
+    productivity_events: z.array(ProductivityEventSchema).optional(),
+    task_sessions: z.array(TaskSessionSchema).optional(),
+    suggestions: z.array(ContextSuggestionSchema).optional()
+  })
+  .strict();
 
 export const CadBundleSchema = z
   .object({
-    schema_version: z.number().int().positive(),
+    schema_version: z.union([z.literal(1), z.literal(2)]),
     generated_at: z.string().min(1),
     context_units: z.array(ContextUnitSchema).optional(),
     goals: z.array(GoalEntrySchema).optional(),
     invariants: z.array(InvariantEntrySchema).optional(),
     decisions: z.array(DecisionEntrySchema).optional(),
     components: z.array(ComponentEntrySchema).optional(),
-    iterations: z.array(IterationSchema).optional()
+    iterations: z.array(IterationSchema).optional(),
+    runtime: CadBundleRuntimeSchema.optional()
   })
   .strict();
 
 export type CadBundle = z.infer<typeof CadBundleSchema>;
+export type CadBundleRuntime = z.infer<typeof CadBundleRuntimeSchema>;
 
 function normalizeValue(value: unknown): unknown {
   if (value === null) return null;

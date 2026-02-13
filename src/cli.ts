@@ -37,8 +37,11 @@ import { createMetricsCommands } from './cli/metricsCommands.js';
 import { createBundleCommands } from './cli/bundleCommands.js';
 import { createPerfCommands } from './cli/perfCommands.js';
 import { createTaskCommands } from './cli/taskCommands.js';
+import { createPlanCommands } from './cli/planCommands.js';
+import { createLeasesCommands } from './cli/leasesCommands.js';
 import { createInitCommands } from './cli/initCommands.js';
 import { createOpsCommands } from './cli/opsCommands.js';
+import { createGraphCommands } from './cli/graphCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
 
@@ -86,7 +89,10 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createMetricsCommands());
   program.addCommand(createBundleCommands());
   program.addCommand(createPerfCommands());
+  program.addCommand(createGraphCommands());
+  program.addCommand(createPlanCommands());
   program.addCommand(createTaskCommands());
+  program.addCommand(createLeasesCommands());
   program.addCommand(createInitCommands());
   program.addCommand(createOpsCommands());
 

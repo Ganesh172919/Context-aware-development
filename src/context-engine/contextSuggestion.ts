@@ -25,6 +25,7 @@ import {
 import type { ContextUnitDraft } from './contextUnitSchema.js';
 import type { ParsedContextUnit } from './io.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { withFileLock } from '../shared/fileLock.js';
 
 const DEFAULT_SUGGESTIONS_DIR = '.cad/suggestions';
 
@@ -55,6 +56,10 @@ function isJsonFileName(name: string): boolean {
 
 function resolveSuggestionsDir(projectRoot: string, override?: string): string {
   return path.resolve(projectRoot, override ?? DEFAULT_SUGGESTIONS_DIR);
+}
+
+function suggestionsLockPath(suggestionsDir: string): string {
+  return path.join(suggestionsDir, '.suggestions.lock');
 }
 
 function stableFingerprint(seed: {
@@ -277,68 +282,75 @@ export async function generateContextSuggestionBatch(
 ): Promise<ContextSuggestionBatch> {
   const projectRoot = path.resolve(options?.projectRoot ?? process.cwd());
   const suggestionsDir = resolveSuggestionsDir(projectRoot, options?.suggestionsDir);
-  const signal = await collectChangeSignals(options);
-  const now = new Date().toISOString();
-  const existing = await loadExistingSuggestionsMap(suggestionsDir);
-  const items = buildSuggestionsFromSignal(signal);
-  const created: ContextSuggestion[] = [];
+  await fs.mkdir(suggestionsDir, { recursive: true });
+  return withFileLock(
+    suggestionsDir,
+    async () => {
+      const signal = await collectChangeSignals(options);
+      const now = new Date().toISOString();
+      const existing = await loadExistingSuggestionsMap(suggestionsDir);
+      const items = buildSuggestionsFromSignal(signal);
+      const created: ContextSuggestion[] = [];
 
-  for (const seed of items) {
-    const references = seed.references.map((ref) => normalizePosix(ref)).sort();
-    const fingerprint = stableFingerprint({
-      reason: seed.reason,
-      title: seed.title,
-      ...(seed.componentId ? { componentId: seed.componentId } : {}),
-      references,
-      changedFiles: signal.changed_files
-    });
-    const duplicate = existing.byFingerprintOpen.get(fingerprint);
-    if (duplicate) {
-      created.push(duplicate);
-      continue;
-    }
+      for (const seed of items) {
+        const references = seed.references.map((ref) => normalizePosix(ref)).sort();
+        const fingerprint = stableFingerprint({
+          reason: seed.reason,
+          title: seed.title,
+          ...(seed.componentId ? { componentId: seed.componentId } : {}),
+          references,
+          changedFiles: signal.changed_files
+        });
+        const duplicate = existing.byFingerprintOpen.get(fingerprint);
+        if (duplicate) {
+          created.push(duplicate);
+          continue;
+        }
 
-    const suggestionId = suggestionIdFromFingerprint(
-      fingerprint,
-      new Set(existing.byId.keys()),
-      existing.fingerprintById
-    );
-    const suggestion: ContextSuggestion = {
-      id: suggestionId,
-      status: 'open',
-      created_at: now,
-      updated_at: now,
-      created_on: todayDateString(),
-      title: seed.title,
-      rationale: seed.rationale,
-      reason: seed.reason,
-      signal,
-      draft: defaultDraftFromSignals(seed.reason, seed.title, seed.rationale, signal, {
-        ...(seed.componentId ? { componentId: seed.componentId } : {}),
-        references
-      }),
-      metadata: {
-        source: 'change_signals',
-        fingerprint,
-        ...(seed.componentId ? { component_id: seed.componentId } : {})
+        const suggestionId = suggestionIdFromFingerprint(
+          fingerprint,
+          new Set(existing.byId.keys()),
+          existing.fingerprintById
+        );
+        const suggestion: ContextSuggestion = {
+          id: suggestionId,
+          status: 'open',
+          created_at: now,
+          updated_at: now,
+          created_on: todayDateString(),
+          title: seed.title,
+          rationale: seed.rationale,
+          reason: seed.reason,
+          signal,
+          draft: defaultDraftFromSignals(seed.reason, seed.title, seed.rationale, signal, {
+            ...(seed.componentId ? { componentId: seed.componentId } : {}),
+            references
+          }),
+          metadata: {
+            source: 'change_signals',
+            fingerprint,
+            ...(seed.componentId ? { component_id: seed.componentId } : {})
+          }
+        };
+        const parsed = ContextSuggestionSchema.parse(suggestion);
+        created.push(parsed);
+        existing.byId.set(parsed.id, parsed);
+        existing.byFingerprintOpen.set(parsed.metadata.fingerprint, parsed);
+        existing.fingerprintById.set(parsed.id, parsed.metadata.fingerprint);
+        if (options?.persist ?? true) {
+          await writeSuggestionFile(path.join(suggestionsDir, `${parsed.id}.json`), parsed);
+        }
       }
-    };
-    const parsed = ContextSuggestionSchema.parse(suggestion);
-    created.push(parsed);
-    existing.byId.set(parsed.id, parsed);
-    existing.byFingerprintOpen.set(parsed.metadata.fingerprint, parsed);
-    existing.fingerprintById.set(parsed.id, parsed.metadata.fingerprint);
-    if (options?.persist ?? true) {
-      await writeSuggestionFile(path.join(suggestionsDir, `${parsed.id}.json`), parsed);
-    }
-  }
 
-  const batch = ContextSuggestionBatchSchema.parse({
-    generated_at: now,
-    signal,
-    suggestions: sortSuggestions(created)
-  });
-  return batch;
+      const batch = ContextSuggestionBatchSchema.parse({
+        generated_at: now,
+        signal,
+        suggestions: sortSuggestions(created)
+      });
+      return batch;
+    },
+    { lockPath: suggestionsLockPath(suggestionsDir) }
+  );
 }
 
 export async function listContextSuggestions(options?: {
@@ -385,37 +397,45 @@ export async function applyContextSuggestion(options: {
   writeIndex?: boolean;
 }): Promise<{ suggestion: ContextSuggestion; applied: ParsedContextUnit }> {
   const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
-  const { suggestion, filePath } = await requireSuggestionById({
-    projectRoot,
-    id: options.id,
-    ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
-  });
-  if (suggestion.status !== 'open') {
-    throw new Error(`Suggestion ${suggestion.id} is already ${suggestion.status}`);
-  }
+  const suggestionsDir = resolveSuggestionsDir(projectRoot, options.suggestionsDir);
+  await fs.mkdir(suggestionsDir, { recursive: true });
+  return withFileLock(
+    suggestionsDir,
+    async () => {
+      const { suggestion, filePath } = await requireSuggestionById({
+        projectRoot,
+        id: options.id,
+        ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+      });
+      if (suggestion.status !== 'open') {
+        throw new Error(`Suggestion ${suggestion.id} is already ${suggestion.status}`);
+      }
 
-  const contextRoot = path.resolve(projectRoot, options.contextRoot ?? 'Context');
-  const store = new ContextStore({ rootDir: contextRoot });
-  const applied = await store.add(suggestion.draft);
+      const contextRoot = path.resolve(projectRoot, options.contextRoot ?? 'Context');
+      const store = new ContextStore({ rootDir: contextRoot });
+      const applied = await store.add(suggestion.draft);
 
-  const now = new Date().toISOString();
-  const next: ContextSuggestion = {
-    ...suggestion,
-    status: 'applied',
-    updated_at: now,
-    resolution: {
-      resolved_at: now,
-      applied_context_id: applied.id
-    }
-  };
-  const parsedNext = ContextSuggestionSchema.parse(next);
-  await writeSuggestionFile(filePath, parsedNext);
+      const now = new Date().toISOString();
+      const next: ContextSuggestion = {
+        ...suggestion,
+        status: 'applied',
+        updated_at: now,
+        resolution: {
+          resolved_at: now,
+          applied_context_id: applied.id
+        }
+      };
+      const parsedNext = ContextSuggestionSchema.parse(next);
+      await writeSuggestionFile(filePath, parsedNext);
 
-  if (options.writeIndex ?? true) {
-    await writeContextIndex(contextRoot);
-  }
+      if (options.writeIndex ?? true) {
+        await writeContextIndex(contextRoot);
+      }
 
-  return { suggestion: parsedNext, applied };
+      return { suggestion: parsedNext, applied };
+    },
+    { lockPath: suggestionsLockPath(suggestionsDir) }
+  );
 }
 
 export async function dismissContextSuggestion(options: {
@@ -425,26 +445,34 @@ export async function dismissContextSuggestion(options: {
   suggestionsDir?: string;
 }): Promise<ContextSuggestion> {
   const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
-  const { suggestion, filePath } = await requireSuggestionById({
-    projectRoot,
-    id: options.id,
-    ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
-  });
-  if (suggestion.status !== 'open') {
-    throw new Error(`Suggestion ${suggestion.id} is already ${suggestion.status}`);
-  }
+  const suggestionsDir = resolveSuggestionsDir(projectRoot, options.suggestionsDir);
+  await fs.mkdir(suggestionsDir, { recursive: true });
+  return withFileLock(
+    suggestionsDir,
+    async () => {
+      const { suggestion, filePath } = await requireSuggestionById({
+        projectRoot,
+        id: options.id,
+        ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
+      });
+      if (suggestion.status !== 'open') {
+        throw new Error(`Suggestion ${suggestion.id} is already ${suggestion.status}`);
+      }
 
-  const now = new Date().toISOString();
-  const next: ContextSuggestion = {
-    ...suggestion,
-    status: 'dismissed',
-    updated_at: now,
-    resolution: {
-      resolved_at: now,
-      dismissed_reason: options.reason?.trim() || 'dismissed_by_user'
-    }
-  };
-  const parsedNext = ContextSuggestionSchema.parse(next);
-  await writeSuggestionFile(filePath, parsedNext);
-  return parsedNext;
+      const now = new Date().toISOString();
+      const next: ContextSuggestion = {
+        ...suggestion,
+        status: 'dismissed',
+        updated_at: now,
+        resolution: {
+          resolved_at: now,
+          dismissed_reason: options.reason?.trim() || 'dismissed_by_user'
+        }
+      };
+      const parsedNext = ContextSuggestionSchema.parse(next);
+      await writeSuggestionFile(filePath, parsedNext);
+      return parsedNext;
+    },
+    { lockPath: suggestionsLockPath(suggestionsDir) }
+  );
 }

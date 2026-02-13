@@ -26,6 +26,13 @@ describe('cad-sdk public exports', () => {
     expect(typeof sdk.recordRetrievalFeedback).toBe('function');
     expect(typeof sdk.runContextDoctor).toBe('function');
     expect(typeof sdk.runGoalDoctor).toBe('function');
+    expect(typeof sdk.buildCognitionGraph).toBe('function');
+    expect(typeof sdk.fitAcceptanceModel).toBe('function');
+    expect(typeof sdk.scoreAcceptancePrior).toBe('function');
+    expect(typeof sdk.planTask).toBe('function');
+    expect(typeof sdk.listLeases).toBe('function');
+    expect(typeof sdk.acquireLease).toBe('function');
+    expect(typeof sdk.releaseLeaseByResource).toBe('function');
     expect(typeof sdk.startTaskSession).toBe('function');
     expect(typeof sdk.checkpointTaskSession).toBe('function');
     expect(typeof sdk.closeTaskSession).toBe('function');
@@ -41,8 +48,10 @@ describe('cad-sdk public exports', () => {
     expect(typeof sdk.clearContextCachesForKey).toBe('function');
 
     expect(sdk.CadBundleSchema).toBeTruthy();
+    expect(sdk.CadBundleRuntimeSchema).toBeTruthy();
     expect(sdk.TaskSessionSchema).toBeTruthy();
     expect(sdk.ProductivityEventSchema).toBeTruthy();
+    expect(sdk.LeaseSchema).toBeTruthy();
     expect(sdk.DEFAULT_RETRIEVAL_WEIGHTS.core_type).toBeGreaterThan(0);
   });
 });

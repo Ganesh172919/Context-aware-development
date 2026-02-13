@@ -30,6 +30,9 @@ import {
   materializeContextPackageFromPlan,
   precomputeRetrievalCorpusCaches
 } from '../context-engine/retrieval.js';
+import { fitAcceptanceModel } from '../cognition/acceptanceModel.js';
+import { buildCognitionGraph, computeGraphMetrics } from '../cognition/graph.js';
+import { planTask } from '../planning/htnPlanner.js';
 import {
   precomputeSemanticEmbeddings,
   semanticSearchContextIndexUnits,
@@ -722,12 +725,76 @@ export function createPerfCommands(): Command {
           }
         };
         let contextIterChecksum = 0;
+        const acceptanceBenchUnits = contextUnits.slice(0, Math.min(contextUnits.length, 128));
+        const acceptanceBenchEvents =
+          acceptanceBenchUnits.length >= 2
+            ? acceptanceBenchUnits.slice(0, Math.min(acceptanceBenchUnits.length, 64)).map((unit, index) => {
+                const rejected = acceptanceBenchUnits[(index + 1) % acceptanceBenchUnits.length];
+                return {
+                  id: `FDB-BENCH-${String(index + 1).padStart(3, '0')}`,
+                  accepted_ids: [unit.id],
+                  rejected_ids: rejected ? [rejected.id] : []
+                };
+              })
+            : [];
+        const graphInput = {
+          context_units: contextUnits.map((unit) => ({
+            id: unit.id,
+            type: unit.type,
+            related: unit.related,
+            scope_components: unit.scope.components
+          })),
+          goals: goalsForMetrics.map((goal) => ({
+            id: goal.id,
+            status: goal.status,
+            related_context: goal.related_context
+          })),
+          decisions: decisionsForMetrics.map((decision) => ({
+            id: decision.id,
+            status: decision.status,
+            type: decision.type
+          })),
+          invariants: invariantsForMetrics.map((invariant) => ({
+            id: invariant.id,
+            category: invariant.category,
+            severity: invariant.violation.severity
+          })),
+          components: componentsForMetrics.map((component) => ({
+            id: component.id,
+            status: component.status,
+            dependencies: component.relationships.dependencies,
+            related: component.relationships.related
+          })),
+          iterations: iterationsForMetrics.map((iteration) => ({
+            id: iteration.id,
+            status: iteration.status,
+            goals_served: iteration.goals_served,
+            decisions_created: iteration.decisions_created,
+            components_touched: iteration.components_touched,
+            context_updated: iteration.context_updated
+          }))
+        };
+        const planGraphMetrics = computeGraphMetrics(buildCognitionGraph(graphInput));
+        const plannerGoals = goalsForMetrics
+          .filter((goal) => goal.status === 'active')
+          .map((goal) => ({ id: goal.id, statement: goal.statement }));
+        const plannerInvariants = invariantsForMetrics.map((invariant) => ({
+          id: invariant.id,
+          category: invariant.category,
+          severity: invariant.violation.severity,
+          statement: invariant.statement.informal
+        }));
+        const plannerComponents = componentsForMetrics.map((component) => ({
+          id: component.id,
+          status: component.status,
+          dependencies: component.relationships.dependencies
+        }));
 
         const runPackage = async (
-          strategy: 'legacy' | 'hybrid-v2' | 'adaptive-v1'
+          strategy: 'legacy' | 'hybrid-v2' | 'adaptive-v1' | 'adaptive-v2'
         ): Promise<void> => {
           const task =
-            strategy === 'adaptive-v1'
+            strategy === 'adaptive-v1' || strategy === 'adaptive-v2'
               ? 'benchmark adaptive retrieval strategy'
               : 'benchmark invariant checks';
           if (effectiveLoadMode === 'index') {
@@ -739,7 +806,9 @@ export function createPerfCommands(): Command {
               budgetChars: 4000,
               maxUnits: 20,
               strategy,
-              ...(strategy === 'adaptive-v1' ? { componentCatalog } : {}),
+              ...(strategy === 'adaptive-v1' || strategy === 'adaptive-v2'
+                ? { componentCatalog }
+                : {}),
               haystackCache: retrievalCaches.haystackCache,
               tokenDocumentFrequency: retrievalCaches.token_df,
               relatedGraph: retrievalCaches.related_graph,
@@ -767,12 +836,52 @@ export function createPerfCommands(): Command {
             budgetChars: 4000,
             maxUnits: 20,
             strategy,
-            ...(strategy === 'adaptive-v1' ? { componentCatalog } : {}),
+            ...(strategy === 'adaptive-v1' || strategy === 'adaptive-v2'
+              ? { componentCatalog }
+              : {}),
             haystackCache: retrievalCaches.haystackCache,
             tokenDocumentFrequency: retrievalCaches.token_df,
             relatedGraph: retrievalCaches.related_graph,
             costCharsById: retrievalCaches.cost_chars_by_id,
             corpusIndex: retrievalCaches.index
+          });
+        };
+
+        const runSemsearchRankOnly = async (): Promise<void> => {
+          if (effectiveLoadMode === 'index') {
+            semanticSearchContextIndexUnits(indexUnits, 'goal alignment', {
+              limit: 10,
+              dims: 512,
+              embeddingCache
+            });
+            return;
+          }
+          semanticSearchContextUnits(contextUnits, 'goal alignment', {
+            limit: 10,
+            dims: 512,
+            embeddingCache
+          });
+        };
+
+        const runSemsearchMaterialize = async (): Promise<void> => {
+          if (effectiveLoadMode === 'index') {
+            const ranked = semanticSearchContextIndexUnits(indexUnits, 'goal alignment', {
+              limit: 10,
+              dims: 512,
+              embeddingCache
+            });
+            await materializeContextUnitsById({
+              projectRoot,
+              contextRoot: layout.contextRoot,
+              indexEntriesById,
+              ids: ranked.map((entry) => entry.id)
+            });
+            return;
+          }
+          semanticSearchContextUnits(contextUnits, 'goal alignment', {
+            limit: 10,
+            dims: 512,
+            embeddingCache
           });
         };
 
@@ -850,26 +959,57 @@ export function createPerfCommands(): Command {
             fn: async () => runPackage('adaptive-v1')
           },
           {
+            name: 'ctx_package_adaptive_v2',
+            fn: async () => runPackage('adaptive-v2')
+          },
+          {
+            name: 'ctx_semsearch_rank',
+            fn: async () => runSemsearchRankOnly()
+          },
+          {
+            name: 'ctx_semsearch_materialize',
+            fn: async () => runSemsearchMaterialize()
+          },
+          {
             name: 'ctx_semsearch',
-            fn: async () => {
-              if (effectiveLoadMode === 'index') {
-                const ranked = semanticSearchContextIndexUnits(indexUnits, 'goal alignment', {
-                  limit: 10,
-                  dims: 512,
-                  embeddingCache
-                });
-                await materializeContextUnitsById({
-                  projectRoot,
-                  contextRoot: layout.contextRoot,
-                  indexEntriesById,
-                  ids: ranked.map((entry) => entry.id)
-                });
-                return;
-              }
-              semanticSearchContextUnits(contextUnits, 'goal alignment', {
-                limit: 10,
-                dims: 512,
-                embeddingCache
+            fn: async () => runSemsearchMaterialize()
+          },
+          {
+            name: 'acceptance_model_fit',
+            fn: () => {
+              fitAcceptanceModel(
+                acceptanceBenchEvents,
+                acceptanceBenchUnits.map((unit) => ({
+                  id: unit.id,
+                  type: unit.type,
+                  components: unit.scope.components.map((component) => component.trim().toLowerCase()),
+                  tags: unit.tags.map((tag) => tag.trim().toLowerCase())
+                }))
+              );
+            }
+          },
+          {
+            name: 'graph_build',
+            fn: () => {
+              const graph = buildCognitionGraph(graphInput);
+              computeGraphMetrics(graph);
+            }
+          },
+          {
+            name: 'plan_task',
+            fn: () => {
+              planTask({
+                task: 'Benchmark deterministic planning path',
+                goals: plannerGoals,
+                invariants: plannerInvariants,
+                components: plannerComponents,
+                graphMetrics: {
+                  orphan_context_ids: planGraphMetrics.orphan_context_ids,
+                  hotspots: planGraphMetrics.hotspots.map((hotspot) => ({
+                    id: hotspot.id,
+                    total_degree: hotspot.total_degree
+                  }))
+                }
               });
             }
           },

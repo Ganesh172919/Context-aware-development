@@ -57,6 +57,7 @@ export type {
   ContextPackageUnit,
   AdaptiveTaskFamily,
   AdaptiveV1Diagnostics,
+  AdaptiveV2Diagnostics,
   RetrievalStrategy,
   RetrievalWeights
 } from '../context-engine/retrieval.js';
@@ -113,6 +114,43 @@ export type {
   ContextValueScoreReport,
   ContextValueUnitScore
 } from '../context-engine/contextValue.js';
+export {
+  buildCognitionGraph,
+  computeGraphMetrics,
+  queryGraphNeighbors
+} from '../cognition/graph.js';
+export { fitAcceptanceModel, scoreAcceptancePrior } from '../cognition/acceptanceModel.js';
+export type {
+  BuildCognitionGraphInput,
+  CognitionEdgeType,
+  CognitionGraph,
+  CognitionGraphEdge,
+  CognitionGraphMetrics,
+  CognitionGraphNode,
+  CognitionNodeType,
+  GraphNeighborsResult
+} from '../cognition/graph.js';
+export type {
+  AcceptanceFeedbackEvent,
+  AcceptanceModel,
+  AcceptanceModelPosterior,
+  AcceptanceModelUnit,
+  AcceptanceScore,
+  FitAcceptanceModelOptions,
+  ScoreAcceptanceFeatures
+} from '../cognition/acceptanceModel.js';
+export { planTask, renderTaskPlanMarkdown } from '../planning/htnPlanner.js';
+export type {
+  PlannerComponentInput,
+  PlannerGoalInput,
+  PlannerGraphMetricsInput,
+  PlannerInvariantInput,
+  PlannerTaskFamily,
+  PlanTaskInput,
+  TaskPlan,
+  TaskPlanStep,
+  TaskPlanSummary
+} from '../planning/htnPlanner.js';
 
 export { GoalStore } from '../goal-tracker/goalStore.js';
 export { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.js';
@@ -148,21 +186,34 @@ export {
 export type {
   CloseTaskSessionInput,
   CheckpointTaskSessionInput,
+  ProtocolEventType,
   ProductivityEvent,
   ProductivityStoreOptions,
   StartTaskSessionInput,
+  TaskSessionPlanSummary,
+  TaskSessionProtocolEvent,
   TaskSession,
   TaskSessionCheckpoint,
   TaskSessionStatus,
   TaskSessionStoreOptions
 } from '../runtime/taskSession.js';
-export { CadBundleSchema, stableStringify } from '../bundle/bundleSchema.js';
+export {
+  LeaseSchema,
+  LeaseResourceTypeSchema,
+  acquireLease,
+  listLeases,
+  releaseLeaseById,
+  releaseLeaseByResource
+} from '../runtime/leases.js';
+export type { LeaseRecord, LeaseResourceType } from '../runtime/leases.js';
+export { CadBundleSchema, CadBundleRuntimeSchema, stableStringify } from '../bundle/bundleSchema.js';
 export {
   buildBundleConflictEntry,
   buildBundleConflictReport,
   normalizeBundleValue,
   sortBundleConflictEntries
 } from '../bundle/bundleDiff.js';
+export type { CadBundle, CadBundleRuntime } from '../bundle/bundleSchema.js';
 export type {
   BundleConflictEntry,
   BundleConflictReport,

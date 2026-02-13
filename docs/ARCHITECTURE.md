@@ -374,6 +374,41 @@ Related controls:
 - solo: `docs/eval/baselines/retrieval-solo-baseline.json`
 - check script: `scripts/check-retrieval-regression.mjs`
 
+## Cognition & Planning Layer (v1)
+
+The architecture now includes an explicit cognition/planning layer above canonical stores:
+
+- typed cognition graph:
+  - module: `src/cognition/graph.ts`
+  - CLI: `cad graph build|stats|neighbors`
+- probabilistic feedback model:
+  - module: `src/cognition/acceptanceModel.ts`
+  - retrieval strategy integration: `adaptive-v2`
+  - model artifacts: `.cad/models/acceptance-model.<fingerprint>.json`
+- deterministic planner:
+  - module: `src/planning/htnPlanner.ts`
+  - CLI: `cad plan task`
+  - task-session integration: plan summaries + protocol events
+
+These features remain local-first and deterministic by default.
+
+## Runtime Coordination (v1)
+
+Runtime stores under `.cad/` are treated as multi-agent coordination surfaces:
+
+- cross-process lock wrapper: `src/shared/fileLock.ts`
+- protected runtime writers:
+  - feedback store
+  - task sessions / analytics events
+  - suggestions
+  - derived caches
+- bundle runtime merge (schema v2):
+  - `cad bundle export --include-runtime`
+  - `cad bundle import --merge-runtime`
+- leases:
+  - storage: `.cad/leases/*.json`
+  - CLI: `cad leases list|release`
+
 ## Documentation-System Governance Integration
 
 Architecture governance now includes docs-system controls:

@@ -4,6 +4,7 @@ import process from 'node:process';
 import { bm25Search } from '../../context-engine/bm25Search.js';
 import { ContextStore } from '../../context-engine/contextStore.js';
 import type { ContextCompiledIndexUnit } from '../../context-engine/indexRenderer.js';
+import { tokenizeOrdered } from '../../shared/tokenization.js';
 import {
   countSemanticSearchTokens,
   precomputeSemanticEmbeddings,
@@ -39,6 +40,69 @@ import {
   toParsedUnitFromCompiledIndex,
   wasFlagProvided
 } from './common.js';
+
+type SemsearchRankResult = {
+  id: string;
+  score: number;
+  summary: string;
+  meta: {
+    type: string;
+    scope_level: string;
+    validity_state: string;
+    file: string;
+  };
+  diagnostics?: {
+    query_token_count: number;
+    dims: number;
+    raw_score: number;
+    rank: number;
+  };
+};
+
+function selectSemsearchCandidateIds(
+  query: string,
+  corpus: {
+    token_df: ReadonlyMap<string, number>;
+    token_postings: ReadonlyMap<string, string[]>;
+  },
+  corpusDocs: number,
+  stopwordDfRatio = 0.5
+): {
+  candidateIds: Set<string>;
+  keptTerms: string[];
+  droppedStopwords: string[];
+} {
+  const queryTerms = [...new Set(tokenizeOrdered(query))];
+  if (queryTerms.length === 0) {
+    return { candidateIds: new Set<string>(), keptTerms: [], droppedStopwords: [] };
+  }
+
+  const droppedStopwords: string[] = [];
+  let keptTerms = queryTerms.slice();
+  if (queryTerms.length > 1 && corpusDocs > 0) {
+    keptTerms = [];
+    for (const term of queryTerms) {
+      const df = corpus.token_df.get(term) ?? 0;
+      const ratio = df / corpusDocs;
+      if (ratio > stopwordDfRatio) {
+        droppedStopwords.push(term);
+      } else {
+        keptTerms.push(term);
+      }
+    }
+    if (keptTerms.length === 0) {
+      keptTerms = queryTerms.slice();
+      droppedStopwords.length = 0;
+    }
+  }
+
+  const candidateIds = new Set<string>();
+  for (const term of keptTerms) {
+    const postings = corpus.token_postings.get(term) ?? [];
+    for (const id of postings) candidateIds.add(id);
+  }
+  return { candidateIds, keptTerms, droppedStopwords };
+}
 
 export function registerContextSearchCommands(cmd: Command): void {
   cmd
@@ -402,6 +466,10 @@ export function registerContextSearchCommands(cmd: Command): void {
     )
     .option('--include-deprecated', 'Include deprecated context units')
     .option('--diagnostics', 'Include semantic search diagnostics')
+    .option(
+      '--materialize',
+      'Materialize full context units for index-mode results (default: rank-only index metadata)'
+    )
     .option('--no-cache', 'Disable persistent cache lookup for this run')
     .option(
       '--cache-policy <policy>',
@@ -420,6 +488,7 @@ export function registerContextSearchCommands(cmd: Command): void {
           profileFile?: string;
           includeDeprecated?: boolean;
           diagnostics?: boolean;
+          materialize?: boolean;
           cache?: boolean;
           cachePolicy?: string;
           json?: boolean;
@@ -446,6 +515,7 @@ export function registerContextSearchCommands(cmd: Command): void {
         }
         const includeDeprecated =
           options.includeDeprecated ?? profile?.semsearch?.include_deprecated ?? false;
+        const materializeIndexResults = options.materialize ?? false;
         const cacheEnabled = options.cache !== false;
         const cachePolicy = resolveCachePolicy(options.cachePolicy);
 
@@ -480,7 +550,11 @@ export function registerContextSearchCommands(cmd: Command): void {
         let embeddingCache: ReturnType<typeof precomputeSemanticEmbeddings> | undefined;
         let embeddingCacheHit: boolean | undefined;
         let cacheKey: string | undefined;
-        let results: ReturnType<typeof semanticSearchContextUnits>;
+        let results:
+          | ReturnType<typeof semanticSearchContextUnits>
+          | SemsearchRankResult[];
+        let narrowedCandidateCount: number | undefined;
+        let droppedStopwords: string[] = [];
 
         if (effectiveLoadMode === 'index') {
           const indexRuntime = await loadContextIndexEntriesOrThrow({
@@ -489,6 +563,46 @@ export function registerContextSearchCommands(cmd: Command): void {
             includeDeprecated
           });
           cacheKey = indexRuntime.key;
+          const pseudoUnits = indexRuntime.units.map((unit) => toParsedUnitFromCompiledIndex(unit));
+          let narrowedUnits = indexRuntime.units;
+          if (cacheEnabled) {
+            let retrievalLoaded = await loadRetrievalCorpusCache({
+              key: indexRuntime.key,
+              includeDeprecated,
+              projectRoot: layout.projectRoot
+            });
+            if (!retrievalLoaded.cacheHit && cachePolicy === 'read-write') {
+              const created = await getOrCreateRetrievalCorpusCache({
+                units: pseudoUnits,
+                key: indexRuntime.key,
+                includeDeprecated,
+                projectRoot: layout.projectRoot,
+                cachePolicy
+              });
+              retrievalLoaded = {
+                cacheHit: true,
+                cachePath: created.cachePath,
+                caches: created.caches,
+                generated_at: new Date().toISOString(),
+                units_count: pseudoUnits.length
+              };
+            }
+            if (retrievalLoaded.cacheHit) {
+              const selected = selectSemsearchCandidateIds(
+                query,
+                {
+                  token_df: retrievalLoaded.caches.token_df,
+                  token_postings: retrievalLoaded.caches.index.token_postings
+                },
+                retrievalLoaded.caches.haystackCache.size
+              );
+              droppedStopwords = selected.droppedStopwords;
+              if (selected.candidateIds.size > 0 && selected.candidateIds.size < indexRuntime.units.length) {
+                narrowedUnits = indexRuntime.units.filter((entry) => selected.candidateIds.has(entry.id));
+                narrowedCandidateCount = narrowedUnits.length;
+              }
+            }
+          }
           if (cacheEnabled) {
             const loaded = await loadSemsearchEmbeddingCache({
               key: indexRuntime.key,
@@ -504,7 +618,6 @@ export function registerContextSearchCommands(cmd: Command): void {
           if (!embeddingCache && cacheEnabled) {
             if (cachePolicy === 'read-write') {
               try {
-                const pseudoUnits = indexRuntime.units.map((unit) => toParsedUnitFromCompiledIndex(unit));
                 await warmSemsearchEmbeddingCache({
                   units: pseudoUnits,
                   fingerprints: indexRuntime.fingerprints,
@@ -528,38 +641,61 @@ export function registerContextSearchCommands(cmd: Command): void {
               }
             }
             if (!embeddingCache) {
-              const pseudoUnits = indexRuntime.units.map((unit) => toParsedUnitFromCompiledIndex(unit));
               embeddingCache = precomputeSemanticEmbeddings(pseudoUnits, dims);
               embeddingCacheHit = false;
             }
           }
 
-          const ranked = semanticSearchContextIndexUnits(indexRuntime.units, query, {
+          const ranked = semanticSearchContextIndexUnits(narrowedUnits, query, {
             limit,
             dims,
             includeDeprecated,
             diagnostics: options.diagnostics ?? false,
             ...(embeddingCache ? { embeddingCache } : {})
           });
-          const indexEntriesById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
-          const materialized = await materializeContextUnitsById({
-            projectRoot: layout.projectRoot,
-            contextRoot: storeRoot,
-            indexEntriesById,
-            ids: ranked.map((entry) => entry.id)
-          });
-          results = ranked.map((entry) => {
-            const unit = materialized.get(entry.id);
-            if (!unit) {
-              throw new Error(`Context unit not found while materializing semsearch result ${entry.id}`);
-            }
-            return {
-              unit,
-              score: entry.score,
-              summary: entry.summary,
-              ...(entry.diagnostics ? { diagnostics: entry.diagnostics } : {})
-            };
-          });
+          if (!materializeIndexResults) {
+            const entryById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
+            results = ranked.map((entry) => {
+              const unit = entryById.get(entry.id);
+              if (!unit) {
+                throw new Error(`Context index entry not found for semsearch result ${entry.id}`);
+              }
+              return {
+                id: entry.id,
+                score: entry.score,
+                summary: entry.summary,
+                meta: {
+                  type: unit.type,
+                  scope_level: unit.scope.level,
+                  validity_state: unit.validity.state,
+                  file: unit.meta.file
+                },
+                ...(entry.diagnostics ? { diagnostics: entry.diagnostics } : {})
+              };
+            });
+          } else {
+            const indexEntriesById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
+            const materialized = await materializeContextUnitsById({
+              projectRoot: layout.projectRoot,
+              contextRoot: storeRoot,
+              indexEntriesById,
+              ids: ranked.map((entry) => entry.id)
+            });
+            results = ranked.map((entry) => {
+              const unit = materialized.get(entry.id);
+              if (!unit) {
+                throw new Error(
+                  `Context unit not found while materializing semsearch result ${entry.id}`
+                );
+              }
+              return {
+                unit,
+                score: entry.score,
+                summary: entry.summary,
+                ...(entry.diagnostics ? { diagnostics: entry.diagnostics } : {})
+              };
+            });
+          }
         } else {
           const runtime = await loadContextRuntimeWithLayout(layout, storeRoot, { cachePolicy });
           const units = runtime.units;
@@ -656,6 +792,13 @@ export function registerContextSearchCommands(cmd: Command): void {
                   query_token_count: countSemanticSearchTokens(query),
                   dims,
                   limit,
+                  ...(effectiveLoadMode === 'index' ? { materialized: materializeIndexResults } : {}),
+                  ...(narrowedCandidateCount !== undefined
+                    ? {
+                        candidate_count: narrowedCandidateCount,
+                        dropped_stopwords: droppedStopwords
+                      }
+                    : {}),
                   ...(cacheKey
                     ? {
                         cache: {
@@ -684,17 +827,35 @@ export function registerContextSearchCommands(cmd: Command): void {
               cacheKey
                 ? `, cache=${cacheEnabled ? (embeddingCacheHit ? 'embedding-hit' : 'embedding-miss') : 'disabled'}`
                 : ''
+            }${
+              narrowedCandidateCount !== undefined
+                ? `, candidates=${narrowedCandidateCount}, dropped_stopwords=${droppedStopwords.join(', ') || 'none'}`
+                : ''
             }\n`
           );
         }
-        for (const r of results) {
-          const diagnosticSuffix =
-            options.diagnostics && r.diagnostics
-              ? `\tq_tokens=${r.diagnostics.query_token_count}\tdims=${r.diagnostics.dims}\traw=${r.diagnostics.raw_score.toFixed(6)}`
-              : '';
-          process.stdout.write(
-            `${r.unit.id}\t${r.score.toFixed(3)}\t${r.unit.type}\t${r.unit.scope.level}\t${r.unit.validity.state}\t${r.summary}${diagnosticSuffix}\n`
-          );
+        const hasMaterializedUnits =
+          results.length > 0 && Object.prototype.hasOwnProperty.call(results[0] ?? {}, 'unit');
+        if (hasMaterializedUnits) {
+          for (const r of results as ReturnType<typeof semanticSearchContextUnits>) {
+            const diagnosticSuffix =
+              options.diagnostics && r.diagnostics
+                ? `\tq_tokens=${r.diagnostics.query_token_count}\tdims=${r.diagnostics.dims}\traw=${r.diagnostics.raw_score.toFixed(6)}`
+                : '';
+            process.stdout.write(
+              `${r.unit.id}\t${r.score.toFixed(3)}\t${r.unit.type}\t${r.unit.scope.level}\t${r.unit.validity.state}\t${r.summary}${diagnosticSuffix}\n`
+            );
+          }
+        } else {
+          for (const r of results as SemsearchRankResult[]) {
+            const diagnosticSuffix =
+              options.diagnostics && r.diagnostics
+                ? `\tq_tokens=${r.diagnostics.query_token_count}\tdims=${r.diagnostics.dims}\traw=${r.diagnostics.raw_score.toFixed(6)}`
+                : '';
+            process.stdout.write(
+              `${r.id}\t${r.score.toFixed(3)}\t${r.meta.type}\t${r.meta.scope_level}\t${r.meta.validity_state}\t${r.meta.file}\t${r.summary}${diagnosticSuffix}\n`
+            );
+          }
         }
       }
     );

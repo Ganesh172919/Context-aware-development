@@ -527,6 +527,16 @@ export function createMetricsCommands(): Command {
         process.stdout.write(
           `Task session completion rate: ${(summary.task_sessions.completion_rate * 100).toFixed(1)}%\n`
         );
+        process.stdout.write(
+          `Protocol compliance: plans=${summary.protocol_compliance.sessions_with_plan_summary}, sessions_with_events=${summary.protocol_compliance.sessions_with_protocol_events}, full_protocol_rate=${(summary.protocol_compliance.full_protocol_rate * 100).toFixed(1)}%\n`
+        );
+        const keyProtocolCoverage = ['invariants_checked', 'tests_run', 'session_closed']
+          .map((eventType) => {
+            const coverage = summary.protocol_compliance.event_session_coverage[eventType] ?? 0;
+            return `${eventType}=${(coverage * 100).toFixed(1)}%`;
+          })
+          .join(', ');
+        process.stdout.write(`Protocol event coverage: ${keyProtocolCoverage}\n`);
         if (summary.task_sessions.last_completed) {
           process.stdout.write(
             `Last completed task session: ${summary.task_sessions.last_completed}\n`

@@ -28,9 +28,18 @@ import type { IterationRecord } from '../iteration-memory/iterationSchema.js';
 import type { RetrievalFeedbackEvent } from '../runtime/feedbackStore.js';
 import type { ProductivityEvent, TaskSession } from '../runtime/taskSession.js';
 
-const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);
+const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1', 'adaptive-v2']);
 const DateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
 const IsoDateTime = z.string().datetime({ offset: true });
+const ProtocolEventTypeSchema = z.enum([
+  'invariants_checked',
+  'success_criteria_defined',
+  'changes_executed',
+  'tests_run',
+  'docs_updated',
+  'context_recorded',
+  'session_closed'
+]);
 
 const AdoptionSnapshotSessionSchema = z
   .object({
@@ -44,7 +53,11 @@ const AdoptionSnapshotSessionSchema = z
     context_package_count: z.number().int().nonnegative(),
     checkpoint_count: z.number().int().nonnegative(),
     decision_count: z.number().int().nonnegative(),
-    context_count: z.number().int().nonnegative()
+    context_count: z.number().int().nonnegative(),
+    plan_family: z.string().min(1).optional(),
+    plan_steps_total: z.number().int().nonnegative().optional(),
+    protocol_event_count: z.number().int().nonnegative().optional(),
+    protocol_event_types: z.array(ProtocolEventTypeSchema).optional()
   })
   .strict();
 
@@ -94,6 +107,9 @@ export const AdoptionSnapshotSchema = z
         task_sessions_total: z.number().int().nonnegative(),
         task_sessions_completed: z.number().int().nonnegative(),
         task_completion_rate: z.number().min(0).max(1),
+        task_sessions_with_plan_summary: z.number().int().nonnegative().optional(),
+        task_sessions_with_protocol_events: z.number().int().nonnegative().optional(),
+        protocol_events_total: z.number().int().nonnegative().optional(),
         productivity_events: z.number().int().nonnegative()
       })
       .strict(),
@@ -214,6 +230,22 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
     });
 
   const sessions = aliasesForSessions.map(({ session, alias }) => ({
+    ...(session.plan_summary
+      ? {
+          plan_family: session.plan_summary.family,
+          plan_steps_total:
+            session.plan_summary.pre_steps +
+            session.plan_summary.action_steps +
+            session.plan_summary.post_steps
+        }
+      : {}),
+    ...(session.protocol_events && session.protocol_events.length > 0
+      ? {
+          protocol_event_count: session.protocol_events.length,
+          protocol_event_types: [...new Set(session.protocol_events.map((event) => event.type))]
+            .sort((a, b) => a.localeCompare(b))
+        }
+      : {}),
     session_id: alias,
     status: session.status,
     strategy: session.strategy,
@@ -264,7 +296,11 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
       status: item.status,
       strategy: item.strategy,
       started_on: item.started_on,
-      completed_on: item.completed_on ?? null
+      completed_on: item.completed_on ?? null,
+      plan_family: item.plan_family ?? null,
+      plan_steps_total: item.plan_steps_total ?? null,
+      protocol_event_count: item.protocol_event_count ?? null,
+      protocol_event_types: item.protocol_event_types ?? []
     })),
     feedback: feedback.map((item) => ({
       feedback_id: item.feedback_id,
@@ -289,6 +325,14 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
     (item) => item.status === 'completed'
   ).length;
   const completedSessions = options.sessions.filter((item) => item.status === 'completed').length;
+  const taskSessionsWithPlanSummary = sessions.filter((item) => item.plan_steps_total !== undefined).length;
+  const taskSessionsWithProtocolEvents = sessions.filter(
+    (item) => (item.protocol_event_count ?? 0) > 0
+  ).length;
+  const protocolEventsTotal = sessions.reduce(
+    (sum, item) => sum + (item.protocol_event_count ?? 0),
+    0
+  );
   const completionRate =
     options.sessions.length === 0 ? 0 : completedSessions / options.sessions.length;
   const capturedAt = latestIsoStamp(options);
@@ -302,6 +346,9 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
       task_sessions_total: sessions.length,
       task_sessions_completed: completedSessions,
       task_completion_rate: Number(completionRate.toFixed(6)),
+      task_sessions_with_plan_summary: taskSessionsWithPlanSummary,
+      task_sessions_with_protocol_events: taskSessionsWithProtocolEvents,
+      protocol_events_total: protocolEventsTotal,
       productivity_events: productivity.length
     },
     source_fingerprint_sha256: sourceFingerprintSha256
@@ -327,6 +374,9 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
       task_sessions_total: sessions.length,
       task_sessions_completed: completedSessions,
       task_completion_rate: Number(completionRate.toFixed(6)),
+      task_sessions_with_plan_summary: taskSessionsWithPlanSummary,
+      task_sessions_with_protocol_events: taskSessionsWithProtocolEvents,
+      protocol_events_total: protocolEventsTotal,
       productivity_events: productivity.length
     },
     sessions,

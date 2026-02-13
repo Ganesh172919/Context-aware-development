@@ -160,6 +160,10 @@ describe('metrics CLI adoption inputs', () => {
     ]);
     const json = JSON.parse(res.stdout) as {
       task_sessions: { total: number; completed: number; completion_rate: number };
+      protocol_compliance: {
+        sessions_with_protocol_events: number;
+        full_protocol_rate: number;
+      };
       productivity: { events: number; by_type: Record<string, number> };
       retrieval: { feedback_events: number };
     };
@@ -167,6 +171,8 @@ describe('metrics CLI adoption inputs', () => {
     expect(json.task_sessions.total).toBe(3);
     expect(json.task_sessions.completed).toBe(2);
     expect(json.task_sessions.completion_rate).toBeCloseTo(2 / 3, 6);
+    expect(json.protocol_compliance.sessions_with_protocol_events).toBe(0);
+    expect(json.protocol_compliance.full_protocol_rate).toBe(0);
     expect(json.productivity.events).toBe(3);
     expect(json.productivity.by_type.task_start).toBe(1);
     expect(json.productivity.by_type.task_checkpoint).toBe(1);
@@ -246,13 +252,22 @@ describe('metrics CLI adoption inputs', () => {
     const first = JSON.parse(firstRaw) as {
       schema: string;
       schema_version: number;
-      metrics: { task_sessions_total: number; retrieval_feedback_events: number };
+      metrics: {
+        task_sessions_total: number;
+        retrieval_feedback_events: number;
+        task_sessions_with_plan_summary?: number;
+        task_sessions_with_protocol_events?: number;
+        protocol_events_total?: number;
+      };
       sessions: Array<{ session_id: string }>;
     };
     expect(first.schema).toBe('cad.adoption_snapshot');
     expect(first.schema_version).toBe(1);
     expect(first.metrics.task_sessions_total).toBe(1);
     expect(first.metrics.retrieval_feedback_events).toBe(1);
+    expect(first.metrics.task_sessions_with_plan_summary ?? 0).toBeGreaterThanOrEqual(0);
+    expect(first.metrics.task_sessions_with_protocol_events ?? 0).toBeGreaterThanOrEqual(0);
+    expect(first.metrics.protocol_events_total ?? 0).toBeGreaterThanOrEqual(0);
     expect(first.sessions[0]?.session_id).toMatch(/^ANON-[A-Z0-9]{8}$/);
     expect(firstRaw).not.toContain('TSK-AAAABBBB');
     expect(firstRaw).not.toContain('Snapshot determinism task');

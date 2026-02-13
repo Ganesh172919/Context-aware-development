@@ -202,3 +202,66 @@ entries:
     governance_refs:
       - docs/DOCS_STANDARDS.md
       - docs/DOCS_GOVERNANCE.md
+
+  - concept: Typed cognition graph
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/ROADMAP.md
+    cad_commands:
+      - cad graph build
+      - cad graph stats
+      - cad graph neighbors
+    code_refs:
+      - src/cognition/graph.ts
+      - src/cli/graphCommands.ts
+    schema_refs:
+      - src/context-engine/contextUnitSchema.ts
+      - src/goal-tracker/goalSchema.ts
+      - src/component-registry/componentSchema.ts
+    test_refs:
+      - test/cognitionGraph.test.ts
+    governance_refs:
+      - docs/ARCHITECTURE.md
+      - docs/SCHEMA_REFERENCE.md
+
+  - concept: Probabilistic retrieval feedback model
+    research_refs:
+      - docs/ROADMAP.md
+      - docs/THEORY_TO_PRACTICE.md
+    cad_commands:
+      - cad ctx package --strategy adaptive-v2
+      - cad ctx feedback eval
+    code_refs:
+      - src/cognition/acceptanceModel.ts
+      - src/context-engine/retrieval.ts
+      - src/cli/context/packageCommands.ts
+    schema_refs:
+      - src/runtime/feedbackStore.ts
+      - src/context-engine/retrievalProfileSchema.ts
+    test_refs:
+      - test/acceptanceModel.test.ts
+    governance_refs:
+      - docs/EXPERIMENTS.md
+      - docs/BENCHMARKING.md
+
+  - concept: Deterministic planning-as-protocol
+    research_refs:
+      - docs/THEORY_TO_PRACTICE.md
+      - docs/ROADMAP.md
+    cad_commands:
+      - cad plan task
+      - cad task start
+      - cad task checkpoint
+      - cad task close
+    code_refs:
+      - src/planning/htnPlanner.ts
+      - src/cli/planCommands.ts
+      - src/cli/taskCommands.ts
+    schema_refs:
+      - src/runtime/taskSession.ts
+    test_refs:
+      - test/htnPlanner.test.ts
+      - test/taskSession.test.ts
+    governance_refs:
+      - docs/ARCHITECTURE.md
+      - docs/SCHEMA_REFERENCE.md

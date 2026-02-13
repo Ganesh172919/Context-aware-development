@@ -257,8 +257,12 @@ function markdown(payload) {
     );
   } else if (payload.local_verify?.perf) {
     const ops = payload.local_verify.perf.operations ?? {};
+    const semsearchRank =
+      ops.ctx_semsearch_rank?.latency_p95_ms ?? ops.ctx_semsearch?.latency_p95_ms;
+    const semsearchMaterialize =
+      ops.ctx_semsearch_materialize?.latency_p95_ms ?? ops.ctx_semsearch?.latency_p95_ms;
     lines.push(
-      `- perf bench: hybrid-v2 p95 \`${formatMs(ops.ctx_package_hybrid_v2?.latency_p95_ms)}\`, semsearch p95 \`${formatMs(ops.ctx_semsearch?.latency_p95_ms)}\`, check p95 \`${formatMs(ops.check?.latency_p95_ms)}\``
+      `- perf bench: hybrid-v2 p95 \`${formatMs(ops.ctx_package_hybrid_v2?.latency_p95_ms)}\`, semsearch rank p95 \`${formatMs(semsearchRank)}\`, semsearch materialize p95 \`${formatMs(semsearchMaterialize)}\`, check p95 \`${formatMs(ops.check?.latency_p95_ms)}\``
     );
   } else {
     lines.push(
@@ -304,13 +308,18 @@ function markdown(payload) {
     }
     lines.push('');
     lines.push(
-      '| Units | Package (hybrid-v2) p95 | Semsearch p95 | Check p95 | Semsearch RSS p95 |'
+      '| Units | Package (hybrid-v2) p95 | Semsearch Rank p95 | Semsearch Materialize p95 | Check p95 | Semsearch Rank RSS p95 |'
     );
-    lines.push('| ---: | ---: | ---: | ---: | ---: |');
+    lines.push('| ---: | ---: | ---: | ---: | ---: | ---: |');
     for (const scenario of payload.scale.scenarios ?? []) {
       const ops = scenario.operations ?? {};
+      const semsearchRankLatency =
+        ops.ctx_semsearch_rank?.latency_p95_ms ?? ops.ctx_semsearch?.latency_p95_ms;
+      const semsearchMaterializeLatency =
+        ops.ctx_semsearch_materialize?.latency_p95_ms ?? ops.ctx_semsearch?.latency_p95_ms;
+      const semsearchRankRss = ops.ctx_semsearch_rank?.rss_p95_mb ?? ops.ctx_semsearch?.rss_p95_mb;
       lines.push(
-        `| ${scenario.units} | ${formatMs(ops.ctx_package_hybrid_v2?.latency_p95_ms)} | ${formatMs(ops.ctx_semsearch?.latency_p95_ms)} | ${formatMs(ops.check?.latency_p95_ms)} | ${formatMb(ops.ctx_semsearch?.rss_p95_mb)} |`
+        `| ${scenario.units} | ${formatMs(ops.ctx_package_hybrid_v2?.latency_p95_ms)} | ${formatMs(semsearchRankLatency)} | ${formatMs(semsearchMaterializeLatency)} | ${formatMs(ops.check?.latency_p95_ms)} | ${formatMb(semsearchRankRss)} |`
       );
     }
   } else {

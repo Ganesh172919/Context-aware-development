@@ -246,6 +246,23 @@ describe('CLI profile/perf integration', () => {
       const feedbackJson = JSON.parse(feedbackRes.stdout) as { id: string };
       expect(feedbackJson.id).toMatch(/^FDB-/);
 
+      const feedbackEvalRes = await runCli([
+        'ctx',
+        'feedback',
+        'eval',
+        '--file',
+        path.join(tempDir, 'events.jsonl'),
+        '--json'
+      ]);
+      const feedbackEvalJson = JSON.parse(feedbackEvalRes.stdout) as {
+        metrics: {
+          auc_accepted_outranks_rejected: number;
+          brier_score: number;
+        };
+      };
+      expect(feedbackEvalJson.metrics.auc_accepted_outranks_rejected).toBeGreaterThanOrEqual(0);
+      expect(feedbackEvalJson.metrics.brier_score).toBeGreaterThanOrEqual(0);
+
       const doctorRes = await runCli(['ctx', 'doctor', '--json', '--max-findings', '5']);
       const doctorJson = JSON.parse(doctorRes.stdout) as { summary: { total: number } };
       expect(typeof doctorJson.summary.total).toBe('number');

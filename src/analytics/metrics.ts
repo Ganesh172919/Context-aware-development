@@ -82,6 +82,14 @@ export type MetricsSummary = {
     completion_rate: number;
     last_completed: string | null;
   };
+  protocol_compliance: {
+    sessions_with_plan_summary: number;
+    sessions_with_protocol_events: number;
+    sessions_full_protocol: number;
+    full_protocol_rate: number;
+    event_occurrences: Record<string, number>;
+    event_session_coverage: Record<string, number>;
+  };
   productivity: {
     events: number;
     by_type: Record<string, number>;
@@ -252,6 +260,17 @@ export function computeMetricsSummary(options: {
   let taskSessionsInProgress = 0;
   let taskSessionsCompleted = 0;
   let taskSessionsAbandoned = 0;
+  let taskSessionsWithPlanSummary = 0;
+  let taskSessionsWithProtocolEvents = 0;
+  let taskSessionsFullProtocol = 0;
+  const protocolEventOccurrences: Record<string, number> = {};
+  const protocolEventSessionCoverageCount: Record<string, number> = {};
+  const requiredProtocolEvents = new Set<string>([
+    'invariants_checked',
+    'changes_executed',
+    'tests_run',
+    'session_closed'
+  ]);
   let lastTaskCompletedDay: number | null = null;
   for (const session of taskSessions) {
     increment(taskSessionsByStatus, session.status);
@@ -264,9 +283,29 @@ export function computeMetricsSummary(options: {
       }
     }
     if (session.status === 'abandoned') taskSessionsAbandoned += 1;
+    if (session.plan_summary) taskSessionsWithPlanSummary += 1;
+
+    const protocolEvents = session.protocol_events ?? [];
+    if (protocolEvents.length > 0) taskSessionsWithProtocolEvents += 1;
+    const uniqueTypes = new Set<string>();
+    for (const event of protocolEvents) {
+      increment(protocolEventOccurrences, event.type);
+      uniqueTypes.add(event.type);
+    }
+    for (const type of uniqueTypes) {
+      increment(protocolEventSessionCoverageCount, type);
+    }
+    const hasAllRequired = [...requiredProtocolEvents].every((type) => uniqueTypes.has(type));
+    if (hasAllRequired) taskSessionsFullProtocol += 1;
   }
   const taskSessionCompletionRate =
     taskSessions.length === 0 ? 0 : taskSessionsCompleted / taskSessions.length;
+  const fullProtocolRate =
+    taskSessions.length === 0 ? 0 : taskSessionsFullProtocol / taskSessions.length;
+  const protocolEventSessionCoverage: Record<string, number> = {};
+  for (const [eventType, count] of Object.entries(protocolEventSessionCoverageCount)) {
+    protocolEventSessionCoverage[eventType] = taskSessions.length === 0 ? 0 : count / taskSessions.length;
+  }
   let lastTaskCompleted: string | null = null;
   if (lastTaskCompletedDay !== null) {
     const utcMs = lastTaskCompletedDay * 86_400_000;
@@ -351,6 +390,14 @@ export function computeMetricsSummary(options: {
       abandoned: taskSessionsAbandoned,
       completion_rate: taskSessionCompletionRate,
       last_completed: lastTaskCompleted
+    },
+    protocol_compliance: {
+      sessions_with_plan_summary: taskSessionsWithPlanSummary,
+      sessions_with_protocol_events: taskSessionsWithProtocolEvents,
+      sessions_full_protocol: taskSessionsFullProtocol,
+      full_protocol_rate: fullProtocolRate,
+      event_occurrences: protocolEventOccurrences,
+      event_session_coverage: protocolEventSessionCoverage
     },
     productivity: {
       events: productivityEvents.length,

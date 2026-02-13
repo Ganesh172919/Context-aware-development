@@ -23,11 +23,13 @@
  */
 import { Command } from 'commander';
 import process from 'node:process';
+import { buildCognitionGraph, computeGraphMetrics } from '../cognition/graph.js';
 import {
   buildContextPackage,
   type ContextPackageGoal,
   type RetrievalStrategy
 } from '../context-engine/retrieval.js';
+import { planTask } from '../planning/htnPlanner.js';
 import { collectInvariantCheckResults } from './invariantCommands.js';
 import { IterationDraftSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
@@ -36,6 +38,8 @@ import { generateContextSuggestionBatch } from '../context-engine/contextSuggest
 import { resolveProjectLayout } from '../runtime/projectLayout.js';
 import { loadStoreSnapshot } from '../runtime/storeCache.js';
 import {
+  ProtocolEventTypeSchema,
+  type ProtocolEventType,
   TaskSessionStatusSchema,
   checkpointTaskSession,
   closeTaskSession,
@@ -45,6 +49,7 @@ import {
   startTaskSession,
   toTaskSessionStrategy
 } from '../runtime/taskSession.js';
+import { acquireLease, releaseLeaseByResource } from '../runtime/leases.js';
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -60,10 +65,15 @@ function parsePositiveIntOrThrow(raw: string, flag: string): number {
 
 function parseRetrievalStrategyOrThrow(raw: string): RetrievalStrategy {
   const normalized = raw.trim().toLowerCase();
-  if (normalized === 'legacy' || normalized === 'hybrid-v2' || normalized === 'adaptive-v1') {
+  if (
+    normalized === 'legacy' ||
+    normalized === 'hybrid-v2' ||
+    normalized === 'adaptive-v1' ||
+    normalized === 'adaptive-v2'
+  ) {
     return normalized;
   }
-  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2|adaptive-v1`);
+  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2|adaptive-v1|adaptive-v2`);
 }
 
 function parseBooleanString(raw: string, flag: string): boolean {
@@ -73,8 +83,37 @@ function parseBooleanString(raw: string, flag: string): boolean {
   throw new Error(`Invalid ${flag} ${raw}; expected true|false`);
 }
 
+function parseProtocolEvents(raw: string[] | undefined): Array<
+  ProtocolEventType
+> {
+  const values = raw ?? [];
+  return values.map((value) => ProtocolEventTypeSchema.parse(value.trim().toLowerCase()));
+}
+
+function parsePlanFamily(
+  raw: string | undefined
+): 'setup' | 'refactor' | 'debugging' | 'release' | 'extension' | 'general' | undefined {
+  if (!raw) return undefined;
+  const value = raw.trim().toLowerCase();
+  if (
+    value === 'setup' ||
+    value === 'refactor' ||
+    value === 'debugging' ||
+    value === 'release' ||
+    value === 'extension' ||
+    value === 'general'
+  ) {
+    return value;
+  }
+  throw new Error(`Invalid --family ${raw}; expected setup|refactor|debugging|release|extension|general`);
+}
+
 function dedupeSorted(values: string[]): string[] {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+}
+
+function dedupeProtocolEvents(values: ProtocolEventType[]): ProtocolEventType[] {
+  return dedupeSorted(values) as ProtocolEventType[];
 }
 
 function filesFromPorcelain(porcelain: string[]): string[] {
@@ -171,12 +210,18 @@ export function createTaskCommands(): Command {
     .command('start')
     .description('Start a task session with package, invariant summary, and iteration capture')
     .requiredOption('--task <text>', 'Task description')
-    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1', 'adaptive-v1')
+    .option(
+      '--strategy <name>',
+      'Retrieval strategy: legacy|hybrid-v2|adaptive-v1|adaptive-v2',
+      'adaptive-v1'
+    )
+    .option('--family <name>', 'Plan family override: setup|refactor|debugging|release|extension|general')
     .option('--goal <id...>', 'Goal ids to anchor retrieval', [])
     .option('--component <id...>', 'Component ids to anchor retrieval', [])
     .option('--layer <n>', 'Retrieval depth (1-4)', '4')
     .option('--budget <chars>', 'Character budget', '4000')
     .option('--max-units <n>', 'Maximum context units', '20')
+    .option('--protocol-event <type...>', 'Protocol events to record', [])
     .option('--notes <text>', 'Optional task notes')
     .option('--analytics', 'Record a productivity event in .cad/analytics/events.jsonl')
     .option('--json', 'Output as JSON')
@@ -184,11 +229,13 @@ export function createTaskCommands(): Command {
       async (options: {
         task: string;
         strategy: string;
+        family?: string;
         goal: string[];
         component: string[];
         layer: string;
         budget: string;
         maxUnits: string;
+        protocolEvent: string[];
         notes?: string;
         analytics?: boolean;
         json?: boolean;
@@ -203,6 +250,8 @@ export function createTaskCommands(): Command {
 
         const task = options.task.trim();
         if (task.length === 0) throw new Error('Task must not be empty');
+        const family = parsePlanFamily(options.family);
+        const requestedProtocolEvents = parseProtocolEvents(options.protocolEvent);
 
         const strategy = parseRetrievalStrategyOrThrow(options.strategy);
         const layer = parsePositiveIntOrThrow(options.layer, '--layer');
@@ -228,6 +277,75 @@ export function createTaskCommands(): Command {
 
         const invariants = await collectInvariantCheckResults();
         const failingChecks = invariants.results.filter((result) => !result.ok).length;
+        const graph = buildCognitionGraph({
+          context_units: storePayload.context_units.map((unit) => ({
+            id: unit.id,
+            type: unit.type,
+            related: unit.related,
+            scope_components: unit.scope.components
+          })),
+          goals: storePayload.goals.map((goal) => ({
+            id: goal.id,
+            status: goal.status,
+            related_context: goal.related_context
+          })),
+          decisions: storePayload.decisions.map((decision) => ({
+            id: decision.id,
+            status: decision.status,
+            type: decision.type
+          })),
+          invariants: storePayload.invariants.map((invariant) => ({
+            id: invariant.id,
+            category: invariant.category,
+            severity: invariant.violation.severity
+          })),
+          components: storePayload.components.map((component) => ({
+            id: component.id,
+            status: component.status,
+            dependencies: component.relationships.dependencies,
+            related: component.relationships.related
+          })),
+          iterations: storePayload.iterations.map((iteration) => ({
+            id: iteration.id,
+            status: iteration.status,
+            goals_served: iteration.goals_served,
+            decisions_created: iteration.decisions_created,
+            components_touched: iteration.components_touched,
+            context_updated: iteration.context_updated
+          }))
+        });
+        const graphMetrics = computeGraphMetrics(graph);
+        const plan = planTask({
+          task,
+          ...(family ? { family } : {}),
+          goals: goals.map((goal) => ({
+            id: goal.id,
+            statement: goal.statement
+          })),
+          invariants: storePayload.invariants.map((invariant) => ({
+            id: invariant.id,
+            category: invariant.category,
+            severity: invariant.violation.severity,
+            statement: invariant.statement.informal
+          })),
+          components: storePayload.components.map((component) => ({
+            id: component.id,
+            status: component.status,
+            dependencies: component.relationships.dependencies
+          })),
+          graphMetrics: {
+            orphan_context_ids: graphMetrics.orphan_context_ids,
+            hotspots: graphMetrics.hotspots.map((hotspot) => ({
+              id: hotspot.id,
+              total_degree: hotspot.total_degree
+            }))
+          }
+        });
+        const startProtocolEvents = dedupeProtocolEvents([
+          'invariants_checked',
+          'success_criteria_defined',
+          ...requestedProtocolEvents
+        ]);
 
         const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
         await ensureNoInProgressIteration(iterationStore);
@@ -267,7 +385,29 @@ export function createTaskCommands(): Command {
             iteration_id: iteration.id,
             active_goal_ids: goals.map((goal) => goal.id),
             context_package_ids: pkg.units.map((entry) => entry.unit.id),
+            plan_summary: plan.summary,
+            protocol_events: startProtocolEvents,
             ...(options.notes ? { notes: options.notes } : {})
+          },
+          { projectRoot }
+        );
+        const leaseOwner =
+          process.env.CAD_AGENT_ID?.trim() || process.env.USERNAME?.trim() || 'cad-agent';
+        await acquireLease(
+          {
+            resource_type: 'iteration',
+            resource_id: iteration.id,
+            owner: leaseOwner,
+            note: `task:${task}`
+          },
+          { projectRoot }
+        );
+        await acquireLease(
+          {
+            resource_type: 'task_session',
+            resource_id: session.id,
+            owner: leaseOwner,
+            note: `task:${task}`
           },
           { projectRoot }
         );
@@ -302,6 +442,7 @@ export function createTaskCommands(): Command {
             cache_hit: invariants.cache_hit
           },
           active_goals: goals.map((goal) => goal.id),
+          plan_summary: plan.summary,
           cache: {
             store_snapshot_cache_hit: storeSnapshotResult.cacheHit
           }
@@ -314,6 +455,9 @@ export function createTaskCommands(): Command {
 
         process.stdout.write(`Started task session ${session.id} (iteration ${iteration.id})\n`);
         process.stdout.write(`Strategy: ${pkg.strategy}, package units: ${pkg.units.length}\n`);
+        process.stdout.write(
+          `Plan: family=${plan.summary.family}, steps=${plan.summary.pre_steps + plan.summary.action_steps + plan.summary.post_steps}\n`
+        );
         process.stdout.write(
           `Invariant checks: ${invariants.ok ? 'OK' : `FAIL (${failingChecks})`}\n`
         );
@@ -329,6 +473,7 @@ export function createTaskCommands(): Command {
     .option('--from-diff', 'Use git diff (staged + unstaged) for suggestions')
     .option('--since <ref>', 'Use git diff from ref..HEAD')
     .option('--component <id...>', 'Restrict suggestions to components', [])
+    .option('--protocol-event <type...>', 'Protocol events to record', [])
     .option('--note <text>', 'Optional checkpoint note')
     .option('--analytics', 'Record a productivity event in .cad/analytics/events.jsonl')
     .option('--json', 'Output as JSON')
@@ -339,6 +484,7 @@ export function createTaskCommands(): Command {
           fromDiff?: boolean;
           since?: string;
           component: string[];
+          protocolEvent: string[];
           note?: string;
           analytics?: boolean;
           json?: boolean;
@@ -382,6 +528,7 @@ export function createTaskCommands(): Command {
           {
             id: session.id,
             suggestion_ids: batch.suggestions.map((item) => item.id),
+            protocol_events: parseProtocolEvents(options.protocolEvent),
             ...(options.note ? { note: options.note } : {})
           },
           { projectRoot }
@@ -444,6 +591,7 @@ export function createTaskCommands(): Command {
     .requiredOption('--success <true|false>', 'Whether the task session succeeded')
     .option('--decision <id...>', 'Decision ids created', [])
     .option('--context <id...>', 'Context ids updated', [])
+    .option('--protocol-event <type...>', 'Protocol events to record', [])
     .option('--notes <text>', 'Optional close notes')
     .option('--analytics', 'Record a productivity event in .cad/analytics/events.jsonl')
     .option('--json', 'Output as JSON')
@@ -454,6 +602,7 @@ export function createTaskCommands(): Command {
           success: string;
           decision: string[];
           context: string[];
+          protocolEvent: string[];
           notes?: string;
           analytics?: boolean;
           json?: boolean;
@@ -520,10 +669,23 @@ export function createTaskCommands(): Command {
             success,
             decision_ids: options.decision,
             context_ids: options.context,
+            protocol_events: dedupeProtocolEvents(
+              options.decision.length > 0 || options.context.length > 0
+                ? [...parseProtocolEvents(options.protocolEvent), 'context_recorded']
+                : parseProtocolEvents(options.protocolEvent)
+            ),
             ...(options.notes ? { notes: options.notes } : {})
           },
           { projectRoot }
         );
+        await releaseLeaseByResource(
+          { resource_type: 'task_session', resource_id: nextSession.id },
+          { projectRoot }
+        ).catch(() => false);
+        await releaseLeaseByResource(
+          { resource_type: 'iteration', resource_id: existingIteration.id },
+          { projectRoot }
+        ).catch(() => false);
 
         await recordProductivityEvent(
           {

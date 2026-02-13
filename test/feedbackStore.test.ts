@@ -79,4 +79,34 @@ describe('feedbackStore', () => {
       )
     ).rejects.toThrow('overlap');
   });
+
+  it('preserves all events under concurrent writers', async () => {
+    const root = await makeTempRoot();
+    const total = 24;
+
+    await Promise.all(
+      Array.from({ length: total }, (_, index) =>
+        recordRetrievalFeedback(
+          {
+            task: `Concurrent feedback ${index}`,
+            accepted_ids: [`CTX-${String(1000 + index).padStart(3, '0')}`],
+            rejected_ids: [],
+            strategy: index % 2 === 0 ? 'adaptive-v1' : 'hybrid-v2'
+          },
+          { projectRoot: root }
+        )
+      )
+    );
+
+    const events = await readRetrievalFeedbackEvents({ projectRoot: root });
+    expect(events.length).toBe(total);
+    expect(new Set(events.map((event) => event.id)).size).toBe(total);
+
+    const sorted = events.slice().sort((left, right) => {
+      const byTime = left.recorded_at.localeCompare(right.recorded_at);
+      if (byTime !== 0) return byTime;
+      return left.id.localeCompare(right.id);
+    });
+    expect(events).toEqual(sorted);
+  });
 });

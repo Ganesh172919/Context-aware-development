@@ -222,9 +222,32 @@ describe('computeMetricsSummary', () => {
       components: [component()],
       iterations: [iteration({ timestamps: { started: '2026-02-09', completed: '2026-02-10' } })],
       task_sessions: [
-        taskSession({ id: 'TSK-AAAAAAAA', status: 'completed', completed_on: '2026-02-10' }),
+        taskSession({
+          id: 'TSK-AAAAAAAA',
+          status: 'completed',
+          completed_on: '2026-02-10',
+          plan_summary: {
+            family: 'general',
+            pre_steps: 3,
+            action_steps: 1,
+            post_steps: 3,
+            checklist_items: 9,
+            evidence_hooks: 2
+          },
+          protocol_events: [
+            { type: 'invariants_checked', at: '2026-02-10T09:00:00.000Z' },
+            { type: 'changes_executed', at: '2026-02-10T10:00:00.000Z' },
+            { type: 'tests_run', at: '2026-02-10T11:00:00.000Z' },
+            { type: 'session_closed', at: '2026-02-10T12:00:00.000Z' }
+          ]
+        }),
         taskSession({ id: 'TSK-BBBBBBBB', status: 'abandoned', completed_on: undefined }),
-        taskSession({ id: 'TSK-CCCCCCCC', status: 'in_progress', completed_on: undefined })
+        taskSession({
+          id: 'TSK-CCCCCCCC',
+          status: 'in_progress',
+          completed_on: undefined,
+          protocol_events: [{ type: 'invariants_checked', at: '2026-02-10T12:30:00.000Z' }]
+        })
       ],
       productivity_events: [
         productivityEvent({
@@ -251,6 +274,12 @@ describe('computeMetricsSummary', () => {
     expect(summary.task_sessions.in_progress).toBe(1);
     expect(summary.task_sessions.completion_rate).toBeCloseTo(1 / 3, 6);
     expect(summary.task_sessions.last_completed).toBe('2026-02-10');
+    expect(summary.protocol_compliance.sessions_with_plan_summary).toBe(1);
+    expect(summary.protocol_compliance.sessions_with_protocol_events).toBe(2);
+    expect(summary.protocol_compliance.sessions_full_protocol).toBe(1);
+    expect(summary.protocol_compliance.full_protocol_rate).toBeCloseTo(1 / 3, 6);
+    expect(summary.protocol_compliance.event_occurrences.invariants_checked).toBe(2);
+    expect(summary.protocol_compliance.event_session_coverage.tests_run).toBeCloseTo(1 / 3, 6);
 
     expect(summary.productivity.events).toBe(3);
     expect(summary.productivity.by_type.task_start).toBe(1);

@@ -30,6 +30,7 @@ import type { ComponentEntry } from '../component-registry/componentSchema.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
 import { IterationSchema, type IterationRecord } from '../iteration-memory/iterationSchema.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { withFileLock } from '../shared/fileLock.js';
 import {
   parseGitStatusPorcelainPaths,
   tryGetGitDiffNameOnly,
@@ -841,7 +842,15 @@ async function tryReadSnapshot(cachePath: string): Promise<StoreSnapshot | undef
 }
 
 async function writeSnapshot(cachePath: string, snapshot: StoreSnapshot): Promise<void> {
-  await atomicWriteFile(cachePath, `${JSON.stringify(snapshot, null, 2)}\n`, { encoding: 'utf8' });
+  await withFileLock(
+    cachePath,
+    async () => {
+      await atomicWriteFile(cachePath, `${JSON.stringify(snapshot, null, 2)}\n`, {
+        encoding: 'utf8'
+      });
+    },
+    { lockPath: `${cachePath}.lock` }
+  );
 }
 
 export async function loadStoreSnapshot(

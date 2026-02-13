@@ -8,10 +8,15 @@
  * - `legacy`: compatibility behavior equivalent to pre-0.4 defaults
  * - `hybrid-v2`: legacy plus lexical-rarity and related-proximity boosts
  * - `adaptive-v1`: deterministic task-family adaptation of layer, component anchors, and weights
+ * - `adaptive-v2`: adaptive-v1 plus Bayesian acceptance priors from feedback
  */
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
 import { tokenizeOrdered, tokenizeUnique } from '../shared/tokenization.js';
+import {
+  scoreAcceptancePrior,
+  type AcceptanceModel
+} from '../cognition/acceptanceModel.js';
 
 export type ContextPackageGoal = {
   id: string;
@@ -55,7 +60,7 @@ export const DEFAULT_RETRIEVAL_WEIGHTS: RetrievalWeights = {
   related: 30
 };
 
-export type RetrievalStrategy = 'legacy' | 'hybrid-v2' | 'adaptive-v1';
+export type RetrievalStrategy = 'legacy' | 'hybrid-v2' | 'adaptive-v1' | 'adaptive-v2';
 
 export type AdaptiveTaskFamily =
   | 'setup'
@@ -74,6 +79,12 @@ export type AdaptiveV1Diagnostics = {
   task_family: AdaptiveTaskFamily;
   inferred_components: string[];
   inferred_tokens: string[];
+};
+
+export type AdaptiveV2Diagnostics = AdaptiveV1Diagnostics & {
+  feedback_model_applied: boolean;
+  feedback_model_inputs_sha256?: string;
+  feedback_global_mean?: number;
 };
 
 export type HybridV2Settings = {
@@ -139,6 +150,7 @@ export type ContextPackageDiagnostics = {
   weights: RetrievalWeights;
   hybrid_v2?: HybridV2Settings;
   adaptive_v1?: AdaptiveV1Diagnostics;
+  adaptive_v2?: AdaptiveV2Diagnostics;
   exclusions: ContextPackageExclusion[];
 };
 
@@ -158,6 +170,7 @@ export type ContextPackageExplanation = {
   selected_units: ContextPackageExplanationUnit[];
   exclusions: ContextPackageExclusion[];
   adaptive_v1?: AdaptiveV1Diagnostics;
+  adaptive_v2?: AdaptiveV2Diagnostics;
 };
 
 export type ContextPackage = {
@@ -242,6 +255,8 @@ export type BuildContextPackageOptions = {
   relatedGraph?: Map<string, string[]>;
   costCharsById?: Map<string, number>;
   corpusIndex?: RetrievalCorpusIndex;
+  acceptanceModel?: AcceptanceModel;
+  acceptanceWeight?: number;
 };
 
 const LAYER1_CORE_TYPES = ['purpose', 'principle', 'definition', 'invariant'] as const;
@@ -371,8 +386,15 @@ function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights
 
 function resolveStrategy(strategy?: string): RetrievalStrategy {
   const value = (strategy ?? DEFAULT_RETRIEVAL_DEFAULTS.strategy).trim().toLowerCase();
-  if (value === 'legacy' || value === 'hybrid-v2' || value === 'adaptive-v1') return value;
-  throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2|adaptive-v1`);
+  if (
+    value === 'legacy' ||
+    value === 'hybrid-v2' ||
+    value === 'adaptive-v1' ||
+    value === 'adaptive-v2'
+  ) {
+    return value;
+  }
+  throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2|adaptive-v1|adaptive-v2`);
 }
 
 function resolveHybridSettings(overrides?: Partial<HybridV2Settings>): HybridV2Settings {
@@ -509,6 +531,82 @@ function adaptiveWeightDeltas(family: AdaptiveTaskFamily): Partial<RetrievalWeig
     default:
       return { component: 15, task_token: 5, related: 10 };
   }
+}
+
+function resolveAcceptanceWeight(raw: number | undefined): number {
+  const fallback = 100;
+  const value = raw ?? fallback;
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`Invalid acceptanceWeight ${String(raw)}; expected a non-negative number`);
+  }
+  return value;
+}
+
+function normalizeFeatureKey(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function addAcceptanceModelContributions(options: {
+  candidates: Map<string, Candidate>;
+  model: AcceptanceModel;
+  weight: number;
+}): void {
+  const baseline = options.model.global.mean;
+  for (const candidate of options.candidates.values()) {
+    const unit = candidate.unit;
+    const score = scoreAcceptancePrior(options.model, {
+      unitId: unit.id,
+      unitType: unit.type,
+      components: unit.scope.components.map((component) => normalizeFeatureKey(component)),
+      tags: unit.tags.map((tag) => normalizeFeatureKey(tag))
+    });
+
+    if (score.breakdown.unit !== undefined) {
+      const delta = (score.breakdown.unit - baseline) * options.weight * 0.6;
+      if (delta !== 0) addContribution(candidate, delta, 'feedback:unit_posterior');
+    }
+    if (score.breakdown.type !== undefined) {
+      const delta = (score.breakdown.type - baseline) * options.weight * 0.2;
+      if (delta !== 0) addContribution(candidate, delta, 'feedback:type_prior');
+    }
+    if (score.breakdown.components.length > 0) {
+      const avg =
+        score.breakdown.components.reduce((sum, entry) => sum + entry.score, 0) /
+        score.breakdown.components.length;
+      const delta = (avg - baseline) * options.weight * 0.15;
+      if (delta !== 0) addContribution(candidate, delta, 'feedback:component_prior');
+    }
+    if (score.breakdown.tags.length > 0) {
+      const avg =
+        score.breakdown.tags.reduce((sum, entry) => sum + entry.score, 0) /
+        score.breakdown.tags.length;
+      const delta = (avg - baseline) * options.weight * 0.05;
+      if (delta !== 0) addContribution(candidate, delta, 'feedback:tag_prior');
+    }
+  }
+}
+
+function cloneAdaptiveDiagnostics<T extends AdaptiveV1Diagnostics | AdaptiveV2Diagnostics>(
+  diagnostics: T
+): T {
+  const base = {
+    task_family: diagnostics.task_family,
+    inferred_components: [...diagnostics.inferred_components],
+    inferred_tokens: [...diagnostics.inferred_tokens]
+  };
+  if ('feedback_model_applied' in diagnostics) {
+    return {
+      ...base,
+      feedback_model_applied: diagnostics.feedback_model_applied,
+      ...(diagnostics.feedback_model_inputs_sha256
+        ? { feedback_model_inputs_sha256: diagnostics.feedback_model_inputs_sha256 }
+        : {}),
+      ...(diagnostics.feedback_global_mean !== undefined
+        ? { feedback_global_mean: diagnostics.feedback_global_mean }
+        : {})
+    } as T;
+  }
+  return base as T;
 }
 
 function buildRelatedGraph(units: ParsedContextUnit[]): Map<string, string[]> {
@@ -685,8 +783,11 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const explainEnabled = options.explain ?? false;
   const diagnosticsEnabled = (options.diagnostics ?? false) || explainEnabled;
   const strategy = resolveStrategy(options.strategy);
+  const usesAdaptiveFamily = strategy === 'adaptive-v1' || strategy === 'adaptive-v2';
+  const usesHybridBoosts = strategy === 'hybrid-v2' || strategy === 'adaptive-v2';
   let weights = resolveWeights(options.weights);
   const hybrid = resolveHybridSettings(options.hybridV2);
+  const acceptanceWeight = resolveAcceptanceWeight(options.acceptanceWeight);
 
   const task = options.task?.trim() || undefined;
   const goals = options.goals ?? [];
@@ -728,11 +829,12 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   let effectiveLayer = layer;
   let effectiveComponents = components.slice();
   let adaptiveDiagnostics: AdaptiveV1Diagnostics | undefined;
+  let adaptiveV2Diagnostics: AdaptiveV2Diagnostics | undefined;
   const orderedTaskTokens = task ? extractOrderedCanonicalTokens(task) : [];
   const taskTokens = [...new Set(orderedTaskTokens)];
   const taskPhrases = buildTaskPhrases(orderedTaskTokens);
 
-  if (strategy === 'adaptive-v1' && taskTokens.length > 0) {
+  if (usesAdaptiveFamily && taskTokens.length > 0) {
     const family = inferAdaptiveTaskFamily(taskTokens);
     const inferred = inferComponentsFromCatalog(taskTokens, options.componentCatalog ?? [], {
       limit: 3
@@ -755,6 +857,12 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
       inferred_components: inferred.inferred,
       inferred_tokens: inferred.viaTokens
     };
+    if (strategy === 'adaptive-v2') {
+      adaptiveV2Diagnostics = {
+        ...adaptiveDiagnostics,
+        feedback_model_applied: false
+      };
+    }
   }
 
   if (effectiveLayer >= 1) {
@@ -804,9 +912,13 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     const componentSet = new Set(effectiveComponents);
     if (corpusIndex) {
       for (const compId of componentSet) {
-        const unitIds = corpusIndex.component_postings.get(compId) ?? [];
+        const normalizedCompId = normalizeFeatureKey(compId);
+        const unitIds =
+          corpusIndex.component_postings.get(normalizedCompId) ??
+          corpusIndex.component_postings.get(compId) ??
+          [];
         const reason =
-          strategy === 'adaptive-v1' && !components.includes(compId)
+          usesAdaptiveFamily && !components.includes(compId)
             ? `adaptive:component_infer:${compId}`
             : `component:${compId}`;
         for (const unitId of unitIds) {
@@ -820,7 +932,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
         for (const compId of unit.scope.components) {
           if (!componentSet.has(compId)) continue;
           const reason =
-            strategy === 'adaptive-v1' && !components.includes(compId)
+            usesAdaptiveFamily && !components.includes(compId)
               ? `adaptive:component_infer:${compId}`
               : `component:${compId}`;
           upsertCandidate(candidates, unit, weights.component, reason, { markAnchor: true });
@@ -886,7 +998,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     }
   }
 
-  if (strategy === 'hybrid-v2' && candidates.size > 0) {
+  if (usesHybridBoosts && candidates.size > 0) {
     if (taskTokens.length > 0) {
       const df =
         options.tokenDocumentFrequency ??
@@ -927,6 +1039,22 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
         if (delta <= 0) continue;
         addContribution(candidate, delta, `hybrid:related_proximity:d${distance}`);
       }
+    }
+  }
+
+  if (strategy === 'adaptive-v2' && options.acceptanceModel && candidates.size > 0) {
+    addAcceptanceModelContributions({
+      candidates,
+      model: options.acceptanceModel,
+      weight: acceptanceWeight
+    });
+    if (adaptiveDiagnostics) {
+      adaptiveV2Diagnostics = {
+        ...adaptiveDiagnostics,
+        feedback_model_applied: true,
+        feedback_model_inputs_sha256: options.acceptanceModel.inputs_sha256,
+        feedback_global_mean: options.acceptanceModel.global.mean
+      };
     }
   }
 
@@ -1020,9 +1148,12 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     result.diagnostics = {
       strategy,
       weights,
-      ...(strategy === 'hybrid-v2' ? { hybrid_v2: hybrid } : {}),
+      ...(usesHybridBoosts ? { hybrid_v2: hybrid } : {}),
       ...(strategy === 'adaptive-v1' && adaptiveDiagnostics
         ? { adaptive_v1: adaptiveDiagnostics }
+        : {}),
+      ...(strategy === 'adaptive-v2' && adaptiveV2Diagnostics
+        ? { adaptive_v2: adaptiveV2Diagnostics }
         : {}),
       exclusions: dedupeAndSortExclusions(exclusions)
     };
@@ -1048,6 +1179,9 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
       exclusions: dedupeAndSortExclusions(exclusions),
       ...(strategy === 'adaptive-v1' && adaptiveDiagnostics
         ? { adaptive_v1: adaptiveDiagnostics }
+        : {}),
+      ...(strategy === 'adaptive-v2' && adaptiveV2Diagnostics
+        ? { adaptive_v2: adaptiveV2Diagnostics }
         : {})
     };
   }
@@ -1082,11 +1216,12 @@ export function buildContextPackagePlan(options: BuildContextPackageOptions): Co
             ...(pkg.diagnostics.hybrid_v2 ? { hybrid_v2: { ...pkg.diagnostics.hybrid_v2 } } : {}),
             ...(pkg.diagnostics.adaptive_v1
               ? {
-                  adaptive_v1: {
-                    task_family: pkg.diagnostics.adaptive_v1.task_family,
-                    inferred_components: [...pkg.diagnostics.adaptive_v1.inferred_components],
-                    inferred_tokens: [...pkg.diagnostics.adaptive_v1.inferred_tokens]
-                  }
+                  adaptive_v1: cloneAdaptiveDiagnostics(pkg.diagnostics.adaptive_v1)
+                }
+              : {}),
+            ...(pkg.diagnostics.adaptive_v2
+              ? {
+                  adaptive_v2: cloneAdaptiveDiagnostics(pkg.diagnostics.adaptive_v2)
                 }
               : {}),
             exclusions: pkg.diagnostics.exclusions.map((item) => ({ ...item }))
@@ -1107,11 +1242,12 @@ export function buildContextPackagePlan(options: BuildContextPackageOptions): Co
             exclusions: pkg.explanation.exclusions.map((item) => ({ ...item })),
             ...(pkg.explanation.adaptive_v1
               ? {
-                  adaptive_v1: {
-                    task_family: pkg.explanation.adaptive_v1.task_family,
-                    inferred_components: [...pkg.explanation.adaptive_v1.inferred_components],
-                    inferred_tokens: [...pkg.explanation.adaptive_v1.inferred_tokens]
-                  }
+                  adaptive_v1: cloneAdaptiveDiagnostics(pkg.explanation.adaptive_v1)
+                }
+              : {}),
+            ...(pkg.explanation.adaptive_v2
+              ? {
+                  adaptive_v2: cloneAdaptiveDiagnostics(pkg.explanation.adaptive_v2)
                 }
               : {})
           }
@@ -1160,13 +1296,12 @@ export function materializeContextPackageFromPlan(options: {
               : {}),
             ...(options.plan.diagnostics.adaptive_v1
               ? {
-                  adaptive_v1: {
-                    task_family: options.plan.diagnostics.adaptive_v1.task_family,
-                    inferred_components: [
-                      ...options.plan.diagnostics.adaptive_v1.inferred_components
-                    ],
-                    inferred_tokens: [...options.plan.diagnostics.adaptive_v1.inferred_tokens]
-                  }
+                  adaptive_v1: cloneAdaptiveDiagnostics(options.plan.diagnostics.adaptive_v1)
+                }
+              : {}),
+            ...(options.plan.diagnostics.adaptive_v2
+              ? {
+                  adaptive_v2: cloneAdaptiveDiagnostics(options.plan.diagnostics.adaptive_v2)
                 }
               : {}),
             exclusions: options.plan.diagnostics.exclusions.map((item) => ({ ...item }))
@@ -1187,13 +1322,12 @@ export function materializeContextPackageFromPlan(options: {
             exclusions: options.plan.explanation.exclusions.map((item) => ({ ...item })),
             ...(options.plan.explanation.adaptive_v1
               ? {
-                  adaptive_v1: {
-                    task_family: options.plan.explanation.adaptive_v1.task_family,
-                    inferred_components: [
-                      ...options.plan.explanation.adaptive_v1.inferred_components
-                    ],
-                    inferred_tokens: [...options.plan.explanation.adaptive_v1.inferred_tokens]
-                  }
+                  adaptive_v1: cloneAdaptiveDiagnostics(options.plan.explanation.adaptive_v1)
+                }
+              : {}),
+            ...(options.plan.explanation.adaptive_v2
+              ? {
+                  adaptive_v2: cloneAdaptiveDiagnostics(options.plan.explanation.adaptive_v2)
                 }
               : {})
           }

@@ -210,6 +210,44 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 - `draft`: context unit draft payload that can be applied with `cad ctx suggest apply <id>`
 - `resolution`: populated when applied/dismissed
 
+## Task Sessions & Productivity Events
+
+**Schema**
+
+- `src/runtime/taskSession.ts`
+- JSON Schema artifacts:
+  - `schemas/task-session.schema.json`
+  - `schemas/productivity-event.schema.json`
+
+**Storage**
+
+- sessions: `.cad/task-sessions/*.json`
+- productivity events: `.cad/analytics/events.jsonl`
+
+**Task session fields (selected)**
+
+- core lifecycle: `id`, `status`, `task`, `strategy`, `started_on`, `completed_on`
+- retrieval trace: `active_goal_ids[]`, `context_package_ids[]`
+- completion trace: `decision_ids[]`, `context_ids[]`, `outcome_success`
+- planning/protocol aggregates:
+  - optional `plan_summary` (family + count fields only)
+  - optional `protocol_events[]` (typed compliance markers)
+
+## Runtime Leases
+
+**Schema**
+
+- `src/runtime/leases.ts` (`LeaseSchema`)
+
+**Storage**
+
+- `.cad/leases/*.json`
+
+**Purpose**
+
+- local coordination primitive for in-progress ownership (task sessions / iterations)
+- CLI surface: `cad leases list|release`
+
 ## Retrieval Profiles
 
 **Schema**
@@ -219,7 +257,7 @@ Where conceptual templates exist under `agent-cognition-research/templates/`, tr
 **Profile package fields (selected)**
 
 - `layer`, `budget_chars`, `max_units`, `include_deprecated`
-- `strategy`: `legacy|hybrid-v2|adaptive-v1`
+- `strategy`: `legacy|hybrid-v2|adaptive-v1|adaptive-v2`
 - `hybrid_v2`:
   - `lexical_rarity_boost`
   - `related_proximity_boost`
@@ -262,15 +300,23 @@ Bundles are designed for multi-agent or multi-machine sharing without requiring 
 
 **Structure**
 
-- `schema_version`: positive integer
+- `schema_version`: `1|2`
 - `generated_at`: ISO string
 - optional arrays: `context_units`, `goals`, `invariants`, `decisions`, `components`, `iterations`
+- optional `runtime` section (v2):
+  - `feedback_events[]`
+  - `productivity_events[]`
+  - `task_sessions[]`
+  - optional `suggestions[]`
 
 **Import behavior**
 `cad bundle import`:
 
 - adds missing entries by ID,
 - detects conflicts when an ID exists locally but content differs after stable normalization,
+- optional runtime merge (`--merge-runtime`) with deterministic conflict handling:
+  - JSONL/event logs merge by id (set union),
+  - task sessions/suggestions detect divergence and respect `--conflict-strategy`,
 - can regenerate indexes unless `--no-index` is set.
 
 ## Generated Schema Inventory

@@ -90,9 +90,15 @@ export function summarize(text: string, maxLen: number): string {
 
 export function parseRetrievalStrategyOrThrow(raw: string): RetrievalStrategy {
   const normalized = raw.trim().toLowerCase();
-  if (normalized === 'legacy' || normalized === 'hybrid-v2' || normalized === 'adaptive-v1')
+  if (
+    normalized === 'legacy' ||
+    normalized === 'hybrid-v2' ||
+    normalized === 'adaptive-v1' ||
+    normalized === 'adaptive-v2'
+  ) {
     return normalized;
-  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2|adaptive-v1`);
+  }
+  throw new Error(`Invalid --strategy ${raw}; expected legacy|hybrid-v2|adaptive-v1|adaptive-v2`);
 }
 
 export function parseSuggestionStatusOrThrow(raw: string): 'open' | 'applied' | 'dismissed' {
@@ -311,4 +317,3 @@ export async function writeIndex(
     ...(jsonPath ? { jsonPath } : {})
   };
 }
-

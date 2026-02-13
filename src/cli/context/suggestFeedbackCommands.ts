@@ -1,7 +1,10 @@
 import type { Command } from 'commander';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { ComponentStore } from '../../component-registry/componentStore.js';
+import { fitAcceptanceModel, scoreAcceptancePrior } from '../../cognition/acceptanceModel.js';
+import { ContextStore } from '../../context-engine/contextStore.js';
 import {
   applyContextSuggestion,
   dismissContextSuggestion,
@@ -168,7 +171,7 @@ export function registerContextSuggestFeedbackCommands(cmd: Command): void {
     .option('--accepted <id...>', 'Accepted context ids', [])
     .option('--rejected <id...>', 'Rejected context ids', [])
     .option('--profile <name>', 'Profile used for retrieval')
-    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1')
+    .option('--strategy <name>', 'Retrieval strategy: legacy|hybrid-v2|adaptive-v1|adaptive-v2')
     .option('--top-k <n>', 'Top-k used for evaluation')
     .option('--notes <text>', 'Optional notes')
     .option('--file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
@@ -233,5 +236,131 @@ export function registerContextSuggestFeedbackCommands(cmd: Command): void {
       process.stdout.write(
         `Feedback events: ${summary.total_events}, acceptance: ${(summary.acceptance_rate * 100).toFixed(1)}%\n`
       );
+    });
+
+  feedbackCmd
+    .command('eval')
+    .description('Evaluate feedback calibration metrics (AUC-style outrank + Brier score)')
+    .option('--file <path>', 'Feedback JSONL path (default: .cad/feedback/events.jsonl)')
+    .option('--root <path>', 'Context store root (default: ./Context)')
+    .option('--json', 'Output as JSON')
+    .option('--out <path>', 'Write JSON report to file')
+    .action(async (options: { file?: string; root?: string; json?: boolean; out?: string }) => {
+      const layout = await resolveProjectLayout();
+      const storeRoot = resolveStoreRoot(layout, options.root);
+      const store = new ContextStore({ rootDir: storeRoot });
+      const [events, units] = await Promise.all([
+        readRetrievalFeedbackEvents({
+          projectRoot: layout.projectRoot,
+          ...(options.file ? { filePath: options.file } : {})
+        }).catch(() => []),
+        store.list()
+      ]);
+
+      const model = fitAcceptanceModel(
+        events.map((event) => ({
+          id: event.id,
+          accepted_ids: event.accepted_ids,
+          rejected_ids: event.rejected_ids
+        })),
+        units.map((unit) => ({
+          id: unit.id,
+          type: unit.type,
+          components: unit.scope.components.map((component) => component.trim().toLowerCase()),
+          tags: unit.tags.map((tag) => tag.trim().toLowerCase())
+        }))
+      );
+      const unitById = new Map(units.map((unit) => [unit.id, unit]));
+
+      let pairCount = 0;
+      let pairWins = 0;
+      let pairTies = 0;
+      let brierCount = 0;
+      let brierSum = 0;
+      for (const event of events) {
+        const acceptedScores = event.accepted_ids
+          .map((id) => {
+            const unit = unitById.get(id);
+            if (!unit) return undefined;
+            return scoreAcceptancePrior(model, {
+              unitId: unit.id,
+              unitType: unit.type,
+              components: unit.scope.components.map((component) => component.trim().toLowerCase()),
+              tags: unit.tags.map((tag) => tag.trim().toLowerCase())
+            }).score;
+          })
+          .filter((score): score is number => score !== undefined);
+        const rejectedScores = event.rejected_ids
+          .map((id) => {
+            const unit = unitById.get(id);
+            if (!unit) return undefined;
+            return scoreAcceptancePrior(model, {
+              unitId: unit.id,
+              unitType: unit.type,
+              components: unit.scope.components.map((component) => component.trim().toLowerCase()),
+              tags: unit.tags.map((tag) => tag.trim().toLowerCase())
+            }).score;
+          })
+          .filter((score): score is number => score !== undefined);
+
+        for (const accepted of acceptedScores) {
+          const error = 1 - accepted;
+          brierSum += error * error;
+          brierCount += 1;
+          for (const rejected of rejectedScores) {
+            pairCount += 1;
+            if (accepted > rejected) {
+              pairWins += 1;
+            } else if (accepted === rejected) {
+              pairTies += 1;
+            }
+          }
+        }
+        for (const rejected of rejectedScores) {
+          const error = 0 - rejected;
+          brierSum += error * error;
+          brierCount += 1;
+        }
+      }
+
+      const auc = pairCount > 0 ? (pairWins + pairTies * 0.5) / pairCount : 0;
+      const brier = brierCount > 0 ? brierSum / brierCount : 0;
+      const report = {
+        version: 'feedback-calibration-eval.v1',
+        generated_at: new Date().toISOString(),
+        feedback_file: options.file ?? '.cad/feedback/events.jsonl',
+        events: events.length,
+        units: units.length,
+        metrics: {
+          auc_accepted_outranks_rejected: Number(auc.toFixed(8)),
+          brier_score: Number(brier.toFixed(8)),
+          pair_count: pairCount,
+          pair_wins: pairWins,
+          pair_ties: pairTies,
+          observations: brierCount
+        },
+        model: {
+          inputs_sha256: model.inputs_sha256,
+          global_mean: model.global.mean,
+          totals: model.totals
+        }
+      };
+
+      if (options.out) {
+        const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
+        await fs.mkdir(path.dirname(outPath), { recursive: true });
+        await fs.writeFile(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+      }
+
+      if (options.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+        return;
+      }
+      process.stdout.write(
+        `Feedback eval: events=${events.length}, auc=${report.metrics.auc_accepted_outranks_rejected.toFixed(4)}, brier=${report.metrics.brier_score.toFixed(4)}\n`
+      );
+      if (options.out) {
+        process.stdout.write(`Wrote ${options.out}\n`);
+      }
     });
 }

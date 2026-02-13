@@ -447,8 +447,10 @@ export class ContextProvider {
       units: options.units,
       goals: options.goals,
       components: options.components,
-      ...(options.strategy === 'adaptive-v1' && options.componentCatalog
-        ? { componentCatalog: options.componentCatalog }
+      ...(options.strategy === 'adaptive-v1' || options.strategy === 'adaptive-v2'
+        ? options.componentCatalog
+          ? { componentCatalog: options.componentCatalog }
+          : {}
         : {})
     };
     if (task && task.length > 0) packageOptions.task = task;
@@ -523,7 +525,10 @@ export class ContextProvider {
                 related_context: goal.related_context
               }));
 
-      const componentCatalog = strategy === 'adaptive-v1' ? snapshot.payload.components : undefined;
+      const componentCatalog =
+        strategy === 'adaptive-v1' || strategy === 'adaptive-v2'
+          ? snapshot.payload.components
+          : undefined;
 
       const retrievalCaches =
         cacheEnabled && snapshot.fingerprints.length > 0
@@ -574,7 +579,7 @@ export class ContextProvider {
             }));
 
     let componentCatalog: Awaited<ReturnType<ComponentStore['list']>> | undefined;
-    if (strategy === 'adaptive-v1') {
+    if (strategy === 'adaptive-v1' || strategy === 'adaptive-v2') {
       try {
         componentCatalog = await new ComponentStore({
           registryPath: this.componentRegistryPath

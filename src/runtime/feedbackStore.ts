@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { z } from 'zod';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { withFileLock } from '../shared/fileLock.js';
 
 const DEFAULT_FEEDBACK_FILE = '.cad/feedback/events.jsonl';
 const DEFAULT_ROTATE_MAX_BYTES = 2 * 1024 * 1024;
@@ -29,7 +30,7 @@ function hashHex8(text: string): string {
 }
 
 const ContextId = z.string().regex(/^CTX-\d{3,}$/, 'Expected CTX-123 id');
-const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);
+const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1', 'adaptive-v2']);
 
 function validateFeedbackIds(
   value: { accepted_ids: string[]; rejected_ids: string[] },
@@ -91,7 +92,7 @@ const RetrievalFeedbackInputSchema = z
   .superRefine((value, ctx) => validateFeedbackIds(value, ctx));
 
 export type RetrievalFeedbackInput = z.infer<typeof RetrievalFeedbackInputSchema> & {
-  strategy?: 'legacy' | 'hybrid-v2' | 'adaptive-v1' | undefined;
+  strategy?: 'legacy' | 'hybrid-v2' | 'adaptive-v1' | 'adaptive-v2' | undefined;
 };
 
 export type FeedbackAggregateMetrics = {
@@ -113,6 +114,10 @@ export type FeedbackStoreOptions = {
 
 function resolveFeedbackFile(projectRoot: string, override?: string): string {
   return path.resolve(projectRoot, override ?? DEFAULT_FEEDBACK_FILE);
+}
+
+function feedbackLockPath(filePath: string): string {
+  return `${filePath}.lock`;
 }
 
 function nowStamp(): string {
@@ -202,37 +207,43 @@ export async function recordRetrievalFeedback(
     throw new Error(`Invalid rotateMaxBytes ${String(rotateMaxBytes)}; expected a positive number`);
   }
 
-  await rotateIfNeeded(filePath, rotateMaxBytes);
-  const existingLines = await readExistingLines(filePath);
-  const existingEvents: RetrievalFeedbackEvent[] = [];
-  for (const line of existingLines) {
-    const parsed: unknown = JSON.parse(line);
-    const result = RetrievalFeedbackEventSchema.safeParse(parsed);
-    if (!result.success) {
-      throw new Error(
-        `Invalid feedback event in ${path.relative(projectRoot, filePath)}: ${result.error}`
-      );
-    }
-    existingEvents.push(result.data);
-  }
+  return withFileLock(
+    filePath,
+    async () => {
+      await rotateIfNeeded(filePath, rotateMaxBytes);
+      const existingLines = await readExistingLines(filePath);
+      const existingEvents: RetrievalFeedbackEvent[] = [];
+      for (const line of existingLines) {
+        const parsed: unknown = JSON.parse(line);
+        const result = RetrievalFeedbackEventSchema.safeParse(parsed);
+        if (!result.success) {
+          throw new Error(
+            `Invalid feedback event in ${path.relative(projectRoot, filePath)}: ${result.error}`
+          );
+        }
+        existingEvents.push(result.data);
+      }
 
-  const existingIds = new Set(existingEvents.map((event) => event.id));
-  const event: RetrievalFeedbackEvent = RetrievalFeedbackEventSchema.parse({
-    id: idForInput(normalized, existingIds),
-    recorded_at: nowStamp(),
-    task: normalized.task,
-    accepted_ids: normalized.accepted_ids,
-    rejected_ids: normalized.rejected_ids,
-    ...(normalized.profile ? { profile: normalized.profile } : {}),
-    ...(normalized.strategy ? { strategy: normalized.strategy } : {}),
-    ...(normalized.top_k !== undefined ? { top_k: normalized.top_k } : {}),
-    ...(normalized.notes ? { notes: normalized.notes } : {})
-  });
+      const existingIds = new Set(existingEvents.map((event) => event.id));
+      const event: RetrievalFeedbackEvent = RetrievalFeedbackEventSchema.parse({
+        id: idForInput(normalized, existingIds),
+        recorded_at: nowStamp(),
+        task: normalized.task,
+        accepted_ids: normalized.accepted_ids,
+        rejected_ids: normalized.rejected_ids,
+        ...(normalized.profile ? { profile: normalized.profile } : {}),
+        ...(normalized.strategy ? { strategy: normalized.strategy } : {}),
+        ...(normalized.top_k !== undefined ? { top_k: normalized.top_k } : {}),
+        ...(normalized.notes ? { notes: normalized.notes } : {})
+      });
 
-  const nextLines = [...existingLines, JSON.stringify(event)];
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await atomicWriteFile(filePath, `${nextLines.join('\n')}\n`, { encoding: 'utf8' });
-  return event;
+      const nextLines = [...existingLines, JSON.stringify(event)];
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await atomicWriteFile(filePath, `${nextLines.join('\n')}\n`, { encoding: 'utf8' });
+      return event;
+    },
+    { lockPath: feedbackLockPath(filePath) }
+  );
 }
 
 function topCounts(counter: Map<string, number>, limit = 10): Array<{ id: string; count: number }> {

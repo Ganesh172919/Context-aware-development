@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { RetrievalWeights } from './retrieval.js';
 
 const PositiveInt = z.number().int().positive();
-const RetrievalStrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);
+const RetrievalStrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1', 'adaptive-v2']);
 export const RetrievalTuneObjectiveSchema = z.enum(['macro', 'worst_suite_recall']);
 export type RetrievalTuneObjective = z.infer<typeof RetrievalTuneObjectiveSchema>;
 

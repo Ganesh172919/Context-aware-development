@@ -198,7 +198,13 @@ async function runScenario(options) {
     'ctx_package_legacy',
     'ctx_package_hybrid_v2',
     'ctx_package_adaptive_v1',
+    'ctx_package_adaptive_v2',
+    'ctx_semsearch_rank',
+    'ctx_semsearch_materialize',
     'ctx_semsearch',
+    'acceptance_model_fit',
+    'graph_build',
+    'plan_task',
     'check'
   ];
   const selectedOperations = {};

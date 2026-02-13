@@ -14,8 +14,10 @@ import {
   type BundleConflictStrategy,
   type BundleStoreName
 } from '../bundle/bundleDiff.js';
-import { CadBundleSchema, stableStringify, type CadBundle } from '../bundle/bundleSchema.js';
+import { CadBundleSchema, stableStringify, type CadBundle, type CadBundleRuntime } from '../bundle/bundleSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
+import { listContextSuggestions } from '../context-engine/contextSuggestion.js';
+import { ContextSuggestionSchema, type ContextSuggestion } from '../context-engine/contextSuggestionSchema.js';
 import { ContextStore } from '../context-engine/contextStore.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
@@ -23,7 +25,21 @@ import { DecisionHistoryStore } from '../decision-recorder/decisionHistoryStore.
 import { GoalStore } from '../goal-tracker/goalStore.js';
 import { InvariantStore } from '../invariant-guardian/invariantStore.js';
 import { IterationStore } from '../iteration-memory/iterationStore.js';
+import {
+  RetrievalFeedbackEventSchema,
+  readRetrievalFeedbackEvents,
+  type RetrievalFeedbackEvent
+} from '../runtime/feedbackStore.js';
+import {
+  ProductivityEventSchema,
+  TaskSessionSchema,
+  listTaskSessions,
+  readProductivityEvents,
+  type ProductivityEvent,
+  type TaskSession
+} from '../runtime/taskSession.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { withFileLock } from '../shared/fileLock.js';
 import { resolveProjectLayout, resolvePathFromProjectRoot } from '../runtime/projectLayout.js';
 
 function stripContextMeta(unit: ParsedContextUnit): Omit<ParsedContextUnit, '__meta'> {
@@ -141,6 +157,324 @@ function renderImportCounts(label: string, counts: ImportCounts): string {
   return `${label}: +${counts.added} ~${counts.updated} =${counts.skipped} !${counts.conflicts}`;
 }
 
+type RuntimeStoreName =
+  | 'feedback_events'
+  | 'productivity_events'
+  | 'task_sessions'
+  | 'suggestions';
+
+type RuntimeMergeConflict = {
+  store: RuntimeStoreName;
+  id: string;
+  diff_paths: string[];
+};
+
+type RuntimeMergeStoreResult<T extends { id: string }> = {
+  merged: T[];
+  counts: ImportCounts;
+  conflicts: RuntimeMergeConflict[];
+};
+
+type RuntimeMergeSummary = {
+  merge_requested: boolean;
+  merge_available: boolean;
+  counts_by_store: Record<RuntimeStoreName, ImportCounts>;
+  conflict_count: number;
+  conflicts: RuntimeMergeConflict[];
+};
+
+function runtimeFeedbackFile(projectRoot: string): string {
+  return path.resolve(projectRoot, '.cad/feedback/events.jsonl');
+}
+
+function runtimeAnalyticsFile(projectRoot: string): string {
+  return path.resolve(projectRoot, '.cad/analytics/events.jsonl');
+}
+
+function runtimeSessionsDir(projectRoot: string): string {
+  return path.resolve(projectRoot, '.cad/task-sessions');
+}
+
+function runtimeSuggestionsDir(projectRoot: string): string {
+  return path.resolve(projectRoot, '.cad/suggestions');
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function collectDiffPaths(
+  localValue: unknown,
+  incomingValue: unknown,
+  currentPath: string,
+  out: string[],
+  maxPaths: number
+): void {
+  if (out.length >= maxPaths) return;
+  if (Object.is(localValue, incomingValue)) return;
+
+  if (Array.isArray(localValue) && Array.isArray(incomingValue)) {
+    const max = Math.max(localValue.length, incomingValue.length);
+    for (let i = 0; i < max; i += 1) {
+      if (out.length >= maxPaths) return;
+      const left = localValue[i];
+      const right = incomingValue[i];
+      if (i >= localValue.length || i >= incomingValue.length) {
+        out.push(`${currentPath}[${i}]`);
+        continue;
+      }
+      collectDiffPaths(left, right, `${currentPath}[${i}]`, out, maxPaths);
+    }
+    return;
+  }
+
+  if (isPlainObject(localValue) && isPlainObject(incomingValue)) {
+    const keys = new Set([...Object.keys(localValue), ...Object.keys(incomingValue)]);
+    for (const key of [...keys].sort((a, b) => a.localeCompare(b))) {
+      if (out.length >= maxPaths) return;
+      const hasLocal = Object.prototype.hasOwnProperty.call(localValue, key);
+      const hasIncoming = Object.prototype.hasOwnProperty.call(incomingValue, key);
+      if (!hasLocal || !hasIncoming) {
+        out.push(`${currentPath}.${key}`);
+        continue;
+      }
+      collectDiffPaths(localValue[key], incomingValue[key], `${currentPath}.${key}`, out, maxPaths);
+    }
+    return;
+  }
+
+  out.push(currentPath);
+}
+
+function summarizeDiffPaths(local: unknown, incoming: unknown, maxPaths = 8): string[] {
+  const localNormalized = normalizeBundleValue(local);
+  const incomingNormalized = normalizeBundleValue(incoming);
+  const paths: string[] = [];
+  collectDiffPaths(localNormalized, incomingNormalized, '$', paths, maxPaths);
+  return paths;
+}
+
+function sortByRecordedAt<T extends { id: string; recorded_at: string }>(items: T[]): T[] {
+  return items
+    .slice()
+    .sort((left, right) => left.recorded_at.localeCompare(right.recorded_at) || left.id.localeCompare(right.id));
+}
+
+function sortByCreatedAt<T extends { id: string; created_at: string }>(items: T[]): T[] {
+  return items
+    .slice()
+    .sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+}
+
+function mergeRuntimeRecords<T extends { id: string }>(options: {
+  store: RuntimeStoreName;
+  local: T[];
+  incoming: T[];
+  conflictStrategy: BundleConflictStrategy;
+  sort: (items: T[]) => T[];
+}): RuntimeMergeStoreResult<T> {
+  const localById = new Map(options.local.map((entry) => [entry.id, entry]));
+  const mergedById = new Map(options.local.map((entry) => [entry.id, entry]));
+  const counts: ImportCounts = { added: 0, updated: 0, skipped: 0, conflicts: 0 };
+  const conflicts: RuntimeMergeConflict[] = [];
+
+  for (const incoming of options.incoming.slice().sort((a, b) => a.id.localeCompare(b.id))) {
+    const local = localById.get(incoming.id);
+    if (!local) {
+      mergedById.set(incoming.id, incoming);
+      counts.added += 1;
+      continue;
+    }
+
+    const localNormalized = normalizeBundleValue(local);
+    const incomingNormalized = normalizeBundleValue(incoming);
+    if (stableStringify(localNormalized) === stableStringify(incomingNormalized)) {
+      counts.skipped += 1;
+      continue;
+    }
+
+    counts.conflicts += 1;
+    conflicts.push({
+      store: options.store,
+      id: incoming.id,
+      diff_paths: summarizeDiffPaths(localNormalized, incomingNormalized)
+    });
+
+    if (options.conflictStrategy === 'keep-incoming') {
+      mergedById.set(incoming.id, incoming);
+      counts.updated += 1;
+    } else {
+      counts.skipped += 1;
+    }
+  }
+
+  return {
+    merged: options.sort([...mergedById.values()]),
+    counts,
+    conflicts
+  };
+}
+
+async function writeFeedbackEvents(projectRoot: string, events: RetrievalFeedbackEvent[]): Promise<void> {
+  const filePath = runtimeFeedbackFile(projectRoot);
+  await withFileLock(
+    filePath,
+    async () => {
+      const normalized = sortByRecordedAt(events.map((event) => RetrievalFeedbackEventSchema.parse(event)));
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await atomicWriteFile(
+        filePath,
+        normalized.length > 0 ? `${normalized.map((event) => JSON.stringify(event)).join('\n')}\n` : '',
+        { encoding: 'utf8' }
+      );
+    },
+    { lockPath: `${filePath}.lock` }
+  );
+}
+
+async function writeProductivityEvents(
+  projectRoot: string,
+  events: ProductivityEvent[]
+): Promise<void> {
+  const filePath = runtimeAnalyticsFile(projectRoot);
+  await withFileLock(
+    filePath,
+    async () => {
+      const normalized = sortByRecordedAt(events.map((event) => ProductivityEventSchema.parse(event)));
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await atomicWriteFile(
+        filePath,
+        normalized.length > 0 ? `${normalized.map((event) => JSON.stringify(event)).join('\n')}\n` : '',
+        { encoding: 'utf8' }
+      );
+    },
+    { lockPath: `${filePath}.lock` }
+  );
+}
+
+async function writeTaskSessions(projectRoot: string, sessions: TaskSession[]): Promise<void> {
+  const sessionsDir = runtimeSessionsDir(projectRoot);
+  await fs.mkdir(sessionsDir, { recursive: true });
+  await withFileLock(
+    sessionsDir,
+    async () => {
+      const normalized = sortByCreatedAt(sessions.map((session) => TaskSessionSchema.parse(session)));
+      for (const session of normalized) {
+        const filePath = path.join(sessionsDir, `${session.id}.json`);
+        await atomicWriteFile(filePath, `${JSON.stringify(session, null, 2)}\n`, { encoding: 'utf8' });
+      }
+    },
+    { lockPath: path.join(sessionsDir, '.sessions.lock') }
+  );
+}
+
+async function writeSuggestions(projectRoot: string, suggestions: ContextSuggestion[]): Promise<void> {
+  const suggestionsDir = runtimeSuggestionsDir(projectRoot);
+  await fs.mkdir(suggestionsDir, { recursive: true });
+  await withFileLock(
+    suggestionsDir,
+    async () => {
+      const normalized = sortByCreatedAt(
+        suggestions.map((suggestion) => ContextSuggestionSchema.parse(suggestion))
+      );
+      for (const suggestion of normalized) {
+        const filePath = path.join(suggestionsDir, `${suggestion.id}.json`);
+        await atomicWriteFile(filePath, `${JSON.stringify(suggestion, null, 2)}\n`, {
+          encoding: 'utf8'
+        });
+      }
+    },
+    { lockPath: path.join(suggestionsDir, '.suggestions.lock') }
+  );
+}
+
+async function mergeRuntimeBundle(options: {
+  projectRoot: string;
+  runtime: CadBundleRuntime | undefined;
+  conflictStrategy: BundleConflictStrategy;
+  dryRun: boolean;
+}): Promise<RuntimeMergeSummary> {
+  if (!options.runtime) {
+    return {
+      merge_requested: true,
+      merge_available: false,
+      counts_by_store: {
+        feedback_events: { added: 0, updated: 0, skipped: 0, conflicts: 0 },
+        productivity_events: { added: 0, updated: 0, skipped: 0, conflicts: 0 },
+        task_sessions: { added: 0, updated: 0, skipped: 0, conflicts: 0 },
+        suggestions: { added: 0, updated: 0, skipped: 0, conflicts: 0 }
+      },
+      conflict_count: 0,
+      conflicts: []
+    };
+  }
+
+  const [localFeedback, localProductivity, localSessions, localSuggestions] = await Promise.all([
+    readRetrievalFeedbackEvents({ projectRoot: options.projectRoot }).catch(() => []),
+    readProductivityEvents({ projectRoot: options.projectRoot }).catch(() => []),
+    listTaskSessions({ projectRoot: options.projectRoot }).catch(() => []),
+    listContextSuggestions({ projectRoot: options.projectRoot }).catch(() => [])
+  ]);
+
+  const feedbackMerge = mergeRuntimeRecords({
+    store: 'feedback_events',
+    local: localFeedback,
+    incoming: options.runtime.feedback_events ?? [],
+    conflictStrategy: options.conflictStrategy,
+    sort: sortByRecordedAt
+  });
+  const productivityMerge = mergeRuntimeRecords({
+    store: 'productivity_events',
+    local: localProductivity,
+    incoming: options.runtime.productivity_events ?? [],
+    conflictStrategy: options.conflictStrategy,
+    sort: sortByRecordedAt
+  });
+  const sessionsMerge = mergeRuntimeRecords({
+    store: 'task_sessions',
+    local: localSessions,
+    incoming: options.runtime.task_sessions ?? [],
+    conflictStrategy: options.conflictStrategy,
+    sort: sortByCreatedAt
+  });
+  const suggestionsMerge = mergeRuntimeRecords({
+    store: 'suggestions',
+    local: localSuggestions,
+    incoming: options.runtime.suggestions ?? [],
+    conflictStrategy: options.conflictStrategy,
+    sort: sortByCreatedAt
+  });
+
+  const conflicts = [
+    ...feedbackMerge.conflicts,
+    ...productivityMerge.conflicts,
+    ...sessionsMerge.conflicts,
+    ...suggestionsMerge.conflicts
+  ].sort((left, right) => left.store.localeCompare(right.store) || left.id.localeCompare(right.id));
+
+  if (!options.dryRun && !(options.conflictStrategy === 'fail' && conflicts.length > 0)) {
+    await writeFeedbackEvents(options.projectRoot, feedbackMerge.merged);
+    await writeProductivityEvents(options.projectRoot, productivityMerge.merged);
+    await writeTaskSessions(options.projectRoot, sessionsMerge.merged);
+    if (options.runtime.suggestions) {
+      await writeSuggestions(options.projectRoot, suggestionsMerge.merged);
+    }
+  }
+
+  return {
+    merge_requested: true,
+    merge_available: true,
+    counts_by_store: {
+      feedback_events: feedbackMerge.counts,
+      productivity_events: productivityMerge.counts,
+      task_sessions: sessionsMerge.counts,
+      suggestions: suggestionsMerge.counts
+    },
+    conflict_count: conflicts.length,
+    conflicts
+  };
+}
+
 export function createBundleCommands(): Command {
   const cmd = new Command('bundle')
     .alias('share')
@@ -150,8 +484,13 @@ export function createBundleCommands(): Command {
     .command('export')
     .description('Export local registries to a portable JSON bundle')
     .option('--out <file>', 'Output file path', 'cad-bundle.json')
-    .action(async (options: { out: string }) => {
+    .option('--include-runtime', 'Include runtime logs/sessions in bundle runtime section (schema v2)')
+    .option('--include-suggestions', 'Include suggestions in runtime section (requires --include-runtime)')
+    .action(async (options: { out: string; includeRuntime?: boolean; includeSuggestions?: boolean }) => {
       const layout = await resolveProjectLayout();
+      if (options.includeSuggestions && !options.includeRuntime) {
+        throw new Error('--include-suggestions requires --include-runtime');
+      }
       const ctxStore = new ContextStore({ rootDir: layout.contextRoot });
       const goalStore = new GoalStore({
         registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
@@ -177,15 +516,34 @@ export function createBundleCommands(): Command {
           iterationStore.list()
         ]);
 
+      let runtime: CadBundleRuntime | undefined;
+      if (options.includeRuntime) {
+        const [feedbackEvents, productivityEvents, taskSessions, suggestions] = await Promise.all([
+          readRetrievalFeedbackEvents({ projectRoot: layout.projectRoot }).catch(() => []),
+          readProductivityEvents({ projectRoot: layout.projectRoot }).catch(() => []),
+          listTaskSessions({ projectRoot: layout.projectRoot }).catch(() => []),
+          options.includeSuggestions
+            ? listContextSuggestions({ projectRoot: layout.projectRoot }).catch(() => [])
+            : Promise.resolve(undefined)
+        ]);
+        runtime = {
+          feedback_events: feedbackEvents,
+          productivity_events: productivityEvents,
+          task_sessions: taskSessions,
+          ...(options.includeSuggestions && suggestions ? { suggestions } : {})
+        };
+      }
+
       const bundle: CadBundle = {
-        schema_version: 1,
+        schema_version: options.includeRuntime ? 2 : 1,
         generated_at: new Date().toISOString(),
         context_units: contextUnits.map((u) => stripContextMeta(u)),
         goals,
         invariants,
         decisions,
         components,
-        iterations
+        iterations,
+        ...(runtime ? { runtime } : {})
       };
 
       const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
@@ -332,6 +690,10 @@ export function createBundleCommands(): Command {
       '--on-conflict <policy>',
       'Alias for --conflict-strategy: error|keep-local|keep-incoming'
     )
+    .option(
+      '--merge-runtime',
+      'Merge bundle.runtime logs/sessions into local .cad runtime stores using deterministic merge semantics'
+    )
     .option('--no-index', 'Do not regenerate Context/index.md or Iterations/index.md')
     .action(
       async (options: {
@@ -340,6 +702,7 @@ export function createBundleCommands(): Command {
         conflictsOut?: string;
         conflictStrategy?: string;
         onConflict?: string;
+        mergeRuntime?: boolean;
         index?: boolean;
       }) => {
         const layout = await resolveProjectLayout();
@@ -475,10 +838,52 @@ export function createBundleCommands(): Command {
             `${renderImportCounts('Iterations', countsByStore.iterations)}\n`
         );
 
+        const runtimeMergePreview = options.mergeRuntime
+          ? await mergeRuntimeBundle({
+              projectRoot: layout.projectRoot,
+              runtime: bundle.runtime,
+              conflictStrategy,
+              dryRun: true
+            })
+          : undefined;
+        if (runtimeMergePreview) {
+          if (!runtimeMergePreview.merge_available) {
+            process.stdout.write('Runtime merge: no runtime section found in bundle.\n');
+          } else {
+            process.stdout.write(
+              `${renderImportCounts('Runtime feedback_events', runtimeMergePreview.counts_by_store.feedback_events)}\n` +
+                `${renderImportCounts('Runtime productivity_events', runtimeMergePreview.counts_by_store.productivity_events)}\n` +
+                `${renderImportCounts('Runtime task_sessions', runtimeMergePreview.counts_by_store.task_sessions)}\n` +
+                `${renderImportCounts('Runtime suggestions', runtimeMergePreview.counts_by_store.suggestions)}\n`
+            );
+          }
+        }
+
         if (report.conflict_count > 0 && conflictStrategy === 'fail') {
           process.stderr.write(`Conflicts detected (${report.conflict_count}):\n`);
           for (const conflict of report.conflicts) {
             process.stderr.write(`- ${conflict.store}: ${conflict.id}\n`);
+          }
+          process.exitCode = 1;
+          return;
+        }
+        if (
+          runtimeMergePreview &&
+          runtimeMergePreview.conflict_count > 0 &&
+          conflictStrategy === 'fail'
+        ) {
+          process.stderr.write(
+            `Runtime conflicts detected (${runtimeMergePreview.conflict_count}):\n`
+          );
+          for (const conflict of runtimeMergePreview.conflicts.slice(0, 20)) {
+            process.stderr.write(
+              `- ${conflict.store}: ${conflict.id} paths=${conflict.diff_paths.join(', ')}\n`
+            );
+          }
+          if (runtimeMergePreview.conflicts.length > 20) {
+            process.stderr.write(
+              `- ... ${runtimeMergePreview.conflicts.length - 20} more runtime conflicts\n`
+            );
           }
           process.exitCode = 1;
           return;
@@ -501,8 +906,20 @@ export function createBundleCommands(): Command {
                 componentComparison.incomingConflicts.length +
                 iterationComparison.incomingConflicts.length
               : 0;
+          const runtimeWouldAdd = runtimeMergePreview
+            ? runtimeMergePreview.counts_by_store.feedback_events.added +
+              runtimeMergePreview.counts_by_store.productivity_events.added +
+              runtimeMergePreview.counts_by_store.task_sessions.added +
+              runtimeMergePreview.counts_by_store.suggestions.added
+            : 0;
+          const runtimeWouldUpdate = runtimeMergePreview
+            ? runtimeMergePreview.counts_by_store.feedback_events.updated +
+              runtimeMergePreview.counts_by_store.productivity_events.updated +
+              runtimeMergePreview.counts_by_store.task_sessions.updated +
+              runtimeMergePreview.counts_by_store.suggestions.updated
+            : 0;
           process.stdout.write(
-            `Dry run: ${wouldAdd} would be added, ${wouldUpdate} would be updated.\n`
+            `Dry run: ${wouldAdd + runtimeWouldAdd} would be added, ${wouldUpdate + runtimeWouldUpdate} would be updated.\n`
           );
           return;
         }
@@ -561,6 +978,18 @@ export function createBundleCommands(): Command {
           }
           if (iterationMutated) {
             await iterationStore.writeIndex();
+          }
+        }
+
+        if (options.mergeRuntime) {
+          const runtimeApplied = await mergeRuntimeBundle({
+            projectRoot: layout.projectRoot,
+            runtime: bundle.runtime,
+            conflictStrategy,
+            dryRun: false
+          });
+          if (runtimeApplied.merge_available) {
+            process.stdout.write('Runtime merge applied.\n');
           }
         }
       }

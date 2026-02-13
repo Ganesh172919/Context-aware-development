@@ -23,14 +23,14 @@
  *
  * Edge cases:
  * - Callers can override paths or disable analytics in restricted environments.
- * - This is designed for single-process usage; concurrent writers are not
- *   strongly coordinated (add locking if you need multi-writer guarantees).
+ * - Cross-process writes use file locks (best-effort stale-lock recovery).
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { z } from 'zod';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { withFileLock } from '../shared/fileLock.js';
 import type { RetrievalStrategy } from '../context-engine/retrieval.js';
 
 const DEFAULT_TASK_SESSION_DIR = '.cad/task-sessions';
@@ -49,7 +49,7 @@ const DecisionId = z.string().regex(/^DEC-\d{3}$/);
 const ContextId = z.string().regex(/^CTX-\d{3,}$/);
 const IterationId = z.string().regex(/^ITER-\d{3}$/);
 const SuggestionId = z.string().regex(/^SUG-[A-Z0-9]{8}(?:-\d+)?$/);
-const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1']);
+const StrategySchema = z.enum(['legacy', 'hybrid-v2', 'adaptive-v1', 'adaptive-v2']);
 
 export const TaskSessionStatusSchema = z.enum(['in_progress', 'completed', 'abandoned']);
 export type TaskSessionStatus = z.infer<typeof TaskSessionStatusSchema>;
@@ -63,6 +63,42 @@ const TaskSessionCheckpointSchema = z
   .strict();
 
 export type TaskSessionCheckpoint = z.infer<typeof TaskSessionCheckpointSchema>;
+
+export const ProtocolEventTypeSchema = z.enum([
+  'invariants_checked',
+  'success_criteria_defined',
+  'changes_executed',
+  'tests_run',
+  'docs_updated',
+  'context_recorded',
+  'session_closed'
+]);
+export type ProtocolEventType = z.infer<typeof ProtocolEventTypeSchema>;
+
+const TaskSessionProtocolEventSchema = z
+  .object({
+    type: ProtocolEventTypeSchema,
+    at: IsoDateTime,
+    metadata: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+      .optional()
+  })
+  .strict();
+
+export type TaskSessionProtocolEvent = z.infer<typeof TaskSessionProtocolEventSchema>;
+
+const TaskSessionPlanSummarySchema = z
+  .object({
+    family: z.string().min(1),
+    pre_steps: z.number().int().nonnegative(),
+    action_steps: z.number().int().nonnegative(),
+    post_steps: z.number().int().nonnegative(),
+    checklist_items: z.number().int().nonnegative(),
+    evidence_hooks: z.number().int().nonnegative()
+  })
+  .strict();
+
+export type TaskSessionPlanSummary = z.infer<typeof TaskSessionPlanSummarySchema>;
 
 export const TaskSessionSchema = z
   .object({
@@ -81,6 +117,8 @@ export const TaskSessionSchema = z
     checkpoint_history: z.array(TaskSessionCheckpointSchema),
     decision_ids: z.array(DecisionId),
     context_ids: z.array(ContextId),
+    plan_summary: TaskSessionPlanSummarySchema.optional(),
+    protocol_events: z.array(TaskSessionProtocolEventSchema).optional(),
     notes: z.string().min(1).optional()
   })
   .strict()
@@ -102,6 +140,8 @@ const StartTaskSessionInputSchema = z
     iteration_id: IterationId.optional(),
     active_goal_ids: z.array(GoalId).optional(),
     context_package_ids: z.array(ContextId).optional(),
+    plan_summary: TaskSessionPlanSummarySchema.optional(),
+    protocol_events: z.array(ProtocolEventTypeSchema).optional(),
     notes: z.string().min(1).optional()
   })
   .strict();
@@ -112,6 +152,7 @@ const CheckpointTaskSessionInputSchema = z
   .object({
     id: TaskSessionId,
     suggestion_ids: z.array(SuggestionId),
+    protocol_events: z.array(ProtocolEventTypeSchema).optional(),
     note: z.string().min(1).optional()
   })
   .strict();
@@ -124,6 +165,7 @@ const CloseTaskSessionInputSchema = z
     success: z.boolean(),
     decision_ids: z.array(DecisionId).optional(),
     context_ids: z.array(ContextId).optional(),
+    protocol_events: z.array(ProtocolEventTypeSchema).optional(),
     notes: z.string().min(1).optional()
   })
   .strict();
@@ -183,6 +225,25 @@ function dedupeSorted<T extends string>(values: T[] | undefined): T[] {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b));
 }
 
+function buildProtocolEvents(
+  eventTypes: ProtocolEventType[] | undefined
+): TaskSessionProtocolEvent[] {
+  if (!eventTypes || eventTypes.length === 0) return [];
+  return dedupeSorted(eventTypes).map((type) => ({
+    type,
+    at: nowIso()
+  }));
+}
+
+function mergeProtocolEvents(
+  existing: TaskSessionProtocolEvent[] | undefined,
+  additions: TaskSessionProtocolEvent[]
+): TaskSessionProtocolEvent[] {
+  return [...(existing ?? []), ...additions].sort(
+    (left, right) => left.at.localeCompare(right.at) || left.type.localeCompare(right.type)
+  );
+}
+
 function resolveProjectRoot(provided?: string): string {
   return path.resolve(provided ?? process.cwd());
 }
@@ -193,6 +254,18 @@ function resolveSessionsDir(projectRoot: string, override?: string): string {
 
 function resolveAnalyticsFile(projectRoot: string, override?: string): string {
   return path.resolve(projectRoot, override ?? DEFAULT_ANALYTICS_FILE);
+}
+
+function sessionsLockPath(sessionsDir: string): string {
+  return path.join(sessionsDir, '.sessions.lock');
+}
+
+function sessionFileLockPath(filePath: string): string {
+  return `${filePath}.lock`;
+}
+
+function analyticsLockPath(filePath: string): string {
+  return `${filePath}.lock`;
 }
 
 async function listSessionFiles(dir: string): Promise<string[]> {
@@ -283,29 +356,39 @@ export async function startTaskSession(
   const parsedInput = StartTaskSessionInputSchema.parse(input);
   const projectRoot = resolveProjectRoot(options?.projectRoot);
   const sessionsDir = resolveSessionsDir(projectRoot, options?.sessionsDir);
-  const existing = await listTaskSessions({ projectRoot, sessionsDir });
-  const existingIds = new Set(existing.map((session) => session.id));
+  await fs.mkdir(sessionsDir, { recursive: true });
+  return withFileLock(
+    sessionsDir,
+    async () => {
+      const existing = await listTaskSessions({ projectRoot, sessionsDir });
+      const existingIds = new Set(existing.map((session) => session.id));
 
-  const now = nowIso();
-  const session: TaskSession = TaskSessionSchema.parse({
-    id: nextSessionId(`${parsedInput.task}\n${parsedInput.strategy}\n${now}`, existingIds),
-    status: 'in_progress',
-    task: parsedInput.task,
-    strategy: parsedInput.strategy,
-    created_at: now,
-    updated_at: now,
-    started_on: todayDateString(),
-    ...(parsedInput.iteration_id ? { iteration_id: parsedInput.iteration_id } : {}),
-    active_goal_ids: dedupeSorted(parsedInput.active_goal_ids),
-    context_package_ids: dedupeSorted(parsedInput.context_package_ids),
-    checkpoint_history: [],
-    decision_ids: [],
-    context_ids: [],
-    ...(parsedInput.notes ? { notes: parsedInput.notes } : {})
-  });
+      const now = nowIso();
+      const protocolEvents = buildProtocolEvents(parsedInput.protocol_events);
+      const session: TaskSession = TaskSessionSchema.parse({
+        id: nextSessionId(`${parsedInput.task}\n${parsedInput.strategy}\n${now}`, existingIds),
+        status: 'in_progress',
+        task: parsedInput.task,
+        strategy: parsedInput.strategy,
+        created_at: now,
+        updated_at: now,
+        started_on: todayDateString(),
+        ...(parsedInput.iteration_id ? { iteration_id: parsedInput.iteration_id } : {}),
+        active_goal_ids: dedupeSorted(parsedInput.active_goal_ids),
+        context_package_ids: dedupeSorted(parsedInput.context_package_ids),
+        checkpoint_history: [],
+        decision_ids: [],
+        context_ids: [],
+        ...(parsedInput.plan_summary ? { plan_summary: parsedInput.plan_summary } : {}),
+        ...(protocolEvents.length > 0 ? { protocol_events: protocolEvents } : {}),
+        ...(parsedInput.notes ? { notes: parsedInput.notes } : {})
+      });
 
-  await writeTaskSessionFile(path.join(sessionsDir, `${session.id}.json`), session);
-  return session;
+      await writeTaskSessionFile(path.join(sessionsDir, `${session.id}.json`), session);
+      return session;
+    },
+    { lockPath: sessionsLockPath(sessionsDir) }
+  );
 }
 
 export async function checkpointTaskSession(
@@ -314,31 +397,46 @@ export async function checkpointTaskSession(
 ): Promise<TaskSession> {
   const parsedInput = CheckpointTaskSessionInputSchema.parse(input);
   const projectRoot = resolveProjectRoot(options?.projectRoot);
-  const { session, filePath } = await requireTaskSessionById({
+  const { filePath } = await requireTaskSessionById({
     projectRoot,
     id: parsedInput.id,
     ...(options?.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
   });
-
-  if (session.status !== 'in_progress') {
-    throw new Error(`Task session ${session.id} is already ${session.status}`);
-  }
-
-  const next: TaskSession = TaskSessionSchema.parse({
-    ...session,
-    updated_at: nowIso(),
-    checkpoint_history: [
-      ...session.checkpoint_history,
-      {
-        at: nowIso(),
-        suggestion_ids: dedupeSorted(parsedInput.suggestion_ids),
-        ...(parsedInput.note ? { note: parsedInput.note } : {})
+  return withFileLock(
+    filePath,
+    async () => {
+      const { session } = await requireTaskSessionById({
+        projectRoot,
+        id: parsedInput.id,
+        ...(options?.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+      });
+      if (session.status !== 'in_progress') {
+        throw new Error(`Task session ${session.id} is already ${session.status}`);
       }
-    ]
-  });
+      const protocolEvents = mergeProtocolEvents(
+        session.protocol_events,
+        buildProtocolEvents(parsedInput.protocol_events)
+      );
 
-  await writeTaskSessionFile(filePath, next);
-  return next;
+      const next: TaskSession = TaskSessionSchema.parse({
+        ...session,
+        updated_at: nowIso(),
+        checkpoint_history: [
+          ...session.checkpoint_history,
+          {
+            at: nowIso(),
+            suggestion_ids: dedupeSorted(parsedInput.suggestion_ids),
+            ...(parsedInput.note ? { note: parsedInput.note } : {})
+          }
+        ],
+        ...(protocolEvents.length > 0 ? { protocol_events: protocolEvents } : {})
+      });
+
+      await writeTaskSessionFile(filePath, next);
+      return next;
+    },
+    { lockPath: sessionFileLockPath(filePath) }
+  );
 }
 
 export async function closeTaskSession(
@@ -347,29 +445,45 @@ export async function closeTaskSession(
 ): Promise<TaskSession> {
   const parsedInput = CloseTaskSessionInputSchema.parse(input);
   const projectRoot = resolveProjectRoot(options?.projectRoot);
-  const { session, filePath } = await requireTaskSessionById({
+  const { filePath } = await requireTaskSessionById({
     projectRoot,
     id: parsedInput.id,
     ...(options?.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
   });
+  return withFileLock(
+    filePath,
+    async () => {
+      const { session } = await requireTaskSessionById({
+        projectRoot,
+        id: parsedInput.id,
+        ...(options?.sessionsDir ? { sessionsDir: options.sessionsDir } : {})
+      });
 
-  if (session.status !== 'in_progress') {
-    throw new Error(`Task session ${session.id} is already ${session.status}`);
-  }
+      if (session.status !== 'in_progress') {
+        throw new Error(`Task session ${session.id} is already ${session.status}`);
+      }
+      const protocolEvents = mergeProtocolEvents(
+        session.protocol_events,
+        buildProtocolEvents(['session_closed', ...(parsedInput.protocol_events ?? [])])
+      );
 
-  const next: TaskSession = TaskSessionSchema.parse({
-    ...session,
-    status: 'completed',
-    updated_at: nowIso(),
-    completed_on: todayDateString(),
-    outcome_success: parsedInput.success,
-    decision_ids: dedupeSorted([...session.decision_ids, ...(parsedInput.decision_ids ?? [])]),
-    context_ids: dedupeSorted([...session.context_ids, ...(parsedInput.context_ids ?? [])]),
-    notes: parsedInput.notes ?? session.notes
-  });
+      const next: TaskSession = TaskSessionSchema.parse({
+        ...session,
+        status: 'completed',
+        updated_at: nowIso(),
+        completed_on: todayDateString(),
+        outcome_success: parsedInput.success,
+        decision_ids: dedupeSorted([...session.decision_ids, ...(parsedInput.decision_ids ?? [])]),
+        context_ids: dedupeSorted([...session.context_ids, ...(parsedInput.context_ids ?? [])]),
+        ...(protocolEvents.length > 0 ? { protocol_events: protocolEvents } : {}),
+        notes: parsedInput.notes ?? session.notes
+      });
 
-  await writeTaskSessionFile(filePath, next);
-  return next;
+      await writeTaskSessionFile(filePath, next);
+      return next;
+    },
+    { lockPath: sessionFileLockPath(filePath) }
+  );
 }
 
 export async function readProductivityEvents(
@@ -405,22 +519,28 @@ export async function recordProductivityEvent(
 
   const projectRoot = resolveProjectRoot(options?.projectRoot);
   const filePath = resolveAnalyticsFile(projectRoot, options?.filePath);
-  const existing = await readProductivityEvents({ projectRoot, filePath });
-  const existingIds = new Set(existing.map((event) => event.id));
-  const recordedAt = nowIso();
-  const event: ProductivityEvent = ProductivityEventSchema.parse({
-    ...input,
-    id: nextEventId(
-      `${input.type}\n${input.session_id}\n${input.task}\n${recordedAt}\n${existing.length}`,
-      existingIds
-    ),
-    recorded_at: recordedAt
-  });
+  return withFileLock(
+    filePath,
+    async () => {
+      const existing = await readProductivityEvents({ projectRoot, filePath });
+      const existingIds = new Set(existing.map((event) => event.id));
+      const recordedAt = nowIso();
+      const event: ProductivityEvent = ProductivityEventSchema.parse({
+        ...input,
+        id: nextEventId(
+          `${input.type}\n${input.session_id}\n${input.task}\n${recordedAt}\n${existing.length}`,
+          existingIds
+        ),
+        recorded_at: recordedAt
+      });
 
-  const lines = [...existing.map((item) => JSON.stringify(item)), JSON.stringify(event)];
-  await fs.mkdir(path.dirname(filePath), { recursive: true });
-  await atomicWriteFile(filePath, `${lines.join('\n')}\n`, { encoding: 'utf8' });
-  return event;
+      const lines = [...existing.map((item) => JSON.stringify(item)), JSON.stringify(event)];
+      await fs.mkdir(path.dirname(filePath), { recursive: true });
+      await atomicWriteFile(filePath, `${lines.join('\n')}\n`, { encoding: 'utf8' });
+      return event;
+    },
+    { lockPath: analyticsLockPath(filePath) }
+  );
 }
 
 export function toTaskSessionStrategy(value: RetrievalStrategy | undefined): RetrievalStrategy {

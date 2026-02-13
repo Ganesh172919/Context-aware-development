@@ -19,6 +19,7 @@ import {
   type SemanticEmbeddingCache
 } from '../context-engine/semanticSearch.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { withFileLock } from '../shared/fileLock.js';
 import { resolveCachePolicy, type CachePolicy } from './cachePolicy.js';
 import { hashStoreFingerprints, type FileFingerprint } from './storeCache.js';
 
@@ -95,6 +96,10 @@ function toPosixPath(input: string): string {
 
 function cacheRootDir(projectRoot: string): string {
   return path.resolve(projectRoot, CONTEXT_CACHE_ROOT);
+}
+
+function cacheRootLockPath(projectRoot: string): string {
+  return path.join(cacheRootDir(projectRoot), '.cache-root.lock');
 }
 
 function retrievalCachePath(projectRoot: string, key: string, includeDeprecated: boolean): string {
@@ -344,8 +349,14 @@ function parseSemsearchCacheFile(
 }
 
 async function writeJson(cachePath: string, payload: unknown): Promise<void> {
-  await fs.mkdir(path.dirname(cachePath), { recursive: true });
-  await atomicWriteFile(cachePath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8' });
+  await withFileLock(
+    cachePath,
+    async () => {
+      await fs.mkdir(path.dirname(cachePath), { recursive: true });
+      await atomicWriteFile(cachePath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8' });
+    },
+    { lockPath: `${cachePath}.lock` }
+  );
 }
 
 export function resolveContextCacheKey(fingerprints: FileFingerprint[]): string {
@@ -668,21 +679,27 @@ export async function clearContextCachesForKey(options: {
     throw new Error('Cache policy is read-only; refusing to remove context cache artifacts.');
   }
   const root = cacheRootDir(projectRoot);
-  let entries: Dirent[] = [];
-  try {
-    entries = await fs.readdir(root, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const removed: string[] = [];
-  for (const entry of entries) {
-    if (!entry.isFile()) continue;
-    if (!entry.name.endsWith(`.${options.key}.json`)) continue;
-    const fullPath = path.join(root, entry.name);
-    await fs.rm(fullPath, { force: true });
-    removed.push(toPosixPath(path.relative(projectRoot, fullPath)));
-  }
-  return removed.sort((a, b) => a.localeCompare(b));
+  return withFileLock(
+    root,
+    async () => {
+      let entries: Dirent[] = [];
+      try {
+        entries = await fs.readdir(root, { withFileTypes: true });
+      } catch {
+        return [];
+      }
+      const removed: string[] = [];
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        if (!entry.name.endsWith(`.${options.key}.json`)) continue;
+        const fullPath = path.join(root, entry.name);
+        await fs.rm(fullPath, { force: true });
+        removed.push(toPosixPath(path.relative(projectRoot, fullPath)));
+      }
+      return removed.sort((a, b) => a.localeCompare(b));
+    },
+    { lockPath: cacheRootLockPath(projectRoot) }
+  );
 }
 
 function extractCacheKeyFromArtifactName(fileName: string): string | undefined {
@@ -716,51 +733,59 @@ export async function gcContextCaches(options: {
     );
   }
   const nowMs = options.nowMs ?? Date.now();
-  let entries: Dirent[] = [];
-  try {
-    entries = await fs.readdir(root, { withFileTypes: true });
-  } catch {
-    return {
-      key: options.key,
-      keep_days: keepDays,
-      inspected: 0,
-      removed: 0,
-      removed_for_key_mismatch: 0,
-      removed_for_age: 0,
-      removed_paths: []
-    };
-  }
+  return withFileLock(
+    root,
+    async () => {
+      let entries: Dirent[] = [];
+      try {
+        entries = await fs.readdir(root, { withFileTypes: true });
+      } catch {
+        return {
+          key: options.key,
+          keep_days: keepDays,
+          inspected: 0,
+          removed: 0,
+          removed_for_key_mismatch: 0,
+          removed_for_age: 0,
+          removed_paths: []
+        };
+      }
 
-  let inspected = 0;
-  let removedForKeyMismatch = 0;
-  let removedForAge = 0;
-  const removedPaths: string[] = [];
-  for (const entry of entries) {
-    if (!entry.isFile()) continue;
-    const artifactKey = extractCacheKeyFromArtifactName(entry.name);
-    if (!artifactKey) continue;
-    inspected += 1;
-    const fullPath = path.join(root, entry.name);
-    const stat = await fs.stat(fullPath).catch(() => undefined);
-    const ageDays =
-      stat && Number.isFinite(stat.mtimeMs) ? (nowMs - stat.mtimeMs) / (1000 * 60 * 60 * 24) : 0;
-    const removeForKeyMismatch = artifactKey !== options.key;
-    const removeForAge = ageDays > keepDays;
-    if (!removeForKeyMismatch && !removeForAge) continue;
-    await fs.rm(fullPath, { force: true });
-    if (removeForKeyMismatch) removedForKeyMismatch += 1;
-    if (removeForAge) removedForAge += 1;
-    removedPaths.push(toPosixPath(path.relative(projectRoot, fullPath)));
-  }
+      let inspected = 0;
+      let removedForKeyMismatch = 0;
+      let removedForAge = 0;
+      const removedPaths: string[] = [];
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const artifactKey = extractCacheKeyFromArtifactName(entry.name);
+        if (!artifactKey) continue;
+        inspected += 1;
+        const fullPath = path.join(root, entry.name);
+        const stat = await fs.stat(fullPath).catch(() => undefined);
+        const ageDays =
+          stat && Number.isFinite(stat.mtimeMs)
+            ? (nowMs - stat.mtimeMs) / (1000 * 60 * 60 * 24)
+            : 0;
+        const removeForKeyMismatch = artifactKey !== options.key;
+        const removeForAge = ageDays > keepDays;
+        if (!removeForKeyMismatch && !removeForAge) continue;
+        await fs.rm(fullPath, { force: true });
+        if (removeForKeyMismatch) removedForKeyMismatch += 1;
+        if (removeForAge) removedForAge += 1;
+        removedPaths.push(toPosixPath(path.relative(projectRoot, fullPath)));
+      }
 
-  const uniqueRemoved = [...new Set(removedPaths)].sort((a, b) => a.localeCompare(b));
-  return {
-    key: options.key,
-    keep_days: keepDays,
-    inspected,
-    removed: uniqueRemoved.length,
-    removed_for_key_mismatch: removedForKeyMismatch,
-    removed_for_age: removedForAge,
-    removed_paths: uniqueRemoved
-  };
+      const uniqueRemoved = [...new Set(removedPaths)].sort((a, b) => a.localeCompare(b));
+      return {
+        key: options.key,
+        keep_days: keepDays,
+        inspected,
+        removed: uniqueRemoved.length,
+        removed_for_key_mismatch: removedForKeyMismatch,
+        removed_for_age: removedForAge,
+        removed_paths: uniqueRemoved
+      };
+    },
+    { lockPath: cacheRootLockPath(projectRoot) }
+  );
 }

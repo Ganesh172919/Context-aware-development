@@ -1,7 +1,9 @@
 import type { Command } from 'commander';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { ComponentStore } from '../../component-registry/componentStore.js';
+import { fitAcceptanceModel, type AcceptanceModel } from '../../cognition/acceptanceModel.js';
 import type { ParsedContextUnit } from '../../context-engine/io.js';
 import { materializeContextUnitsById } from '../../context-engine/contextMaterializer.js';
 import { formatContextUnitAsYaml } from '../../context-engine/serialize.js';
@@ -27,9 +29,11 @@ import {
   loadRetrievalCorpusCache
 } from '../../runtime/contextCache.js';
 import { getContextIndexCacheStatus, warmContextIndexCache } from '../../runtime/contextIndexCache.js';
+import { readRetrievalFeedbackEvents } from '../../runtime/feedbackStore.js';
 import { resolveCachePolicy } from '../../runtime/cachePolicy.js';
 import type { StoreSnapshot } from '../../runtime/storeCache.js';
 import { resolveProjectLayout, resolvePathFromProjectRoot } from '../../runtime/projectLayout.js';
+import { atomicWriteFile } from '../../shared/atomicWrite.js';
 import { parseContextLoadMode, type ContextLoadMode } from '../loadMode.js';
 import {
   computeContextCacheFingerprintKey,
@@ -43,6 +47,56 @@ import {
   toParsedUnitFromCompiledIndex,
   wasFlagProvided
 } from './common.js';
+
+type FeedbackModelMeta = {
+  requested: boolean;
+  feedback_file: string;
+  min_events: number;
+  events: number;
+  applied: boolean;
+  requested_strategy: RetrievalStrategy;
+  effective_strategy: RetrievalStrategy;
+  model_file?: string;
+  fallback_reason?: string;
+};
+
+function toPosixRelative(projectRoot: string, absolutePath: string): string {
+  return path.relative(projectRoot, absolutePath).replaceAll('\\', '/');
+}
+
+function normalizeFeatureValues(values: string[]): string[] {
+  return values.map((value) => value.trim().toLowerCase()).filter(Boolean);
+}
+
+async function writeAcceptanceModelArtifact(options: {
+  projectRoot: string;
+  key: string;
+  feedbackFile: string;
+  feedbackEvents: number;
+  model: AcceptanceModel;
+}): Promise<string> {
+  const outPath = path.resolve(
+    options.projectRoot,
+    '.cad',
+    'models',
+    `acceptance-model.${options.key}.json`
+  );
+  const payload = {
+    version: 'acceptance-model-artifact.v1',
+    generated_at: new Date().toISOString(),
+    fingerprint_key: options.key,
+    inputs_sha256: options.model.inputs_sha256,
+    tool_version: process.env.npm_package_version ?? '0.0.0',
+    feedback: {
+      file: toPosixRelative(options.projectRoot, options.feedbackFile),
+      events: options.feedbackEvents
+    },
+    model: options.model
+  };
+  await fs.mkdir(path.dirname(outPath), { recursive: true });
+  await atomicWriteFile(outPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8' });
+  return toPosixRelative(options.projectRoot, outPath);
+}
 
 export function registerContextPackageCommands(cmd: Command): void {
   cmd
@@ -76,8 +130,17 @@ export function registerContextPackageCommands(cmd: Command): void {
     .option('--w-related <n>', 'Score weight for related-context expansion')
     .option(
       '--strategy <name>',
-      'Retrieval strategy: legacy|hybrid-v2|adaptive-v1',
+      'Retrieval strategy: legacy|hybrid-v2|adaptive-v1|adaptive-v2',
       DEFAULT_RETRIEVAL_DEFAULTS.strategy
+    )
+    .option(
+      '--feedback-file <path>',
+      'Feedback JSONL path for adaptive-v2 priors (default: .cad/feedback/events.jsonl)'
+    )
+    .option(
+      '--feedback-min-events <n>',
+      'Minimum feedback events required for adaptive-v2 before fallback to hybrid-v2',
+      '10'
     )
     .option('--hybrid-lexical-rarity <n>', 'Hybrid-v2 lexical rarity boost')
     .option('--hybrid-related-proximity <n>', 'Hybrid-v2 related proximity boost')
@@ -116,6 +179,8 @@ export function registerContextPackageCommands(cmd: Command): void {
           wTaskToken?: string;
           wRelated?: string;
           strategy?: string;
+          feedbackFile?: string;
+          feedbackMinEvents: string;
           hybridLexicalRarity?: string;
           hybridRelatedProximity?: string;
           includeDeprecated?: boolean;
@@ -278,6 +343,37 @@ export function registerContextPackageCommands(cmd: Command): void {
         if (profile?.package?.strategy && !wasFlagProvided('--strategy')) {
           strategy = profile.package.strategy;
         }
+        const feedbackMinEvents = parsePositiveIntOrThrow(
+          options.feedbackMinEvents,
+          '--feedback-min-events'
+        );
+        const feedbackFile = resolvePathFromProjectRoot(
+          layout.projectRoot,
+          options.feedbackFile ?? '.cad/feedback/events.jsonl'
+        );
+        let feedbackEvents: Awaited<ReturnType<typeof readRetrievalFeedbackEvents>> = [];
+        let effectiveStrategy = strategy;
+        const feedbackModelMeta: FeedbackModelMeta = {
+          requested: strategy === 'adaptive-v2',
+          feedback_file: toPosixRelative(layout.projectRoot, feedbackFile),
+          min_events: feedbackMinEvents,
+          events: 0,
+          applied: false,
+          requested_strategy: strategy,
+          effective_strategy: strategy
+        };
+        if (strategy === 'adaptive-v2') {
+          feedbackEvents = await readRetrievalFeedbackEvents({
+            projectRoot: layout.projectRoot,
+            ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
+          }).catch(() => []);
+          feedbackModelMeta.events = feedbackEvents.length;
+          if (feedbackEvents.length < feedbackMinEvents) {
+            effectiveStrategy = 'hybrid-v2';
+            feedbackModelMeta.effective_strategy = effectiveStrategy;
+            feedbackModelMeta.fallback_reason = `insufficient_feedback_events:${feedbackEvents.length}<${feedbackMinEvents}`;
+          }
+        }
 
         const profileWeights = profile ? profileWeightsToRetrievalWeights(profile) : undefined;
         const weights: Partial<RetrievalWeights> = { ...(profileWeights ?? {}) };
@@ -322,7 +418,7 @@ export function registerContextPackageCommands(cmd: Command): void {
         const taskRaw = (options.task ?? taskArg)?.trim();
         const task = taskRaw && taskRaw.length > 0 ? taskRaw : undefined;
         let componentCatalog = [] as Awaited<ReturnType<ComponentStore['list']>>;
-        if (strategy === 'adaptive-v1') {
+        if (effectiveStrategy === 'adaptive-v1' || effectiveStrategy === 'adaptive-v2') {
           if (runtimeSnapshot) {
             componentCatalog = runtimeSnapshot.payload.components;
           } else {
@@ -340,11 +436,13 @@ export function registerContextPackageCommands(cmd: Command): void {
           ...(task ? { task } : {}),
           goals: selectedGoals,
           components: options.component,
-          ...(strategy === 'adaptive-v1' ? { componentCatalog } : {}),
+          ...(effectiveStrategy === 'adaptive-v1' || effectiveStrategy === 'adaptive-v2'
+            ? { componentCatalog }
+            : {}),
           layer,
           budgetChars,
           maxUnits,
-          strategy,
+          strategy: effectiveStrategy,
           includeDeprecated,
           ...(hasWeightOverrides ? { weights } : {}),
           ...(hasHybridOverrides ? { hybridV2 } : {}),
@@ -393,6 +491,36 @@ export function registerContextPackageCommands(cmd: Command): void {
             retrievalCacheHit = true;
           }
 
+          let acceptanceModel: AcceptanceModel | undefined;
+          if (effectiveStrategy === 'adaptive-v2' && feedbackEvents.length >= feedbackMinEvents) {
+            acceptanceModel = fitAcceptanceModel(
+              feedbackEvents.map((event) => ({
+                id: event.id,
+                accepted_ids: event.accepted_ids,
+                rejected_ids: event.rejected_ids
+              })),
+              indexUnits.map((unit) => ({
+                id: unit.id,
+                type: unit.type,
+                components: normalizeFeatureValues(unit.scope.components),
+                tags: normalizeFeatureValues(unit.tags)
+              }))
+            );
+            feedbackModelMeta.applied = true;
+            feedbackModelMeta.effective_strategy = 'adaptive-v2';
+            try {
+              feedbackModelMeta.model_file = await writeAcceptanceModelArtifact({
+                projectRoot: layout.projectRoot,
+                key: indexRuntime.key,
+                feedbackFile,
+                feedbackEvents: feedbackEvents.length,
+                model: acceptanceModel
+              });
+            } catch {
+              // Non-fatal: retrieval can proceed with in-memory model.
+            }
+          }
+
           plan = buildContextPackagePlan({
             units: indexUnits,
             ...planOptionsBase,
@@ -400,7 +528,8 @@ export function registerContextPackageCommands(cmd: Command): void {
             tokenDocumentFrequency: retrievalCorpus.token_df,
             relatedGraph: retrievalCorpus.related_graph,
             costCharsById: retrievalCorpus.cost_chars_by_id,
-            corpusIndex: retrievalCorpus.index
+            corpusIndex: retrievalCorpus.index,
+            ...(acceptanceModel ? { acceptanceModel } : {})
           });
           const indexEntriesById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
           const materialized = await materializeContextUnitsById({
@@ -425,7 +554,7 @@ export function registerContextPackageCommands(cmd: Command): void {
               `${JSON.stringify(
                 {
                   ...(profile ? { profile: profile.name } : {}),
-                  ...(cacheKey
+                ...(cacheKey
                     ? {
                         cache: {
                           key: cacheKey,
@@ -434,6 +563,7 @@ export function registerContextPackageCommands(cmd: Command): void {
                         }
                       }
                     : {}),
+                  ...(feedbackModelMeta.requested ? { feedback_model: feedbackModelMeta } : {}),
                   load_mode: effectiveLoadMode,
                   ...pkg
                 },
@@ -464,6 +594,17 @@ export function registerContextPackageCommands(cmd: Command): void {
           process.stdout.write(`Load mode: ${effectiveLoadMode}\n`);
           if (pkg.strategy !== 'legacy' || wasFlagProvided('--strategy')) {
             process.stdout.write(`Strategy: ${pkg.strategy}\n`);
+          }
+          if (feedbackModelMeta.requested) {
+            if (feedbackModelMeta.applied) {
+              process.stdout.write(
+                `Feedback model: applied (${feedbackModelMeta.events} events, min=${feedbackModelMeta.min_events})\n`
+              );
+            } else {
+              process.stdout.write(
+                `Feedback model: fallback to ${feedbackModelMeta.effective_strategy} (${feedbackModelMeta.fallback_reason ?? 'model unavailable'})\n`
+              );
+            }
           }
           if (pkg.goals.length > 0) process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
           if (pkg.components.length > 0) process.stdout.write(`Components: ${pkg.components.join(', ')}\n`);
@@ -552,6 +693,37 @@ export function registerContextPackageCommands(cmd: Command): void {
             retrievalCorpus = precomputeRetrievalCorpusCaches(units, { includeDeprecated });
           }
         }
+        let acceptanceModel: AcceptanceModel | undefined;
+        if (effectiveStrategy === 'adaptive-v2' && feedbackEvents.length >= feedbackMinEvents) {
+          acceptanceModel = fitAcceptanceModel(
+            feedbackEvents.map((event) => ({
+              id: event.id,
+              accepted_ids: event.accepted_ids,
+              rejected_ids: event.rejected_ids
+            })),
+            units.map((unit) => ({
+              id: unit.id,
+              type: unit.type,
+              components: normalizeFeatureValues(unit.scope.components),
+              tags: normalizeFeatureValues(unit.tags)
+            }))
+          );
+          feedbackModelMeta.applied = true;
+          feedbackModelMeta.effective_strategy = 'adaptive-v2';
+          if (cacheKey) {
+            try {
+              feedbackModelMeta.model_file = await writeAcceptanceModelArtifact({
+                projectRoot: layout.projectRoot,
+                key: cacheKey,
+                feedbackFile,
+                feedbackEvents: feedbackEvents.length,
+                model: acceptanceModel
+              });
+            } catch {
+              // Non-fatal: retrieval can proceed with in-memory model.
+            }
+          }
+        }
         plan = buildContextPackagePlan({
           units,
           ...planOptionsBase,
@@ -563,7 +735,8 @@ export function registerContextPackageCommands(cmd: Command): void {
                 costCharsById: retrievalCorpus.cost_chars_by_id,
                 corpusIndex: retrievalCorpus.index
               }
-            : {})
+            : {}),
+          ...(acceptanceModel ? { acceptanceModel } : {})
         });
         const unitsById = new Map(units.map((unit) => [unit.id, unit]));
         const pkg = materializeContextPackageFromPlan({
@@ -591,6 +764,7 @@ export function registerContextPackageCommands(cmd: Command): void {
                       }
                     }
                   : {}),
+                ...(feedbackModelMeta.requested ? { feedback_model: feedbackModelMeta } : {}),
                 load_mode: effectiveLoadMode,
                 ...pkg
               },
@@ -622,6 +796,17 @@ export function registerContextPackageCommands(cmd: Command): void {
         if (profile) process.stdout.write(`Profile: ${profile.name}\n`);
         if (pkg.strategy !== 'legacy' || wasFlagProvided('--strategy')) {
           process.stdout.write(`Strategy: ${pkg.strategy}\n`);
+        }
+        if (feedbackModelMeta.requested) {
+          if (feedbackModelMeta.applied) {
+            process.stdout.write(
+              `Feedback model: applied (${feedbackModelMeta.events} events, min=${feedbackModelMeta.min_events})\n`
+            );
+          } else {
+            process.stdout.write(
+              `Feedback model: fallback to ${feedbackModelMeta.effective_strategy} (${feedbackModelMeta.fallback_reason ?? 'model unavailable'})\n`
+            );
+          }
         }
         if (pkg.goals.length > 0) process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
         if (pkg.components.length > 0) process.stdout.write(`Components: ${pkg.components.join(', ')}\n`);

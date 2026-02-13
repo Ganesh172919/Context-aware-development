@@ -192,6 +192,10 @@ async function main() {
   const checkOut = 'docs/eval/latest/check-summary.json';
   const docsFrontmatterOut = 'docs/eval/latest/docs-frontmatter.json';
   const goalDoctorOut = 'docs/eval/latest/goal-doctor.json';
+  const graphOut = 'docs/eval/latest/cognition-graph.json';
+  const graphStatsOut = 'docs/eval/latest/cognition-graph.stats.json';
+  const feedbackCalibrationOut = 'docs/eval/latest/feedback-calibration.json';
+  const planOut = 'docs/eval/latest/task-plan.sample.json';
   const commandLog = [];
 
   const pushCommand = (entry) => {
@@ -259,6 +263,65 @@ async function main() {
     command: `node dist/cli.js goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}`,
     args: {},
     artifacts: [goalDoctorOut]
+  });
+
+  process.stdout.write(
+    `==> node dist/cli.js graph build --out ${graphOut.replaceAll('\\', '/')}\n`
+  );
+  await runCad(['graph', 'build', '--out', graphOut], { silent: true });
+  pushCommand({
+    id: 'graph_build',
+    command: `node dist/cli.js graph build --out ${graphOut.replaceAll('\\', '/')}`,
+    args: {},
+    artifacts: [graphOut]
+  });
+
+  process.stdout.write('==> node dist/cli.js graph stats --json\n');
+  const graphStatsResult = await runNode(['dist/cli.js', 'graph', 'stats', '--json'], {
+    silent: true
+  });
+  await fs.writeFile(path.resolve(repoRoot, graphStatsOut), `${graphStatsResult.stdout.trim()}\n`, 'utf8');
+  pushCommand({
+    id: 'graph_stats',
+    command: 'node dist/cli.js graph stats --json',
+    args: {},
+    artifacts: [graphStatsOut]
+  });
+
+  process.stdout.write(
+    `==> node dist/cli.js ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}\n`
+  );
+  await runCad(
+    ['ctx', 'feedback', 'eval', '--json', '--out', feedbackCalibrationOut],
+    { silent: true }
+  );
+  pushCommand({
+    id: 'feedback_calibration_eval',
+    command: `node dist/cli.js ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}`,
+    args: {},
+    artifacts: [feedbackCalibrationOut]
+  });
+
+  process.stdout.write(
+    `==> node dist/cli.js plan task --task \"Refresh evidence validation pipeline\" --json --out ${planOut.replaceAll('\\', '/')}\n`
+  );
+  await runCad(
+    [
+      'plan',
+      'task',
+      '--task',
+      'Refresh evidence validation pipeline',
+      '--json',
+      '--out',
+      planOut
+    ],
+    { silent: true }
+  );
+  pushCommand({
+    id: 'plan_task_sample',
+    command: `node dist/cli.js plan task --task "Refresh evidence validation pipeline" --json --out ${planOut.replaceAll('\\', '/')}`,
+    args: {},
+    artifacts: [planOut]
   });
 
   if (!args.quick) {
