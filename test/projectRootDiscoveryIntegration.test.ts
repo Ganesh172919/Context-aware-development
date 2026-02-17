@@ -38,7 +38,9 @@ describe.sequential('project root discovery', () => {
         | Array<{ id: string }>
         | { units?: Array<{ id: string }> };
       const unitsRoot = Array.isArray(rootPayload) ? rootPayload : (rootPayload.units ?? []);
-      const unitsNested = Array.isArray(nestedPayload) ? nestedPayload : (nestedPayload.units ?? []);
+      const unitsNested = Array.isArray(nestedPayload)
+        ? nestedPayload
+        : (nestedPayload.units ?? []);
 
       expect(unitsRoot.map((unit) => unit.id)).toEqual(unitsNested.map((unit) => unit.id));
       expect(unitsNested.some((unit) => unit.id === 'CTX-001')).toBe(true);

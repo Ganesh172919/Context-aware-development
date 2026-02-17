@@ -140,7 +140,10 @@ describe('context suggestions', () => {
       statement: 'Track component-level change intent for COMP-001.',
       rationale: 'Synthetic test fixture for suggestion related-context linking.',
       source: { origin: 'repository', references: ['src/demo.ts'] },
-      evidence: { kind: 'paraphrase', details: 'Generated for context suggestion integration test.' },
+      evidence: {
+        kind: 'paraphrase',
+        details: 'Generated for context suggestion integration test.'
+      },
       validity: { state: 'confirmed', reviewed: '2026-02-13', review_interval_days: 30 },
       confidence: 'medium',
       tags: ['test'],

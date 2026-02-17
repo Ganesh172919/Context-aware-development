@@ -304,7 +304,8 @@ export function computeMetricsSummary(options: {
     taskSessions.length === 0 ? 0 : taskSessionsFullProtocol / taskSessions.length;
   const protocolEventSessionCoverage: Record<string, number> = {};
   for (const [eventType, count] of Object.entries(protocolEventSessionCoverageCount)) {
-    protocolEventSessionCoverage[eventType] = taskSessions.length === 0 ? 0 : count / taskSessions.length;
+    protocolEventSessionCoverage[eventType] =
+      taskSessions.length === 0 ? 0 : count / taskSessions.length;
   }
   let lastTaskCompleted: string | null = null;
   if (lastTaskCompletedDay !== null) {

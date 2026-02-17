@@ -264,7 +264,8 @@ export function createGraphCommands(): Command {
         });
         const suggestionCount = runtimeSignals?.suggestions?.length ?? 0;
         const suggestionsWithRelatedCount =
-          runtimeSignals?.suggestions?.filter((suggestion) => suggestion.draft_related.length > 0).length ?? 0;
+          runtimeSignals?.suggestions?.filter((suggestion) => suggestion.draft_related.length > 0)
+            .length ?? 0;
 
         if (options.json) {
           process.stdout.write(

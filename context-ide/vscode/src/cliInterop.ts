@@ -34,6 +34,7 @@ export const REQUIRED_VSCODE_COMMAND_IDS = [
   'contextos.runLocalPerfBench',
   'contextos.contextPackageProfiled',
   'contextos.generateContextSuggestions',
+  'contextos.triageContextSuggestions',
   'contextos.applyContextSuggestion',
   'contextos.addRetrievalFeedback'
 ] as const;

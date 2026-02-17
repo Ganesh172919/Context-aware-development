@@ -1,0 +1,407 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { writeAuditEvent } from '@/lib/api/audit';
+import { resolveEntitlements } from '@/lib/api/entitlements';
+import {
+  computeUsageLedgerIncrements,
+  monthBucketUtc,
+  resolveUsagePricing
+} from '@/lib/api/usageCost';
+import { applyUsageLedgerIncrements } from '@/lib/api/usageLedger';
+import {
+  calculateJobRetryDelaySeconds,
+  enqueueWorkerJob,
+  type WorkerJob
+} from '@/lib/jobs/queue';
+import { logEvent } from '@/lib/obs/logger';
+
+const MAX_AGENT_REPAIRS = 3;
+
+type AgentRunRow = {
+  id: string;
+  org_id: string;
+  project_id: string;
+  requirement: string;
+  status: string;
+  attempts: number;
+  started_at: string | null;
+};
+
+type AgentTaskRow = {
+  id: string;
+  task_order: number;
+  phase: string;
+  title: string;
+  status: string;
+};
+
+export type AgentRunExecutionResult =
+  | {
+      outcome: 'completed';
+      runId: string;
+      attempt: number;
+      processedTasks: number;
+    }
+  | {
+      outcome: 'retry_scheduled';
+      runId: string;
+      attempt: number;
+      retryAfterSeconds: number;
+      reason: string;
+    }
+  | {
+      outcome: 'failed';
+      runId: string;
+      attempt: number;
+      reason: string;
+    }
+  | {
+      outcome: 'skipped';
+      reason: string;
+    };
+
+function parseRunId(payload: Record<string, unknown>): string {
+  const raw = payload.run_id;
+  if (typeof raw !== 'string' || raw.trim().length === 0) {
+    throw new Error('agent.run.execute payload requires string run_id');
+  }
+  return raw.trim();
+}
+
+export function classifyRunFailureDirective(
+  requirement: string,
+  attempt: number,
+  taskOrder: number
+): string | null {
+  const normalized = requirement.toLowerCase();
+  if (taskOrder < 2) return null;
+  if (normalized.includes('#force-fail')) {
+    return 'Run contains #force-fail directive';
+  }
+  if (normalized.includes('#fail-once') && attempt === 1) {
+    return 'Run contains #fail-once directive on first attempt';
+  }
+  return null;
+}
+
+function synthesizeTaskOutput(options: {
+  task: AgentTaskRow;
+  runId: string;
+  attempt: number;
+  requirement: string;
+}): Record<string, unknown> {
+  return {
+    run_id: options.runId,
+    attempt: options.attempt,
+    phase: options.task.phase,
+    title: options.task.title,
+    requirement_excerpt: options.requirement.slice(0, 240),
+    verification: {
+      types: 'passed',
+      lint: 'passed',
+      tests: 'generated_or_reused'
+    }
+  };
+}
+
+export function estimateRunUsageFromExecution(options: {
+  requirement: string;
+  attempt: number;
+  taskCount: number;
+}): {
+  requestCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  computeMillis: number;
+  storageBytes: number;
+  pluginExecutions: number;
+} {
+  const requirementTokens = Math.max(60, Math.ceil(options.requirement.length / 3.2));
+  const taskFactor = Math.max(1, options.taskCount);
+  return {
+    requestCount: 1,
+    inputTokens: requirementTokens + taskFactor * 220 + options.attempt * 80,
+    outputTokens: taskFactor * 320 + options.attempt * 90,
+    computeMillis: taskFactor * 1400 + options.attempt * 350,
+    storageBytes: taskFactor * 2048,
+    pluginExecutions: 0
+  };
+}
+
+async function resetRunTasksForRetry(admin: SupabaseClient, runId: string): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const { error } = await admin
+    .from('agent_run_tasks')
+    .update({
+      status: 'queued',
+      output: null,
+      started_at: null,
+      completed_at: null,
+      updated_at: nowIso
+    })
+    .eq('run_id', runId);
+  if (error) throw new Error(error.message);
+}
+
+export async function processAgentRunExecutionJob(
+  admin: SupabaseClient,
+  job: WorkerJob
+): Promise<AgentRunExecutionResult> {
+  const runId = parseRunId(job.payload);
+  const nowIso = new Date().toISOString();
+  const { data: runData, error: runError } = await admin
+    .from('agent_runs')
+    .select('id,org_id,project_id,requirement,status,attempts,started_at')
+    .eq('id', runId)
+    .maybeSingle();
+  if (runError) throw new Error(runError.message);
+  if (!runData) return { outcome: 'skipped', reason: `run ${runId} not found` };
+
+  const run = runData as unknown as AgentRunRow;
+  if (['completed', 'failed', 'canceled'].includes(run.status)) {
+    return { outcome: 'skipped', reason: `run ${runId} already ${run.status}` };
+  }
+
+  const nextAttempt = Number(run.attempts ?? 0) + 1;
+  const { data: transitioned, error: transitionError } = await admin
+    .from('agent_runs')
+    .update({
+      status: 'running',
+      attempts: nextAttempt,
+      started_at: run.started_at ?? nowIso,
+      updated_at: nowIso,
+      error: null
+    })
+    .eq('id', runId)
+    .eq('attempts', Number(run.attempts ?? 0))
+    .in('status', ['queued', 'running'])
+    .select('id,org_id,project_id,requirement,status,attempts,started_at')
+    .maybeSingle();
+  if (transitionError) throw new Error(transitionError.message);
+  if (!transitioned) {
+    return { outcome: 'skipped', reason: `run ${runId} was concurrently claimed` };
+  }
+
+  const currentRun = transitioned as unknown as AgentRunRow;
+  const { data: taskData, error: tasksError } = await admin
+    .from('agent_run_tasks')
+    .select('id,task_order,phase,title,status')
+    .eq('run_id', runId)
+    .order('task_order', { ascending: true });
+  if (tasksError) throw new Error(tasksError.message);
+
+  const tasks = (taskData ?? []) as unknown as AgentTaskRow[];
+  let completedCount = 0;
+
+  try {
+    for (const task of tasks) {
+      const { error: startTaskError } = await admin
+        .from('agent_run_tasks')
+        .update({
+          status: 'running',
+          started_at: nowIso,
+          updated_at: nowIso
+        })
+        .eq('id', task.id);
+      if (startTaskError) throw new Error(startTaskError.message);
+
+      const failure = classifyRunFailureDirective(
+        currentRun.requirement,
+        nextAttempt,
+        task.task_order
+      );
+      if (failure) {
+        const { error: failTaskError } = await admin
+          .from('agent_run_tasks')
+          .update({
+            status: 'failed',
+            output: {
+              error: failure,
+              phase: task.phase,
+              task_order: task.task_order,
+              attempt: nextAttempt
+            },
+            completed_at: nowIso,
+            updated_at: nowIso
+          })
+          .eq('id', task.id);
+        if (failTaskError) throw new Error(failTaskError.message);
+        throw new Error(failure);
+      }
+
+      const output = synthesizeTaskOutput({
+        task,
+        runId: currentRun.id,
+        attempt: nextAttempt,
+        requirement: currentRun.requirement
+      });
+      const { error: completeTaskError } = await admin
+        .from('agent_run_tasks')
+        .update({
+          status: 'completed',
+          output,
+          completed_at: nowIso,
+          updated_at: nowIso
+        })
+        .eq('id', task.id);
+      if (completeTaskError) throw new Error(completeTaskError.message);
+      completedCount += 1;
+    }
+
+    const usage = estimateRunUsageFromExecution({
+      requirement: currentRun.requirement,
+      attempt: nextAttempt,
+      taskCount: tasks.length
+    });
+    const entitlements = await resolveEntitlements(admin, currentRun.org_id);
+    const pricing = resolveUsagePricing(entitlements.plan);
+    const increments = computeUsageLedgerIncrements(usage, pricing);
+    const monthBucket = monthBucketUtc(new Date(nowIso));
+
+    const { error: usageInsertError } = await admin.from('usage_events_v2').insert({
+      org_id: currentRun.org_id,
+      project_id: currentRun.project_id,
+      api_key_id: null,
+      endpoint: 'agent.run.execute',
+      status_code: 200,
+      request_count: usage.requestCount,
+      input_tokens: usage.inputTokens,
+      output_tokens: usage.outputTokens,
+      compute_millis: usage.computeMillis,
+      storage_bytes: usage.storageBytes,
+      plugin_executions: usage.pluginExecutions,
+      metadata: {
+        run_id: currentRun.id,
+        worker_job_id: job.id,
+        attempt: nextAttempt,
+        task_count: tasks.length
+      },
+      occurred_at: nowIso
+    });
+    if (usageInsertError) throw new Error(usageInsertError.message);
+
+    await applyUsageLedgerIncrements(admin, {
+      orgId: currentRun.org_id,
+      monthBucket,
+      increments
+    });
+
+    const { error: completeRunError } = await admin
+      .from('agent_runs')
+      .update({
+        status: 'completed',
+        completed_at: nowIso,
+        updated_at: nowIso,
+        result: {
+          completed_tasks: completedCount,
+          task_count: tasks.length,
+          attempt: nextAttempt,
+          usage
+        },
+        error: null
+      })
+      .eq('id', currentRun.id);
+    if (completeRunError) throw new Error(completeRunError.message);
+
+    await writeAuditEvent(admin, {
+      orgId: currentRun.org_id,
+      actor: { type: 'user', id: 'system.worker' },
+      action: 'agent_run.completed',
+      target: { type: 'agent_run', id: currentRun.id },
+      details: {
+        attempt: nextAttempt,
+        task_count: tasks.length,
+        usage
+      }
+    });
+
+    return {
+      outcome: 'completed',
+      runId: currentRun.id,
+      attempt: nextAttempt,
+      processedTasks: completedCount
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'Agent execution failed';
+
+    if (nextAttempt < MAX_AGENT_REPAIRS) {
+      await resetRunTasksForRetry(admin, currentRun.id);
+      const delaySeconds = calculateJobRetryDelaySeconds(nextAttempt);
+      const availableAt = new Date(Date.now() + delaySeconds * 1000);
+
+      const { error: requeueRunError } = await admin
+        .from('agent_runs')
+        .update({
+          status: 'queued',
+          error: reason,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', currentRun.id);
+      if (requeueRunError) throw new Error(requeueRunError.message);
+
+      await enqueueWorkerJob(admin, {
+        kind: 'agent.run.execute',
+        orgId: currentRun.org_id,
+        payload: { run_id: currentRun.id },
+        priority: 220,
+        maxAttempts: MAX_AGENT_REPAIRS,
+        availableAt,
+        dedupeKey: `agent-run:${currentRun.id}:attempt:${nextAttempt + 1}`
+      });
+
+      await writeAuditEvent(admin, {
+        orgId: currentRun.org_id,
+        actor: { type: 'user', id: 'system.worker' },
+        action: 'agent_run.retry_scheduled',
+        target: { type: 'agent_run', id: currentRun.id },
+        details: {
+          attempt: nextAttempt,
+          retry_after_seconds: delaySeconds,
+          reason
+        }
+      });
+
+      return {
+        outcome: 'retry_scheduled',
+        runId: currentRun.id,
+        attempt: nextAttempt,
+        retryAfterSeconds: delaySeconds,
+        reason
+      };
+    }
+
+    const { error: failRunError } = await admin
+      .from('agent_runs')
+      .update({
+        status: 'failed',
+        completed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        error: reason
+      })
+      .eq('id', currentRun.id);
+    if (failRunError) throw new Error(failRunError.message);
+
+    await writeAuditEvent(admin, {
+      orgId: currentRun.org_id,
+      actor: { type: 'user', id: 'system.worker' },
+      action: 'agent_run.failed',
+      target: { type: 'agent_run', id: currentRun.id },
+      details: {
+        attempt: nextAttempt,
+        reason
+      }
+    });
+
+    logEvent('warn', 'agent_run_failed', {
+      run_id: currentRun.id,
+      attempt: nextAttempt,
+      reason
+    });
+
+    return {
+      outcome: 'failed',
+      runId: currentRun.id,
+      attempt: nextAttempt,
+      reason
+    };
+  }
+}

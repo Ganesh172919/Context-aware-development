@@ -162,8 +162,58 @@ async function runNode(args, options = {}) {
   return result;
 }
 
+async function fileExists(absolutePath) {
+  try {
+    await fs.access(absolutePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function maxMtimeMsRecursively(dir) {
+  const stat = await fs.stat(dir);
+  let latest = stat.mtimeMs;
+  if (!stat.isDirectory()) return latest;
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const childLatest = await maxMtimeMsRecursively(full);
+      if (childLatest > latest) latest = childLatest;
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const childStat = await fs.stat(full);
+    if (childStat.mtimeMs > latest) latest = childStat.mtimeMs;
+  }
+  return latest;
+}
+
+async function isDistCliFresh(repoRoot) {
+  const distCli = path.join(repoRoot, 'dist', 'cli.js');
+  const srcDir = path.join(repoRoot, 'src');
+  try {
+    const [distStat, latestSrcMtime] = await Promise.all([
+      fs.stat(distCli),
+      maxMtimeMsRecursively(srcDir)
+    ]);
+    return distStat.mtimeMs >= latestSrcMtime;
+  } catch {
+    return false;
+  }
+}
+
+let cadRunnerPrefix = ['dist/cli.js'];
+let cadRunnerLogPrefix = 'node dist/cli.js';
+
+function configureCadRunner(prefix, logPrefix) {
+  cadRunnerPrefix = prefix;
+  cadRunnerLogPrefix = logPrefix;
+}
+
 async function runCad(args, options = {}) {
-  return runNode(['dist/cli.js', ...args], options);
+  return runNode([...cadRunnerPrefix, ...args], options);
 }
 
 async function runGit(args) {
@@ -227,22 +277,56 @@ async function main() {
     });
   };
 
-  process.stdout.write('==> npm run build\n');
-  await runNpm(['run', 'build']);
-  pushCommand({
-    id: 'build',
-    command: 'npm run build',
-    args: {},
-    artifacts: []
-  });
+  const distCliAbs = path.join(repoRoot, 'dist', 'cli.js');
+  const tsxCliAbs = path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const distFresh = await isDistCliFresh(repoRoot);
 
-  process.stdout.write('==> node dist/cli.js check --json\n');
-  const checkResult = await runNode(['dist/cli.js', 'check', '--json'], { silent: true });
+  if (!args.quick && !distFresh) {
+    process.stdout.write('==> npm run build\n');
+    await runNpm(['run', 'build']);
+    pushCommand({
+      id: 'build',
+      command: 'npm run build',
+      args: {},
+      artifacts: []
+    });
+  } else {
+    const reason = args.quick ? 'quick_mode' : 'up_to_date';
+    process.stdout.write(`==> npm run build (skipped: ${reason})\n`);
+    pushCommand({
+      id: 'build',
+      command: 'npm run build',
+      args: { skipped: true, reason },
+      artifacts: []
+    });
+  }
+
+  if (!args.quick) {
+    if (!(await fileExists(distCliAbs))) {
+      throw new Error('Missing dist/cli.js. Run `npm run build` before refreshing evidence.');
+    }
+    configureCadRunner(['dist/cli.js'], 'node dist/cli.js');
+  } else if (distFresh) {
+    configureCadRunner(['dist/cli.js'], 'node dist/cli.js');
+  } else {
+    if (!(await fileExists(tsxCliAbs))) {
+      throw new Error(
+        'Missing node_modules/tsx/dist/cli.mjs. Run `npm ci` before refreshing evidence.'
+      );
+    }
+    const tsxLogPrefix = `node ${path
+      .join('node_modules', 'tsx', 'dist', 'cli.mjs')
+      .replaceAll('\\', '/')} src/cli.ts`;
+    configureCadRunner([tsxCliAbs, 'src/cli.ts'], tsxLogPrefix);
+  }
+
+  process.stdout.write(`==> ${cadRunnerLogPrefix} check --json\n`);
+  const checkResult = await runCad(['check', '--json'], { silent: true });
   await fs.mkdir(path.resolve(repoRoot, 'docs/eval/latest'), { recursive: true });
   await fs.writeFile(path.resolve(repoRoot, checkOut), `${checkResult.stdout.trim()}\n`, 'utf8');
   pushCommand({
     id: 'check',
-    command: 'node dist/cli.js check --json',
+    command: `${cadRunnerLogPrefix} check --json`,
     args: {},
     artifacts: [checkOut]
   });
@@ -275,69 +359,73 @@ async function main() {
   });
 
   process.stdout.write(
-    `==> node dist/cli.js goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}\n`
+    `==> ${cadRunnerLogPrefix} goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}\n`
   );
   await runCad(['goal', 'doctor', '--json', '--out', goalDoctorOut], { silent: true });
   pushCommand({
     id: 'goal_doctor',
-    command: `node dist/cli.js goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}`,
+    command: `${cadRunnerLogPrefix} goal doctor --json --out ${goalDoctorOut.replaceAll('\\', '/')}`,
     args: {},
     artifacts: [goalDoctorOut]
   });
 
-  process.stdout.write('==> node dist/cli.js metrics --json\n');
-  const metricsResult = await runNode(['dist/cli.js', 'metrics', '--json'], { silent: true });
-  await fs.writeFile(path.resolve(repoRoot, metricsOut), `${metricsResult.stdout.trim()}\n`, 'utf8');
+  process.stdout.write(`==> ${cadRunnerLogPrefix} metrics --json\n`);
+  const metricsResult = await runCad(['metrics', '--json'], { silent: true });
+  await fs.writeFile(
+    path.resolve(repoRoot, metricsOut),
+    `${metricsResult.stdout.trim()}\n`,
+    'utf8'
+  );
   pushCommand({
     id: 'metrics_summary',
-    command: 'node dist/cli.js metrics --json',
+    command: `${cadRunnerLogPrefix} metrics --json`,
     args: {},
     artifacts: [metricsOut]
   });
 
   process.stdout.write(
-    `==> node dist/cli.js graph build --out ${graphOut.replaceAll('\\', '/')}\n`
+    `==> ${cadRunnerLogPrefix} graph build --out ${graphOut.replaceAll('\\', '/')}\n`
   );
   await runCad(['graph', 'build', '--out', graphOut], { silent: true });
   pushCommand({
     id: 'graph_build',
-    command: `node dist/cli.js graph build --out ${graphOut.replaceAll('\\', '/')}`,
+    command: `${cadRunnerLogPrefix} graph build --out ${graphOut.replaceAll('\\', '/')}`,
     args: {},
     artifacts: [graphOut]
   });
 
-  process.stdout.write('==> node dist/cli.js graph stats --json\n');
-  const graphStatsResult = await runNode(['dist/cli.js', 'graph', 'stats', '--json'], {
-    silent: true
-  });
-  await fs.writeFile(path.resolve(repoRoot, graphStatsOut), `${graphStatsResult.stdout.trim()}\n`, 'utf8');
+  process.stdout.write(`==> ${cadRunnerLogPrefix} graph stats --json\n`);
+  const graphStatsResult = await runCad(['graph', 'stats', '--json'], { silent: true });
+  await fs.writeFile(
+    path.resolve(repoRoot, graphStatsOut),
+    `${graphStatsResult.stdout.trim()}\n`,
+    'utf8'
+  );
   pushCommand({
     id: 'graph_stats',
-    command: 'node dist/cli.js graph stats --json',
+    command: `${cadRunnerLogPrefix} graph stats --json`,
     args: {},
     artifacts: [graphStatsOut]
   });
 
   process.stdout.write(
-    `==> node dist/cli.js ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}\n`
+    `==> ${cadRunnerLogPrefix} ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}\n`
   );
-  await runCad(
-    ['ctx', 'feedback', 'eval', '--json', '--out', feedbackCalibrationOut],
-    { silent: true }
-  );
+  await runCad(['ctx', 'feedback', 'eval', '--json', '--out', feedbackCalibrationOut], {
+    silent: true
+  });
   pushCommand({
     id: 'feedback_calibration_eval',
-    command: `node dist/cli.js ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}`,
+    command: `${cadRunnerLogPrefix} ctx feedback eval --json --out ${feedbackCalibrationOut.replaceAll('\\', '/')}`,
     args: {},
     artifacts: [feedbackCalibrationOut]
   });
 
   process.stdout.write(
-    `==> node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k ${args.topK} --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --json\n`
+    `==> ${cadRunnerLogPrefix} ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k ${args.topK} --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --json\n`
   );
-  const adaptiveEvalResult = await runNode(
+  const adaptiveEvalResult = await runCad(
     [
-      'dist/cli.js',
       'ctx',
       'eval',
       '--suite',
@@ -358,9 +446,8 @@ async function main() {
     ],
     { silent: true }
   );
-  const baselineEvalResult = await runNode(
+  const baselineEvalResult = await runCad(
     [
-      'dist/cli.js',
       'ctx',
       'eval',
       '--suite',
@@ -413,7 +500,7 @@ async function main() {
   );
   pushCommand({
     id: 'adaptive_v2_ablation',
-    command: `node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k ${args.topK} --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --json`,
+    command: `${cadRunnerLogPrefix} ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k ${args.topK} --package-profile adaptive-v2-eval --profile-file docs/eval/profiles/retrieval-profiles.yml --feedback-file docs/eval/fixtures/feedback/events.sample.jsonl --feedback-min-events 1 --json`,
     args: {
       mode: 'package',
       top_k: args.topK,
@@ -426,23 +513,15 @@ async function main() {
   });
 
   process.stdout.write(
-    `==> node dist/cli.js plan task --task \"Refresh evidence validation pipeline\" --json --out ${planOut.replaceAll('\\', '/')}\n`
+    `==> ${cadRunnerLogPrefix} plan task --task \"Refresh evidence validation pipeline\" --json --out ${planOut.replaceAll('\\', '/')}\n`
   );
   await runCad(
-    [
-      'plan',
-      'task',
-      '--task',
-      'Refresh evidence validation pipeline',
-      '--json',
-      '--out',
-      planOut
-    ],
+    ['plan', 'task', '--task', 'Refresh evidence validation pipeline', '--json', '--out', planOut],
     { silent: true }
   );
   pushCommand({
     id: 'plan_task_sample',
-    command: `node dist/cli.js plan task --task "Refresh evidence validation pipeline" --json --out ${planOut.replaceAll('\\', '/')}`,
+    command: `${cadRunnerLogPrefix} plan task --task "Refresh evidence validation pipeline" --json --out ${planOut.replaceAll('\\', '/')}`,
     args: {},
     artifacts: [planOut]
   });
@@ -505,13 +584,11 @@ async function main() {
   if (args.perfAssertP95 !== undefined) {
     perfBenchArgs.splice(6, 0, '--assert-p95', String(args.perfAssertP95));
   }
-  process.stdout.write(
-    `==> node dist/cli.js ${perfBenchArgs.join(' ')}\n`
-  );
+  process.stdout.write(`==> ${cadRunnerLogPrefix} ${perfBenchArgs.join(' ')}\n`);
   await runCad(perfBenchArgs);
   pushCommand({
     id: 'perf_bench',
-    command: `node dist/cli.js ${perfBenchArgs.join(' ')}`,
+    command: `${cadRunnerLogPrefix} ${perfBenchArgs.join(' ')}`,
     args: {
       iterations: args.perfIterations,
       warmup: args.perfWarmup,
@@ -648,7 +725,7 @@ async function main() {
   await fs.writeFile(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   const manifestRel = path.relative(repoRoot, outPath).replaceAll('\\', '/');
   process.stdout.write(`Wrote ${manifestRel}\n`);
-  process.stdout.write(`==> node dist/cli.js ops evidence verify --manifest ${manifestRel}\n`);
+  process.stdout.write(`==> ${cadRunnerLogPrefix} ops evidence verify --manifest ${manifestRel}\n`);
   await runCad(['ops', 'evidence', 'verify', '--manifest', manifestRel]);
 }
 

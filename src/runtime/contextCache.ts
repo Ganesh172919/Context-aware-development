@@ -353,7 +353,9 @@ async function writeJson(cachePath: string, payload: unknown): Promise<void> {
     cachePath,
     async () => {
       await fs.mkdir(path.dirname(cachePath), { recursive: true });
-      await atomicWriteFile(cachePath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8' });
+      await atomicWriteFile(cachePath, `${JSON.stringify(payload, null, 2)}\n`, {
+        encoding: 'utf8'
+      });
     },
     { lockPath: `${cachePath}.lock` }
   );

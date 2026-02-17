@@ -28,6 +28,7 @@
     "onCommand:contextos.runLocalPerfBench",
     "onCommand:contextos.contextPackageProfiled",
     "onCommand:contextos.generateContextSuggestions",
+    "onCommand:contextos.triageContextSuggestions",
     "onCommand:contextos.applyContextSuggestion",
     "onCommand:contextos.addRetrievalFeedback",
     "onCommand:contextos.warmContextCaches",
@@ -105,6 +106,10 @@
       {
         "command": "contextos.generateContextSuggestions",
         "title": "ContextOS: Generate Context Suggestions"
+      },
+      {
+        "command": "contextos.triageContextSuggestions",
+        "title": "ContextOS: Triage Context Suggestions"
       },
       {
         "command": "contextos.applyContextSuggestion",

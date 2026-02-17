@@ -60,7 +60,9 @@ describe('leases CLI', () => {
     expect(afterResourceRelease.some((entry) => entry.resource_id === 'TSK-AAAABBBB')).toBe(false);
 
     await runCli(projectRoot, ['leases', 'release', leaseB.id]);
-    const empty = JSON.parse((await runCli(projectRoot, ['leases', 'list', '--json'])).stdout) as [];
+    const empty = JSON.parse(
+      (await runCli(projectRoot, ['leases', 'list', '--json'])).stdout
+    ) as [];
     expect(empty.length).toBe(0);
   }, 40_000);
 });

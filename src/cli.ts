@@ -42,6 +42,14 @@ import { createLeasesCommands } from './cli/leasesCommands.js';
 import { createInitCommands } from './cli/initCommands.js';
 import { createOpsCommands } from './cli/opsCommands.js';
 import { createGraphCommands } from './cli/graphCommands.js';
+import { createSupportCommands } from './cli/supportCommands.js';
+import { createGateCommand } from './cli/gateCommands.js';
+import { createCloudCommands } from './cli/cloudCommands.js';
+import { createAgentCommands } from './cli/agentCommands.js';
+import { createUsageCommands } from './cli/usageCommands.js';
+import { createBillingCommands } from './cli/billingCommands.js';
+import { createPluginsCommands } from './cli/pluginsCommands.js';
+import { createAdminCommands } from './cli/adminCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
 
@@ -95,6 +103,14 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createLeasesCommands());
   program.addCommand(createInitCommands());
   program.addCommand(createOpsCommands());
+  program.addCommand(createSupportCommands());
+  program.addCommand(createGateCommand());
+  program.addCommand(createCloudCommands());
+  program.addCommand(createAgentCommands());
+  program.addCommand(createUsageCommands());
+  program.addCommand(createBillingCommands());
+  program.addCommand(createPluginsCommands());
+  program.addCommand(createAdminCommands());
 
   program
     .command('check')

@@ -33,9 +33,15 @@ const HELP_COMMANDS = [
   ['bundle', 'import'],
   ['task'],
   ['init'],
+  ['gate'],
+  ['support'],
+  ['support', 'bundle'],
   ['ops'],
   ['ops', 'evidence'],
-  ['ops', 'evidence', 'verify']
+  ['ops', 'evidence', 'verify'],
+  ['cloud'],
+  ['cloud', 'project'],
+  ['cloud', 'metrics']
 ];
 
 function labelFor(parts) {

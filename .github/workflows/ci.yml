@@ -47,6 +47,18 @@ jobs:
       - name: VS Code Extension Build
         run: npm run vscode:build
 
+      - name: Cloud Web Install
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: cd cloud/apps/web && npm ci
+
+      - name: Cloud Web Typecheck
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: cd cloud/apps/web && npm run typecheck
+
+      - name: Cloud Web Tests
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: cd cloud/apps/web && npm test
+
       - name: Coverage
         if: matrix.os == 'ubuntu-latest' && matrix.node == 22
         run: npm run test:coverage

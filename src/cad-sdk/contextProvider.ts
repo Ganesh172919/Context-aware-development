@@ -667,7 +667,11 @@ export class ContextProvider {
     const activeGoalRelatedContext = await new GoalStore({ registryPath: this.goalsRegistryPath })
       .list()
       .then((goals) =>
-        [...new Set(goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context))]
+        [
+          ...new Set(
+            goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context)
+          )
+        ]
           .filter((id) => id.trim().length > 0)
           .sort((left, right) => left.localeCompare(right))
       )

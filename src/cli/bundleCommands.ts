@@ -14,10 +14,18 @@ import {
   type BundleConflictStrategy,
   type BundleStoreName
 } from '../bundle/bundleDiff.js';
-import { CadBundleSchema, stableStringify, type CadBundle, type CadBundleRuntime } from '../bundle/bundleSchema.js';
+import {
+  CadBundleSchema,
+  stableStringify,
+  type CadBundle,
+  type CadBundleRuntime
+} from '../bundle/bundleSchema.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import { listContextSuggestions } from '../context-engine/contextSuggestion.js';
-import { ContextSuggestionSchema, type ContextSuggestion } from '../context-engine/contextSuggestionSchema.js';
+import {
+  ContextSuggestionSchema,
+  type ContextSuggestion
+} from '../context-engine/contextSuggestionSchema.js';
 import { ContextStore } from '../context-engine/contextStore.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
@@ -157,11 +165,7 @@ function renderImportCounts(label: string, counts: ImportCounts): string {
   return `${label}: +${counts.added} ~${counts.updated} =${counts.skipped} !${counts.conflicts}`;
 }
 
-type RuntimeStoreName =
-  | 'feedback_events'
-  | 'productivity_events'
-  | 'task_sessions'
-  | 'suggestions';
+type RuntimeStoreName = 'feedback_events' | 'productivity_events' | 'task_sessions' | 'suggestions';
 
 type RuntimeMergeConflict = {
   store: RuntimeStoreName;
@@ -214,12 +218,14 @@ function collectDiffPaths(
   if (Object.is(localValue, incomingValue)) return;
 
   if (Array.isArray(localValue) && Array.isArray(incomingValue)) {
+    const localArray = localValue as unknown[];
+    const incomingArray = incomingValue as unknown[];
     const max = Math.max(localValue.length, incomingValue.length);
     for (let i = 0; i < max; i += 1) {
       if (out.length >= maxPaths) return;
-      const left = localValue[i];
-      const right = incomingValue[i];
-      if (i >= localValue.length || i >= incomingValue.length) {
+      const left = localArray[i];
+      const right = incomingArray[i];
+      if (i >= localArray.length || i >= incomingArray.length) {
         out.push(`${currentPath}[${i}]`);
         continue;
       }
@@ -257,13 +263,19 @@ function summarizeDiffPaths(local: unknown, incoming: unknown, maxPaths = 8): st
 function sortByRecordedAt<T extends { id: string; recorded_at: string }>(items: T[]): T[] {
   return items
     .slice()
-    .sort((left, right) => left.recorded_at.localeCompare(right.recorded_at) || left.id.localeCompare(right.id));
+    .sort(
+      (left, right) =>
+        left.recorded_at.localeCompare(right.recorded_at) || left.id.localeCompare(right.id)
+    );
 }
 
 function sortByCreatedAt<T extends { id: string; created_at: string }>(items: T[]): T[] {
   return items
     .slice()
-    .sort((left, right) => left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id));
+    .sort(
+      (left, right) =>
+        left.created_at.localeCompare(right.created_at) || left.id.localeCompare(right.id)
+    );
 }
 
 function mergeRuntimeRecords<T extends { id: string }>(options: {
@@ -315,16 +327,23 @@ function mergeRuntimeRecords<T extends { id: string }>(options: {
   };
 }
 
-async function writeFeedbackEvents(projectRoot: string, events: RetrievalFeedbackEvent[]): Promise<void> {
+async function writeFeedbackEvents(
+  projectRoot: string,
+  events: RetrievalFeedbackEvent[]
+): Promise<void> {
   const filePath = runtimeFeedbackFile(projectRoot);
   await withFileLock(
     filePath,
     async () => {
-      const normalized = sortByRecordedAt(events.map((event) => RetrievalFeedbackEventSchema.parse(event)));
+      const normalized = sortByRecordedAt(
+        events.map((event) => RetrievalFeedbackEventSchema.parse(event))
+      );
       await fs.mkdir(path.dirname(filePath), { recursive: true });
       await atomicWriteFile(
         filePath,
-        normalized.length > 0 ? `${normalized.map((event) => JSON.stringify(event)).join('\n')}\n` : '',
+        normalized.length > 0
+          ? `${normalized.map((event) => JSON.stringify(event)).join('\n')}\n`
+          : '',
         { encoding: 'utf8' }
       );
     },
@@ -340,11 +359,15 @@ async function writeProductivityEvents(
   await withFileLock(
     filePath,
     async () => {
-      const normalized = sortByRecordedAt(events.map((event) => ProductivityEventSchema.parse(event)));
+      const normalized = sortByRecordedAt(
+        events.map((event) => ProductivityEventSchema.parse(event))
+      );
       await fs.mkdir(path.dirname(filePath), { recursive: true });
       await atomicWriteFile(
         filePath,
-        normalized.length > 0 ? `${normalized.map((event) => JSON.stringify(event)).join('\n')}\n` : '',
+        normalized.length > 0
+          ? `${normalized.map((event) => JSON.stringify(event)).join('\n')}\n`
+          : '',
         { encoding: 'utf8' }
       );
     },
@@ -358,17 +381,24 @@ async function writeTaskSessions(projectRoot: string, sessions: TaskSession[]): 
   await withFileLock(
     sessionsDir,
     async () => {
-      const normalized = sortByCreatedAt(sessions.map((session) => TaskSessionSchema.parse(session)));
+      const normalized = sortByCreatedAt(
+        sessions.map((session) => TaskSessionSchema.parse(session))
+      );
       for (const session of normalized) {
         const filePath = path.join(sessionsDir, `${session.id}.json`);
-        await atomicWriteFile(filePath, `${JSON.stringify(session, null, 2)}\n`, { encoding: 'utf8' });
+        await atomicWriteFile(filePath, `${JSON.stringify(session, null, 2)}\n`, {
+          encoding: 'utf8'
+        });
       }
     },
     { lockPath: path.join(sessionsDir, '.sessions.lock') }
   );
 }
 
-async function writeSuggestions(projectRoot: string, suggestions: ContextSuggestion[]): Promise<void> {
+async function writeSuggestions(
+  projectRoot: string,
+  suggestions: ContextSuggestion[]
+): Promise<void> {
   const suggestionsDir = runtimeSuggestionsDir(projectRoot);
   await fs.mkdir(suggestionsDir, { recursive: true });
   await withFileLock(
@@ -484,72 +514,84 @@ export function createBundleCommands(): Command {
     .command('export')
     .description('Export local registries to a portable JSON bundle')
     .option('--out <file>', 'Output file path', 'cad-bundle.json')
-    .option('--include-runtime', 'Include runtime logs/sessions in bundle runtime section (schema v2)')
-    .option('--include-suggestions', 'Include suggestions in runtime section (requires --include-runtime)')
-    .action(async (options: { out: string; includeRuntime?: boolean; includeSuggestions?: boolean }) => {
-      const layout = await resolveProjectLayout();
-      if (options.includeSuggestions && !options.includeRuntime) {
-        throw new Error('--include-suggestions requires --include-runtime');
-      }
-      const ctxStore = new ContextStore({ rootDir: layout.contextRoot });
-      const goalStore = new GoalStore({
-        registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
-      });
-      const invariantStore = new InvariantStore({
-        registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
-      });
-      const decisionStore = new DecisionHistoryStore({
-        historyPath: path.join(layout.registriesRoot, 'decision_history.md')
-      });
-      const componentStore = new ComponentStore({
-        registryPath: path.join(layout.registriesRoot, 'component_registry.md')
-      });
-      const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
+    .option(
+      '--include-runtime',
+      'Include runtime logs/sessions in bundle runtime section (schema v2)'
+    )
+    .option(
+      '--include-suggestions',
+      'Include suggestions in runtime section (requires --include-runtime)'
+    )
+    .action(
+      async (options: { out: string; includeRuntime?: boolean; includeSuggestions?: boolean }) => {
+        const layout = await resolveProjectLayout();
+        if (options.includeSuggestions && !options.includeRuntime) {
+          throw new Error('--include-suggestions requires --include-runtime');
+        }
+        const ctxStore = new ContextStore({ rootDir: layout.contextRoot });
+        const goalStore = new GoalStore({
+          registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+        });
+        const invariantStore = new InvariantStore({
+          registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
+        });
+        const decisionStore = new DecisionHistoryStore({
+          historyPath: path.join(layout.registriesRoot, 'decision_history.md')
+        });
+        const componentStore = new ComponentStore({
+          registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+        });
+        const iterationStore = new IterationStore({ rootDir: layout.iterationsRoot });
 
-      const [contextUnits, goals, invariants, decisions, components, iterations] =
-        await Promise.all([
-          ctxStore.list(),
-          goalStore.list(),
-          invariantStore.list(),
-          decisionStore.list(),
-          componentStore.list(),
-          iterationStore.list()
-        ]);
+        const [contextUnits, goals, invariants, decisions, components, iterations] =
+          await Promise.all([
+            ctxStore.list(),
+            goalStore.list(),
+            invariantStore.list(),
+            decisionStore.list(),
+            componentStore.list(),
+            iterationStore.list()
+          ]);
 
-      let runtime: CadBundleRuntime | undefined;
-      if (options.includeRuntime) {
-        const [feedbackEvents, productivityEvents, taskSessions, suggestions] = await Promise.all([
-          readRetrievalFeedbackEvents({ projectRoot: layout.projectRoot }).catch(() => []),
-          readProductivityEvents({ projectRoot: layout.projectRoot }).catch(() => []),
-          listTaskSessions({ projectRoot: layout.projectRoot }).catch(() => []),
-          options.includeSuggestions
-            ? listContextSuggestions({ projectRoot: layout.projectRoot }).catch(() => [])
-            : Promise.resolve(undefined)
-        ]);
-        runtime = {
-          feedback_events: feedbackEvents,
-          productivity_events: productivityEvents,
-          task_sessions: taskSessions,
-          ...(options.includeSuggestions && suggestions ? { suggestions } : {})
+        let runtime: CadBundleRuntime | undefined;
+        if (options.includeRuntime) {
+          const [feedbackEvents, productivityEvents, taskSessions, suggestions] = await Promise.all(
+            [
+              readRetrievalFeedbackEvents({ projectRoot: layout.projectRoot }).catch(() => []),
+              readProductivityEvents({ projectRoot: layout.projectRoot }).catch(() => []),
+              listTaskSessions({ projectRoot: layout.projectRoot }).catch(() => []),
+              options.includeSuggestions
+                ? listContextSuggestions({ projectRoot: layout.projectRoot }).catch(() => [])
+                : Promise.resolve(undefined)
+            ]
+          );
+          runtime = {
+            feedback_events: feedbackEvents,
+            productivity_events: productivityEvents,
+            task_sessions: taskSessions,
+            ...(options.includeSuggestions && suggestions ? { suggestions } : {})
+          };
+        }
+
+        const bundle: CadBundle = {
+          schema_version: options.includeRuntime ? 2 : 1,
+          generated_at: new Date().toISOString(),
+          context_units: contextUnits.map((u) => stripContextMeta(u)),
+          goals,
+          invariants,
+          decisions,
+          components,
+          iterations,
+          ...(runtime ? { runtime } : {})
         };
+
+        const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
+        await atomicWriteFile(outPath, `${JSON.stringify(bundle, null, 2)}\n`, {
+          encoding: 'utf8'
+        });
+        process.stdout.write(`Wrote ${path.relative(layout.projectRoot, outPath)}\n`);
       }
-
-      const bundle: CadBundle = {
-        schema_version: options.includeRuntime ? 2 : 1,
-        generated_at: new Date().toISOString(),
-        context_units: contextUnits.map((u) => stripContextMeta(u)),
-        goals,
-        invariants,
-        decisions,
-        components,
-        iterations,
-        ...(runtime ? { runtime } : {})
-      };
-
-      const outPath = resolvePathFromProjectRoot(layout.projectRoot, options.out);
-      await atomicWriteFile(outPath, `${JSON.stringify(bundle, null, 2)}\n`, { encoding: 'utf8' });
-      process.stdout.write(`Wrote ${path.relative(layout.projectRoot, outPath)}\n`);
-    });
+    );
 
   cmd
     .command('diff')

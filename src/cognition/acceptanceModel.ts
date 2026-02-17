@@ -106,7 +106,12 @@ function computePosterior(counts: Counts, alpha: number, beta: number): Acceptan
   };
 }
 
-function increment(counter: Map<string, Counts>, key: string, accepted: number, rejected: number): void {
+function increment(
+  counter: Map<string, Counts>,
+  key: string,
+  accepted: number,
+  rejected: number
+): void {
   const current = counter.get(key) ?? { accepted: 0, rejected: 0 };
   current.accepted += accepted;
   current.rejected += rejected;
@@ -133,7 +138,9 @@ export function fitAcceptanceModel(
   const alpha = options?.priors?.alpha ?? 1;
   const beta = options?.priors?.beta ?? 1;
   if (!Number.isFinite(alpha) || alpha <= 0 || !Number.isFinite(beta) || beta <= 0) {
-    throw new Error(`Invalid priors alpha=${String(alpha)} beta=${String(beta)}; expected positive numbers`);
+    throw new Error(
+      `Invalid priors alpha=${String(alpha)} beta=${String(beta)}; expected positive numbers`
+    );
   }
   const maxComponents = options?.featureLimits?.maxComponentsPerUnit ?? 16;
   const maxTags = options?.featureLimits?.maxTagsPerUnit ?? 32;
@@ -268,7 +275,9 @@ export function scoreAcceptancePrior(
       ? componentScores.reduce((sum, item) => sum + item.score, 0) / componentScores.length
       : undefined;
   const tagAvg =
-    tagScores.length > 0 ? tagScores.reduce((sum, item) => sum + item.score, 0) / tagScores.length : undefined;
+    tagScores.length > 0
+      ? tagScores.reduce((sum, item) => sum + item.score, 0) / tagScores.length
+      : undefined;
   const global = model.global.mean;
 
   const parts: Array<{ score: number; weight: number }> = [{ score: global, weight: 0.05 }];

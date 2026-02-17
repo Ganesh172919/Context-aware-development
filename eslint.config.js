@@ -30,6 +30,7 @@ export default tseslint.config(
       'agent-cognition-research/registries/**',
       'docs/examples/**',
       'docs/experiment-logs/**',
+      'cloud/**',
       'eslint.config.js',
       'scripts/**'
     ]

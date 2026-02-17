@@ -352,7 +352,9 @@ export function renderTaskPlanMarkdown(plan: TaskPlan): string {
         lines.push(`- [ ] ${item}`);
       }
       if (step.evidence_hooks.length > 0) {
-        lines.push(`- Evidence Hooks: ${step.evidence_hooks.map((hook) => `\`${hook}\``).join(', ')}`);
+        lines.push(
+          `- Evidence Hooks: ${step.evidence_hooks.map((hook) => `\`${hook}\``).join(', ')}`
+        );
       }
       lines.push('');
     }

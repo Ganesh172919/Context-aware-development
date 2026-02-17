@@ -34,8 +34,8 @@ The goal is to make the repo peer-review ready:
 | Architectural map stays alive                 | `agent-cognition-research/registries/component_registry.md`              | Component store + dependency invariants             | `cad comp validate`                        |
 | Iterative memory for long-horizon continuity  | `agent-cognition-research/protocols/iterative_memory.md`                 | Iteration store + “single in progress” rule         | `cad iter start/end/validate/index`        |
 | Retrieval efficiency                          | `agent-cognition-research/research/context_storage_and_retrieval.md`     | Retrieval algorithm + budget                        | `cad ctx package --budget ... --layer ...` |
-| Typed semantic memory graph                   | knowledge graph / relation-typing concepts                                | Cognition graph layer                               | `cad graph build/stats/neighbors`          |
-| Protocols as executable plans                 | protocol/checklist framing in research + invariants                       | Deterministic HTN planner + task sessions           | `cad plan task`, `cad task start/...`      |
+| Typed semantic memory graph                   | knowledge graph / relation-typing concepts                               | Cognition graph layer                               | `cad graph build/stats/neighbors`          |
+| Protocols as executable plans                 | protocol/checklist framing in research + invariants                      | Deterministic HTN planner + task sessions           | `cad plan task`, `cad task start/...`      |
 | Observability / drift detection               | research + protocols                                                     | Metrics + invariant checks                          | `cad metrics`, `cad check`                 |
 | Multi-agent handoff without server            | implicit in protocols                                                    | Bundle export/import + runtime merge + leases       | `cad bundle export/import`, `cad leases`   |
 

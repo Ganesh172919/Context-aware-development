@@ -49,7 +49,11 @@ function leasesLockPath(leasesDir: string): string {
   return path.join(leasesDir, '.leases.lock');
 }
 
-function leaseFileForResource(leasesDir: string, type: LeaseResourceType, resourceId: string): string {
+function leaseFileForResource(
+  leasesDir: string,
+  type: LeaseResourceType,
+  resourceId: string
+): string {
   const safeResourceId = resourceId.replaceAll(/[^\w.-]/g, '_');
   return path.join(leasesDir, `${type}.${safeResourceId}.json`);
 }
@@ -75,7 +79,10 @@ async function readLeaseFile(filePath: string): Promise<LeaseRecord> {
 function sortLeases(leases: LeaseRecord[]): LeaseRecord[] {
   return leases
     .slice()
-    .sort((left, right) => left.acquired_at.localeCompare(right.acquired_at) || left.id.localeCompare(right.id));
+    .sort(
+      (left, right) =>
+        left.acquired_at.localeCompare(right.acquired_at) || left.id.localeCompare(right.id)
+    );
 }
 
 export async function listLeases(options?: {

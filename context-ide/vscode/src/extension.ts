@@ -97,11 +97,34 @@ type ComponentAuditReport = {
   duplicate_locations: string[];
 };
 
+type SuggestionReason =
+  | 'changed_component'
+  | 'registry_update'
+  | 'cross_store_alignment'
+  | 'working_tree_summary';
+
+type SuggestionConfidence = 'low' | 'medium' | 'high';
+
 type ContextSuggestionEntry = {
   id: string;
   status: 'open' | 'applied' | 'dismissed';
-  reason: string;
+  reason: SuggestionReason;
   title: string;
+  rationale: string;
+  created_at: string;
+  updated_at: string;
+  draft?: {
+    statement?: string;
+    confidence?: SuggestionConfidence;
+    related?: string[];
+  };
+  metadata?: {
+    component_id?: string;
+  };
+  signal?: {
+    mode?: 'status' | 'diff' | 'since';
+    changed_files?: string[];
+  };
 };
 
 type ContextReviewEntry = {
@@ -296,6 +319,286 @@ function parseIdList(input: string): string[] {
         .filter(Boolean)
     )
   ].sort((a, b) => a.localeCompare(b));
+}
+
+const INBOX_PRIORITY_VERSION = 'inbox-priority.v1';
+
+function toSuggestionReasonPriority(reason: SuggestionReason): number {
+  switch (reason) {
+    case 'changed_component':
+      return 400;
+    case 'cross_store_alignment':
+      return 300;
+    case 'registry_update':
+      return 200;
+    case 'working_tree_summary':
+      return 100;
+    default:
+      return 0;
+  }
+}
+
+function toSuggestionConfidenceWeight(confidence: SuggestionConfidence | undefined): number {
+  if (confidence === 'high') return 30;
+  if (confidence === 'medium') return 20;
+  if (confidence === 'low') return 10;
+  return 0;
+}
+
+function toTimestampOrZero(value: string | undefined): number {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function computeSuggestionInboxScore(item: ContextSuggestionEntry): number {
+  const reasonWeight = toSuggestionReasonPriority(item.reason);
+  const confidenceWeight = toSuggestionConfidenceWeight(item.draft?.confidence);
+  return reasonWeight + confidenceWeight;
+}
+
+function sortOpenSuggestionsForInbox(items: ContextSuggestionEntry[]): ContextSuggestionEntry[] {
+  return items.slice().sort((left, right) => {
+    const scoreDelta = computeSuggestionInboxScore(right) - computeSuggestionInboxScore(left);
+    if (scoreDelta !== 0) return scoreDelta;
+    const updatedDelta = toTimestampOrZero(right.updated_at) - toTimestampOrZero(left.updated_at);
+    if (updatedDelta !== 0) return updatedDelta;
+    return left.id.localeCompare(right.id);
+  });
+}
+
+function shortText(value: string, max = 140): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= max) return trimmed;
+  return `${trimmed.slice(0, max - 3)}...`;
+}
+
+function toSuggestionReasonLabel(reason: SuggestionReason): string {
+  if (reason === 'changed_component') return 'Changed component';
+  if (reason === 'cross_store_alignment') return 'Cross-store alignment';
+  if (reason === 'registry_update') return 'Registry update';
+  return 'Working-tree summary';
+}
+
+function toInboxPreviewMarkdown(suggestions: ContextSuggestionEntry[]): string {
+  const lines: string[] = [
+    '# Context Suggestion Inbox',
+    '',
+    `Priority model: \`${INBOX_PRIORITY_VERSION}\``,
+    ''
+  ];
+  for (const suggestion of suggestions) {
+    const related = suggestion.draft?.related ?? [];
+    lines.push(`## ${suggestion.id} - ${suggestion.title}`);
+    lines.push('');
+    lines.push(
+      `- Reason: ${toSuggestionReasonLabel(suggestion.reason)} (\`${suggestion.reason}\`)`
+    );
+    lines.push(`- Confidence: \`${suggestion.draft?.confidence ?? 'unknown'}\``);
+    if (suggestion.metadata?.component_id) {
+      lines.push(`- Component: \`${suggestion.metadata.component_id}\``);
+    }
+    lines.push(`- Updated: \`${suggestion.updated_at}\``);
+    lines.push(`- Why suggested: ${suggestion.rationale}`);
+    if (suggestion.draft?.statement) {
+      lines.push(`- Draft statement: ${shortText(suggestion.draft.statement, 220)}`);
+    }
+    if (related.length > 0) {
+      lines.push(`- Related context: ${related.join(', ')}`);
+    }
+    lines.push('');
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function loadOpenSuggestions(
+  root: string,
+  out: vscode.OutputChannel
+): Promise<{
+  suggestions: ContextSuggestionEntry[];
+  errorShown: boolean;
+}> {
+  out.appendLine('$ cad ctx suggest list --status open --json');
+  const listRes = await runCad(root, ['ctx', 'suggest', 'list', '--status', 'open', '--json']);
+  if (listRes.exitCode !== 0) {
+    if (listRes.stdout.trim().length > 0) out.appendLine(listRes.stdout.trimEnd());
+    if (listRes.stderr.trim().length > 0) out.appendLine(listRes.stderr.trimEnd());
+    showCadFailure('ContextOS: failed to list context suggestions', listRes);
+    return { suggestions: [], errorShown: true };
+  }
+
+  try {
+    const parsed = JSON.parse(listRes.stdout) as ContextSuggestionEntry[];
+    return { suggestions: sortOpenSuggestionsForInbox(parsed), errorShown: false };
+  } catch {
+    if (listRes.stdout.trim().length > 0) out.appendLine(listRes.stdout.trimEnd());
+    vscode.window.showErrorMessage('ContextOS: failed to parse suggestion list JSON.');
+    return { suggestions: [], errorShown: true };
+  }
+}
+
+async function runSuggestionInboxTriage(root: string): Promise<void> {
+  const out = outChannel();
+  out.show(true);
+
+  const loaded = await loadOpenSuggestions(root, out);
+  if (loaded.errorShown) return;
+
+  const openSuggestions = loaded.suggestions;
+  if (openSuggestions.length === 0) {
+    vscode.window.showInformationMessage('ContextOS: no open context suggestions.');
+    return;
+  }
+
+  type SuggestionPick = vscode.QuickPickItem & {
+    suggestion: ContextSuggestionEntry;
+    score: number;
+  };
+  const picks: SuggestionPick[] = openSuggestions.map((item) => {
+    const score = computeSuggestionInboxScore(item);
+    const detailParts = [
+      `score=${score}`,
+      `reason=${item.reason}`,
+      `confidence=${item.draft?.confidence ?? 'unknown'}`,
+      `why=${shortText(item.rationale)}`
+    ];
+    if (item.metadata?.component_id)
+      detailParts.splice(2, 0, `component=${item.metadata.component_id}`);
+    return {
+      suggestion: item,
+      score,
+      label: `${item.id} - ${item.title}`,
+      description: `${toSuggestionReasonLabel(item.reason)} | ${item.updated_at}`,
+      detail: detailParts.join(' | ')
+    };
+  });
+
+  const selected = await vscode.window.showQuickPick<SuggestionPick>(picks, {
+    canPickMany: true,
+    placeHolder: `Select suggestion(s) to triage (${INBOX_PRIORITY_VERSION})`
+  });
+  if (!selected || selected.length === 0) return;
+
+  const selection = selected
+    .slice()
+    .sort(
+      (left, right) =>
+        right.score - left.score || left.suggestion.id.localeCompare(right.suggestion.id)
+    )
+    .map((item) => item.suggestion);
+
+  const preview = await vscode.workspace.openTextDocument({
+    language: 'markdown',
+    content: toInboxPreviewMarkdown(selection)
+  });
+  await vscode.window.showTextDocument(preview, { preview: true });
+
+  const action = await vscode.window.showQuickPick(
+    [
+      { label: `Apply ${selection.length} suggestion(s)`, value: 'apply' as const },
+      { label: `Dismiss ${selection.length} suggestion(s)`, value: 'dismiss' as const },
+      { label: 'Cancel', value: 'cancel' as const }
+    ],
+    { placeHolder: 'Choose inbox action' }
+  );
+  if (!action || action.value === 'cancel') return;
+
+  if (action.value === 'apply') {
+    const confirmation = await vscode.window.showWarningMessage(
+      `Apply ${selection.length} suggestion(s)? This writes Context units and updates Context/index.md.`,
+      { modal: true },
+      'Apply'
+    );
+    if (confirmation !== 'Apply') return;
+
+    const applied: Array<{ id: string; contextId?: string; file?: string }> = [];
+    const failed: Array<{ id: string; message: string }> = [];
+    for (const item of selection) {
+      out.appendLine(`$ cad ctx suggest apply ${item.id} --json`);
+      const applyRes = await runCad(root, ['ctx', 'suggest', 'apply', item.id, '--json']);
+      if (applyRes.exitCode !== 0) {
+        if (applyRes.stdout.trim().length > 0) out.appendLine(applyRes.stdout.trimEnd());
+        if (applyRes.stderr.trim().length > 0) out.appendLine(applyRes.stderr.trimEnd());
+        failed.push({
+          id: item.id,
+          message: formatCadFailureMessage('ContextOS: failed to apply suggestion', applyRes)
+        });
+        continue;
+      }
+
+      try {
+        const payload = JSON.parse(applyRes.stdout) as {
+          applied?: { id?: string; __meta?: { file?: string } };
+        };
+        applied.push({
+          id: item.id,
+          contextId: payload.applied?.id,
+          file: payload.applied?.__meta?.file
+        });
+      } catch {
+        if (applyRes.stdout.trim().length > 0) out.appendLine(applyRes.stdout.trimEnd());
+        failed.push({
+          id: item.id,
+          message: 'ContextOS: failed to parse apply result JSON.'
+        });
+      }
+    }
+
+    const firstFile = applied.find((item) => item.file)?.file;
+    if (firstFile) {
+      await openFile(firstFile);
+    }
+    if (failed.length === 0) {
+      vscode.window.showInformationMessage(`ContextOS: applied ${applied.length} suggestion(s).`);
+      return;
+    }
+    vscode.window.showWarningMessage(
+      `ContextOS: applied ${applied.length} suggestion(s), ${failed.length} failed. See output channel.`
+    );
+    for (const failure of failed) {
+      out.appendLine(`[inbox][apply][${failure.id}] ${failure.message}`);
+    }
+    return;
+  }
+
+  const dismissReasonRaw = await vscode.window.showInputBox({
+    prompt: 'Dismiss reason (optional, shared for all selected suggestions)',
+    value: 'dismissed_in_inbox_triage'
+  });
+  if (dismissReasonRaw === undefined) return;
+  const dismissReason = dismissReasonRaw.trim();
+
+  const dismissed: string[] = [];
+  const failed: Array<{ id: string; message: string }> = [];
+  for (const item of selection) {
+    const args = ['ctx', 'suggest', 'dismiss', item.id, '--json'];
+    if (dismissReason.length > 0) args.push('--reason', dismissReason);
+    out.appendLine(
+      `$ cad ${args.map((arg) => (arg.includes(' ') ? JSON.stringify(arg) : arg)).join(' ')}`
+    );
+    const dismissRes = await runCad(root, args);
+    if (dismissRes.exitCode !== 0) {
+      if (dismissRes.stdout.trim().length > 0) out.appendLine(dismissRes.stdout.trimEnd());
+      if (dismissRes.stderr.trim().length > 0) out.appendLine(dismissRes.stderr.trimEnd());
+      failed.push({
+        id: item.id,
+        message: formatCadFailureMessage('ContextOS: failed to dismiss suggestion', dismissRes)
+      });
+      continue;
+    }
+    dismissed.push(item.id);
+  }
+
+  if (failed.length === 0) {
+    vscode.window.showInformationMessage(`ContextOS: dismissed ${dismissed.length} suggestion(s).`);
+    return;
+  }
+  vscode.window.showWarningMessage(
+    `ContextOS: dismissed ${dismissed.length} suggestion(s), ${failed.length} failed. See output channel.`
+  );
+  for (const failure of failed) {
+    out.appendLine(`[inbox][dismiss][${failure.id}] ${failure.message}`);
+  }
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -862,17 +1165,20 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('contextos.startTaskSession', async () => {
+    vscode.commands.registerCommand('contextos.startTaskSession', async (seedTask?: string) => {
       const root = await getWorkspaceRoot();
       if (!root) {
         vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
         return;
       }
 
-      const task = await vscode.window.showInputBox({
-        prompt: 'Task description',
-        placeHolder: 'e.g. Refactor cache key derivation'
-      });
+      const task =
+        seedTask && seedTask.trim().length > 0
+          ? seedTask.trim()
+          : await vscode.window.showInputBox({
+              prompt: 'Task description',
+              placeHolder: 'e.g. Refactor cache key derivation'
+            });
       if (!task || task.trim().length === 0) return;
 
       const strategyPick = await vscode.window.showQuickPick(
@@ -905,7 +1211,7 @@ export function activate(context: vscode.ExtensionContext): void {
         'task',
         'start',
         '--task',
-        task.trim(),
+        task,
         '--strategy',
         strategyPick.value,
         '--json',
@@ -1019,9 +1325,15 @@ export function activate(context: vscode.ExtensionContext): void {
       }
 
       await openJsonPreview(payload);
-      vscode.window.showInformationMessage(
-        `ContextOS: checkpointed ${payload?.session_id ?? '(unknown)'} (suggestions: ${payload?.suggestion_count ?? 0}).`
-      );
+      const message = `ContextOS: checkpointed ${payload?.session_id ?? '(unknown)'} (suggestions: ${payload?.suggestion_count ?? 0}).`;
+      if ((payload?.suggestion_count ?? 0) > 0) {
+        const action = await vscode.window.showInformationMessage(message, 'Open Suggestion Inbox');
+        if (action === 'Open Suggestion Inbox') {
+          await vscode.commands.executeCommand('contextos.triageContextSuggestions');
+        }
+      } else {
+        vscode.window.showInformationMessage(message);
+      }
     })
   );
 
@@ -1084,7 +1396,7 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
 
-      let payload: { session_id?: string; iteration_id?: string } | undefined;
+      let payload: { session?: { id?: string }; iteration_id?: string } | undefined;
       try {
         payload = JSON.parse(res.stdout) as typeof payload;
       } catch {
@@ -1097,7 +1409,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
       await openJsonPreview(payload);
       vscode.window.showInformationMessage(
-        `ContextOS: closed session ${payload?.session_id ?? '(unknown)'}${payload?.iteration_id ? ` (iteration ${payload.iteration_id})` : ''}.`
+        `ContextOS: closed session ${payload?.session?.id ?? '(unknown)'}${payload?.iteration_id ? ` (iteration ${payload.iteration_id})` : ''}.`
       );
     })
   );
@@ -1327,7 +1639,13 @@ export function activate(context: vscode.ExtensionContext): void {
       }
 
       out.appendLine(res.stdout.trimEnd());
-      vscode.window.showInformationMessage('ContextOS: context package built.');
+      const action = await vscode.window.showInformationMessage(
+        'ContextOS: context package built.',
+        'Start Task Session'
+      );
+      if (action === 'Start Task Session') {
+        await vscode.commands.executeCommand('contextos.startTaskSession', task.trim());
+      }
     })
   );
 
@@ -1386,9 +1704,13 @@ export function activate(context: vscode.ExtensionContext): void {
       }
 
       out.appendLine(res.stdout.trimEnd());
-      vscode.window.showInformationMessage(
-        `ContextOS: profile-aware context package built (${packageProfile}).`
+      const action = await vscode.window.showInformationMessage(
+        `ContextOS: profile-aware context package built (${packageProfile}).`,
+        'Start Task Session'
       );
+      if (action === 'Start Task Session') {
+        await vscode.commands.executeCommand('contextos.startTaskSession', task.trim());
+      }
     })
   );
 
@@ -1430,7 +1752,24 @@ export function activate(context: vscode.ExtensionContext): void {
       for (const suggestion of payload.suggestions) {
         out.appendLine(`- ${suggestion.id} [${suggestion.reason}] ${suggestion.title}`);
       }
-      vscode.window.showInformationMessage(`ContextOS: generated ${count} context suggestion(s).`);
+      const action = await vscode.window.showInformationMessage(
+        `ContextOS: generated ${count} context suggestion(s).`,
+        'Open Suggestion Inbox'
+      );
+      if (action === 'Open Suggestion Inbox') {
+        await vscode.commands.executeCommand('contextos.triageContextSuggestions');
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.triageContextSuggestions', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+      await runSuggestionInboxTriage(root);
     })
   );
 

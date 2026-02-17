@@ -43,6 +43,7 @@ const GROUP_ORDER = [
   'Context',
   'Iterations',
   'context-ide',
+  'cloud',
   'schemas',
   '.github',
   '.vscode',

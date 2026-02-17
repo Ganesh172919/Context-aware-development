@@ -16,6 +16,7 @@ It shells out to the local `cad` CLI to:
 - run retrieval profile tuning (`cad ctx tune`)
 - compare retrieval report against baseline (`scripts/check-retrieval-regression.mjs`)
 - run local performance benchmark (`cad perf bench`)
+- triage context suggestions in bulk (`cad ctx suggest list/apply/dismiss`)
 
 It also shows active goals in the VS Code status bar (from `goals_registry.md`).
 

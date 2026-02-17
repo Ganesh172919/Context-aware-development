@@ -13,10 +13,7 @@
 import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
 import { tokenizeOrdered, tokenizeUnique } from '../shared/tokenization.js';
-import {
-  scoreAcceptancePrior,
-  type AcceptanceModel
-} from '../cognition/acceptanceModel.js';
+import { scoreAcceptancePrior, type AcceptanceModel } from '../cognition/acceptanceModel.js';
 
 export type ContextPackageGoal = {
   id: string;
@@ -396,7 +393,9 @@ function resolveStrategy(strategy?: string): RetrievalStrategy {
   ) {
     return value;
   }
-  throw new Error(`Invalid strategy ${strategy}; expected legacy|hybrid-v2|adaptive-v1|adaptive-v2`);
+  throw new Error(
+    `Invalid strategy ${strategy}; expected legacy|hybrid-v2|adaptive-v1|adaptive-v2`
+  );
 }
 
 function resolveHybridSettings(overrides?: Partial<HybridV2Settings>): HybridV2Settings {

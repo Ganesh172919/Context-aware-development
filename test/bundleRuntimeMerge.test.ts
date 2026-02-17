@@ -175,15 +175,7 @@ describe.sequential('bundle runtime merge', () => {
     );
 
     await runCad(
-      [
-        'bundle',
-        'import',
-        '--from',
-        bundlePath,
-        '--merge-runtime',
-        '--on-conflict',
-        'keep-local'
-      ],
+      ['bundle', 'import', '--from', bundlePath, '--merge-runtime', '--on-conflict', 'keep-local'],
       { cwd: projectRoot }
     );
 
@@ -241,10 +233,10 @@ describe.sequential('bundle runtime merge', () => {
       'utf8'
     );
 
-    const failed = await runCad(
-      ['bundle', 'import', '--from', bundlePath, '--merge-runtime'],
-      { cwd: projectRoot, expectFailure: true }
-    );
+    const failed = await runCad(['bundle', 'import', '--from', bundlePath, '--merge-runtime'], {
+      cwd: projectRoot,
+      expectFailure: true
+    });
     expect(failed.stderr).toContain('Runtime conflicts detected');
     expect(failed.stderr).toContain('task_sessions');
   }, 30_000);

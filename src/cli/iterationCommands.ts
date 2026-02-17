@@ -250,7 +250,13 @@ export function createIterationCommands(): Command {
           })
             .list()
             .then((goals) =>
-              [...new Set(goals.filter((goal) => goal.status === 'active').flatMap((goal) => goal.related_context))]
+              [
+                ...new Set(
+                  goals
+                    .filter((goal) => goal.status === 'active')
+                    .flatMap((goal) => goal.related_context)
+                )
+              ]
                 .filter((contextId) => contextId.trim().length > 0)
                 .sort((left, right) => left.localeCompare(right))
             )

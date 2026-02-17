@@ -313,7 +313,14 @@ describe('CLI profile/perf integration', () => {
       expect(packageJson.strategy).toBe('adaptive-v1');
       expect(Array.isArray(packageJson.explanation?.selected_units)).toBe(true);
 
-      const suggestRes = await runCli(['ctx', 'suggest', '--from-diff', '--json']);
+      const suggestRes = await runCli([
+        'ctx',
+        'suggest',
+        '--from-diff',
+        '--dir',
+        path.join(tempDir, 'suggestions'),
+        '--json'
+      ]);
       const suggestJson = JSON.parse(suggestRes.stdout) as { suggestions: unknown[] };
       expect(Array.isArray(suggestJson.suggestions)).toBe(true);
 

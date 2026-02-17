@@ -21,9 +21,11 @@ import process from 'node:process';
 import { createHash } from 'node:crypto';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { buildAdoptionSnapshot } from '../analytics/adoptionSnapshot.js';
+import { buildProductMetricsSnapshot } from '../analytics/productMetricsSnapshot.js';
 import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import { computeContextReview } from '../context-engine/contextReview.js';
+import { listContextSuggestions } from '../context-engine/contextSuggestion.js';
 import {
   canonicalizeRetrievalText,
   precomputeRetrievalHaystacks
@@ -198,6 +200,14 @@ export function createMetricsCommands(): Command {
       '--snapshot-file <file>',
       'Write a deterministic anonymized adoption snapshot JSON artifact to this file path'
     )
+    .option(
+      '--product-snapshot <dir>',
+      'Write a deterministic product metrics snapshot JSON artifact to this directory'
+    )
+    .option(
+      '--product-snapshot-file <file>',
+      'Write a deterministic product metrics snapshot JSON artifact to this file path'
+    )
     .option('--sessions-dir <path>', 'Task session directory (default: .cad/task-sessions)')
     .option(
       '--analytics-file <path>',
@@ -207,6 +217,7 @@ export function createMetricsCommands(): Command {
       '--feedback-file <path>',
       'Retrieval feedback JSONL file (default: .cad/feedback/events.jsonl)'
     )
+    .option('--suggestions-dir <path>', 'Context suggestion directory (default: .cad/suggestions)')
     .option(
       '--include-deprecated-context',
       'Include deprecated context units in review-overdue calculation'
@@ -220,9 +231,12 @@ export function createMetricsCommands(): Command {
         overdue: string;
         snapshot?: string;
         snapshotFile?: string;
+        productSnapshot?: string;
+        productSnapshotFile?: string;
         sessionsDir?: string;
         analyticsFile?: string;
         feedbackFile?: string;
+        suggestionsDir?: string;
         includeDeprecatedContext?: boolean;
         loadMode: string;
         cache?: boolean;
@@ -230,6 +244,13 @@ export function createMetricsCommands(): Command {
         if (options.snapshot && options.snapshotFile) {
           process.stderr.write(
             'Provide either --snapshot <dir> or --snapshot-file <file>, not both.\n'
+          );
+          process.exitCode = 1;
+          return;
+        }
+        if (options.productSnapshot && options.productSnapshotFile) {
+          process.stderr.write(
+            'Provide either --product-snapshot <dir> or --product-snapshot-file <file>, not both.\n'
           );
           process.exitCode = 1;
           return;
@@ -297,40 +318,48 @@ export function createMetricsCommands(): Command {
             projectRoot
           });
           if (!indexLoaded.cacheHit) {
-            throw new Error(
-              `Context index cache miss for key ${fingerprinted.key}. Rebuild with "cad ctx cache warm --index --include-deprecated".`
+            contextIndexCacheHit = false;
+            if (requestedLoadMode === 'index') {
+              throw new Error(
+                `Context index cache miss for key ${fingerprinted.key}. Rebuild with "cad ctx cache warm --index --include-deprecated".`
+              );
+            }
+            effectiveLoadMode = 'full';
+            derivedCacheFallbackRecomputes += 1;
+          } else {
+            contextIndexCacheHit = true;
+            indexUnitsForQuality = indexLoaded.units;
+            const contextUnits = indexLoaded.units.map((entry) =>
+              toParsedContextUnitFromCompiledIndex(entry)
             );
-          }
-          contextIndexCacheHit = true;
-          indexUnitsForQuality = indexLoaded.units;
-          const contextUnits = indexLoaded.units.map((entry) =>
-            toParsedContextUnitFromCompiledIndex(entry)
-          );
 
-          const [goals, decisions, invariants, components, iterations] = await Promise.all([
-            new GoalStore({
-              registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
-            }).list(),
-            new DecisionHistoryStore({
-              historyPath: path.join(layout.registriesRoot, 'decision_history.md')
-            }).list(),
-            new InvariantStore({
-              registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
-            }).list(),
-            new ComponentStore({
-              registryPath: path.join(layout.registriesRoot, 'component_registry.md')
-            }).list(),
-            new IterationStore({ rootDir: layout.iterationsRoot }).list()
-          ]);
-          payload = {
-            context_units: contextUnits,
-            goals,
-            decisions,
-            invariants,
-            components,
-            iterations
-          };
-        } else {
+            const [goals, decisions, invariants, components, iterations] = await Promise.all([
+              new GoalStore({
+                registryPath: path.join(layout.registriesRoot, 'goals_registry.md')
+              }).list(),
+              new DecisionHistoryStore({
+                historyPath: path.join(layout.registriesRoot, 'decision_history.md')
+              }).list(),
+              new InvariantStore({
+                registryPath: path.join(layout.registriesRoot, 'invariants_registry.md')
+              }).list(),
+              new ComponentStore({
+                registryPath: path.join(layout.registriesRoot, 'component_registry.md')
+              }).list(),
+              new IterationStore({ rootDir: layout.iterationsRoot }).list()
+            ]);
+            payload = {
+              context_units: contextUnits,
+              goals,
+              decisions,
+              invariants,
+              components,
+              iterations
+            };
+          }
+        }
+
+        if (effectiveLoadMode !== 'index') {
           const storeSnapshotResult = await loadStoreSnapshot({
             projectRoot,
             ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
@@ -344,7 +373,7 @@ export function createMetricsCommands(): Command {
           throw new Error('Unable to load metrics payload');
         }
 
-        const [feedbackEvents, taskSessions, productivityEvents] = await Promise.all([
+        const [feedbackEvents, taskSessions, productivityEvents, suggestions] = await Promise.all([
           readRetrievalFeedbackEvents({
             projectRoot,
             ...(options.feedbackFile ? { filePath: options.feedbackFile } : {})
@@ -356,6 +385,10 @@ export function createMetricsCommands(): Command {
           readProductivityEvents({
             projectRoot,
             ...(options.analyticsFile ? { filePath: options.analyticsFile } : {})
+          }).catch(() => []),
+          listContextSuggestions({
+            projectRoot,
+            ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
           }).catch(() => [])
         ]);
 
@@ -401,6 +434,24 @@ export function createMetricsCommands(): Command {
           increment(goalDoctorBySeverity, finding.severity);
         }
 
+        const productMetricsSnapshot = buildProductMetricsSnapshot({
+          projectRoot,
+          today: summary.today,
+          storePaths: {
+            contextRoot: layout.contextRoot,
+            iterationsRoot: layout.iterationsRoot,
+            registriesRoot: layout.registriesRoot,
+            hasProjectManifest: Boolean(layout.manifest),
+            fingerprintKey: cacheKey ?? 'unknown'
+          },
+          contextUnits: payload.context_units,
+          feedbackEvents,
+          taskSessions,
+          productivityEvents,
+          suggestions,
+          includeDeprecatedContext
+        });
+
         let snapshotOutFile: string | undefined;
         if (options.snapshot || options.snapshotFile) {
           if (options.snapshotFile) {
@@ -431,6 +482,23 @@ export function createMetricsCommands(): Command {
             }
           });
           await fs.writeFile(snapshotOutFile, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+        }
+
+        let productSnapshotOutFile: string | undefined;
+        if (options.productSnapshot || options.productSnapshotFile) {
+          if (options.productSnapshotFile) {
+            productSnapshotOutFile = path.resolve(projectRoot, options.productSnapshotFile);
+            await fs.mkdir(path.dirname(productSnapshotOutFile), { recursive: true });
+          } else {
+            const productSnapshotDir = path.resolve(projectRoot, options.productSnapshot!);
+            await fs.mkdir(productSnapshotDir, { recursive: true });
+            productSnapshotOutFile = path.join(productSnapshotDir, 'product-metrics.v1.json');
+          }
+          await fs.writeFile(
+            productSnapshotOutFile,
+            `${JSON.stringify(productMetricsSnapshot, null, 2)}\n`,
+            'utf8'
+          );
         }
 
         if (options.json) {
@@ -469,11 +537,21 @@ export function createMetricsCommands(): Command {
                     by_severity: goalDoctorBySeverity
                   }
                 },
+                product_metrics: productMetricsSnapshot,
                 ...summary,
                 ...(snapshotOutFile
                   ? {
                       adoption_snapshot: {
                         file: path.relative(projectRoot, snapshotOutFile).replaceAll('\\', '/')
+                      }
+                    }
+                  : {}),
+                ...(productSnapshotOutFile
+                  ? {
+                      product_metrics_snapshot: {
+                        file: path
+                          .relative(projectRoot, productSnapshotOutFile)
+                          .replaceAll('\\', '/')
                       }
                     }
                   : {})
@@ -557,6 +635,9 @@ export function createMetricsCommands(): Command {
             ).toFixed(1)}%\n`
           );
         }
+        process.stdout.write(
+          `Product metrics: activated=${productMetricsSnapshot.activation.activated}, weekly_active=${productMetricsSnapshot.retention.weekly_active_repository}, duplicate_cluster_rate=${(productMetricsSnapshot.quality.duplicate_cluster_rate * 100).toFixed(1)}%\n`
+        );
 
         if (summary.warnings.length > 0) {
           process.stdout.write('Warnings:\n');
@@ -565,6 +646,13 @@ export function createMetricsCommands(): Command {
         if (snapshotOutFile) {
           process.stdout.write(
             `Adoption snapshot: ${path.relative(projectRoot, snapshotOutFile).replaceAll('\\', '/')}\n`
+          );
+        }
+        if (productSnapshotOutFile) {
+          process.stdout.write(
+            `Product metrics snapshot: ${path
+              .relative(projectRoot, productSnapshotOutFile)
+              .replaceAll('\\', '/')}\n`
           );
         }
       }

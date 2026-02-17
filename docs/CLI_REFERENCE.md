@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-11
+last_verified: 2026-02-15
 review_cycle_days: 30
 source_of_truth: hybrid
 depends_on: []
@@ -37,7 +37,10 @@ Commands:
 - `perf` - local benchmark harness for scale/retrieval workflows
 - `task` - task session workflow automation
 - `init` - bootstrap ContextOS scaffolding in a repository
+- `gate` - CI governance wrapper for invariant/docs checks
+- `support` - local support artifact export (anonymized)
 - `ops` - maintainer operations and evidence tooling
+- `cloud` - Cloud sync + metrics upload (optional)
 - `check` - shortcut for `cad inv check`
 
 ### Project root resolution (monorepo/subdir-friendly)
@@ -631,6 +634,15 @@ Commands:
   leases                   Runtime coordination leases
   init [options]           Bootstrap ContextOS scaffolding for a repository
   ops                      Maintainer operations and evidence tooling
+  support                  Support artifact export (local-only)
+  gate [options]           Run repository governance checks for CI (invariants +
+                           optional docs drift)
+  cloud                    ContextOS Cloud sync + metrics (optional)
+  agent                    Autonomous agent run workflows (Cloud v2)
+  usage                    Cloud usage analytics and metering (v2)
+  billing                  Cloud billing and subscription (v2)
+  plugins                  Cloud plugin registry workflows (v2)
+  admin                    Cloud admin and control-plane snapshots (v2)
   check [options]          Shortcut for `cad inv check`
   help [command]           display help for command
 ```
@@ -1022,27 +1034,33 @@ Usage: cad metrics|stats [options]
 Analytics / observability (local metrics)
 
 Options:
-  --json                        Output as JSON
-  --today <date>                Override today (YYYY-MM-DD) for staleness
-                                metrics
-  --overdue <n>                 Max overdue context units to list (text output)
-                                (default: "10")
-  --snapshot <dir>              Write a deterministic anonymized adoption
-                                snapshot JSON artifact to this directory
-  --snapshot-file <file>        Write a deterministic anonymized adoption
-                                snapshot JSON artifact to this file path
-  --sessions-dir <path>         Task session directory (default:
-                                .cad/task-sessions)
-  --analytics-file <path>       Productivity events JSONL file (default:
-                                .cad/analytics/events.jsonl)
-  --feedback-file <path>        Retrieval feedback JSONL file (default:
-                                .cad/feedback/events.jsonl)
-  --include-deprecated-context  Include deprecated context units in
-                                review-overdue calculation
-  --load-mode <mode>            Context load mode: full|index|auto (default:
-                                "auto")
-  --no-cache                    Disable persistent cache lookup for this run
-  -h, --help                    display help for command
+  --json                          Output as JSON
+  --today <date>                  Override today (YYYY-MM-DD) for staleness
+                                  metrics
+  --overdue <n>                   Max overdue context units to list (text
+                                  output) (default: "10")
+  --snapshot <dir>                Write a deterministic anonymized adoption
+                                  snapshot JSON artifact to this directory
+  --snapshot-file <file>          Write a deterministic anonymized adoption
+                                  snapshot JSON artifact to this file path
+  --product-snapshot <dir>        Write a deterministic product metrics snapshot
+                                  JSON artifact to this directory
+  --product-snapshot-file <file>  Write a deterministic product metrics snapshot
+                                  JSON artifact to this file path
+  --sessions-dir <path>           Task session directory (default:
+                                  .cad/task-sessions)
+  --analytics-file <path>         Productivity events JSONL file (default:
+                                  .cad/analytics/events.jsonl)
+  --feedback-file <path>          Retrieval feedback JSONL file (default:
+                                  .cad/feedback/events.jsonl)
+  --suggestions-dir <path>        Context suggestion directory (default:
+                                  .cad/suggestions)
+  --include-deprecated-context    Include deprecated context units in
+                                  review-overdue calculation
+  --load-mode <mode>              Context load mode: full|index|auto (default:
+                                  "auto")
+  --no-cache                      Disable persistent cache lookup for this run
+  -h, --help                      display help for command
 ```
 
 ### Help: perf
@@ -1179,6 +1197,69 @@ Options:
   -h, --help  display help for command
 ```
 
+### Help: gate
+
+Command: `cad gate --help`
+
+```text
+Usage: cad gate [options]
+
+Run repository governance checks for CI (invariants + optional docs drift)
+
+Options:
+  --docs                    Run docs drift checks via a shell command
+  --docs-command <command>  Docs drift check command (default:
+                            CAD_GATE_DOCS_COMMAND or "npm run docs:check")
+  --json                    Output as JSON
+  -h, --help                display help for command
+```
+
+### Help: support
+
+Command: `cad support --help`
+
+```text
+Usage: cad support [options] [command]
+
+Support artifact export (local-only)
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  bundle [options]  Write anonymized support artifacts (snapshot + logs digest +
+                    config)
+  help [command]    display help for command
+```
+
+### Help: support bundle
+
+Command: `cad support bundle --help`
+
+```text
+Usage: cad support bundle [options]
+
+Write anonymized support artifacts (snapshot + logs digest + config)
+
+Options:
+  --out <dir>                   Output directory (default: .cad/support/latest)
+                                (default: ".cad/support/latest")
+  --today <date>                Override review date (YYYY-MM-DD) for product
+                                metrics
+  --sessions-dir <path>         Task session directory (default:
+                                .cad/task-sessions)
+  --analytics-file <path>       Productivity events JSONL file (default:
+                                .cad/analytics/events.jsonl)
+  --feedback-file <path>        Retrieval feedback JSONL file (default:
+                                .cad/feedback/events.jsonl)
+  --suggestions-dir <path>      Context suggestion directory (default:
+                                .cad/suggestions)
+  --include-deprecated-context  Include deprecated context units in product
+                                metric quality calculations
+  --json                        Output as JSON
+  -h, --help                    display help for command
+```
+
 ### Help: ops
 
 Command: `cad ops --help`
@@ -1227,6 +1308,64 @@ Options:
   --no-artifact-check  Skip on-disk artifact existence checks
   --json               Output as JSON
   -h, --help           display help for command
+```
+
+### Help: cloud
+
+Command: `cad cloud --help`
+
+```text
+Usage: cad cloud [options] [command]
+
+ContextOS Cloud sync + metrics (optional)
+
+Options:
+  -h, --help       display help for command
+
+Commands:
+  status           Show Cloud configuration for this repo
+  login [options]  Set Cloud URL + API key in .cad/cloud.json (gitignored)
+  link [options]   Link this repo to a Cloud project id
+  project          Manage Cloud projects
+  push [options]   Export a bundle and upload it to Cloud
+  pull [options]   Download latest Cloud bundle and import into local stores
+  metrics          Cloud metrics ingestion
+  help [command]   display help for command
+```
+
+### Help: cloud project
+
+Command: `cad cloud project --help`
+
+```text
+Usage: cad cloud project [options] [command]
+
+Manage Cloud projects
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  list              List projects visible to the API key
+  create [options]  Create a Cloud project
+  help [command]    display help for command
+```
+
+### Help: cloud metrics
+
+Command: `cad cloud metrics --help`
+
+```text
+Usage: cad cloud metrics [options] [command]
+
+Cloud metrics ingestion
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  push            Compute product metrics snapshot and upload to Cloud
+  help [command]  display help for command
 ```
 
 <!-- END GENERATED:cli-help-snapshots -->

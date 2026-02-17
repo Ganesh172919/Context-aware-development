@@ -12,7 +12,9 @@ export default defineConfig({
     preserveSymlinks: true
   },
   test: {
+    include: ['test/**/*.test.ts'],
     pool: 'threads',
+    fileParallelism: false,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],

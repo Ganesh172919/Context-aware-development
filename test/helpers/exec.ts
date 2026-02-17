@@ -105,7 +105,10 @@ export async function runCadCli(
   const cwd = options?.cwd ?? process.cwd();
   const distCli = path.resolve(cwd, 'dist', 'cli.js');
   try {
-    const [distStat, latestSrcMtime] = await Promise.all([fs.stat(distCli), getLatestSrcMtime(cwd)]);
+    const [distStat, latestSrcMtime] = await Promise.all([
+      fs.stat(distCli),
+      getLatestSrcMtime(cwd)
+    ]);
     if (distStat.mtimeMs >= latestSrcMtime) {
       return runNode([distCli, ...args], {
         cwd,

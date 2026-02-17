@@ -242,8 +242,9 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
     ...(session.protocol_events && session.protocol_events.length > 0
       ? {
           protocol_event_count: session.protocol_events.length,
-          protocol_event_types: [...new Set(session.protocol_events.map((event) => event.type))]
-            .sort((a, b) => a.localeCompare(b))
+          protocol_event_types: [
+            ...new Set(session.protocol_events.map((event) => event.type))
+          ].sort((a, b) => a.localeCompare(b))
         }
       : {}),
     session_id: alias,
@@ -325,7 +326,9 @@ export function buildAdoptionSnapshot(options: BuildAdoptionSnapshotOptions): Ad
     (item) => item.status === 'completed'
   ).length;
   const completedSessions = options.sessions.filter((item) => item.status === 'completed').length;
-  const taskSessionsWithPlanSummary = sessions.filter((item) => item.plan_steps_total !== undefined).length;
+  const taskSessionsWithPlanSummary = sessions.filter(
+    (item) => item.plan_steps_total !== undefined
+  ).length;
   const taskSessionsWithProtocolEvents = sessions.filter(
     (item) => (item.protocol_event_count ?? 0) > 0
   ).length;

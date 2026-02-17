@@ -207,7 +207,11 @@ export {
   releaseLeaseByResource
 } from '../runtime/leases.js';
 export type { LeaseRecord, LeaseResourceType } from '../runtime/leases.js';
-export { CadBundleSchema, CadBundleRuntimeSchema, stableStringify } from '../bundle/bundleSchema.js';
+export {
+  CadBundleSchema,
+  CadBundleRuntimeSchema,
+  stableStringify
+} from '../bundle/bundleSchema.js';
 export {
   buildBundleConflictEntry,
   buildBundleConflictReport,

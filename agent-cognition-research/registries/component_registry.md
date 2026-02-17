@@ -268,6 +268,7 @@ STABILITY_LEVELS:
       - "`cad iter` commands (list/get/start/end/add/validate/index)"
       - "`cad metrics` command (local analytics / health summary)"
       - "`cad bundle` commands (export/import portable registry bundle)"
+      - "`cad cloud` commands (sync bundles + upload product metrics)"
     requires:
       - COMP-002
       - COMP-004
@@ -281,6 +282,7 @@ STABILITY_LEVELS:
       - COMP-015
       - COMP-016
       - COMP-017
+      - COMP-018
       
   relationships:
     dependencies:
@@ -296,6 +298,7 @@ STABILITY_LEVELS:
       - COMP-015
       - COMP-016
       - COMP-017
+      - COMP-018
     dependents:
       - COMP-009
     related: []
@@ -888,6 +891,43 @@ STABILITY_LEVELS:
     tags: [task-session, productivity, protocol, runtime]
     owner: project
     notes: Session/protocol runtime substrate used by CLI commands and analytics.
+
+- id: COMP-018
+  name: ContextOS Cloud Client (Sync + Metrics)
+  type: infrastructure/adapter
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/cloud/cloudClient.ts
+    module: tooling
+
+  purpose:
+    description: Minimal HTTP client for the ContextOS Cloud API (bundles + metrics).
+    intent: Enable paid Cloud sync/backup and dashboards while keeping the canonical store local-first.
+
+  interfaces:
+    provides:
+      - CloudClient (Cloud API HTTP client)
+    requires: []
+
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+    related:
+      - COMP-012
+
+  history:
+    created: 2026-02-15
+    created_by: DEC-XXX
+    last_modified: 2026-02-15
+    modification_count: 1
+
+  metadata:
+    tags: [cloud, sync, bundle, metrics, monetization]
+    owner: project
+    notes: MVP cloud adapter; server implementation lives under cloud/ (separate deployable).
 ```
 <!-- CAD:END components-active -->
 

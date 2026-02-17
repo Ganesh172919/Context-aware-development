@@ -57,7 +57,10 @@ export function createLeasesCommands(): Command {
       if (!trimmed) throw new Error('Lease id/resource id must not be empty');
 
       if (trimmed.toUpperCase().startsWith('LSE-')) {
-        const released = await releaseLeaseById({ id: trimmed }, { projectRoot: layout.projectRoot });
+        const released = await releaseLeaseById(
+          { id: trimmed },
+          { projectRoot: layout.projectRoot }
+        );
         if (!released) {
           process.stderr.write(`Lease not found: ${trimmed}\n`);
           process.exitCode = 1;

@@ -323,7 +323,7 @@ Bundles are designed for multi-agent or multi-machine sharing without requiring 
 
 <!-- BEGIN GENERATED:schema-artifact-table -->
 
-Schema snapshot: **8 JSON schema artifacts** and **10 source schema modules**.
+Schema snapshot: **9 JSON schema artifacts** and **10 source schema modules**.
 
 ### JSON Schema Artifacts
 
@@ -334,6 +334,7 @@ Schema snapshot: **8 JSON schema artifacts** and **10 source schema modules**.
 | `schemas/context-unit.schema.json`         | ContextUnit                                  | 12                   | 12              |
 | `schemas/doc-metadata.schema.json`         | ContextOS Documentation Metadata             | 8                    | 8               |
 | `schemas/doc-traceability.schema.json`     | ContextOS Documentation Traceability Mapping | 3                    | 1               |
+| `schemas/product-metrics.schema.json`      | ProductMetricsSnapshot                       | 10                   | 10              |
 | `schemas/productivity-event.schema.json`   | ProductivityEvent                            | 7                    | 5               |
 | `schemas/retrieval-eval-suite.schema.json` | RetrievalEvalSuite                           | 3                    | 2               |
 | `schemas/task-session.schema.json`         | TaskSession                                  | 16                   | 12              |

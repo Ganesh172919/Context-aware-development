@@ -728,14 +728,16 @@ export function createPerfCommands(): Command {
         const acceptanceBenchUnits = contextUnits.slice(0, Math.min(contextUnits.length, 128));
         const acceptanceBenchEvents =
           acceptanceBenchUnits.length >= 2
-            ? acceptanceBenchUnits.slice(0, Math.min(acceptanceBenchUnits.length, 64)).map((unit, index) => {
-                const rejected = acceptanceBenchUnits[(index + 1) % acceptanceBenchUnits.length];
-                return {
-                  id: `FDB-BENCH-${String(index + 1).padStart(3, '0')}`,
-                  accepted_ids: [unit.id],
-                  rejected_ids: rejected ? [rejected.id] : []
-                };
-              })
+            ? acceptanceBenchUnits
+                .slice(0, Math.min(acceptanceBenchUnits.length, 64))
+                .map((unit, index) => {
+                  const rejected = acceptanceBenchUnits[(index + 1) % acceptanceBenchUnits.length];
+                  return {
+                    id: `FDB-BENCH-${String(index + 1).padStart(3, '0')}`,
+                    accepted_ids: [unit.id],
+                    rejected_ids: rejected ? [rejected.id] : []
+                  };
+                })
             : [];
         const graphInput = {
           context_units: contextUnits.map((unit) => ({
@@ -847,7 +849,7 @@ export function createPerfCommands(): Command {
           });
         };
 
-        const runSemsearchRankOnly = async (): Promise<void> => {
+        const runSemsearchRankOnly = (): void => {
           if (effectiveLoadMode === 'index') {
             semanticSearchContextIndexUnits(indexUnits, 'goal alignment', {
               limit: 10,
@@ -964,7 +966,7 @@ export function createPerfCommands(): Command {
           },
           {
             name: 'ctx_semsearch_rank',
-            fn: async () => runSemsearchRankOnly()
+            fn: () => runSemsearchRankOnly()
           },
           {
             name: 'ctx_semsearch_materialize',
@@ -982,7 +984,9 @@ export function createPerfCommands(): Command {
                 acceptanceBenchUnits.map((unit) => ({
                   id: unit.id,
                   type: unit.type,
-                  components: unit.scope.components.map((component) => component.trim().toLowerCase()),
+                  components: unit.scope.components.map((component) =>
+                    component.trim().toLowerCase()
+                  ),
                   tags: unit.tags.map((tag) => tag.trim().toLowerCase())
                 }))
               );

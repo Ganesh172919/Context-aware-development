@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-11
+last_verified: 2026-02-15
 review_cycle_days: 30
 source_of_truth: narrative
 depends_on: []
@@ -48,6 +48,7 @@ The extension contributes commands like:
 - "ContextOS: Checkpoint Task Session"
 - "ContextOS: Close Task Session"
 - "ContextOS: Generate Context Suggestions"
+- "ContextOS: Triage Context Suggestions"
 - "ContextOS: Apply Context Suggestion"
 - "ContextOS: Record Retrieval Feedback"
 
@@ -59,6 +60,7 @@ Notable UX behaviors (recent additions):
   - goal registry (`goals_registry.md`) for missing/broken links,
   - context unit files for overdue linked context.
 - **Review Due**: shows due/overdue review entries and opens the selected context file.
+- **Suggestion Inbox**: supports bulk triage (`open -> applied|dismissed`) with ranked picks, preview of rationale/draft, and one-click follow-up from generation/checkpoint flows.
 
 ---
 

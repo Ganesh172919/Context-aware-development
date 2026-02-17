@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProductMetricsSnapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "snapshot_id",
+    "captured_at",
+    "source",
+    "activation",
+    "retention",
+    "retrieval",
+    "suggestions",
+    "quality"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "cad.product_metrics_snapshot"
+    },
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "snapshot_id": {
+      "type": "string",
+      "pattern": "^PMS-[A-Z0-9]{8}$"
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_root",
+        "context_root",
+        "iterations_root",
+        "registries_root",
+        "has_project_manifest",
+        "fingerprint_key",
+        "source_fingerprint_sha256"
+      ],
+      "properties": {
+        "project_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "iterations_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "registries_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "has_project_manifest": {
+          "type": "boolean"
+        },
+        "fingerprint_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_fingerprint_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "activation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_days",
+        "has_init_manifest",
+        "invariant_check_signals",
+        "context_package_signals",
+        "cad_commands_7d",
+        "task_sessions_7d",
+        "activated"
+      ],
+      "properties": {
+        "window_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "has_init_manifest": {
+          "type": "boolean"
+        },
+        "invariant_check_signals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context_package_signals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cad_commands_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "task_sessions_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_days",
+        "cad_commands_7d",
+        "task_sessions_7d",
+        "weekly_active_repository"
+      ],
+      "properties": {
+        "window_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cad_commands_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "task_sessions_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "weekly_active_repository": {
+          "type": "boolean"
+        }
+      }
+    },
+    "retrieval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feedback_events",
+        "accepted_total",
+        "rejected_total",
+        "acceptance_rate",
+        "package_requests_7d",
+        "semsearch_requests_7d",
+        "by_strategy"
+      ],
+      "properties": {
+        "feedback_events": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "acceptance_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "package_requests_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "semsearch_requests_7d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "by_strategy": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "suggestions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "window_days",
+        "created_30d",
+        "applied_30d",
+        "dismissed_30d",
+        "acceptance_rate_30d"
+      ],
+      "properties": {
+        "window_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_30d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "applied_30d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dismissed_30d": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "acceptance_rate_30d": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "review_today",
+        "reviewable_context_units",
+        "overdue_review_count",
+        "due_soon_review_count",
+        "overdue_review_rate",
+        "duplicate_cluster_count",
+        "units_in_duplicate_clusters",
+        "max_duplicate_cluster_size",
+        "duplicate_cluster_rate"
+      ],
+      "properties": {
+        "review_today": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "reviewable_context_units": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overdue_review_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "due_soon_review_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overdue_review_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "duplicate_cluster_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "units_in_duplicate_clusters": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_duplicate_cluster_size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_cluster_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

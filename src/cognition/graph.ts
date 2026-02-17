@@ -1,4 +1,13 @@
-export type CognitionNodeType = 'CTX' | 'GOAL' | 'DEC' | 'INV' | 'COMP' | 'ITER' | 'TSK' | 'FDB' | 'SUG';
+export type CognitionNodeType =
+  | 'CTX'
+  | 'GOAL'
+  | 'DEC'
+  | 'INV'
+  | 'COMP'
+  | 'ITER'
+  | 'TSK'
+  | 'FDB'
+  | 'SUG';
 
 export type CognitionEdgeType =
   | 'GOAL_RELATED_CONTEXT'
@@ -180,7 +189,9 @@ function edgeId(type: CognitionEdgeType, from: string, to: string): string {
 }
 
 function sortNodes(nodes: CognitionGraphNode[]): CognitionGraphNode[] {
-  return nodes.slice().sort((left, right) => left.type.localeCompare(right.type) || left.id.localeCompare(right.id));
+  return nodes
+    .slice()
+    .sort((left, right) => left.type.localeCompare(right.type) || left.id.localeCompare(right.id));
 }
 
 function sortEdges(edges: CognitionGraphEdge[]): CognitionGraphEdge[] {
@@ -194,10 +205,7 @@ function sortEdges(edges: CognitionGraphEdge[]): CognitionGraphEdge[] {
     );
 }
 
-function ensureNode(
-  store: Map<string, CognitionGraphNode>,
-  node: CognitionGraphNode
-): void {
+function ensureNode(store: Map<string, CognitionGraphNode>, node: CognitionGraphNode): void {
   if (store.has(node.id)) return;
   store.set(node.id, node);
 }
@@ -211,7 +219,11 @@ function addEdge(
   store.set(id, { id, ...edge });
 }
 
-function createNode(id: string, type: CognitionNodeType, metadata: CognitionMetadata): CognitionGraphNode {
+function createNode(
+  id: string,
+  type: CognitionNodeType,
+  metadata: CognitionMetadata
+): CognitionGraphNode {
   return {
     id,
     type,
@@ -231,12 +243,18 @@ export function buildCognitionGraph(input: BuildCognitionGraphInput): CognitionG
     ensureNode(nodes, createNode(goal.id, 'GOAL', { status: goal.status }));
   }
   for (const decision of input.decisions) {
-    ensureNode(nodes, createNode(decision.id, 'DEC', { status: decision.status, type: decision.type }));
+    ensureNode(
+      nodes,
+      createNode(decision.id, 'DEC', { status: decision.status, type: decision.type })
+    );
   }
   for (const invariant of input.invariants) {
     ensureNode(
       nodes,
-      createNode(invariant.id, 'INV', { category: invariant.category, severity: invariant.severity })
+      createNode(invariant.id, 'INV', {
+        category: invariant.category,
+        severity: invariant.severity
+      })
     );
   }
   for (const component of input.components) {
@@ -429,7 +447,10 @@ function buildAdjacency(graph: CognitionGraph): Map<string, string[]> {
     adjacency.set(edge.from, from);
   }
   return new Map(
-    [...adjacency.entries()].map(([key, value]) => [key, [...value].sort((a, b) => a.localeCompare(b))])
+    [...adjacency.entries()].map(([key, value]) => [
+      key,
+      [...value].sort((a, b) => a.localeCompare(b))
+    ])
   );
 }
 
@@ -477,7 +498,11 @@ export function computeGraphMetrics(graph: CognitionGraph): CognitionGraphMetric
     .map((node) => node.id);
   const componentIds = graph.nodes.filter((node) => node.type === 'COMP').map((node) => node.id);
   const iterationIds = graph.nodes.filter((node) => node.type === 'ITER').map((node) => node.id);
-  const reachable = computeReachable(buildAdjacency(graph), [...activeGoalIds, ...componentIds, ...iterationIds]);
+  const reachable = computeReachable(buildAdjacency(graph), [
+    ...activeGoalIds,
+    ...componentIds,
+    ...iterationIds
+  ]);
 
   const orphanContextIds = graph.nodes
     .filter((node) => node.type === 'CTX' && !reachable.has(node.id))
@@ -517,7 +542,8 @@ export function computeGraphMetrics(graph: CognitionGraph): CognitionGraphMetric
     orphan_context_ids: orphanContextIds,
     coverage: {
       active_goals_total: activeGoalIds.length,
-      active_goals_with_context: activeGoalIds.filter((id) => activeGoalsWithContext.has(id)).length,
+      active_goals_with_context: activeGoalIds.filter((id) => activeGoalsWithContext.has(id))
+        .length,
       components_total: componentIds.length,
       components_with_context: componentIds.filter((id) => componentsWithContext.has(id)).length
     },

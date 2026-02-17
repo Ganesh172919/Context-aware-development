@@ -67,7 +67,7 @@ artifact      = packaged output (e.g. .tgz); treat as read-only
 
 <!-- BEGIN GENERATED:file-inventory -->
 
-Files indexed: **865**
+Files indexed: **1026**
 
 _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentionally excluded to keep this inventory focused on durable repository intent._
 
@@ -96,21 +96,27 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `SECURITY.md`                         | `md`        | `source`    | security policy and reporting process                |
 | `tsconfig.eslint.json`                | `json`      | `source`    | JSON configuration/data file                         |
 | `tsconfig.json`                       | `json`      | `source`    | JSON configuration/data file                         |
-| `vitest.config.ts`                    | `ts`        | `source`    |                                                      |
+| `vitest.config.ts`                    | `ts`        | `source`    | /\*.test.ts'],                                       |
 
-### src (91)
+### src (104)
 
 | Path                                              | Kind | Status   | Summary                                                                       |
 | ------------------------------------------------- | ---- | -------- | ----------------------------------------------------------------------------- |
 | `src/analytics/adoptionSnapshot.ts`               | `ts` | `source` | Adoption snapshot schema + builder (privacy-preserving analytics).            |
 | `src/analytics/metrics.ts`                        | `ts` | `source` | Repository metrics and health signals.                                        |
+| `src/analytics/productMetricsSnapshot.ts`         | `ts` | `source` | Product metrics snapshot schema + builder.                                    |
 | `src/architecture/moduleBoundaryCheck.ts`         | `ts` | `source` | Core module boundary check (architecture invariant).                          |
 | `src/bundle/bundleDiff.ts`                        | `ts` | `source` | Bundle conflict diff helpers.                                                 |
 | `src/bundle/bundleSchema.ts`                      | `ts` | `source` | Bundle schema + stable normalization helpers.                                 |
 | `src/cad-sdk/contextProvider.ts`                  | `ts` | `source` | `cad-sdk` — programmatic ContextOS retrieval.                                 |
 | `src/cad-sdk/index.ts`                            | `ts` | `source` | `cad-sdk` public export surface.                                              |
 | `src/cli.ts`                                      | `ts` | `source` | ContextOS CLI entrypoint.                                                     |
+| `src/cli/adminCommands.ts`                        | `ts` | `source` |                                                                               |
+| `src/cli/agentCommands.ts`                        | `ts` | `source` |                                                                               |
+| `src/cli/billingCommands.ts`                      | `ts` | `source` |                                                                               |
 | `src/cli/bundleCommands.ts`                       | `ts` | `source` | `cad bundle\|share` — Portable export/import/diff for multi-agent handoff.    |
+| `src/cli/cloudCommands.ts`                        | `ts` | `source` | `cad cloud` — ContextOS Cloud sync + metrics upload (MVP).                    |
+| `src/cli/cloudV2Common.ts`                        | `ts` | `source` |                                                                               |
 | `src/cli/componentCommands.ts`                    | `ts` | `source` | `cad comp\|component` — Component Registry commands.                          |
 | `src/cli/context/common.ts`                       | `ts` | `source` |                                                                               |
 | `src/cli/context/doctorCommands.ts`               | `ts` | `source` |                                                                               |
@@ -125,6 +131,7 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `src/cli/contextCommands.ts`                      | `ts` | `source` | `cad ctx` — Context Store commands.                                           |
 | `src/cli/decisionCommands.ts`                     | `ts` | `source` | `cad decision\|dec` — Decision Recorder commands.                             |
 | `src/cli/errorEnvelope.ts`                        | `ts` | `source` | CLI error envelope (human + machine-friendly).                                |
+| `src/cli/gateCommands.ts`                         | `ts` | `source` | `cad gate` command surface for CI governance checks.                          |
 | `src/cli/goalCommands.ts`                         | `ts` | `source` | `cad goal` — Goal Tracker commands.                                           |
 | `src/cli/graphCommands.ts`                        | `ts` | `source` |                                                                               |
 | `src/cli/initCommands.ts`                         | `ts` | `source` | `cad init` command (bootstrap scaffolding).                                   |
@@ -136,7 +143,12 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `src/cli/opsCommands.ts`                          | `ts` | `source` | `cad ops` command surface for maintainer workflows.                           |
 | `src/cli/perfCommands.ts`                         | `ts` | `source` | `cad perf` commands (local benchmarking).                                     |
 | `src/cli/planCommands.ts`                         | `ts` | `source` |                                                                               |
+| `src/cli/pluginsCommands.ts`                      | `ts` | `source` |                                                                               |
+| `src/cli/supportCommands.ts`                      | `ts` | `source` | `cad support` command surface for local support artifacts.                    |
 | `src/cli/taskCommands.ts`                         | `ts` | `source` | `cad task` commands (task-session workflow automation).                       |
+| `src/cli/usageCommands.ts`                        | `ts` | `source` |                                                                               |
+| `src/cloud/cloudClient.ts`                        | `ts` | `source` | Minimal Cloud API client used by `cad cloud ...`.                             |
+| `src/cloud/generated/cloudV2Manifest.ts`          | `ts` | `source` | Auto-generated by scripts/cloud/generate-cloud-sdk-manifest.mjs               |
 | `src/cognition/acceptanceModel.ts`                | `ts` | `source` |                                                                               |
 | `src/cognition/graph.ts`                          | `ts` | `source` |                                                                               |
 | `src/cognition/kernel.ts`                         | `ts` | `source` |                                                                               |
@@ -175,6 +187,7 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `src/planning/htnPlanner.ts`                      | `ts` | `source` |                                                                               |
 | `src/runtime/acceptanceModelCache.ts`             | `ts` | `source` |                                                                               |
 | `src/runtime/cachePolicy.ts`                      | `ts` | `source` |                                                                               |
+| `src/runtime/cloudConfig.ts`                      | `ts` | `source` | ContextOS Cloud local configuration (per-repo, gitignored).                   |
 | `src/runtime/contextCache.ts`                     | `ts` | `source` | Persistent retrieval/search caches keyed by store fingerprints.               |
 | `src/runtime/contextIndexCache.ts`                | `ts` | `source` | Persistent compiled-context index cache keyed by store fingerprints.          |
 | `src/runtime/evidenceManifest.ts`                 | `ts` | `source` | Evidence manifest schema + validation helpers.                                |
@@ -194,12 +207,15 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `src/shared/tokenization.ts`                      | `ts` | `source` | Shared tokenization / canonicalization helpers.                               |
 | `src/shared/yamlFile.ts`                          | `ts` | `source` | YAML file helpers (single-document and stable stringify).                     |
 
-### scripts (34)
+### scripts (37)
 
 | Path                                            | Kind  | Status   | Summary                                                                        |
 | ----------------------------------------------- | ----- | -------- | ------------------------------------------------------------------------------ |
 | `scripts/check-changelog-evidence.mjs`          | `mjs` | `source` | Release evidence template gate for `CHANGELOG.md`.                             |
 | `scripts/check-retrieval-regression.mjs`        | `mjs` | `source` | Retrieval regression gate (baseline comparison).                               |
+| `scripts/cloud/check-openapi-v2.mjs`            | `mjs` | `source` |                                                                                |
+| `scripts/cloud/generate-cloud-sdk-manifest.mjs` | `mjs` | `source` | Auto-generated by scripts/cloud/generate-cloud-sdk-manifest.mjs                |
+| `scripts/cloud/generate-openapi-v2.mjs`         | `mjs` | `source` |                                                                                |
 | `scripts/docs/check-all.mjs`                    | `mjs` | `source` | Documentation checks orchestrator.                                             |
 | `scripts/docs/check-anchors.mjs`                | `mjs` | `source` | Anchor link checker for Markdown docs.                                         |
 | `scripts/docs/check-frontmatter.mjs`            | `mjs` | `source` | Documentation frontmatter validator.                                           |
@@ -233,7 +249,7 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `scripts/test-stability.mjs`                    | `mjs` | `source` | Test stability runner.                                                         |
 | `scripts/verify-pack.mjs`                       | `mjs` | `source` | `npm pack` verification script.                                                |
 
-### docs (86)
+### docs (87)
 
 | Path                                                       | Kind    | Status      | Summary                                                                         |
 | ---------------------------------------------------------- | ------- | ----------- | ------------------------------------------------------------------------------- |
@@ -308,6 +324,7 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `docs/ops/docs-health.md`                                  | `md`    | `source`    | Documentation Health Scorecard (DOC-OPS-HEALTH)                                 |
 | `docs/ops/maintainer-evidence-checklist.md`                | `md`    | `source`    | Maintainer Evidence Checklist (One-Page) (DOC-OPS-EVIDENCE-CHECKLIST)           |
 | `docs/ops/release-rc-checklist.md`                         | `md`    | `source`    | Release Candidate Checklist (Template) (DOC-RELEASE-RC-CHECKLIST)               |
+| `docs/PRODUCT_METRICS_SPEC.md`                             | `md`    | `source`    | Product Metrics Spec (Phase 0) (DOC-PRODUCT-METRICS-SPEC)                       |
 | `docs/QUALITY_REVIEW.md`                                   | `md`    | `source`    | Quality Review (ContextOS) (DOC-QUALITY-REVIEW)                                 |
 | `docs/README.md`                                           | `md`    | `source`    | Documentation Index (ContextOS) (DOC-INDEX)                                     |
 | `docs/RELEASE.md`                                          | `md`    | `source`    | Release Guide (Maintainers) (DOC-RELEASE)                                       |
@@ -406,7 +423,97 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `context-ide/vscode/src/projectRoot.ts`       | `ts`   | `source`       |                                         |
 | `context-ide/vscode/tsconfig.json`            | `json` | `source`       | JSON configuration/data file            |
 
-### schemas (8)
+### cloud (85)
+
+| Path                                                                         | Kind          | Status   | Summary                                                                                                            |
+| ---------------------------------------------------------------------------- | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cloud/apps/web/.env.example`                                                | `example`     | `source` |                                                                                                                    |
+| `cloud/apps/web/next-env.d.ts`                                               | `ts`          | `source` | / <reference types="next" /> / <reference types="next/image-types/global" /> NOTE: This file should not be edited. |
+| `cloud/apps/web/next.config.mjs`                                             | `mjs`         | `source` | @type {import('next').NextConfig}                                                                                  |
+| `cloud/apps/web/package-lock.json`                                           | `json`        | `source` | JSON configuration/data file                                                                                       |
+| `cloud/apps/web/package.json`                                                | `json`        | `source` | JSON configuration/data file                                                                                       |
+| `cloud/apps/web/src/app/api/internal/api-keys/route.ts`                      | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/internal/jobs/scheduler/route.ts`                | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/internal/jobs/worker/route.ts`                   | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/internal/stripe/checkout/route.ts`               | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/stripe/webhook/route.ts`                         | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v1/ping/route.ts`                                | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v1/projects/[projectId]/bundles/latest/route.ts` | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v1/projects/[projectId]/bundles/route.ts`        | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v1/projects/[projectId]/metrics/route.ts`        | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v1/projects/route.ts`                            | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/agent/runs/[runId]/route.ts`                  | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/agent/runs/route.ts`                          | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/billing/subscription/route.ts`                | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/billing/usage/route.ts`                       | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/plugins/[pluginId]/install/route.ts`          | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/plugins/route.ts`                             | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/usage/events/route.ts`                        | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/v2/usage/summary/route.ts`                       | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/api/waitlist/route.ts`                               | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/api-keys/apiKeyForm.tsx`                   | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/api-keys/page.tsx`                         | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/billing/page.tsx`                          | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/billing/upgradeButton.tsx`                 | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/page.tsx`                                  | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/projects/[projectId]/page.tsx`             | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/projects/new/newProjectForm.tsx`           | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/projects/new/page.tsx`                     | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/dashboard/usage/page.tsx`                            | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/globals.css`                                         | `css`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/layout.tsx`                                          | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/login/loginForm.tsx`                                 | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/login/page.tsx`                                      | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/page.tsx`                                            | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/app/waitlistForm.tsx`                                    | `tsx`         | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/agent/modelRouter.ts`                                | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/agent/runPlanner.ts`                                 | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/audit.ts`                                        | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/auth.ts`                                         | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/entitlements.test.ts`                            | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/entitlements.ts`                                 | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/internalAuth.ts`                                 | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/limits.ts`                                       | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/metering.test.ts`                                | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/metering.ts`                                     | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/requestContext.test.ts`                          | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/requestContext.ts`                               | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/usageCost.ts`                                    | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/usageLedger.ts`                                  | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/v1Handler.ts`                                    | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/api/v2Handler.ts`                                    | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/jobs/processors/agentRuns.ts`                        | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/jobs/processors/billingDunning.ts`                   | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/jobs/processors/usageAlerts.ts`                      | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/jobs/queue.ts`                                       | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/obs/logger.ts`                                       | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/supabase/admin.ts`                                   | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/supabase/browser.ts`                                 | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/supabase/server.ts`                                  | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/lib/workspace/ensurePersonalOrg.ts`                      | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/src/middleware.ts`                                           | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/agentRunProcessor.test.ts`                              | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/entitlements.test.ts`                                   | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/internalAuth.test.ts`                                   | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/jobQueue.test.ts`                                       | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/meteringBuckets.test.ts`                                | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/modelRouter.test.ts`                                    | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/requestContext.test.ts`                                 | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/runPlanner.test.ts`                                     | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/test/usageCost.test.ts`                                      | `ts`          | `source` |                                                                                                                    |
+| `cloud/apps/web/tsconfig.json`                                               | `json`        | `source` | JSON configuration/data file                                                                                       |
+| `cloud/apps/web/tsconfig.tsbuildinfo`                                        | `tsbuildinfo` | `source` |                                                                                                                    |
+| `cloud/apps/web/vitest.config.ts`                                            | `ts`          | `source` |                                                                                                                    |
+| `cloud/openapi/v1.yaml`                                                      | `yaml`        | `source` | YAML configuration/data file                                                                                       |
+| `cloud/openapi/v2.yaml`                                                      | `yaml`        | `source` | YAML configuration/data file                                                                                       |
+| `cloud/README.md`                                                            | `md`          | `source` | ContextOS Cloud (Paid) — Local Dev + Production Scaffold                                                           |
+| `cloud/supabase/config.toml`                                                 | `toml`        | `source` |                                                                                                                    |
+| `cloud/supabase/migrations/20260215000000_init.sql`                          | `sql`         | `source` |                                                                                                                    |
+| `cloud/supabase/migrations/20260217000000_platform_hardening.sql`            | `sql`         | `source` |                                                                                                                    |
+| `cloud/supabase/migrations/20260218000000_agent_runtime_v2.sql`              | `sql`         | `source` |                                                                                                                    |
+| `cloud/supabase/migrations/20260219000000_worker_jobs_and_scheduling.sql`    | `sql`         | `source` |                                                                                                                    |
+
+### schemas (9)
 
 | Path                                       | Kind   | Status     | Summary                                          |
 | ------------------------------------------ | ------ | ---------- | ------------------------------------------------ |
@@ -415,11 +522,12 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `schemas/context-unit.schema.json`         | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
 | `schemas/doc-metadata.schema.json`         | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
 | `schemas/doc-traceability.schema.json`     | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
+| `schemas/product-metrics.schema.json`      | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
 | `schemas/productivity-event.schema.json`   | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
 | `schemas/retrieval-eval-suite.schema.json` | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
 | `schemas/task-session.schema.json`         | `json` | `artifact` | JSON Schema artifact (editor/validation support) |
 
-### .github (6)
+### .github (7)
 
 | Path                                      | Kind  | Status   | Summary                                 |
 | ----------------------------------------- | ----- | -------- | --------------------------------------- |
@@ -429,6 +537,7 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `.github/workflows/nightly-scale.yml`     | `yml` | `source` | CI workflow definition (GitHub Actions) |
 | `.github/workflows/nightly-stability.yml` | `yml` | `source` | CI workflow definition (GitHub Actions) |
 | `.github/workflows/release.yml`           | `yml` | `source` | CI workflow definition (GitHub Actions) |
+| `.github/workflows/vscode-package.yml`    | `yml` | `source` | CI workflow definition (GitHub Actions) |
 
 ### .vscode (2)
 
@@ -437,7 +546,7 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `.vscode/launch.json` | `json` | `source` | VS Code workspace configuration |
 | `.vscode/tasks.json`  | `json` | `source` | VS Code workspace configuration |
 
-### dist (364)
+### dist (416)
 
 | Path                                                     | Kind  | Status         | Summary                                                                       |
 | -------------------------------------------------------- | ----- | -------------- | ----------------------------------------------------------------------------- |
@@ -449,6 +558,10 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `dist/analytics/metrics.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/analytics/metrics.js`                              | `js`  | `build-output` |                                                                               |
 | `dist/analytics/metrics.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/analytics/productMetricsSnapshot.d.ts`             | `ts`  | `build-output` |                                                                               |
+| `dist/analytics/productMetricsSnapshot.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/analytics/productMetricsSnapshot.js`               | `js`  | `build-output` | Product metrics snapshot schema + builder.                                    |
+| `dist/analytics/productMetricsSnapshot.js.map`           | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/architecture/moduleBoundaryCheck.d.ts`             | `ts`  | `build-output` |                                                                               |
 | `dist/architecture/moduleBoundaryCheck.d.ts.map`         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/architecture/moduleBoundaryCheck.js`               | `js`  | `build-output` | Core module boundary check (architecture invariant).                          |
@@ -473,10 +586,30 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `dist/cli.d.ts.map`                                      | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli.js`                                            | `js`  | `build-output` | ContextOS CLI entrypoint.                                                     |
 | `dist/cli.js.map`                                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/adminCommands.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cli/adminCommands.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/adminCommands.js`                              | `js`  | `build-output` |                                                                               |
+| `dist/cli/adminCommands.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/agentCommands.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cli/agentCommands.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/agentCommands.js`                              | `js`  | `build-output` |                                                                               |
+| `dist/cli/agentCommands.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/billingCommands.d.ts`                          | `ts`  | `build-output` |                                                                               |
+| `dist/cli/billingCommands.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/billingCommands.js`                            | `js`  | `build-output` |                                                                               |
+| `dist/cli/billingCommands.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/bundleCommands.d.ts`                           | `ts`  | `build-output` | `cad bundle\|share` — Portable export/import/diff for multi-agent handoff.    |
 | `dist/cli/bundleCommands.d.ts.map`                       | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/bundleCommands.js`                             | `js`  | `build-output` | `cad bundle\|share` — Portable export/import/diff for multi-agent handoff.    |
 | `dist/cli/bundleCommands.js.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/cloudCommands.d.ts`                            | `ts`  | `build-output` | `cad cloud` — ContextOS Cloud sync + metrics upload (MVP).                    |
+| `dist/cli/cloudCommands.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/cloudCommands.js`                              | `js`  | `build-output` | `cad cloud` — ContextOS Cloud sync + metrics upload (MVP).                    |
+| `dist/cli/cloudCommands.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/cloudV2Common.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cli/cloudV2Common.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/cloudV2Common.js`                              | `js`  | `build-output` |                                                                               |
+| `dist/cli/cloudV2Common.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/componentCommands.d.ts`                        | `ts`  | `build-output` | `cad comp\|component` — Component Registry commands.                          |
 | `dist/cli/componentCommands.d.ts.map`                    | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/componentCommands.js`                          | `js`  | `build-output` | `cad comp\|component` — Component Registry commands.                          |
@@ -533,6 +666,10 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `dist/cli/errorEnvelope.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/errorEnvelope.js`                              | `js`  | `build-output` | CLI error envelope (human + machine-friendly).                                |
 | `dist/cli/errorEnvelope.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/gateCommands.d.ts`                             | `ts`  | `build-output` | `cad gate` command surface for CI governance checks.                          |
+| `dist/cli/gateCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/gateCommands.js`                               | `js`  | `build-output` | `cad gate` command surface for CI governance checks.                          |
+| `dist/cli/gateCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/goalCommands.d.ts`                             | `ts`  | `build-output` | `cad goal` — Goal Tracker commands.                                           |
 | `dist/cli/goalCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/goalCommands.js`                               | `js`  | `build-output` | `cad goal` — Goal Tracker commands.                                           |
@@ -577,10 +714,30 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `dist/cli/planCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/planCommands.js`                               | `js`  | `build-output` |                                                                               |
 | `dist/cli/planCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/pluginsCommands.d.ts`                          | `ts`  | `build-output` |                                                                               |
+| `dist/cli/pluginsCommands.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/pluginsCommands.js`                            | `js`  | `build-output` |                                                                               |
+| `dist/cli/pluginsCommands.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/supportCommands.d.ts`                          | `ts`  | `build-output` | `cad support` command surface for local support artifacts.                    |
+| `dist/cli/supportCommands.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/supportCommands.js`                            | `js`  | `build-output` | `cad support` command surface for local support artifacts.                    |
+| `dist/cli/supportCommands.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/taskCommands.d.ts`                             | `ts`  | `build-output` | `cad task` commands (task-session workflow automation).                       |
 | `dist/cli/taskCommands.d.ts.map`                         | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cli/taskCommands.js`                               | `js`  | `build-output` | `cad task` commands (task-session workflow automation).                       |
 | `dist/cli/taskCommands.js.map`                           | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/usageCommands.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cli/usageCommands.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cli/usageCommands.js`                              | `js`  | `build-output` |                                                                               |
+| `dist/cli/usageCommands.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cloud/cloudClient.d.ts`                            | `ts`  | `build-output` |                                                                               |
+| `dist/cloud/cloudClient.d.ts.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cloud/cloudClient.js`                              | `js`  | `build-output` | Minimal Cloud API client used by `cad cloud ...`.                             |
+| `dist/cloud/cloudClient.js.map`                          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cloud/generated/cloudV2Manifest.d.ts`              | `ts`  | `build-output` | Auto-generated by scripts/cloud/generate-cloud-sdk-manifest.mjs               |
+| `dist/cloud/generated/cloudV2Manifest.d.ts.map`          | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/cloud/generated/cloudV2Manifest.js`                | `js`  | `build-output` | Auto-generated by scripts/cloud/generate-cloud-sdk-manifest.mjs               |
+| `dist/cloud/generated/cloudV2Manifest.js.map`            | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cognition/acceptanceModel.d.ts`                    | `ts`  | `build-output` |                                                                               |
 | `dist/cognition/acceptanceModel.d.ts.map`                | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/cognition/acceptanceModel.js`                      | `js`  | `build-output` |                                                                               |
@@ -733,6 +890,10 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `dist/runtime/cachePolicy.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/cachePolicy.js`                            | `js`  | `build-output` |                                                                               |
 | `dist/runtime/cachePolicy.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/cloudConfig.d.ts`                          | `ts`  | `build-output` |                                                                               |
+| `dist/runtime/cloudConfig.d.ts.map`                      | `map` | `build-output` | sourcemap (generated)                                                         |
+| `dist/runtime/cloudConfig.js`                            | `js`  | `build-output` | ContextOS Cloud local configuration (per-repo, gitignored).                   |
+| `dist/runtime/cloudConfig.js.map`                        | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/contextCache.d.ts`                         | `ts`  | `build-output` |                                                                               |
 | `dist/runtime/contextCache.d.ts.map`                     | `map` | `build-output` | sourcemap (generated)                                                         |
 | `dist/runtime/contextCache.js`                           | `js`  | `build-output` | Persistent retrieval/search caches keyed by store fingerprints.               |
@@ -930,81 +1091,86 @@ _Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentiona
 | `coverage/sort-arrow-sprite.png`                                        | `png`  | `build-output` | binary artifact |
 | `coverage/sorter.js`                                                    | `js`   | `build-output` |                 |
 
-### test (71)
+### test (76)
 
-| Path                                             | Kind | Status   | Summary                                                                               |
-| ------------------------------------------------ | ---- | -------- | ------------------------------------------------------------------------------------- |
-| `test/acceptanceModel.test.ts`                   | `ts` | `source` |                                                                                       |
-| `test/acceptanceModelCache.test.ts`              | `ts` | `source` |                                                                                       |
-| `test/adoptionCheckScript.test.ts`               | `ts` | `source` | Integration-ish tests for the adoption signals checker script.                        |
-| `test/baselineDashboardScript.test.ts`           | `ts` | `source` |                                                                                       |
-| `test/bm25Search.test.ts`                        | `ts` | `source` |                                                                                       |
-| `test/bundleImportConflicts.test.ts`             | `ts` | `source` | Tests for bundle conflict visibility and deterministic import strategies.             |
-| `test/bundleRuntimeMerge.test.ts`                | `ts` | `source` |                                                                                       |
-| `test/cachePolicy.test.ts`                       | `ts` | `source` |                                                                                       |
-| `test/cadSdkExports.test.ts`                     | `ts` | `source` | Tests for the published SDK surface.                                                  |
-| `test/cliIntegrationProfiles.test.ts`            | `ts` | `source` | CLI integration tests for profiled retrieval workflows.                               |
-| `test/cognitionGraph.test.ts`                    | `ts` | `source` |                                                                                       |
-| `test/cognitionKernel.test.ts`                   | `ts` | `source` |                                                                                       |
-| `test/componentIntelligence.test.ts`             | `ts` | `source` | Tests for component intelligence helpers.                                             |
-| `test/componentStore.test.ts`                    | `ts` | `source` | Tests for the Component Store (registry parsing + validation).                        |
-| `test/contextCache.test.ts`                      | `ts` | `source` | Tests for persistent context retrieval/search caches (`src/runtime/contextCache.ts`). |
-| `test/contextDoctor.test.ts`                     | `ts` | `source` | Tests for `runContextDoctor()` diagnostics.                                           |
-| `test/contextDoctorRegression.test.ts`           | `ts` | `source` | Regression tests for context doctor findings and report stability.                    |
-| `test/contextMaterializer.test.ts`               | `ts` | `source` |                                                                                       |
-| `test/contextPackage.test.ts`                    | `ts` | `source` | Tests for context package retrieval (`buildContextPackage`).                          |
-| `test/contextProvider.test.ts`                   | `ts` | `source` | Tests for the SDK `ContextProvider`.                                                  |
-| `test/contextQualityGateScript.test.ts`          | `ts` | `source` |                                                                                       |
-| `test/contextReview.test.ts`                     | `ts` | `source` |                                                                                       |
-| `test/contextStore.test.ts`                      | `ts` | `source` | Tests for Context Store CRUD + indexing.                                              |
-| `test/contextSuggestion.test.ts`                 | `ts` | `source` | Tests for context suggestion lifecycle.                                               |
-| `test/contextValue.test.ts`                      | `ts` | `source` |                                                                                       |
-| `test/contextValueCliIntegration.test.ts`        | `ts` | `source` |                                                                                       |
-| `test/ctxReviewCliIntegration.test.ts`           | `ts` | `source` |                                                                                       |
-| `test/decisionHistoryStore.test.ts`              | `ts` | `source` | Tests for Decision History Store (registry parsing + validation).                     |
-| `test/docsCliReferenceCoverage.test.ts`          | `ts` | `source` |                                                                                       |
-| `test/docsExamples.test.ts`                      | `ts` | `source` | Docs examples validity tests.                                                         |
-| `test/docsGenerationDeterminism.test.ts`         | `ts` | `source` | Docs generation determinism tests.                                                    |
-| `test/docsLinkIntegrity.test.ts`                 | `ts` | `source` | Docs link integrity tests.                                                            |
-| `test/docsTraceability.test.ts`                  | `ts` | `source` | Tests for traceability matrix generation and invariants.                              |
-| `test/errorEnvelope.test.ts`                     | `ts` | `source` | Tests for CLI error envelope formatting.                                              |
-| `test/evalSchema.test.ts`                        | `ts` | `source` | Tests for retrieval evaluation schemas.                                               |
-| `test/evidenceManifest.test.ts`                  | `ts` | `source` | Tests for evidence manifest schema + artifact reference validation.                   |
-| `test/feedbackStore.test.ts`                     | `ts` | `source` | Tests for retrieval feedback storage + aggregation.                                   |
-| `test/goalDoctor.test.ts`                        | `ts` | `source` | Tests for Goal Doctor (goal↔context drift signals).                                   |
-| `test/goalStore.test.ts`                         | `ts` | `source` | Tests for Goal Store (registry parsing + validation).                                 |
-| `test/graphCache.test.ts`                        | `ts` | `source` |                                                                                       |
-| `test/graphSuggestionConnectivity.test.ts`       | `ts` | `source` |                                                                                       |
-| `test/helpers/exec.ts`                           | `ts` | `source` | Test helper for executing CLI and Node scripts.                                       |
-| `test/htnPlanner.test.ts`                        | `ts` | `source` |                                                                                       |
-| `test/indexModeMetricsParity.test.ts`            | `ts` | `source` |                                                                                       |
-| `test/indexModeRetrievalParity.test.ts`          | `ts` | `source` |                                                                                       |
-| `test/indexModeSemsearchParity.test.ts`          | `ts` | `source` |                                                                                       |
-| `test/initCommand.test.ts`                       | `ts` | `source` | Tests for `cad init` scaffolding behavior.                                            |
-| `test/invariantCheckCache.test.ts`               | `ts` | `source` | Tests for invariant check caching / store snapshot behavior.                          |
-| `test/invariantStore.test.ts`                    | `ts` | `source` | Tests for Invariant Store (registry parsing + validation).                            |
-| `test/iterationStore.test.ts`                    | `ts` | `source` | Tests for Iteration Store CRUD + index generation.                                    |
-| `test/leasesCommands.test.ts`                    | `ts` | `source` |                                                                                       |
-| `test/metrics.test.ts`                           | `ts` | `source` | Unit tests for repository metrics computation.                                        |
-| `test/metricsCliIntegration.test.ts`             | `ts` | `source` | Integration tests for the `cad metrics` CLI surface.                                  |
-| `test/moduleBoundaryCheck.test.ts`               | `ts` | `source` | Tests for the core module boundary checker invariant.                                 |
-| `test/opsEvidenceVerify.test.ts`                 | `ts` | `source` | CLI integration tests for `cad ops evidence verify`.                                  |
-| `test/projectRootDiscoveryIntegration.test.ts`   | `ts` | `source` | Integration tests for project-root discovery / monorepo-friendly execution.           |
-| `test/README.md`                                 | `md` | `source` | Test Suite (Vitest)                                                                   |
-| `test/refreshEvidenceQuick.test.ts`              | `ts` | `source` |                                                                                       |
-| `test/retrievalAdaptiveCatalog.test.ts`          | `ts` | `source` | Tests for adaptive retrieval behavior.                                                |
-| `test/retrievalEvaluation.test.ts`               | `ts` | `source` | Tests for retrieval suite evaluation (`cad ctx eval` core logic).                     |
-| `test/retrievalProfileSchema.test.ts`            | `ts` | `source` | Tests for retrieval profile schema parsing and validation.                            |
-| `test/retrievalRegressionScript.test.ts`         | `ts` | `source` | Tests for the retrieval regression script (`scripts/check-retrieval-regression.mjs`). |
-| `test/retrievalTuning.test.ts`                   | `ts` | `source` | Tests for retrieval profile tuning.                                                   |
-| `test/scaleRegressionScript.test.ts`             | `ts` | `source` | Tests for `scripts/ops/check-scale-regression.mjs`.                                   |
-| `test/sdkCliParity.test.ts`                      | `ts` | `source` |                                                                                       |
-| `test/semanticSearch.test.ts`                    | `ts` | `source` | Tests for deterministic semantic-ish search (feature hashing).                        |
-| `test/storeCache.test.ts`                        | `ts` | `source` | Tests for store snapshot caching (`src/runtime/storeCache.ts`).                       |
-| `test/taskSession.test.ts`                       | `ts` | `source` | Tests for task session storage + productivity events.                                 |
-| `test/tokenization.test.ts`                      | `ts` | `source` |                                                                                       |
-| `test/vscodeCliInterop.test.ts`                  | `ts` | `source` | Tests for VS Code extension CLI argument builders.                                    |
-| `test/vscodeProjectRootAndCadResolution.test.ts` | `ts` | `source` |                                                                                       |
+| Path                                                | Kind | Status   | Summary                                                                               |
+| --------------------------------------------------- | ---- | -------- | ------------------------------------------------------------------------------------- |
+| `test/acceptanceModel.test.ts`                      | `ts` | `source` |                                                                                       |
+| `test/acceptanceModelCache.test.ts`                 | `ts` | `source` |                                                                                       |
+| `test/adoptionCheckScript.test.ts`                  | `ts` | `source` | Integration-ish tests for the adoption signals checker script.                        |
+| `test/baselineDashboardScript.test.ts`              | `ts` | `source` |                                                                                       |
+| `test/bm25Search.test.ts`                           | `ts` | `source` |                                                                                       |
+| `test/bundleImportConflicts.test.ts`                | `ts` | `source` | Tests for bundle conflict visibility and deterministic import strategies.             |
+| `test/bundleRuntimeMerge.test.ts`                   | `ts` | `source` |                                                                                       |
+| `test/cachePolicy.test.ts`                          | `ts` | `source` |                                                                                       |
+| `test/cadSdkExports.test.ts`                        | `ts` | `source` | Tests for the published SDK surface.                                                  |
+| `test/cliIntegrationProfiles.test.ts`               | `ts` | `source` | CLI integration tests for profiled retrieval workflows.                               |
+| `test/cloudClientV2.test.ts`                        | `ts` | `source` |                                                                                       |
+| `test/cloudOpenApiV2.test.ts`                       | `ts` | `source` |                                                                                       |
+| `test/cognitionGraph.test.ts`                       | `ts` | `source` |                                                                                       |
+| `test/cognitionKernel.test.ts`                      | `ts` | `source` |                                                                                       |
+| `test/componentIntelligence.test.ts`                | `ts` | `source` | Tests for component intelligence helpers.                                             |
+| `test/componentStore.test.ts`                       | `ts` | `source` | Tests for the Component Store (registry parsing + validation).                        |
+| `test/contextCache.test.ts`                         | `ts` | `source` | Tests for persistent context retrieval/search caches (`src/runtime/contextCache.ts`). |
+| `test/contextDoctor.test.ts`                        | `ts` | `source` | Tests for `runContextDoctor()` diagnostics.                                           |
+| `test/contextDoctorRegression.test.ts`              | `ts` | `source` | Regression tests for context doctor findings and report stability.                    |
+| `test/contextMaterializer.test.ts`                  | `ts` | `source` |                                                                                       |
+| `test/contextPackage.test.ts`                       | `ts` | `source` | Tests for context package retrieval (`buildContextPackage`).                          |
+| `test/contextProvider.test.ts`                      | `ts` | `source` | Tests for the SDK `ContextProvider`.                                                  |
+| `test/contextQualityGateScript.test.ts`             | `ts` | `source` |                                                                                       |
+| `test/contextReview.test.ts`                        | `ts` | `source` |                                                                                       |
+| `test/contextStore.test.ts`                         | `ts` | `source` | Tests for Context Store CRUD + indexing.                                              |
+| `test/contextSuggestion.test.ts`                    | `ts` | `source` | Tests for context suggestion lifecycle.                                               |
+| `test/contextValue.test.ts`                         | `ts` | `source` |                                                                                       |
+| `test/contextValueCliIntegration.test.ts`           | `ts` | `source` |                                                                                       |
+| `test/ctxReviewCliIntegration.test.ts`              | `ts` | `source` |                                                                                       |
+| `test/decisionHistoryStore.test.ts`                 | `ts` | `source` | Tests for Decision History Store (registry parsing + validation).                     |
+| `test/docsCliReferenceCoverage.test.ts`             | `ts` | `source` |                                                                                       |
+| `test/docsExamples.test.ts`                         | `ts` | `source` | Docs examples validity tests.                                                         |
+| `test/docsGenerationDeterminism.test.ts`            | `ts` | `source` | Docs generation determinism tests.                                                    |
+| `test/docsLinkIntegrity.test.ts`                    | `ts` | `source` | Docs link integrity tests.                                                            |
+| `test/docsTraceability.test.ts`                     | `ts` | `source` | Tests for traceability matrix generation and invariants.                              |
+| `test/errorEnvelope.test.ts`                        | `ts` | `source` | Tests for CLI error envelope formatting.                                              |
+| `test/evalSchema.test.ts`                           | `ts` | `source` | Tests for retrieval evaluation schemas.                                               |
+| `test/evidenceManifest.test.ts`                     | `ts` | `source` | Tests for evidence manifest schema + artifact reference validation.                   |
+| `test/feedbackStore.test.ts`                        | `ts` | `source` | Tests for retrieval feedback storage + aggregation.                                   |
+| `test/gateCliIntegration.test.ts`                   | `ts` | `source` | Integration tests for `cad gate`.                                                     |
+| `test/goalDoctor.test.ts`                           | `ts` | `source` | Tests for Goal Doctor (goal↔context drift signals).                                   |
+| `test/goalStore.test.ts`                            | `ts` | `source` | Tests for Goal Store (registry parsing + validation).                                 |
+| `test/graphCache.test.ts`                           | `ts` | `source` |                                                                                       |
+| `test/graphSuggestionConnectivity.test.ts`          | `ts` | `source` |                                                                                       |
+| `test/helpers/exec.ts`                              | `ts` | `source` | Test helper for executing CLI and Node scripts.                                       |
+| `test/htnPlanner.test.ts`                           | `ts` | `source` |                                                                                       |
+| `test/indexModeMetricsParity.test.ts`               | `ts` | `source` |                                                                                       |
+| `test/indexModeRetrievalParity.test.ts`             | `ts` | `source` |                                                                                       |
+| `test/indexModeSemsearchParity.test.ts`             | `ts` | `source` |                                                                                       |
+| `test/initCommand.test.ts`                          | `ts` | `source` | Tests for `cad init` scaffolding behavior.                                            |
+| `test/invariantCheckCache.test.ts`                  | `ts` | `source` | Tests for invariant check caching / store snapshot behavior.                          |
+| `test/invariantStore.test.ts`                       | `ts` | `source` | Tests for Invariant Store (registry parsing + validation).                            |
+| `test/iterationStore.test.ts`                       | `ts` | `source` | Tests for Iteration Store CRUD + index generation.                                    |
+| `test/leasesCommands.test.ts`                       | `ts` | `source` |                                                                                       |
+| `test/metrics.test.ts`                              | `ts` | `source` | Unit tests for repository metrics computation.                                        |
+| `test/metricsCliIntegration.test.ts`                | `ts` | `source` | Integration tests for the `cad metrics` CLI surface.                                  |
+| `test/metricsProductSnapshotCliIntegration.test.ts` | `ts` | `source` | Integration tests for product metrics snapshot output from `cad metrics`.             |
+| `test/moduleBoundaryCheck.test.ts`                  | `ts` | `source` | Tests for the core module boundary checker invariant.                                 |
+| `test/opsEvidenceVerify.test.ts`                    | `ts` | `source` | CLI integration tests for `cad ops evidence verify`.                                  |
+| `test/projectRootDiscoveryIntegration.test.ts`      | `ts` | `source` | Integration tests for project-root discovery / monorepo-friendly execution.           |
+| `test/README.md`                                    | `md` | `source` | Test Suite (Vitest)                                                                   |
+| `test/refreshEvidenceQuick.test.ts`                 | `ts` | `source` |                                                                                       |
+| `test/retrievalAdaptiveCatalog.test.ts`             | `ts` | `source` | Tests for adaptive retrieval behavior.                                                |
+| `test/retrievalEvaluation.test.ts`                  | `ts` | `source` | Tests for retrieval suite evaluation (`cad ctx eval` core logic).                     |
+| `test/retrievalProfileSchema.test.ts`               | `ts` | `source` | Tests for retrieval profile schema parsing and validation.                            |
+| `test/retrievalRegressionScript.test.ts`            | `ts` | `source` | Tests for the retrieval regression script (`scripts/check-retrieval-regression.mjs`). |
+| `test/retrievalTuning.test.ts`                      | `ts` | `source` | Tests for retrieval profile tuning.                                                   |
+| `test/scaleRegressionScript.test.ts`                | `ts` | `source` | Tests for `scripts/ops/check-scale-regression.mjs`.                                   |
+| `test/sdkCliParity.test.ts`                         | `ts` | `source` |                                                                                       |
+| `test/semanticSearch.test.ts`                       | `ts` | `source` | Tests for deterministic semantic-ish search (feature hashing).                        |
+| `test/storeCache.test.ts`                           | `ts` | `source` | Tests for store snapshot caching (`src/runtime/storeCache.ts`).                       |
+| `test/supportBundleCliIntegration.test.ts`          | `ts` | `source` | Integration tests for `cad support bundle`.                                           |
+| `test/taskSession.test.ts`                          | `ts` | `source` | Tests for task session storage + productivity events.                                 |
+| `test/tokenization.test.ts`                         | `ts` | `source` |                                                                                       |
+| `test/vscodeCliInterop.test.ts`                     | `ts` | `source` | Tests for VS Code extension CLI argument builders.                                    |
+| `test/vscodeProjectRootAndCadResolution.test.ts`    | `ts` | `source` |                                                                                       |
 
 <!-- END GENERATED:file-inventory -->
 

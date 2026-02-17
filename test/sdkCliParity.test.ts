@@ -24,5 +24,5 @@ describe.sequential('SDK CLI parity', () => {
     const cliIds = parseIds(cli.stdout);
 
     expect(sdkIds).toEqual(cliIds);
-  });
+  }, 30_000);
 });

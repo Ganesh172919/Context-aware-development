@@ -80,50 +80,39 @@ async function runIndexSemsearchWithRetry(
 }
 
 describe.sequential('ctx semsearch load-mode index parity', () => {
-  it(
-    'keeps index-mode ranking stable across rank-only and --materialize outputs',
-    async () => {
-      const cwd = process.cwd();
-      await warmIndexSemsearchCache(cwd);
+  it('keeps index-mode ranking stable across rank-only and --materialize outputs', async () => {
+    const cwd = process.cwd();
+    await warmIndexSemsearchCache(cwd);
 
-      const rankOnly = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY);
-      const index = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY, ['--materialize']);
+    const rankOnly = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY);
+    const index = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY, ['--materialize']);
 
-      const rankOnlyParsed = JSON.parse(rankOnly.stdout) as SemsearchRankResult[];
-      const indexParsed = JSON.parse(index.stdout) as SemsearchResult[];
+    const rankOnlyParsed = JSON.parse(rankOnly.stdout) as SemsearchRankResult[];
+    const indexParsed = JSON.parse(index.stdout) as SemsearchResult[];
 
-      expect(indexParsed.length).toBe(rankOnlyParsed.length);
-      expect(indexParsed.map((item) => item.unit.id)).toEqual(
-        rankOnlyParsed.map((item) => item.id)
-      );
-      for (let i = 0; i < rankOnlyParsed.length; i += 1) {
-        expect(indexParsed[i]?.score ?? 0).toBeCloseTo(rankOnlyParsed[i]?.score ?? 0, 10);
-      }
-    },
-    20_000
-  );
+    expect(indexParsed.length).toBe(rankOnlyParsed.length);
+    expect(indexParsed.map((item) => item.unit.id)).toEqual(rankOnlyParsed.map((item) => item.id));
+    for (let i = 0; i < rankOnlyParsed.length; i += 1) {
+      expect(indexParsed[i]?.score ?? 0).toBeCloseTo(rankOnlyParsed[i]?.score ?? 0, 10);
+    }
+  }, 20_000);
 
-  it(
-    'returns rank-only metadata by default in index mode',
-    async () => {
-      const cwd = process.cwd();
-      await warmIndexSemsearchCache(cwd);
+  it('returns rank-only metadata by default in index mode', async () => {
+    const cwd = process.cwd();
+    await warmIndexSemsearchCache(cwd);
 
-      const indexRankOnly = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY);
-      const parsed = JSON.parse(indexRankOnly.stdout) as SemsearchRankResult[];
-      expect(parsed.length).toBeGreaterThan(0);
-      expect(parsed[0]).toMatchObject({
-        id: expect.stringMatching(/^CTX-\d{3,}$/),
-        summary: expect.any(String),
-        meta: {
-          type: expect.any(String),
-          scope_level: expect.any(String),
-          validity_state: expect.any(String),
-          file: expect.any(String)
-        }
-      });
-      expect(parsed[0]).not.toHaveProperty('unit');
-    },
-    20_000
-  );
+    const indexRankOnly = await runIndexSemsearchWithRetry(cwd, SEMSEARCH_QUERY);
+    const parsed = JSON.parse(indexRankOnly.stdout) as SemsearchRankResult[];
+    expect(parsed.length).toBeGreaterThan(0);
+    const first = parsed[0];
+    expect(first).toBeDefined();
+    expect(first.id).toMatch(/^CTX-\d{3,}$/);
+    expect(typeof first.summary).toBe('string');
+    expect(first.meta).toBeDefined();
+    expect(typeof first.meta.type).toBe('string');
+    expect(typeof first.meta.scope_level).toBe('string');
+    expect(typeof first.meta.validity_state).toBe('string');
+    expect(typeof first.meta.file).toBe('string');
+    expect(first).not.toHaveProperty('unit');
+  }, 20_000);
 });

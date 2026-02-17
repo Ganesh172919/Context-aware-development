@@ -294,7 +294,10 @@ type SuggestionDraftContext = {
 function sortUnitsForRelatedContext(units: ParsedContextUnit[]): ParsedContextUnit[] {
   return units
     .slice()
-    .sort((left, right) => right.last_reviewed.localeCompare(left.last_reviewed) || left.id.localeCompare(right.id));
+    .sort(
+      (left, right) =>
+        right.last_reviewed.localeCompare(left.last_reviewed) || left.id.localeCompare(right.id)
+    );
 }
 
 function computeDraftRelatedContext(options: {
