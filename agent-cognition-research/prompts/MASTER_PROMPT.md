@@ -136,7 +136,7 @@ Research tasks:
 - Define a **Context Space** C with operations: compose(c₁, c₂), compress(c), supersede(c_old, c_new), conflict(c₁, c₂)
 - Formalize **context entailment**: c₁ ⊢ c₂ (context c₁ implies c₂)
 - Define **context independence**: c₁ ⊥ c₂ (non-overlapping scope)
-- Model **context packages** as minimal satisfying sets: P = argmin\_{S ⊆ C} |S| such that S ⊢ decision_requirements
+- Model **context packages** as minimal satisfying sets: `P = argmin_{S ⊆ C} |S| such that S ⊢ decision_requirements`
 - Define **signal density** formally: σ(c) = |decisions_enabled(c)| / |tokens(c)|
 - Prove properties: idempotency of compression, monotonicity of value under freshness, convexity of retrieval cost
 - Explore **lattice structures** over context granularity levels

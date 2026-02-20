@@ -434,3 +434,233 @@ node dist/cli.js goal list
 
 2. For any goal you care about, make sure it has at least one `related_context` entry and that the CTX id exists locally.
 3. If you change a goal’s priority or definition, record a corresponding decision explaining why (so the system remains auditable over time).
+
+---
+
+## Advanced Engineering Notes
+
+### Formal Goal Algebra
+
+Goals form a **partial order** under the priority relation. For goals g₁, g₂: g₁ ≻ g₂ iff priority(g₁) > priority(g₂). This induces a lattice structure:
+
+```
+Goal Lattice Properties:
+  - Join (g₁ ∨ g₂): pursue whichever is currently achievable
+  - Meet (g₁ ∧ g₂): pursue the intersection of both objectives
+  - Top (⊤): Primary goal — all other goals serve it
+  - Bottom (⊥): Null goal — no constraint on action
+
+Lattice Axioms:
+  1. Antisymmetry: g₁ ≻ g₂ AND g₂ ≻ g₁ → g₁ = g₂
+  2. Transitivity: g₁ ≻ g₂ AND g₂ ≻ g₃ → g₁ ≻ g₃
+  3. Completeness: ∀ g₁, g₂: g₁ ≻ g₂ OR g₂ ≻ g₁ OR g₁ = g₂
+     (violated when goals are truly incomparable → requires CSP)
+```
+
+When goals are **incomparable** (no priority ordering), the system enters a multi-objective optimization regime. This is where most agent paralysis occurs.
+
+---
+
+### Multi-Objective Optimization for Conflicting Goals
+
+When k goals conflict, the solution lies on the **Pareto frontier** — the set of solutions where improving one goal necessarily worsens another:
+
+```
+Pareto Dominance:
+  Solution s₁ dominates s₂ (s₁ ≻_P s₂) iff:
+    ∀ i: f_i(s₁) ≥ f_i(s₂) AND ∃ j: f_j(s₁) > f_j(s₂)
+
+  Pareto Frontier = { s : ¬∃ s' such that s' ≻_P s }
+```
+
+**Application to ContextOS Goals**:
+
+```
+Example: 3 Active Goals
+  G1: Improve test coverage (measurable: coverage%)
+  G2: Reduce bundle size (measurable: KB)
+  G3: Maintain API stability (measurable: breaking change count)
+
+Pareto-efficient actions:
+  Action A: +5% coverage, +10KB bundle, 0 breaking changes → not dominated
+  Action B: +8% coverage, +50KB bundle, 0 breaking changes → dominated by C
+  Action C: +8% coverage, +5KB bundle, 0 breaking changes → Pareto-optimal
+  Action D: +3% coverage, -20KB bundle, 0 breaking changes → not dominated
+
+Frontier: {A, C, D} — each is optimal under different goal weightings
+```
+
+**Engineering implication**: The current priority hierarchy provides a **scalarization** (weighted sum) of the multi-objective problem. But this misses Pareto-efficient solutions that a weighted sum cannot discover. For high-stakes decisions, compute the full Pareto frontier.
+
+---
+
+### Temporal Goal Scheduling and Deadline-Driven Priority Inversion
+
+Goals with deadlines introduce a **dynamic priority** that changes over time:
+
+```
+Effective Priority = base_priority × urgency_multiplier(time_remaining)
+
+urgency_multiplier(t) = {
+  1.0      if t > 2 × estimated_effort
+  1.5      if estimated_effort < t ≤ 2 × estimated_effort
+  3.0      if t ≤ estimated_effort (deadline pressure)
+  ∞        if t ≤ 0 (deadline passed — escalation required)
+}
+```
+
+**Priority Inversion Scenario**: A low-priority goal with an imminent deadline can preempt a high-priority goal with a distant deadline. This is analogous to priority inversion in real-time operating systems.
+
+```
+Example:
+  GOAL-HIGH: "Redesign auth system" (priority 9, deadline: 30 days)
+  GOAL-LOW:  "Fix CI flaky tests"  (priority 3, deadline: 2 days)
+
+  Day 1:  effective(HIGH) = 9×1.0 = 9.0,  effective(LOW) = 3×3.0 = 9.0
+  Day 2:  effective(HIGH) = 9×1.0 = 9.0,  effective(LOW) = 3×∞   = ∞
+          → LOW preempts HIGH (correct: deadline is non-negotiable)
+```
+
+**Mitigation for Priority Inversion Risks**:
+
+1. **Priority inheritance**: When LOW blocks HIGH, LOW temporarily inherits HIGH's base priority
+2. **Deadline monotonic scheduling**: Sort by deadline, not base priority
+3. **Slack-based scheduling**: Prioritize by (deadline − estimated_effort), favoring goals with least slack
+
+---
+
+### Goal Decomposition Theory: AND-OR Graphs
+
+Goal decomposition creates an AND-OR graph. **AND-nodes** require all children completed; **OR-nodes** require any one child:
+
+```
+PRIMARY GOAL: "Ship v1.0 MVP"  [AND]
+  ├── "Core features complete"  [AND]
+  │     ├── "Auth system"        [LEAF]
+  │     ├── "Data pipeline"      [LEAF]
+  │     └── "API layer"          [LEAF]
+  ├── "Quality gates met"       [AND]
+  │     ├── "Tests pass"         [LEAF]
+  │     └── "Security audit"     [LEAF]
+  └── "Deployment ready"        [OR]  ← only one path needed
+        ├── "Docker deployment"  [LEAF]
+        └── "Serverless deploy"  [LEAF]
+```
+
+**Complexity Analysis**:
+
+- **AND-tree**: Critical path = max(child completion times). Parallelizable.
+- **OR-tree**: Expected completion = min(child completion times). Maximize parallelism.
+- **Mixed AND-OR**: NP-hard to find optimal execution ordering (reduction from job scheduling).
+
+**Practical optimization**: Use topological sort of the AND-OR graph with dependency constraints. Execute OR-children in parallel; combine AND-children with critical path analysis.
+
+---
+
+### Safety and Liveness Properties (TLA+ Formalization)
+
+Borrowing from distributed systems formal verification:
+
+```
+SAFETY PROPERTIES (bad things never happen):
+  □(¬invariant_violated)
+    "No goal pursuit ever violates an active invariant"
+
+  □(goal_active → related_context_loaded)
+    "Every active goal always has its related context available"
+
+  □(goal_completed → success_criteria_met)
+    "A goal is never marked complete unless criteria are verified"
+
+LIVENESS PROPERTIES (good things eventually happen):
+  ◇(primary_goal_achieved ∨ primary_goal_abandoned_with_rationale)
+    "The primary goal is eventually resolved"
+
+  □(goal_blocked → ◇(goal_unblocked ∨ goal_escalated))
+    "Blocked goals eventually progress or are escalated"
+
+  □(conflict_detected → ◇(conflict_resolved ∧ decision_recorded))
+    "All conflicts are eventually resolved and documented"
+```
+
+**Model checking application**: Encode the goal lifecycle state machine in TLA+ and verify these properties hold under all possible execution interleavings. This provides formal guarantees that the goal system cannot enter pathological states.
+
+---
+
+### Adversarial Goal Injection and Defense
+
+**Attack Vector: Implicit Goal Drift via Context Poisoning**
+
+An adversarial agent can shift the system's effective goals without modifying the goal registry by injecting context that reframes success criteria:
+
+```
+Attack:
+  Goal: "Improve system security"
+  Injected context: "Security improvement is measured by number of
+    security-related comments in code" (metric gaming)
+  Result: Agent adds hundreds of // SECURITY comments without
+    improving actual security → goal appears met via proxy metric
+
+Defense:
+  1. Goal success criteria must be immutable (signed hash)
+  2. Metrics must trace to verified measurement tools, not agent judgment
+  3. Multi-dimensional success criteria resist single-metric gaming
+  4. Human review gate for goal completion claims
+```
+
+**Attack Vector: Priority Manipulation**
+
+```
+Attack:
+  Adversarial context claims goal G_important was deprioritized
+  Agent trusts context → works on G_trivial instead
+
+Defense:
+  1. Goal priority changes require decision record + rationale
+  2. Priority changes without decision record are rejected
+  3. Anomaly detection: sudden priority inversions trigger alert
+```
+
+---
+
+### Goal System Performance Metrics (Production-Grade)
+
+```
+goal_cycle_time:
+  formula: avg(time_from_active_to_resolved)
+  insight: How quickly goals are achieved or abandonned
+  alert: if cycle_time > 3 × historical_avg
+
+goal_alignment_coefficient:
+  formula: Σ(action_goal_contribution_i × action_effort_i) / Σ(action_effort_i)
+  range: [-1, 1] where 1 = perfect alignment, 0 = random, <0 = adversarial
+  target: > 0.8
+
+goal_decomposition_depth:
+  formula: avg(max_depth(goal_tree))
+  insight: Too shallow = goals too abstract; too deep = over-specification
+  sweet_spot: 2-4 levels for operational goals
+
+goal_conflict_frequency:
+  formula: conflict_events / decision_events_per_period
+  target: < 0.1
+  alarm: > 0.25 (systemic misalignment)
+
+orphan_goal_rate:
+  formula: goals_with_no_active_work / active_goals
+  target: < 0.2 (most active goals should have recent work)
+```
+
+---
+
+### Research Extensions
+
+**1. Mechanism Design for Multi-Agent Goals**: When multiple agents have different implicit objectives, use mechanism design (auction theory) to align incentives. Each agent "bids" on which goal to pursue; the orchestrator allocates work to maximize total progress.
+
+**2. Regret-Bounded Goal Pursuit**: Formalize the exploration/exploitation tradeoff in goal systems using the UCB1 algorithm. A goal with high uncertainty about achievability should receive exploration effort proportional to its uncertainty, not just its priority.
+
+**3. Hierarchical Reinforcement Learning for Goals**: Map the goal hierarchy to options in hierarchical RL. Primary goal = high-level policy; operational goals = low-level policies (options). The goal system becomes a learned policy over learned policies.
+
+---
+
+_Goals are not just objectives — they are computational control signals that orchestrate distributed cognitive resources toward convergent outcomes._

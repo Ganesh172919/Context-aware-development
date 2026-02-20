@@ -17,7 +17,7 @@ depends_on:
 
 Use this path for theoretical rigor, experiment framing, and measurable outcomes.
 
-## Primary Path (<=10 links)
+## Primary Path (max 10 links)
 
 1. `docs/THEORY_OVERVIEW.md`
 2. `docs/THEORY_TO_PRACTICE.md`

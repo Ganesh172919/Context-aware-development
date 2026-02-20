@@ -55,7 +55,7 @@ Primary targets:
   - task sessions >= `20`
   - task completion rate >= `0.70`
 - Retrieval quality:
-  - per-suite max drop <= `0.03`
+  - per-suite max drop ≤ `0.03`
   - package recall floors >= `0.80`
 - Reliability:
   - `npm run local:verify` passes on clean checkout

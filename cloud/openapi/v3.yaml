@@ -1,0 +1,584 @@
+openapi: 3.1.0
+info:
+  title: ContextOS Cloud API v3
+  version: 3.0.0
+  description: >
+    Version 3 public APIs for autonomous runs, usage ingestion, billing
+    entitlements, plugin publishing, and contextual recommendations.
+servers:
+  - url: https://cloud.contextos.local
+security:
+  - bearerAuth: []
+paths:
+  /api/v3/agent/runs:
+    get:
+      summary: List agent runs
+      operationId: listAgentRunsV3
+      parameters:
+        - in: query
+          name: project_id
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum:
+              - queued
+              - running
+              - completed
+              - failed
+              - canceled
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        '200':
+          description: Agent runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AgentRun'
+                required:
+                  - runs
+    post:
+      summary: Create agent run
+      operationId: createAgentRunV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                project_id:
+                  type: string
+                  format: uuid
+                requirement:
+                  type: string
+                  minLength: 8
+                  maxLength: 4000
+                model_preference:
+                  type: string
+                  enum:
+                    - balanced
+                    - quality
+                    - cost
+                metadata:
+                  type: object
+                  additionalProperties: true
+              required:
+                - project_id
+                - requirement
+      responses:
+        '201':
+          description: Agent run created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  run:
+                    $ref: '#/components/schemas/AgentRun'
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AgentRunTask'
+                required:
+                  - run
+                  - tasks
+  /api/v3/agent/runs/{runId}:
+    get:
+      summary: Get a single agent run
+      operationId: getAgentRunV3
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Agent run details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  run:
+                    $ref: '#/components/schemas/AgentRun'
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AgentRunTask'
+                required:
+                  - run
+                  - tasks
+        '404':
+          description: Run not found
+  /api/v3/usage/events:
+    get:
+      summary: List usage events
+      operationId: listUsageEventsV3
+      parameters:
+        - in: query
+          name: project_id
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        '200':
+          description: Usage events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UsageEvent'
+                required:
+                  - events
+    post:
+      summary: Ingest usage event (idempotent)
+      operationId: ingestUsageEventV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageEventIngestRequest'
+      responses:
+        '200':
+          description: Idempotent replay (already ingested)
+        '201':
+          description: Usage event accepted
+        '409':
+          description: Idempotency key conflict
+  /api/v3/billing/entitlements:
+    get:
+      summary: Get active entitlement snapshot
+      operationId: getEntitlementsV3
+      responses:
+        '200':
+          description: Entitlements snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntitlementsSnapshot'
+  /api/v3/plugins/publish:
+    post:
+      summary: Publish plugin revision
+      operationId: publishPluginV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                version:
+                  type: string
+                visibility:
+                  type: string
+                  enum:
+                    - private
+                    - public
+                description:
+                  type: string
+                manifest:
+                  type: object
+                  additionalProperties: true
+                artifact_base64:
+                  type: string
+                  description: Base64 encoded artifact bytes (v1 distribution uses a single JS file)
+                entrypoint:
+                  type: string
+                  description: Entrypoint path for installed artifact (default plugin.js)
+                capabilities:
+                  type: object
+                  additionalProperties: true
+              required:
+                - name
+                - version
+      responses:
+        '201':
+          description: Plugin published
+  /api/v3/plugins/{pluginId}/artifact:
+    get:
+      summary: Download plugin artifact
+      operationId: downloadPluginArtifactV3
+      parameters:
+        - in: path
+          name: pluginId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Plugin artifact
+          headers:
+            x-contextos-plugin-version:
+              schema:
+                type: string
+            x-contextos-plugin-entrypoint:
+              schema:
+                type: string
+            x-contextos-artifact-sha256:
+              schema:
+                type: string
+            x-contextos-artifact-size:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Not found
+  /api/v3/runners/register:
+    post:
+      summary: Register runner and issue token
+      operationId: registerRunnerV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                project_id:
+                  type: string
+                  format: uuid
+                capabilities:
+                  type: object
+                  additionalProperties: true
+              required:
+                - project_id
+      responses:
+        '201':
+          description: Runner registered
+  /api/v3/runners/heartbeat:
+    post:
+      summary: Runner heartbeat
+      operationId: runnerHeartbeatV3
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Heartbeat accepted
+  /api/v3/runners/claim:
+    post:
+      summary: Claim run assignments
+      operationId: claimRunnerAssignmentsV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 25
+                  default: 5
+      responses:
+        '200':
+          description: Claimed assignments
+  /api/v3/runners/report:
+    post:
+      summary: Report runner execution result
+      operationId: reportRunnerResultV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Result accepted
+  /api/v3/recommendations:
+    get:
+      summary: List workspace recommendations
+      operationId: listRecommendationsV3
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 5
+      responses:
+        '200':
+          description: Recommendation list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  generated_at:
+                    type: string
+                    format: date-time
+                  month_bucket:
+                    type: string
+                    format: date
+                  recommendations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recommendation'
+                required:
+                  - generated_at
+                  - recommendations
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+  schemas:
+    AgentRun:
+      type: object
+      additionalProperties: true
+      required:
+        - id
+        - project_id
+        - requirement
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        requirement:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - completed
+            - failed
+            - canceled
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AgentRunTask:
+      type: object
+      additionalProperties: true
+      required:
+        - id
+        - task_order
+        - phase
+        - title
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_order:
+          type: integer
+        phase:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+    UsageEvent:
+      type: object
+      additionalProperties: true
+      properties:
+        id:
+          type: integer
+        project_id:
+          type: string
+          format: uuid
+          nullable: true
+        idempotency_key:
+          type: string
+          nullable: true
+        endpoint:
+          type: string
+        status_code:
+          type: integer
+        request_count:
+          type: integer
+        input_tokens:
+          type: integer
+        output_tokens:
+          type: integer
+        compute_millis:
+          type: integer
+        storage_bytes:
+          type: integer
+        plugin_executions:
+          type: integer
+        occurred_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    UsageEventIngestRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - endpoint
+      properties:
+        project_id:
+          type: string
+          format: uuid
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 200
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status_code:
+          type: integer
+          minimum: 100
+          maximum: 599
+          default: 200
+        request_count:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1
+        input_tokens:
+          type: integer
+          minimum: 0
+          default: 0
+        output_tokens:
+          type: integer
+          minimum: 0
+          default: 0
+        compute_millis:
+          type: integer
+          minimum: 0
+          default: 0
+        storage_bytes:
+          type: integer
+          minimum: 0
+          default: 0
+        plugin_executions:
+          type: integer
+          minimum: 0
+          default: 0
+        metadata:
+          type: object
+          additionalProperties: true
+        occurred_at:
+          type: string
+          format: date-time
+    EntitlementsSnapshot:
+      type: object
+      additionalProperties: true
+      required:
+        - org_id
+        - plan
+        - plan_status
+        - month_bucket
+        - entitlements
+      properties:
+        org_id:
+          type: string
+          format: uuid
+        plan:
+          type: string
+        plan_status:
+          type: string
+        month_bucket:
+          type: string
+          format: date
+        entitlements:
+          type: object
+          additionalProperties: true
+    Recommendation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - priority
+        - title
+        - description
+        - action
+        - evidence
+      properties:
+        id:
+          type: string
+        priority:
+          type: string
+          enum:
+            - high
+            - medium
+            - low
+        title:
+          type: string
+        description:
+          type: string
+        action:
+          type: object
+          additionalProperties: false
+          required:
+            - type
+            - path
+          properties:
+            type:
+              type: string
+            path:
+              type: string
+        evidence:
+          type: object
+          additionalProperties: true

@@ -126,10 +126,7 @@ export async function claimWorkerJobs(
   return Array.isArray(data) ? data.map((row) => asWorkerJob(row)) : [];
 }
 
-export async function markWorkerJobCompleted(
-  admin: SupabaseClient,
-  jobId: number
-): Promise<void> {
+export async function markWorkerJobCompleted(admin: SupabaseClient, jobId: number): Promise<void> {
   const nowIso = new Date().toISOString();
   const { error } = await admin
     .from('worker_jobs')

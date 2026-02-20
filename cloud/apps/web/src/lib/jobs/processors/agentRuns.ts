@@ -7,14 +7,11 @@ import {
   resolveUsagePricing
 } from '@/lib/api/usageCost';
 import { applyUsageLedgerIncrements } from '@/lib/api/usageLedger';
-import {
-  calculateJobRetryDelaySeconds,
-  enqueueWorkerJob,
-  type WorkerJob
-} from '@/lib/jobs/queue';
+import { calculateJobRetryDelaySeconds, enqueueWorkerJob, type WorkerJob } from '@/lib/jobs/queue';
 import { logEvent } from '@/lib/obs/logger';
 
 const MAX_AGENT_REPAIRS = 3;
+const RUNNER_HEARTBEAT_TTL_MS = 90_000;
 
 type AgentRunRow = {
   id: string;
@@ -40,6 +37,13 @@ export type AgentRunExecutionResult =
       runId: string;
       attempt: number;
       processedTasks: number;
+    }
+  | {
+      outcome: 'dispatched';
+      runId: string;
+      attempt: number;
+      runnerId: string;
+      assignmentId: number;
     }
   | {
       outcome: 'retry_scheduled';
@@ -142,6 +146,65 @@ async function resetRunTasksForRetry(admin: SupabaseClient, runId: string): Prom
   if (error) throw new Error(error.message);
 }
 
+async function findActiveProjectRunner(options: {
+  admin: SupabaseClient;
+  orgId: string;
+  projectId: string;
+  nowIso: string;
+}): Promise<{ id: string } | null> {
+  const cutoff = new Date(Date.parse(options.nowIso) - RUNNER_HEARTBEAT_TTL_MS).toISOString();
+  const { data, error } = await options.admin
+    .from('runners')
+    .select('id,last_heartbeat_at')
+    .eq('org_id', options.orgId)
+    .eq('project_id', options.projectId)
+    .eq('status', 'active')
+    .gte('last_heartbeat_at', cutoff)
+    .order('last_heartbeat_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  const id = String((data as { id?: unknown }).id ?? '').trim();
+  return id.length > 0 ? { id } : null;
+}
+
+async function ensureRunAssignment(options: {
+  admin: SupabaseClient;
+  orgId: string;
+  projectId: string;
+  runId: string;
+  attempt: number;
+  payload: Record<string, unknown>;
+}): Promise<{ id: number }> {
+  const { data, error } = await options.admin
+    .from('run_assignments')
+    .insert({
+      org_id: options.orgId,
+      project_id: options.projectId,
+      run_id: options.runId,
+      status: 'queued',
+      attempt: options.attempt,
+      payload: options.payload
+    })
+    .select('id')
+    .single();
+
+  if (error && error.code === '23505') {
+    const { data: existing, error: existingError } = await options.admin
+      .from('run_assignments')
+      .select('id')
+      .eq('run_id', options.runId)
+      .eq('attempt', options.attempt)
+      .maybeSingle();
+    if (existingError) throw new Error(existingError.message);
+    return { id: Number((existing as { id?: unknown } | null)?.id ?? 0) };
+  }
+
+  if (error) throw new Error(error.message);
+  return { id: Number((data as { id?: unknown }).id ?? 0) };
+}
+
 export async function processAgentRunExecutionJob(
   admin: SupabaseClient,
   job: WorkerJob
@@ -193,6 +256,62 @@ export async function processAgentRunExecutionJob(
   let completedCount = 0;
 
   try {
+    const runner = await findActiveProjectRunner({
+      admin,
+      orgId: currentRun.org_id,
+      projectId: currentRun.project_id,
+      nowIso
+    });
+    if (runner) {
+      const assignment = await ensureRunAssignment({
+        admin,
+        orgId: currentRun.org_id,
+        projectId: currentRun.project_id,
+        runId: currentRun.id,
+        attempt: nextAttempt,
+        payload: {
+          run_id: currentRun.id,
+          project_id: currentRun.project_id,
+          requirement: currentRun.requirement,
+          attempt: nextAttempt,
+          worker_job_id: job.id,
+          queued_at: nowIso,
+          tasks: tasks.map((task) => ({
+            order: task.task_order,
+            phase: task.phase,
+            title: task.title
+          }))
+        }
+      });
+
+      await writeAuditEvent(admin, {
+        orgId: currentRun.org_id,
+        actor: { type: 'user', id: 'system.worker' },
+        action: 'agent_run.dispatched',
+        target: { type: 'agent_run', id: currentRun.id },
+        details: {
+          attempt: nextAttempt,
+          runner_id: runner.id,
+          assignment_id: assignment.id
+        }
+      });
+
+      logEvent('info', 'agent_run_dispatched', {
+        run_id: currentRun.id,
+        attempt: nextAttempt,
+        runner_id: runner.id,
+        assignment_id: assignment.id
+      });
+
+      return {
+        outcome: 'dispatched',
+        runId: currentRun.id,
+        attempt: nextAttempt,
+        runnerId: runner.id,
+        assignmentId: assignment.id
+      };
+    }
+
     for (const task of tasks) {
       const { error: startTaskError } = await admin
         .from('agent_run_tasks')

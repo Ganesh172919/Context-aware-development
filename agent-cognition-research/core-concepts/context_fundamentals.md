@@ -341,3 +341,183 @@ When in doubt:
 
 - put the narrative explanation in `docs/`,
 - and put the decision-shaping _atomic claim_ in `Context/` with a link to the narrative.
+
+---
+
+## Advanced Engineering Notes
+
+### Information-Theoretic Model of Context
+
+Context quality can be modeled formally using Shannon entropy. Define the **decision entropy** of an agent before context loading as:
+
+```
+H_agent = -Σ P(action_i) × log₂(P(action_i))
+```
+
+Where `P(action_i)` is the probability of choosing each possible action. High entropy = uncertain decisions. Good context **reduces entropy** by constraining the action distribution:
+
+```
+H_agent|context = H_agent - I(agent; context)
+```
+
+`I(agent; context)` = mutual information between agent decisions and loaded context.
+
+**Practical implication**: The value of a context unit is proportional to how much it reduces decision entropy. A unit that changes no decision has zero mutual information regardless of accuracy.
+
+**Optimal context selection**: Given budget B (chars), select S\* ⊆ C such that:
+
+```
+S* = argmax_{S: Σ|s| ≤ B} I(agent; S)
+```
+
+This is constrained submodular maximization, achievable greedily at (1 − 1/e) ≈ 63% of optimal — the theoretical foundation behind the greedy budget algorithm in `retrieval.ts`.
+
+---
+
+### Computational Complexity Analysis
+
+| Operation                           | Complexity         | Bottleneck              | Mitigation                 |
+| ----------------------------------- | ------------------ | ----------------------- | -------------------------- |
+| `buildContextPackage()` cold        | O(N × T)           | IDF scoring loop        | Persistent compiled index  |
+| `buildContextPackage()` warm        | O(K × T) where K≪N | Pre-filtered candidates | SQL FTS5 pre-filter        |
+| `minDistanceToAnchors()` BFS        | O(V + E)           | Dense related-graph     | Sparse anchor heuristic    |
+| `precomputeRetrievalCorpusCaches()` | O(N × avg_tokens)  | Corpus rebuild          | Partial index invalidation |
+| Context package assembly            | O(K log K)         | Sort by score           | Stable heapsort            |
+| SHA-256 fingerprinting              | O(N × avg_size)    | I/O bound               | Lazy hash on mutation only |
+
+**Key insight**: The O(N) → O(K) transition (K≈200 from 10,000 units) is a 50× speedup requiring only the compiled corpus index.
+
+---
+
+### Memory Architecture: Human-to-ContextOS Mapping
+
+```
+┌──────────────────────────┬───────────────────────────────────┐
+│ Human Memory System      │ ContextOS Construct               │
+├──────────────────────────┼───────────────────────────────────┤
+│ Sensory Buffer (100ms)   │ CLI stdin / API request payload   │
+│ Working Memory (7±2)     │ ContextPackage (max 20, 6000c)    │
+│ Episodic Memory          │ IterationRecord + DecisionRecorder│
+│ Semantic Memory          │ ContextStore (YAML units)         │
+│ Procedural Memory        │ ComponentRegistry + prompts/      │
+│ Prospective Memory       │ ❌ MISSING — no forward trigger    │
+│ Implicit/Associative     │ ❌ MISSING — no learned assoc.     │
+└──────────────────────────┴───────────────────────────────────┘
+```
+
+**Engineering Gap — Prospective Memory**:
+
+```typescript
+interface ProspectiveTrigger {
+  trigger_id: string;
+  context_unit_id: string;
+  condition: {
+    type: 'file_change' | 'time_elapsed' | 'goal_status_change';
+    pattern?: string;
+    interval_days?: number;
+    goal_id?: string;
+  };
+  action: 'refresh' | 'invalidate' | 'notify' | 'run_check';
+  urgency: 'blocking' | 'advisory';
+}
+```
+
+---
+
+### Distributed Systems: CAP Theorem for Context Stores
+
+When 50+ agents share a context store:
+
+```
+Zone 1 — Safety-Critical (invariants, security):
+  → CP: Synchronous replication, agents block on partition
+
+Zone 2 — Decision-Shaping (goals, architecture):
+  → Causal Consistency: Vector clock ordering
+
+Zone 3 — Historical (iterations, component history):
+  → AP: CRDT merge, eventual consistency
+```
+
+**CRDT Types for Context Stores**:
+
+| Context Type       | CRDT Type       | Merge Semantics        |
+| ------------------ | --------------- | ---------------------- |
+| Context unit set   | OR-Set          | Union added − removed  |
+| Invariant severity | Max-Register    | Highest severity wins  |
+| Goal priority      | LWW-Register    | Most recent assignment |
+| Acceptance priors  | PN-Counter      | Commutative updates    |
+| Decision history   | Append-Only Log | No conflicts by design |
+
+---
+
+### Security Hardening Model
+
+```
+THREAT T1: Compromised Agent — injects false context
+  → Control: Trust chain (T1–T4) + HMAC-SHA256 signing of all writes
+
+THREAT T2: Bundle Poisoning — external bundles carry adversarial context
+  → Control: Namespace isolation + import quarantine + human review
+
+THREAT T3: Acceptance Model Inversion — systematic rejection of security context
+  → Control: Minimum score floor: min_score[invariant] = 0.3
+
+THREAT T4: Store Flooding — dilute retrieval with junk units
+  → Control: max_units_per_agent_per_day = 50; min_signal_density gate
+```
+
+**Cryptographic Audit Trail**:
+
+```
+Write Chain: CTX-001 (hash_0) → CTX-002 (hash_1 = SHA256(content_2 + hash_0)) → ...
+  - Tampering invalidates all downstream hashes
+  - Forensic trace to exact contamination point
+  - Immutable log for SOC2/HIPAA compliance
+```
+
+---
+
+### Edge Cases and Failure Scenarios
+
+**YAML Injection via Statement Field**: If the parser splits on `---` inside a statement field value, a second YAML document is injected. **Mitigation**: Validate `---` never appears inside string field values.
+
+**Integer Overflow in Budget**: If `cost_chars` is negative (corrupt YAML), the unit always passes budget checks. **Mitigation**: Validate `0 < cost_chars < 10000` on load.
+
+**BFS in Circular Related Graph**: Cycles in `related` cause incorrect distance computation. **Mitigation**: Validate DAG property on store load; break and report cycles.
+
+**Acceptance Model Cold-Start Bias**: First N sessions disproportionately influence priors. **Mitigation**: Prior dampening during burn-in (N=100 events at 0.5× weight).
+
+---
+
+### Research Extensions
+
+**1. Kolmogorov Complexity of Context Units**: MDL principle — optimal context cannot be further compressed while remaining decision-enabling. Formalizes "signal density" beyond word counts.
+
+**2. PAC Learning of Context Relevance**: After m ≥ (1/ε)(ln(1/δ) + d·log(1/ε)) examples, the relevance classifier is ε-accurate with probability ≥ 1−δ. Sets sample complexity for AcceptanceModel.
+
+**3. Context as a Dependent Type System**: A context package as a **type** constraining valid actions. Action `a` is well-typed w.r.t. context `c` if `a : Action(c)`. Type errors = invariant violations. Enables static analysis of agent programs.
+
+---
+
+### Future Evolution Strategy
+
+```
+Phase 1 (Current):  Context Store ──▶ CLI ──▶ Single Agent
+
+Phase 2 (v2.0):     Shared Store ──▶ API Server ──▶ Agent Pool + CI Gate
+
+Phase 3 (v3.0):     Org Federation
+                      ├── Repo A/B/C Context (namespace-isolated)
+                      └── Shared Org Context (security, architecture)
+
+Phase 4 (v4.0):     Cognitive OS — always-on context substrate
+                      ├── IDE Integration: real-time context streaming
+                      ├── CI/CD: context-gated deployment decisions
+                      ├── LLM Router: context-optimized model selection
+                      └── Semantic Versioning: context packages as artifacts
+```
+
+---
+
+_"The goal of context engineering is not to give agents more information — it is to give them exactly the right information at exactly the right moment."_

@@ -283,6 +283,9 @@ STABILITY_LEVELS:
       - COMP-016
       - COMP-017
       - COMP-018
+      - COMP-019
+      - COMP-020
+      - COMP-021
       
   relationships:
     dependencies:
@@ -299,6 +302,9 @@ STABILITY_LEVELS:
       - COMP-016
       - COMP-017
       - COMP-018
+      - COMP-019
+      - COMP-020
+      - COMP-021
     dependents:
       - COMP-009
     related: []
@@ -671,7 +677,8 @@ STABILITY_LEVELS:
       - COMP-015
       - COMP-016
       - COMP-017
-    dependents: []
+    dependents:
+      - COMP-020
     related: []
     
   history:
@@ -915,6 +922,7 @@ STABILITY_LEVELS:
     dependencies: []
     dependents:
       - COMP-003
+      - COMP-019
     related:
       - COMP-012
 
@@ -928,6 +936,169 @@ STABILITY_LEVELS:
     tags: [cloud, sync, bundle, metrics, monetization]
     owner: project
     notes: MVP cloud adapter; server implementation lives under cloud/ (separate deployable).
+
+- id: COMP-019
+  name: Local Stack Orchestrator (Supabase + Cloud Web)
+  type: infrastructure/utility
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/local/
+    module: tooling
+
+  purpose:
+    description: One-command local bootstrap for Supabase + Cloud Web dev stack, with process management and health checks.
+    intent: Enable zero-manual-fix local execution of Cloud features for non-technical and technical users.
+
+  interfaces:
+    provides:
+      - cad local up|down|status command surface
+      - supabase start/stop/status wrappers
+      - internal job worker loop bootstrap
+      - local cloud project linking
+    requires:
+      - COMP-018
+
+  relationships:
+    dependencies:
+      - COMP-018
+    dependents:
+      - COMP-003
+    related:
+      - COMP-012
+
+  history:
+    created: 2026-02-18
+    created_by: DEC-XXX
+    last_modified: 2026-02-18
+    modification_count: 1
+
+  metadata:
+    tags: [local, bootstrap, supabase, cloud, worker, devx]
+    owner: project
+    notes: Local-first dev orchestration; uses .cad/local state and logs.
+
+- id: COMP-020
+  name: Local Autonomous Agent Runtime (Evidence + Repair Loop)
+  type: structural/library
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/agent/
+    module: agent
+
+  purpose:
+    description: Local autonomous agent runner with bounded tool execution, policy guards, validation gates, and evidence artifacts.
+    intent: Turn requirements into auditable code changes that are verified by deterministic checks and test evidence.
+
+  interfaces:
+    provides:
+      - cad agent local run|get|list|cancel
+      - run artifacts under .cad/runs/<runId>/
+      - policy enforcement (protected paths, allowlisted commands)
+      - validation + bounded repair cycles
+    requires:
+      - COMP-012
+
+  relationships:
+    dependencies:
+      - COMP-012
+    dependents:
+      - COMP-003
+    related:
+      - COMP-014
+      - COMP-016
+
+  history:
+    created: 2026-02-18
+    created_by: DEC-XXX
+    last_modified: 2026-02-18
+    modification_count: 1
+
+  metadata:
+    tags: [agent, autonomy, evidence, validation, safety]
+    owner: project
+    notes: Provider-agnostic BYOK LLM adapter with deterministic artifact capture.
+
+- id: COMP-021
+  name: Local Plugin Runtime (Permission Sandbox)
+  type: infrastructure/adapter
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/plugins/
+    module: plugins
+
+  purpose:
+    description: Local plugin execution host with explicit permissions and structured JSON I/O.
+    intent: Enable extensibility while constraining filesystem/process access and capturing execution evidence.
+
+  interfaces:
+    provides:
+      - cad plugins run local execution
+      - Node permission sandbox wrapper for fs/process controls
+      - structured stdout JSON protocol (ok/output/error)
+    requires: []
+
+  relationships:
+    dependencies: []
+    dependents:
+      - COMP-003
+    related:
+      - COMP-020
+
+  history:
+    created: 2026-02-18
+    created_by: DEC-XXX
+    last_modified: 2026-02-18
+    modification_count: 1
+
+  metadata:
+    tags: [plugins, sandbox, permissions, extensibility]
+    owner: project
+    notes: Local-only runtime; cloud artifact distribution and scans are separate components.
+
+- id: COMP-022
+  name: Local Runner Daemon (Cloud Agent Runs)
+  type: infrastructure/service
+  status: active
+  stability: alpha
+
+  location:
+    path: /src/runner/
+    module: tooling
+
+  purpose:
+    description: Local runner daemon that claims Cloud run assignments, executes the autonomous agent in isolated workspaces, and reports artifacts back to Cloud.
+    intent: Enable real agent execution for SaaS without granting Cloud direct write access to user repos (local-first default).
+
+  interfaces:
+    provides:
+      - cad runner init|start|status
+      - runner assignment claim/heartbeat/report loop
+      - worktree-based execution and optional patch apply-back
+    requires: []
+
+  relationships:
+    dependencies: []
+    dependents: []
+    related:
+      - COMP-019
+      - COMP-020
+
+  history:
+    created: 2026-02-18
+    created_by: DEC-XXX
+    last_modified: 2026-02-18
+    modification_count: 1
+
+  metadata:
+    tags: [runner, cloud, agent, daemon, worktree, evidence]
+    owner: project
+    notes: Local-first execution bridge for Cloud control plane; reports diffs/evidence and supports self-hosted deployment patterns.
 ```
 <!-- CAD:END components-active -->
 

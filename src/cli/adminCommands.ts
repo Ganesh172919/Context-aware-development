@@ -23,7 +23,9 @@ export function createAdminCommands(): Command {
       for (const run of runs) {
         byStatus.set(run.status, (byStatus.get(run.status) ?? 0) + 1);
       }
-      const runStatus = Object.fromEntries([...byStatus.entries()].sort((a, b) => a[0].localeCompare(b[0])));
+      const runStatus = Object.fromEntries(
+        [...byStatus.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+      );
       const payload = {
         month_bucket: usage.month_bucket,
         plan: subscription.subscription.plan,

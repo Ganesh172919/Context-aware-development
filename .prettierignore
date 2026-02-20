@@ -3,6 +3,11 @@ dist/
 context-ide/vscode/out/
 coverage/
 *.tgz
+.cad/
+!.cad/project.json
+
+# Optional local website (often generated locally; not required for core CLI + cloud dev stack)
+website/
 
 # Machine-parsed stores (format-sensitive; YAML-in-Markdown / generated indexes)
 Context/

@@ -87,7 +87,9 @@ async function main() {
   const ts = buildTs(operations);
   await fs.mkdir(path.dirname(OUTPUT_FILE), { recursive: true });
   await fs.writeFile(OUTPUT_FILE, ts, 'utf8');
-  process.stdout.write(`Wrote ${path.relative(ROOT, OUTPUT_FILE)} (${operations.length} operations)\n`);
+  process.stdout.write(
+    `Wrote ${path.relative(ROOT, OUTPUT_FILE)} (${operations.length} operations)\n`
+  );
 }
 
 main().catch((error) => {

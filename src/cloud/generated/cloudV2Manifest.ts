@@ -13,17 +13,72 @@ export type CloudV2Operation = {
 };
 
 export const cloudV2Operations: CloudV2Operation[] = [
-  { method: 'GET', pathTemplate: '/api/v2/agent/runs', operationId: 'listAgentRuns', pathRegex: new RegExp("^\\/api\\/v2\\/agent\\/runs$") },
-  { method: 'GET', pathTemplate: '/api/v2/agent/runs/{runId}', operationId: 'getAgentRun', pathRegex: new RegExp("^\\/api\\/v2\\/agent\\/runs\\/[^/]+$") },
-  { method: 'GET', pathTemplate: '/api/v2/billing/subscription', operationId: 'getBillingSubscription', pathRegex: new RegExp("^\\/api\\/v2\\/billing\\/subscription$") },
-  { method: 'GET', pathTemplate: '/api/v2/billing/usage', operationId: 'getBillingUsage', pathRegex: new RegExp("^\\/api\\/v2\\/billing\\/usage$") },
-  { method: 'GET', pathTemplate: '/api/v2/plugins', operationId: 'listPlugins', pathRegex: new RegExp("^\\/api\\/v2\\/plugins$") },
-  { method: 'GET', pathTemplate: '/api/v2/usage/events', operationId: 'listUsageEvents', pathRegex: new RegExp("^\\/api\\/v2\\/usage\\/events$") },
-  { method: 'GET', pathTemplate: '/api/v2/usage/summary', operationId: 'getUsageSummary', pathRegex: new RegExp("^\\/api\\/v2\\/usage\\/summary$") },
-  { method: 'POST', pathTemplate: '/api/v2/agent/runs', operationId: 'createAgentRun', pathRegex: new RegExp("^\\/api\\/v2\\/agent\\/runs$") },
-  { method: 'POST', pathTemplate: '/api/v2/plugins', operationId: 'publishPlugin', pathRegex: new RegExp("^\\/api\\/v2\\/plugins$") },
-  { method: 'POST', pathTemplate: '/api/v2/plugins/{pluginId}/install', operationId: 'installPlugin', pathRegex: new RegExp("^\\/api\\/v2\\/plugins\\/[^/]+\\/install$") },
-  { method: 'POST', pathTemplate: '/api/v2/usage/events', operationId: 'ingestUsageEvent', pathRegex: new RegExp("^\\/api\\/v2\\/usage\\/events$") }
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/agent/runs',
+    operationId: 'listAgentRuns',
+    pathRegex: new RegExp('^\\/api\\/v2\\/agent\\/runs$')
+  },
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/agent/runs/{runId}',
+    operationId: 'getAgentRun',
+    pathRegex: new RegExp('^\\/api\\/v2\\/agent\\/runs\\/[^/]+$')
+  },
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/billing/subscription',
+    operationId: 'getBillingSubscription',
+    pathRegex: new RegExp('^\\/api\\/v2\\/billing\\/subscription$')
+  },
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/billing/usage',
+    operationId: 'getBillingUsage',
+    pathRegex: new RegExp('^\\/api\\/v2\\/billing\\/usage$')
+  },
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/plugins',
+    operationId: 'listPlugins',
+    pathRegex: new RegExp('^\\/api\\/v2\\/plugins$')
+  },
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/usage/events',
+    operationId: 'listUsageEvents',
+    pathRegex: new RegExp('^\\/api\\/v2\\/usage\\/events$')
+  },
+  {
+    method: 'GET',
+    pathTemplate: '/api/v2/usage/summary',
+    operationId: 'getUsageSummary',
+    pathRegex: new RegExp('^\\/api\\/v2\\/usage\\/summary$')
+  },
+  {
+    method: 'POST',
+    pathTemplate: '/api/v2/agent/runs',
+    operationId: 'createAgentRun',
+    pathRegex: new RegExp('^\\/api\\/v2\\/agent\\/runs$')
+  },
+  {
+    method: 'POST',
+    pathTemplate: '/api/v2/plugins',
+    operationId: 'publishPlugin',
+    pathRegex: new RegExp('^\\/api\\/v2\\/plugins$')
+  },
+  {
+    method: 'POST',
+    pathTemplate: '/api/v2/plugins/{pluginId}/install',
+    operationId: 'installPlugin',
+    pathRegex: new RegExp('^\\/api\\/v2\\/plugins\\/[^/]+\\/install$')
+  },
+  {
+    method: 'POST',
+    pathTemplate: '/api/v2/usage/events',
+    operationId: 'ingestUsageEvent',
+    pathRegex: new RegExp('^\\/api\\/v2\\/usage\\/events$')
+  }
 ];
 
 export const cloudV2OperationIds = cloudV2Operations.map((operation) => operation.operationId);

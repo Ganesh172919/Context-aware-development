@@ -641,8 +641,13 @@ Commands:
   agent                    Autonomous agent run workflows (Cloud v2)
   usage                    Cloud usage analytics and metering (v2)
   billing                  Cloud billing and subscription (v2)
-  plugins                  Cloud plugin registry workflows (v2)
+  plugins                  Plugin registry + local install/runtime
   admin                    Cloud admin and control-plane snapshots (v2)
+  cost                     Cost, usage, and unit-economics snapshots
+  workflow                 Local-first workflow schedules and recurring
+                           autonomous runs
+  local                    Local-first stack bootstrap (Cloud dev + worker)
+  runner                   Local runner daemon for Cloud agent runs (v3)
   check [options]          Shortcut for `cad inv check`
   help [command]           display help for command
 ```

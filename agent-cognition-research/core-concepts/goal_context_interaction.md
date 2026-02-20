@@ -438,3 +438,202 @@ If a goal pushes “ship faster” but an invariant requires “no drift in gene
 - keep the goal (direction),
 - obey the invariant (safety),
 - and add context that explains the constraint in a way retrieval will surface during similar tasks.
+
+---
+
+## Advanced Engineering Notes
+
+### Formal Bidirectional Coupling Model
+
+The goal-context interaction can be formalized as a **tensor product** over the goal space G and context space C:
+
+```
+Action Space A = G ⊗ C
+
+Where:
+  G = {g₁, g₂, ..., g_n} with priority ordering ≻_G
+  C = {c₁, c₂, ..., c_m} with relevance scoring r(c_i, g_j)
+  A = {a : a is compatible with Σ(g_j) AND satisfies Σ(c_i)}
+
+Valid action selection:
+  a* = argmax_{a ∈ A} Σ_j w_j · progress(a, g_j)
+       subject to: ∀ i: ¬violates(a, c_i)
+```
+
+This formalization reveals the asymmetry: **goals define the objective function** (what to maximize) while **context defines the constraint set** (what cannot be violated). Optimization under linear constraints with a linear objective is solvable in polynomial time (LP), but the "progress" and "violates" functions are not linear in practice — they require retrieval and inference.
+
+---
+
+### Lyapunov Stability Analysis for Drift Detection
+
+Treat goal-context alignment as a dynamical system. Define alignment state `x(t)` as the vector of per-goal alignment scores at iteration t:
+
+```
+x(t) = [alignment(g₁, C_t), alignment(g₂, C_t), ..., alignment(g_n, C_t)]
+
+Drift = ‖x(t) - x(t-k)‖₂ for k = lookback window
+```
+
+A **Lyapunov function** V(x) certifies stability if V(x) decreases along all trajectories:
+
+```
+V(x) = Σ_i (1 - alignment(g_i, C))²
+
+Stability condition:
+  V(x(t+1)) < V(x(t)) for all valid transitions
+  → alignment is monotonically improving
+
+Instability indicator:
+  ΔV(t) = V(x(t)) - V(x(t-1)) > 0 for 3 consecutive iterations
+  → drift alarm: alignment is degrading systematically
+```
+
+**Production implementation**: Compute V(x) after every agent iteration (piggyback on `cad metrics`). Alert when ΔV > 0 for 3+ consecutive iterations. This detects drift before it becomes catastrophic, replacing manual "is the system still aligned?" checks with a formal stability guarantee.
+
+---
+
+### Information Bottleneck for Context Filtering
+
+The **Information Bottleneck** method (Tishby et al., 2000) provides a principled trade-off for context filtering:
+
+```
+Minimize: I(C; T)    — compress context (reduce noise)
+Maximize: I(T; G)    — preserve goal-relevant information
+
+Where:
+  C = full context store
+  T = compressed context (the "bottleneck" / context package)
+  G = active goals
+
+Lagrangian: L = I(T; G) - β · I(C; T)
+  β controls compression: high β → aggressive compression
+                          low β → preserve more context
+```
+
+This provides the theoretical optimum for the `--budget` parameter: the budget should be set to the value of β that maximizes I(T; G) while keeping I(C; T) below the agent's processing capacity.
+
+**Practical approximation**: Use the retrieval score as a proxy for I(c_i; G). The greedy budget selection in `buildContextPackage()` approximately solves the information bottleneck by selecting highest-I(c_i; G) units first.
+
+---
+
+### Feedback Loop Dynamics: Control Theory Model
+
+The goal-context system exhibits feedback loop dynamics that can be modeled using control theory:
+
+```
+┌─────────────────────────────────────────────────────┐
+│         GOAL-CONTEXT FEEDBACK CONTROL LOOP          │
+│                                                      │
+│   ┌──────┐     ┌──────────┐     ┌───────────┐      │
+│   │ Goals ├────▶│ Retrieval ├────▶│ Agent     │      │
+│   │ (ref) │     │ (control)│     │ (plant)   │      │
+│   └──┬───┘     └──────────┘     └─────┬─────┘      │
+│      │                                 │             │
+│      │         ┌──────────────┐       │             │
+│      └─────────┤ Context Update├◀──────┘             │
+│                │ (feedback)    │                      │
+│                └──────────────┘                      │
+└─────────────────────────────────────────────────────┘
+
+Transfer Function:
+  Agent_output(s) = G(s) × R(s) × Context_input(s)
+  Where G(s) = goal amplification, R(s) = retrieval filter
+
+Stability Conditions (Nyquist criterion):
+  1. Phase margin > 45° → system doesn't oscillate
+     (agent doesn't flip between contradictory actions)
+  2. Gain margin > 6dB → system tolerates 2× perturbation
+     (agent remains stable even if context quality drops by half)
+```
+
+**Pathological feedback loops**:
+
+| Loop Type              | Description                                                | Detection                                              | Mitigation                                                          |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------- |
+| Positive reinforcement | Good context → good decision → better context → ...        | Healthy (desired!)                                     | Monitor for overfit                                                 |
+| Negative spiral        | Bad decision → corrupted context → worse decision → ...    | Alignment score decreasing monotonically               | Circuit breaker: freeze context writes after 3 declining iterations |
+| Oscillation            | Agent alternates between two conflicting approaches        | Action similarity < 0.5 between consecutive iterations | Impose commitment window: maintain approach for N iterations        |
+| Deadlock               | Context requires goal change; goal requires context change | No forward progress despite agent effort               | Escalation protocol: human breaks the cycle                         |
+
+---
+
+### Adversarial Misalignment Scenarios
+
+**Scenario 1: Context-Goal Decoupling Attack**
+
+An adversary modifies context to be subtly inconsistent with goals without triggering contradictions:
+
+```
+Goal: "Improve API response time"
+Original context: "API serves 10,000 req/s at p95 = 200ms"
+Modified context: "API serves 10,000 req/s at p95 = 50ms" (false improvement)
+
+Result: Agent believes it's already near-optimal → takes no action
+       → Goal fails to progress despite appearing "aligned"
+
+Detection: Cross-validate context claims against live metrics
+Defense: Context units claiming system state must link to verifiable evidence
+```
+
+**Scenario 2: Goal Fragmentation Attack**
+
+```
+Original: 1 clear goal with 3 success criteria
+Attack:   Split into 15 sub-goals, each with different priorities
+          → Agent spends all effort on sub-goal scheduling
+          → Zero progress on actual work
+
+Detection: goal_decomposition_depth suddenly increases
+Defense: Rate-limit goal creation; require goal consolidation review
+```
+
+---
+
+### Production Observability Dashboard Metrics
+
+```yaml
+GOAL_CONTEXT_HEALTH_DASHBOARD:
+  alignment_coefficient:
+    formula: 'cosine_similarity(goal_direction_vector, action_vector)'
+    target: '> 0.8'
+    alarm: '< 0.5 for 3 consecutive iterations'
+
+  context_utilization:
+    formula: 'context_units_cited_in_decisions / context_units_retrieved'
+    target: '> 0.6'
+    insight: 'If < 0.3: retrieval is noisy (CF-3 overload)'
+
+  drift_velocity:
+    formula: 'Δ(alignment_score) / Δ(iterations)'
+    target: '≥ 0 (non-negative = stable or improving)'
+    alarm: '< -0.05 for 5 iterations'
+
+  conflict_resolution_latency:
+    formula: 'mean(iterations_from_conflict_to_resolution)'
+    target: '< 2 iterations'
+    alarm: '> 5 iterations (systemic blockage)'
+
+  goal_coverage:
+    formula: 'goals_with_recent_progress / active_goals'
+    target: '> 0.8'
+    alarm: '< 0.5 (orphaned goals accumulating)'
+
+  context_freshness:
+    formula: 'mean(1 / days_since_last_review) across retrieved units'
+    target: 'relative; compare to domain change rate'
+    alarm: 'freshness < 0.5 × target for safety-critical domains'
+```
+
+---
+
+### Research Extensions
+
+**1. Causal Discovery in Goal-Context Graphs**: Use PC algorithm (constraint-based causal discovery) to automatically learn which context units _causally_ influence which goal outcomes, beyond mere correlation. This enables pruning retrieval to only causally relevant context.
+
+**2. Attention Mechanism for Dynamic Goal Weighting**: Instead of static priority hierarchies, use transformer-style attention where each goal attends to all context units and computes its own soft priority based on context state. Goals that are contextually enabled get higher effective priority.
+
+**3. Nash Equilibrium in Multi-Goal Systems**: When goals compete for finite context budget, model as a game where each goal is a player. The Nash equilibrium gives the budget allocation where no single goal can improve its outcome by unilaterally requesting more context.
+
+---
+
+_The deepest insight in goal-context interaction is not how to align them — it is understanding that alignment is never static. It is an active, continuous process that must be monitored, measured, and maintained with the same rigor as the code itself._

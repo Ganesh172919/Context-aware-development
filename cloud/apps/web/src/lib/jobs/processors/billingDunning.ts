@@ -87,7 +87,10 @@ export async function processBillingDunningScanJob(
           orgId: row.org_id,
           actor: { type: 'user', id: 'system.worker' },
           action: 'billing.dunning.suspended',
-          target: { type: 'billing_dunning_event', id: `${row.org_id}:${periodEnd.toISOString().slice(0, 10)}:suspended` },
+          target: {
+            type: 'billing_dunning_event',
+            id: `${row.org_id}:${periodEnd.toISOString().slice(0, 10)}:suspended`
+          },
           details: {
             overdue_days: overdueDays,
             previous_plan: row.plan
@@ -121,7 +124,10 @@ export async function processBillingDunningScanJob(
         orgId: row.org_id,
         actor: { type: 'user', id: 'system.worker' },
         action: 'billing.dunning.grace_started',
-        target: { type: 'billing_dunning_event', id: `${row.org_id}:${periodEnd.toISOString().slice(0, 10)}:grace_started` },
+        target: {
+          type: 'billing_dunning_event',
+          id: `${row.org_id}:${periodEnd.toISOString().slice(0, 10)}:grace_started`
+        },
         details: {
           overdue_days: overdueDays,
           plan: row.plan
@@ -144,7 +150,10 @@ export async function processBillingDunningScanJob(
           orgId: row.org_id,
           actor: { type: 'user', id: 'system.worker' },
           action: 'billing.dunning.reminder_sent',
-          target: { type: 'billing_dunning_event', id: `${row.org_id}:${periodEnd.toISOString().slice(0, 10)}:reminder_sent` },
+          target: {
+            type: 'billing_dunning_event',
+            id: `${row.org_id}:${periodEnd.toISOString().slice(0, 10)}:reminder_sent`
+          },
           details: {
             overdue_days: overdueDays,
             plan: row.plan

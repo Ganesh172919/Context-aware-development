@@ -22,14 +22,14 @@ function renderTheoryTable(entries) {
   lines.push('| --- | --- | --- | --- |');
 
   for (const entry of entries) {
-    const research = (entry.research_refs ?? []).map((ref) => `\`${ref}\``).join('<br>');
-    const commands = (entry.cad_commands ?? []).map((ref) => `\`${ref}\``).join('<br>');
+    const research = (entry.research_refs ?? []).map((ref) => `\`${ref}\``).join('<br />');
+    const commands = (entry.cad_commands ?? []).map((ref) => `\`${ref}\``).join('<br />');
     const linked = [
       ...(entry.code_refs ?? []).map((ref) => `code: \`${ref}\``),
       ...(entry.schema_refs ?? []).map((ref) => `schema: \`${ref}\``),
       ...(entry.test_refs ?? []).map((ref) => `test: \`${ref}\``),
       ...(entry.governance_refs ?? []).map((ref) => `gov: \`${ref}\``)
-    ].join('<br>');
+    ].join('<br />');
 
     lines.push(`| ${entry.concept} | ${research || '-'} | ${commands || '-'} | ${linked || '-'} |`);
   }
@@ -43,13 +43,13 @@ function renderMetricTable(metrics) {
   lines.push('| --- | --- | --- |');
 
   for (const item of metrics) {
-    const refs = (item.research_refs ?? []).map((ref) => `\`${ref}\``).join('<br>');
+    const refs = (item.research_refs ?? []).map((ref) => `\`${ref}\``).join('<br />');
     const observables = [
       ...(item.commands ?? []).map((value) => `cmd: \`${value}\``),
       ...(item.artifacts ?? []).map((value) => `artifact: \`${value}\``),
       ...(item.tests ?? []).map((value) => `test: \`${value}\``),
       ...(item.ci_controls ?? []).map((value) => `ci: \`${value}\``)
-    ].join('<br>');
+    ].join('<br />');
     lines.push(`| ${item.metric} | ${refs || '-'} | ${observables || '-'} |`);
   }
 

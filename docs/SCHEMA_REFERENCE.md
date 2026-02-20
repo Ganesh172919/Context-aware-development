@@ -323,7 +323,7 @@ Bundles are designed for multi-agent or multi-machine sharing without requiring 
 
 <!-- BEGIN GENERATED:schema-artifact-table -->
 
-Schema snapshot: **9 JSON schema artifacts** and **10 source schema modules**.
+Schema snapshot: **9 JSON schema artifacts** and **12 source schema modules**.
 
 ### JSON Schema Artifacts
 
@@ -343,6 +343,8 @@ Schema snapshot: **9 JSON schema artifacts** and **10 source schema modules**.
 
 | Source Schema Module                            |
 | ----------------------------------------------- |
+| `src/agent/patchSchema.ts`                      |
+| `src/agent/runSchema.ts`                        |
 | `src/bundle/bundleSchema.ts`                    |
 | `src/component-registry/componentSchema.ts`     |
 | `src/context-engine/contextSuggestionSchema.ts` |

@@ -38,12 +38,24 @@ const spec = {
       },
       AgentRun: {
         type: 'object',
-        required: ['id', 'project_id', 'requirement', 'status', 'model_provider', 'model_name', 'created_at', 'updated_at'],
+        required: [
+          'id',
+          'project_id',
+          'requirement',
+          'status',
+          'model_provider',
+          'model_name',
+          'created_at',
+          'updated_at'
+        ],
         properties: {
           id: { type: 'string', format: 'uuid' },
           project_id: { type: 'string', format: 'uuid' },
           requirement: { type: 'string' },
-          status: { type: 'string', enum: ['queued', 'running', 'completed', 'failed', 'canceled'] },
+          status: {
+            type: 'string',
+            enum: ['queued', 'running', 'completed', 'failed', 'canceled']
+          },
           model_provider: { type: 'string' },
           model_name: { type: 'string' },
           model_preference: { type: 'string' },
@@ -68,13 +80,23 @@ const spec = {
       },
       UsageSummary: {
         type: 'object',
-        required: ['month_bucket', 'totals', 'monthly_api_requests', 'billed_amount_cents', 'usage_by_metric', 'quota'],
+        required: [
+          'month_bucket',
+          'totals',
+          'monthly_api_requests',
+          'billed_amount_cents',
+          'usage_by_metric',
+          'quota'
+        ],
         properties: {
           month_bucket: { type: 'string', pattern: '^\\d{4}-\\d{2}-01$' },
           totals: { type: 'object', additionalProperties: { type: 'number' } },
           monthly_api_requests: { type: 'integer' },
           billed_amount_cents: { type: 'integer' },
-          usage_by_metric: { type: 'object', additionalProperties: { type: 'object', additionalProperties: true } },
+          usage_by_metric: {
+            type: 'object',
+            additionalProperties: { type: 'object', additionalProperties: true }
+          },
           quota: { type: 'object', additionalProperties: { type: 'number' } }
         }
       },
@@ -90,7 +112,18 @@ const spec = {
       },
       Plugin: {
         type: 'object',
-        required: ['id', 'org_id', 'name', 'version', 'visibility', 'description', 'manifest', 'status', 'created_at', 'updated_at'],
+        required: [
+          'id',
+          'org_id',
+          'name',
+          'version',
+          'visibility',
+          'description',
+          'manifest',
+          'status',
+          'created_at',
+          'updated_at'
+        ],
         properties: {
           id: { type: 'string', format: 'uuid' },
           org_id: { type: 'string', format: 'uuid' },
@@ -174,7 +207,9 @@ const spec = {
       get: {
         operationId: 'getAgentRun',
         summary: 'Get agent run details',
-        parameters: [{ name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        parameters: [
+          { name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }
+        ],
         responses: {
           200: {
             description: 'OK',
@@ -190,7 +225,10 @@ const spec = {
               }
             }
           },
-          404: { description: 'Not found', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } }
+          404: {
+            description: 'Not found',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } }
+          }
         }
       }
     },
@@ -209,7 +247,12 @@ const spec = {
             description: 'OK',
             content: {
               'application/json': {
-                schema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object', additionalProperties: true } } } }
+                schema: {
+                  type: 'object',
+                  properties: {
+                    events: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                  }
+                }
               }
             }
           }
@@ -220,7 +263,9 @@ const spec = {
         summary: 'Ingest usage event',
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { type: 'object', additionalProperties: true } } }
+          content: {
+            'application/json': { schema: { type: 'object', additionalProperties: true } }
+          }
         },
         responses: {
           201: {
@@ -233,7 +278,10 @@ const spec = {
                     ok: { type: 'boolean' },
                     id: { type: 'integer' },
                     occurred_at: { type: 'string', format: 'date-time' },
-                    billing_increments: { type: 'array', items: { type: 'object', additionalProperties: true } }
+                    billing_increments: {
+                      type: 'array',
+                      items: { type: 'object', additionalProperties: true }
+                    }
                   }
                 }
               }
@@ -246,11 +294,15 @@ const spec = {
       get: {
         operationId: 'getUsageSummary',
         summary: 'Get usage summary',
-        parameters: [{ name: 'month', in: 'query', schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-01$' } }],
+        parameters: [
+          { name: 'month', in: 'query', schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-01$' } }
+        ],
         responses: {
           200: {
             description: 'OK',
-            content: { 'application/json': { schema: { $ref: '#/components/schemas/UsageSummary' } } }
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/UsageSummary' } }
+            }
           }
         }
       }
@@ -262,7 +314,9 @@ const spec = {
         responses: {
           200: {
             description: 'OK',
-            content: { 'application/json': { schema: { $ref: '#/components/schemas/BillingSubscription' } } }
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/BillingSubscription' } }
+            }
           }
         }
       }
@@ -290,7 +344,11 @@ const spec = {
         operationId: 'listPlugins',
         summary: 'List plugins',
         parameters: [
-          { name: 'visibility', in: 'query', schema: { type: 'string', enum: ['private', 'public', 'all'] } },
+          {
+            name: 'visibility',
+            in: 'query',
+            schema: { type: 'string', enum: ['private', 'public', 'all'] }
+          },
           { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200 } }
         ],
         responses: {
@@ -298,7 +356,12 @@ const spec = {
             description: 'OK',
             content: {
               'application/json': {
-                schema: { type: 'object', properties: { plugins: { type: 'array', items: { $ref: '#/components/schemas/Plugin' } } } }
+                schema: {
+                  type: 'object',
+                  properties: {
+                    plugins: { type: 'array', items: { $ref: '#/components/schemas/Plugin' } }
+                  }
+                }
               }
             }
           }
@@ -309,14 +372,19 @@ const spec = {
         summary: 'Publish plugin',
         requestBody: {
           required: true,
-          content: { 'application/json': { schema: { type: 'object', additionalProperties: true } } }
+          content: {
+            'application/json': { schema: { type: 'object', additionalProperties: true } }
+          }
         },
         responses: {
           201: {
             description: 'Created',
             content: {
               'application/json': {
-                schema: { type: 'object', properties: { plugin: { $ref: '#/components/schemas/Plugin' } } }
+                schema: {
+                  type: 'object',
+                  properties: { plugin: { $ref: '#/components/schemas/Plugin' } }
+                }
               }
             }
           }
@@ -327,7 +395,14 @@ const spec = {
       post: {
         operationId: 'installPlugin',
         summary: 'Install plugin into project',
-        parameters: [{ name: 'pluginId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        parameters: [
+          {
+            name: 'pluginId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', format: 'uuid' }
+          }
+        ],
         requestBody: {
           required: true,
           content: {

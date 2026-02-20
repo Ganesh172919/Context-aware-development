@@ -6,7 +6,10 @@ import { handleApiV2 } from '@/lib/api/v2Handler';
 
 const UsageBillingQuery = z
   .object({
-    month: z.string().regex(/^\d{4}-\d{2}-01$/).optional(),
+    month: z
+      .string()
+      .regex(/^\d{4}-\d{2}-01$/)
+      .optional(),
     months: z.number().int().min(1).max(24).default(6)
   })
   .strict();
@@ -57,10 +60,7 @@ export async function GET(request: Request): Promise<Response> {
     const months = [...grouped.entries()].map(([monthBucket, metrics]) => ({
       month_bucket: monthBucket,
       metrics,
-      subtotal_cents: metrics.reduce(
-        (sum, metric) => sum + Number(metric.amount_cents ?? 0),
-        0
-      )
+      subtotal_cents: metrics.reduce((sum, metric) => sum + Number(metric.amount_cents ?? 0), 0)
     }));
 
     return Response.json({

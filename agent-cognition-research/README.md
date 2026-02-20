@@ -21,12 +21,14 @@ agent-cognition-research/
 |-- core-concepts/
 |   |-- context_fundamentals.md
 |   |-- goal_system.md
-|   `-- goal_context_interaction.md
+|   |-- goal_context_interaction.md
+|   `-- agent_reasoning_patterns.md          # NEW
 |-- protocols/
 |   |-- agent_protocols.md
 |   |-- agent_self_tracking.md
 |   |-- iterative_memory.md
-|   `-- context_capture_protocol.md
+|   |-- context_capture_protocol.md
+|   `-- context_conflict_resolution_protocol.md  # NEW
 |-- registries/
 |   |-- component_registry.md
 |   |-- invariants_registry.md
@@ -36,13 +38,21 @@ agent-cognition-research/
 |   |-- research_agenda.md
 |   |-- context_granularity.md
 |   |-- context_storage_and_retrieval.md
-|   `-- context_value_and_decay.md
+|   |-- context_value_and_decay.md
+|   |-- multi_agent_coordination.md          # NEW
+|   |-- agent_trust_and_verification.md      # NEW
+|   |-- failure_taxonomy_and_recovery.md     # NEW
+|   |-- emergent_reasoning_and_metacognition.md  # NEW
+|   |-- benchmarking_methodology.md          # NEW
+|   `-- context_composition_algebra.md       # NEW
 |-- templates/
 |   |-- decision_template.md
 |   |-- component_template.md
 |   |-- constraint_template.md
 |   `-- context_unit_template.md
 |-- prompts/
+|   |-- MASTER_PROMPT.md
+|   |-- MASTER_PROMPT_V2_LOCAL_ONLY.md
 |   `-- context_prompt_styles.md
 `-- README.md
 ```

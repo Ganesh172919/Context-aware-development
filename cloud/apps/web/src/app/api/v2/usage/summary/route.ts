@@ -6,7 +6,10 @@ import { handleApiV2 } from '@/lib/api/v2Handler';
 
 const UsageSummaryQuery = z
   .object({
-    month: z.string().regex(/^\d{4}-\d{2}-01$/).optional()
+    month: z
+      .string()
+      .regex(/^\d{4}-\d{2}-01$/)
+      .optional()
   })
   .strict();
 

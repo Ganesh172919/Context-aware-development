@@ -10,6 +10,8 @@ import * as sdk from '../src/cad-sdk/index.js';
 describe('cad-sdk public exports', () => {
   it('exposes core classes and functions from the index barrel', () => {
     expect(typeof sdk.ContextProvider).toBe('function');
+    expect(typeof sdk.AgentRunner).toBe('function');
+    expect(typeof sdk.PluginRuntime).toBe('function');
     expect(typeof sdk.ContextStore).toBe('function');
     expect(typeof sdk.GoalStore).toBe('function');
     expect(typeof sdk.DecisionHistoryStore).toBe('function');

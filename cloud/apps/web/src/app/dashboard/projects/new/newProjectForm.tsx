@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 export default function NewProjectForm(): React.ReactNode {
-  const supabase = createSupabaseBrowserClient();
   const [name, setName] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -14,33 +12,26 @@ export default function NewProjectForm(): React.ReactNode {
     setStatus('loading');
     setMessage('');
 
-    const { data: me, error: meError } = await supabase.auth.getUser();
-    if (meError || !me?.user) {
+    const response = await fetch('/api/v1/projects', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: name.trim() })
+    });
+
+    if (!response.ok) {
+      let errorMessage = `Failed to create project (${response.status})`;
+      try {
+        const payload = (await response.json()) as { error?: string };
+        if (payload.error) errorMessage = payload.error;
+      } catch {
+        if (response.statusText) errorMessage = response.statusText;
+      }
       setStatus('error');
-      setMessage(meError?.message ?? 'Not signed in');
+      setMessage(errorMessage);
       return;
     }
 
-    const { data: memberships, error: memError } = await supabase
-      .from('memberships')
-      .select('org_id')
-      .eq('user_id', me.user.id)
-      .limit(1);
-    if (memError || !memberships || memberships.length === 0) {
-      setStatus('error');
-      setMessage(memError?.message ?? 'No org membership found');
-      return;
-    }
-
-    const orgId = memberships[0].org_id as string;
-    const { error } = await supabase.from('projects').insert({ org_id: orgId, name });
-    if (error) {
-      setStatus('error');
-      setMessage(error.message);
-      return;
-    }
-
-    window.location.href = '/dashboard';
+    window.location.assign('/dashboard');
   }
 
   return (
@@ -49,12 +40,12 @@ export default function NewProjectForm(): React.ReactNode {
         className="input"
         placeholder="My repo"
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(event) => setName(event.target.value)}
         required
         style={{ flex: 1, minWidth: 220 }}
       />
       <button className="btn" disabled={status === 'loading'} type="submit">
-        {status === 'loading' ? 'Creating…' : 'Create'}
+        {status === 'loading' ? 'Creating...' : 'Create'}
       </button>
       {message ? <div className="muted">{message}</div> : null}
     </form>

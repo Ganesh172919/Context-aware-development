@@ -23,6 +23,7 @@ export type ApiV1AuthedContext = ApiV1PublicContext & {
 type HandlerOptions = {
   endpoint: string;
   auth?: boolean;
+  allowSessionAuth?: boolean;
   rateLimit?: boolean;
   monthlyLimit?: boolean;
   meter?: boolean;
@@ -97,7 +98,11 @@ export async function handleApiV1(
       return addHeaders(res);
     }
 
-    auth = await requireApiAuth(request, { admin, requestId: req.requestId });
+    auth = await requireApiAuth(request, {
+      admin,
+      requestId: req.requestId,
+      allowSessionAuth: options.allowSessionAuth ?? false
+    });
     entitlements = await resolveEntitlements(admin, auth.orgId, {
       plan: auth.plan,
       planStatus: auth.planStatus

@@ -43,6 +43,12 @@ export type {
   WarmContextCachesResult
 } from './contextProvider.js';
 
+export { AgentRunner } from './agentRunner.js';
+export type { AgentRunResult, AgentRunnerOptions } from './agentRunner.js';
+
+export { PluginRuntime } from './pluginRuntime.js';
+export type { PluginRunOptions, PluginRuntimeOptions } from './pluginRuntime.js';
+
 export { ContextStore } from '../context-engine/contextStore.js';
 export { buildContextPackage, DEFAULT_RETRIEVAL_WEIGHTS } from '../context-engine/retrieval.js';
 export type {

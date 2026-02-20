@@ -7,6 +7,8 @@ export type ApiAuthContext = {
   apiKeyId: string;
   plan: PlanName;
   planStatus: PlanStatus;
+  authSource: 'api_key' | 'session';
+  userId?: string;
 };
 
 function sha256Hex(text: string): string {
@@ -56,12 +58,87 @@ async function ensureDevApiKey(
   return DEV_KEY_ID;
 }
 
+async function ensureSessionApiKey(
+  admin: ReturnType<typeof createAdminClient>,
+  options: { orgId: string; userId: string }
+): Promise<string> {
+  const sessionMaterial = `session:${options.orgId}:${options.userId}`;
+  const hashed = sha256Hex(sessionMaterial);
+  const prefix = `ctxos_ss_${options.userId.replace(/-/g, '').slice(0, 8)}`;
+
+  const { data, error } = await admin
+    .from('api_keys')
+    .upsert(
+      {
+        org_id: options.orgId,
+        user_id: options.userId,
+        name: 'Dashboard Session Key',
+        key_prefix: prefix,
+        hashed_key: hashed,
+        status: 'active',
+        last_used_at: new Date().toISOString()
+      },
+      { onConflict: 'hashed_key' }
+    )
+    .select('id')
+    .single();
+  if (error) throw new Error(error.message);
+  return String((data as { id?: unknown })?.id ?? '');
+}
+
+async function resolveSessionAuth(
+  admin: ReturnType<typeof createAdminClient>
+): Promise<ApiAuthContext | null> {
+  const { createSupabaseServerClient } = await import('../supabase/server');
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: memberships, error: membershipError } = await admin
+    .from('memberships')
+    .select('org_id')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: true })
+    .limit(1);
+  if (membershipError) throw new Error(membershipError.message);
+
+  const orgId = String(memberships?.[0]?.org_id ?? '').trim();
+  if (orgId.length === 0) return null;
+
+  const apiKeyId = await ensureSessionApiKey(admin, { orgId, userId: user.id });
+  if (!apiKeyId) throw new Error('Failed to resolve session API key');
+
+  const plan = await resolvePlan(admin, orgId);
+  return {
+    orgId,
+    apiKeyId,
+    plan: plan.plan,
+    planStatus: plan.planStatus,
+    authSource: 'session',
+    userId: user.id
+  };
+}
+
 export async function requireApiAuth(
   request: Request,
-  options?: { admin?: ReturnType<typeof createAdminClient>; requestId?: string }
+  options?: {
+    admin?: ReturnType<typeof createAdminClient>;
+    requestId?: string;
+    allowSessionAuth?: boolean;
+  }
 ): Promise<ApiAuthContext> {
   const token = bearerToken(request);
-  if (!token) throw new Error('Missing Authorization: Bearer <api_key>');
+  const admin = options?.admin ?? createAdminClient();
+
+  if (!token) {
+    if (options?.allowSessionAuth) {
+      const sessionAuth = await resolveSessionAuth(admin);
+      if (sessionAuth) return sessionAuth;
+    }
+    throw new Error('Missing Authorization: Bearer <api_key>');
+  }
 
   const devMode = (process.env.CONTEXTOS_DEV_MODE ?? '').trim() === '1';
   if (devMode) {
@@ -69,7 +146,6 @@ export async function requireApiAuth(
     const orgId =
       (process.env.CONTEXTOS_DEV_ORG_ID ?? '00000000-0000-0000-0000-000000000001').trim() ||
       '00000000-0000-0000-0000-000000000001';
-    const admin = options?.admin ?? createAdminClient();
     await admin.from('orgs').upsert({ id: orgId, name: 'Dev Org' }, { onConflict: 'id' });
     await admin.from('billing_customers').upsert(
       {
@@ -82,14 +158,19 @@ export async function requireApiAuth(
       { onConflict: 'org_id' }
     );
     const apiKeyId = await ensureDevApiKey(admin, orgId);
-    return { orgId, apiKeyId, plan: 'pro', planStatus: 'active' };
+    return {
+      orgId,
+      apiKeyId,
+      plan: 'pro',
+      planStatus: 'active',
+      authSource: 'api_key'
+    };
   }
 
-  const admin = options?.admin ?? createAdminClient();
   const hashed = sha256Hex(token);
   const { data: keyRow, error } = await admin
     .from('api_keys')
-    .select('id,org_id,status')
+    .select('id,org_id,user_id,status')
     .eq('hashed_key', hashed)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -112,6 +193,8 @@ export async function requireApiAuth(
     orgId: keyRow.org_id,
     apiKeyId: keyRow.id,
     plan: plan.plan,
-    planStatus: plan.planStatus
+    planStatus: plan.planStatus,
+    authSource: 'api_key',
+    ...(keyRow.user_id ? { userId: keyRow.user_id } : {})
   };
 }

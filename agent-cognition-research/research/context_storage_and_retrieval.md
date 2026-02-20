@@ -525,3 +525,192 @@ node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode bot
 ```powershell
 npm run perf:scale:smoke
 ```
+
+---
+
+## Advanced Engineering Notes
+
+### Storage Engine Tradeoffs: LSM-Tree vs B-Tree for Context
+
+Context stores have a distinctive access pattern: **write-infrequently, read-frequently** (WIFRF). This guides storage engine selection:
+
+```
+ACCESS PATTERN ANALYSIS:
+  Write frequency:  ~10-50 context units per development session
+  Read frequency:   ~100-500 retrievals per session
+  Write:Read ratio: 1:10 to 1:50 → heavily read-biased
+
+B-Tree (e.g., SQLite):
+  Read:  O(log N) — excellent for read-heavy workload
+  Write: O(log N) — moderate, with write amplification ~10-30×
+  Space: O(N) — compact, no space amplification
+  Best for: < 100K units (current ContextOS scale target)
+
+LSM-Tree (e.g., LevelDB, RocksDB):
+  Read:  O(log N × L) where L = levels — reads check multiple levels
+  Write: O(1) amortized — excellent for write-heavy (compaction deferred)
+  Space: O(N × amplification) — space amplification during compaction
+  Best for: > 1M units (future federated scale)
+
+RECOMMENDATION:
+  Current (< 10K units): SQLite B-tree → optimal read performance
+  v2.0 (10K-100K units): SQLite FTS5 → full-text search built-in
+  v3.0 (100K-1M units): RocksDB + custom index → write-optimized
+  v4.0 (> 1M federated): Distributed LSM with tiered compaction
+```
+
+**Write Amplification Analysis**:
+
+| Engine          | Write Amp | Read Amp | Space Amp          | Net Score (WIFRF)   |
+| --------------- | --------- | -------- | ------------------ | ------------------- |
+| SQLite WAL      | 2-3×      | 1×       | 1×                 | **Best**            |
+| LevelDB         | 10-30×    | 2-4×     | 1.1×               | Worst for reads     |
+| RocksDB (tuned) | 8-15×     | 1-2×     | 1.1-1.3×           | Good for mixed      |
+| LMDB            | 1×        | 1×       | 2× (copy-on-write) | Best for read-heavy |
+
+---
+
+### Learned Index Structures for Context
+
+Traditional indexes (B-trees, hash maps) treat the key distribution as unknown. **Learned indexes** exploit the fact that context unit IDs and scopes have predictable distributions:
+
+```
+Concept:
+  Replace index lookup with a learned function f(key) → position
+
+  Traditional B-tree: O(log N) comparisons per lookup
+  Learned index:      O(1) prediction + O(log ε) local search
+                      where ε = model prediction error
+
+For Context IDs (CTX-001, CTX-002, ...):
+  Distribution: sequential integers → perfect linear model
+  Lookup: f(CTX-k) = k × record_size → O(1) direct access
+
+For Scope-based retrieval:
+  Distribution: hierarchical (system/domain/module/component)
+  Model: Decision tree (2-3 levels) → O(1) routing to correct subtree
+
+For Tag-based retrieval:
+  Distribution: Zipfian (few popular tags, long tail of rare tags)
+  Model: Hash table for top-100 tags, B-tree for tail
+  Expected improvement: 2-5× faster than uniform B-tree for common queries
+```
+
+---
+
+### Embedding Retrieval: HNSW Analysis
+
+When using semantic search (semsearch), the choice of approximate nearest neighbor (ANN) algorithm matters:
+
+```
+HNSW (Hierarchical Navigable Small World):
+  Build time:  O(N × log(N) × M) where M = max connections per node
+  Query time:  O(log(N) × ef) where ef = search beam width
+  Memory:      O(N × M × d) where d = embedding dimension
+  Recall@10:   > 0.95 with ef=200, M=16
+
+Comparison for Context Embeddings (d=512):
+  N = 1K units:   HNSW unnecessary — brute force O(N×d) = 0.5M ops (sub-ms)
+  N = 10K units:  HNSW marginally useful — brute = 5M ops (~5ms), HNSW ~1ms
+  N = 100K units: HNSW essential — brute = 50M ops (~50ms), HNSW ~2ms
+  N = 1M units:   HNSW critical — brute = 500M ops (~500ms), HNSW ~5ms
+
+QUANTIZATION:
+  Full precision (float32):  512 × 4 = 2,048 bytes/unit
+  Half precision (float16):  512 × 2 = 1,024 bytes/unit (< 1% recall loss)
+  Product quantization (8b): 512 × 1 = 512 bytes/unit (2-5% recall loss)
+  Binary quantization (1b):  512/8 = 64 bytes/unit (10-15% recall loss)
+
+  At N=10K: Full = 20MB, PQ = 5MB, Binary = 640KB
+  → Binary quantization viable for pre-filtering, full precision for re-ranking
+```
+
+---
+
+### Query Planning for Multi-Index Retrieval
+
+When multiple indexes exist (scope, type, tag, goal, component, semantic), the retrieval engine should use **cost-based query planning** analogous to SQL query optimizers:
+
+```
+Query: "Find invariant context units related to authentication for goal GOAL-003"
+
+Candidate Plans:
+  Plan A: type_index(invariant) ∩ tag_index(authentication) ∩ goal_index(GOAL-003)
+    Cost: |type=invariant| × |tag=auth| × |goal=GOAL-003| / N²
+    Estimated: 50 × 30 × 20 / 10000² = 0.003 → 0.3% of store → ~30 units
+
+  Plan B: goal_index(GOAL-003) → filter(type=invariant) → filter(tag~=auth)
+    Cost: |goal=GOAL-003| × selectivity(type) × selectivity(tag)
+    Estimated: 20 × 0.05 × 0.03 = 0.03 → ~1 unit
+
+  Plan C: semsearch("authentication invariant GOAL-003") → rerank
+    Cost: O(N × d) brute or O(log N × ef) HNSW
+    Estimated: ~10 candidates, rerank to ~3
+
+Optimizer selects: Plan B (smallest intermediate set)
+```
+
+**Implementation in retrieval engine**:
+
+```typescript
+interface QueryPlan {
+  steps: QueryStep[];
+  estimated_cost: number; // estimated units scanned
+  selectivity: number; // fraction of store accessed
+}
+
+function optimizeQuery(filters: Filter[]): QueryPlan {
+  // Sort filters by selectivity (most selective first)
+  const sorted = filters.sort((a, b) => a.selectivity - b.selectivity);
+  // Execute in order: most selective filter narrows set fastest
+  return {
+    steps: sorted.map((f) => ({ index: f.index, predicate: f.predicate })),
+    estimated_cost: sorted.reduce((acc, f) => acc * f.selectivity, storeSize),
+    selectivity: sorted.reduce((acc, f) => acc * f.selectivity, 1.0)
+  };
+}
+```
+
+---
+
+### Storage Tiering Strategy
+
+Context units have different access frequencies. Apply storage tiering to optimize cost and performance:
+
+```
+HOT TIER (memory/SSD, < 1ms access):
+  Contents: Core invariants, active goals, recent decisions
+  Size: ~5% of total store (most accessed, highest signal)
+  Eviction: LRU with pinning for invariants
+
+WARM TIER (local disk, < 10ms access):
+  Contents: All context units in current project scope
+  Size: ~20% of total store
+  Eviction: Time-based (units not accessed in 30 days → cool)
+
+COLD TIER (compressed archive, < 100ms access):
+  Contents: Historical iterations, archived decisions, deprecated context
+  Size: ~75% of total store
+  Access: On-demand decompression + caching
+
+PROMOTION/DEMOTION:
+  Promote: If unit accessed 3+ times in 1 hour → promote one tier
+  Demote:  If unit not accessed in 7 days → demote one tier
+  Pin:     Invariants and safety constraints always stay in hot tier
+```
+
+---
+
+### Research Extensions
+
+**1. Self-Tuning Index Selection**: Monitor query patterns and automatically create/drop indexes based on observed workload. Use the "half-space trees" algorithm to detect workload shifts and trigger index reconfiguration.
+
+**2. Predictive Pre-fetching**: Based on task description, predict which context units will be needed before the agent requests them. Use a sequence model trained on (task_description, context_units_accessed) pairs.
+
+**3. Co-Design of Storage and Retrieval**: Joint optimization of storage layout and retrieval algorithm. Instead of choosing storage then optimizing retrieval, use Bayesian optimization over the combined (storage_config, retrieval_config) space to find the globally optimal configuration.
+
+**4. Content-Defined Chunking for Context Compression**: Apply content-defined chunking (CDC) algorithms used in deduplication systems to identify and merge redundant fragments across context units. Expected 20-40% storage reduction for mature repositories.
+
+---
+
+_Storage determines what an agent can remember. Retrieval determines what it can think about right now. Together they define the cognitive capacity of the system._

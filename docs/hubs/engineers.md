@@ -18,7 +18,7 @@ depends_on:
 
 Use this path for architecture, implementation surfaces, and verification workflows.
 
-## Primary Path (<=10 links)
+## Primary Path (max 10 links)
 
 1. `docs/ARCHITECTURE.md`
 2. `docs/CLI_REFERENCE.md`

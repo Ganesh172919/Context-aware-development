@@ -40,6 +40,8 @@
     "docs:report": "node scripts/docs/report-all.mjs",
     "cloud:openapi:v2:generate": "node scripts/cloud/generate-openapi-v2.mjs && node scripts/cloud/generate-cloud-sdk-manifest.mjs",
     "cloud:openapi:v2:check": "node scripts/cloud/check-openapi-v2.mjs",
+    "cloud:openapi:v3:generate": "node scripts/cloud/generate-openapi-v3.mjs && node scripts/cloud/generate-cloud-sdk-manifest-v3.mjs",
+    "cloud:openapi:v3:check": "node scripts/cloud/check-openapi-v3.mjs",
     "adoption:snapshot": "node dist/cli.js metrics --snapshot docs/eval/latest --json",
     "adoption:check": "node scripts/ops/check-adoption-signals.mjs --json --snapshot docs/eval/adoption/adoption-snapshot.v1.json --out docs/eval/latest/adoption-check.json",
     "quality:check": "node scripts/ops/check-context-quality.mjs --json --out docs/eval/latest/context-quality-check.json",
@@ -73,6 +75,9 @@
     "changelog:evidence:check": "node scripts/check-changelog-evidence.mjs",
     "vscode:build": "tsc -p context-ide/vscode/tsconfig.json",
     "vscode:package": "npm run vscode:build && cd context-ide/vscode && vsce package --out ../../dist/contextos-vscode.vsix",
+    "website:dev": "npm --prefix website start",
+    "website:export": "npm --prefix website run export-data",
+    "website:build": "npm --prefix website run build",
     "lint": "eslint .",
     "format": "prettier . --write",
     "format:check": "prettier . --check"

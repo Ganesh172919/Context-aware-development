@@ -9,7 +9,9 @@ export async function GET(request: Request): Promise<Response> {
       await Promise.all([
         ctx.admin
           .from('billing_customers')
-          .select('plan,status,current_period_end,stripe_customer_id,stripe_subscription_id,updated_at')
+          .select(
+            'plan,status,current_period_end,stripe_customer_id,stripe_subscription_id,updated_at'
+          )
           .eq('org_id', ctx.auth.orgId)
           .maybeSingle(),
         ctx.admin

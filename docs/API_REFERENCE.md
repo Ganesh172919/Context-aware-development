@@ -308,7 +308,7 @@ Guidance:
 
 <!-- BEGIN GENERATED:sdk-export-table -->
 
-Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **133 type exports**.
+Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type exports**.
 
 | Kind  | Exported Symbol                     | Source Module                                  | Alias                     |
 | ----- | ----------------------------------- | ---------------------------------------------- | ------------------------- |
@@ -320,6 +320,8 @@ Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **133 type ex
 | type  | `AdaptiveTaskFamily`                | `../context-engine/retrieval.js`               | -                         |
 | type  | `AdaptiveV1Diagnostics`             | `../context-engine/retrieval.js`               | -                         |
 | type  | `AdaptiveV2Diagnostics`             | `../context-engine/retrieval.js`               | -                         |
+| type  | `AgentRunnerOptions`                | `./agentRunner.js`                             | -                         |
+| type  | `AgentRunResult`                    | `./agentRunner.js`                             | -                         |
 | type  | `ApplySuggestionOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `BuildCognitionGraphInput`          | `../cognition/graph.js`                        | -                         |
 | type  | `BuildContextPackageOptions`        | `../context-engine/retrieval.js`               | -                         |
@@ -395,6 +397,8 @@ Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **133 type ex
 | type  | `PlannerInvariantInput`             | `../planning/htnPlanner.js`                    | -                         |
 | type  | `PlannerTaskFamily`                 | `../planning/htnPlanner.js`                    | -                         |
 | type  | `PlanTaskInput`                     | `../planning/htnPlanner.js`                    | -                         |
+| type  | `PluginRunOptions`                  | `./pluginRuntime.js`                           | -                         |
+| type  | `PluginRuntimeOptions`              | `./pluginRuntime.js`                           | -                         |
 | type  | `PortfolioReportOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `ProductivityEvent`                 | `../runtime/taskSession.js`                    | -                         |
 | type  | `ProductivityStoreOptions`          | `../runtime/taskSession.js`                    | -                         |
@@ -446,6 +450,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **133 type ex
 | type  | `WarmContextCachesOptions`          | `./contextProvider.js`                         | -                         |
 | type  | `WarmContextCachesResult`           | `./contextProvider.js`                         | -                         |
 | value | `acquireLease`                      | `../runtime/leases.js`                         | -                         |
+| value | `AgentRunner`                       | `./agentRunner.js`                             | -                         |
 | value | `applyContextSuggestion`            | `../context-engine/contextSuggestion.js`       | -                         |
 | value | `buildBundleConflictEntry`          | `../bundle/bundleDiff.js`                      | -                         |
 | value | `buildBundleConflictReport`         | `../bundle/bundleDiff.js`                      | -                         |
@@ -488,6 +493,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **72 value exports**, **133 type ex
 | value | `loadSemsearchEmbeddingCache`       | `../runtime/contextCache.js`                   | -                         |
 | value | `normalizeBundleValue`              | `../bundle/bundleDiff.js`                      | -                         |
 | value | `planTask`                          | `../planning/htnPlanner.js`                    | -                         |
+| value | `PluginRuntime`                     | `./pluginRuntime.js`                           | -                         |
 | value | `ProductivityEventSchema`           | `../runtime/taskSession.js`                    | -                         |
 | value | `queryGraphNeighbors`               | `../cognition/graph.js`                        | -                         |
 | value | `readProductivityEvents`            | `../runtime/taskSession.js`                    | -                         |

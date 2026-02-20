@@ -15,10 +15,13 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { parseFrontmatter, repoRoot, toPosix, writeGeneratedBlock } from './common.mjs';
 
 const SKIP_DIR_NAMES = new Set(['.git', 'node_modules', '.cad']);
+const execFileAsync = promisify(execFile);
 const BINARY_EXTS = new Set([
   '.tgz',
   '.png',
@@ -103,6 +106,8 @@ function escapeTableCell(text) {
   return String(text ?? '')
     .replace(/\r?\n/g, ' ')
     .replace(/\|/g, '\\|')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
     .trim();
 }
 
@@ -231,9 +236,39 @@ async function describeFile(relPath) {
 }
 
 async function listRepoFiles() {
-  const out = [];
-  const SKIP_PATH_PREFIXES = ['docs/eval/latest/'];
+  const tracked = await listGitTrackedFiles();
+  if (tracked.length > 0) return tracked;
+  return await listRepoFilesByWalking();
+}
 
+function shouldSkipPath(relPosix) {
+  const SKIP_PATH_PREFIXES = ['docs/eval/latest/'];
+  if (SKIP_PATH_PREFIXES.some((prefix) => relPosix.startsWith(prefix))) return true;
+  const segments = relPosix.split('/');
+  if (segments.some((segment) => SKIP_DIR_NAMES.has(segment))) return true;
+  return false;
+}
+
+async function listGitTrackedFiles() {
+  try {
+    const { stdout } = await execFileAsync('git', ['ls-files'], {
+      cwd: repoRoot,
+      maxBuffer: 16 * 1024 * 1024
+    });
+    const out = stdout
+      .split(/\r?\n/g)
+      .map((line) => toPosix(line.trim()))
+      .filter((line) => line.length > 0)
+      .filter((line) => !shouldSkipPath(line))
+      .sort((a, b) => a.localeCompare(b));
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function listRepoFilesByWalking() {
+  const out = [];
   async function walk(absDir, relDir) {
     const entries = await fs.readdir(absDir, { withFileTypes: true });
     for (const entry of entries) {
@@ -242,7 +277,7 @@ async function listRepoFiles() {
       const absPath = path.join(absDir, entry.name);
       const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
       const relPosix = toPosix(relPath);
-      if (SKIP_PATH_PREFIXES.some((prefix) => relPosix.startsWith(prefix))) continue;
+      if (shouldSkipPath(relPosix)) continue;
 
       if (entry.isDirectory()) {
         await walk(absPath, relPosix);

@@ -18,7 +18,7 @@ depends_on:
 
 Use this path for roadmap clarity, risk visibility, governance, and release readiness.
 
-## Primary Path (<=10 links)
+## Primary Path (max 10 links)
 
 1. `README.md`
 2. `docs/ROADMAP.md`

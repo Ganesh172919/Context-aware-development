@@ -8,6 +8,18 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function parseJsonBody(init?: RequestInit): Record<string, unknown> {
+  const body = init?.body;
+  if (typeof body !== 'string') {
+    throw new Error(`Expected request body to be a JSON string, got ${typeof body}`);
+  }
+  const parsed: unknown = JSON.parse(body);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Expected request body JSON to be an object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
 describe('cloud client v2', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -15,7 +27,7 @@ describe('cloud client v2', () => {
   });
 
   it('lists agent runs with query params and auth header', async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(() =>
       jsonResponse({ runs: [{ id: 'run_1', project_id: 'p1', status: 'queued' }] })
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -42,8 +54,8 @@ describe('cloud client v2', () => {
   });
 
   it('creates agent run with v2 request shape', async () => {
-    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-      const body = init?.body ? JSON.parse(String(init.body)) : {};
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      const body = parseJsonBody(init);
       expect(body).toMatchObject({
         project_id: '22222222-2222-2222-2222-222222222222',
         requirement: 'Implement task decomposition',
@@ -74,7 +86,7 @@ describe('cloud client v2', () => {
   });
 
   it('installs plugin at scoped v2 path', async () => {
-    const fetchMock = vi.fn(async () =>
+    const fetchMock = vi.fn(() =>
       jsonResponse({ ok: true, install_id: 42, installed_at: '2026-02-17T12:00:00.000Z' })
     );
     vi.stubGlobal('fetch', fetchMock);
@@ -92,7 +104,7 @@ describe('cloud client v2', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/api/v2/plugins/pl_abc/install');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(String(init.body))).toEqual({
+    expect(parseJsonBody(init)).toEqual({
       project_id: '33333333-3333-3333-3333-333333333333'
     });
   });

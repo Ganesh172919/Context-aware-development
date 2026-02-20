@@ -3,6 +3,7 @@
  */
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { isKnownCloudV2Operation } from './generated/cloudV2Manifest.js';
+import { isKnownCloudV3Operation } from './generated/cloudV3Manifest.js';
 
 export type CloudProject = {
   id: string;
@@ -56,6 +57,7 @@ export type CloudUsageSummary = {
 export type CloudUsageEvent = {
   id: number;
   project_id: string | null;
+  idempotency_key?: string | null;
   endpoint: string;
   status_code: number;
   request_count: number;
@@ -67,6 +69,21 @@ export type CloudUsageEvent = {
   metadata: Record<string, unknown>;
   occurred_at: string;
   created_at: string;
+};
+
+export type CloudUsageEventIngestInput = {
+  projectId?: string;
+  endpoint: string;
+  idempotencyKey?: string;
+  statusCode?: number;
+  requestCount?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  computeMillis?: number;
+  storageBytes?: number;
+  pluginExecutions?: number;
+  metadata?: Record<string, unknown>;
+  occurredAt?: string;
 };
 
 export type CloudBillingSubscription = {
@@ -94,6 +111,26 @@ export type CloudBillingUsageWindow = {
   total_cents: number;
 };
 
+export type CloudEntitlementsSnapshot = {
+  org_id: string;
+  plan: string;
+  plan_status: string;
+  month_bucket: string;
+  entitlements: Record<string, unknown>;
+};
+
+export type CloudRecommendation = {
+  id: string;
+  priority: 'high' | 'medium' | 'low';
+  title: string;
+  description: string;
+  action: {
+    type: 'upgrade_plan' | 'open_dashboard' | 'create_run' | 'install_plugin';
+    path: string;
+  };
+  evidence: Record<string, unknown>;
+};
+
 export type CloudPlugin = {
   id: string;
   org_id: string;
@@ -103,9 +140,16 @@ export type CloudPlugin = {
   description: string;
   manifest: Record<string, unknown>;
   status: string;
+  artifact_path: string | null;
+  artifact_sha256: string | null;
+  artifact_size_bytes: number | null;
+  entrypoint: string | null;
+  capabilities: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 };
+
+export type CloudApiVersion = 'v2' | 'v3';
 
 export type CloudClient = {
   ping(): Promise<void>;
@@ -118,31 +162,63 @@ export type CloudClient = {
     projectId?: string;
     status?: CloudAgentRunStatus;
     limit?: number;
+    apiVersion?: CloudApiVersion;
   }): Promise<CloudAgentRun[]>;
   createAgentRun(input: {
     projectId: string;
     requirement: string;
     modelPreference?: 'balanced' | 'quality' | 'cost';
     metadata?: Record<string, unknown>;
+    apiVersion?: CloudApiVersion;
   }): Promise<{ run: CloudAgentRun; tasks: Array<Record<string, unknown>> }>;
-  getAgentRun(runId: string): Promise<{ run: CloudAgentRun; tasks: CloudAgentRunTask[] }>;
+  getAgentRun(
+    runId: string,
+    options?: { apiVersion?: CloudApiVersion }
+  ): Promise<{ run: CloudAgentRun; tasks: CloudAgentRunTask[] }>;
   getUsageSummary(month?: string): Promise<CloudUsageSummary>;
   listUsageEvents(options?: {
     projectId?: string;
     from?: string;
     to?: string;
     limit?: number;
+    apiVersion?: CloudApiVersion;
   }): Promise<CloudUsageEvent[]>;
+  ingestUsageEvent(
+    input: CloudUsageEventIngestInput,
+    options?: { apiVersion?: CloudApiVersion }
+  ): Promise<{
+    ok: boolean;
+    id: number;
+    occurred_at: string;
+    billing_increments: Record<string, unknown>;
+    idempotent: boolean;
+  }>;
   getBillingSubscription(): Promise<CloudBillingSubscription>;
   getBillingUsage(options?: { month?: string; months?: number }): Promise<CloudBillingUsageWindow>;
-  listPlugins(options?: { visibility?: 'private' | 'public' | 'all'; limit?: number }): Promise<CloudPlugin[]>;
+  getEntitlements(): Promise<CloudEntitlementsSnapshot>;
+  listRecommendations(options?: { limit?: number }): Promise<CloudRecommendation[]>;
+  listPlugins(options?: {
+    visibility?: 'private' | 'public' | 'all';
+    limit?: number;
+  }): Promise<CloudPlugin[]>;
   publishPlugin(input: {
     name: string;
     version: string;
     visibility?: 'private' | 'public';
     description?: string;
     manifest?: Record<string, unknown>;
+    artifactBase64?: string;
+    entrypoint?: string;
+    capabilities?: Record<string, unknown>;
+    apiVersion?: CloudApiVersion;
   }): Promise<CloudPlugin>;
+  downloadPluginArtifact(pluginId: string): Promise<{
+    bytes: Buffer;
+    artifact_sha256: string | null;
+    artifact_size_bytes: number | null;
+    version: string | null;
+    entrypoint: string | null;
+  }>;
   installPlugin(input: { pluginId: string; projectId: string }): Promise<{
     ok: boolean;
     install_id: number;
@@ -175,10 +251,25 @@ function withQuery(path: string, query?: Record<string, string | number | undefi
   return qs.length > 0 ? `${pathname}?${qs}` : pathname;
 }
 
-function assertKnownV2(method: 'GET' | 'POST', path: string): void {
-  if (!path.startsWith('/api/v2/')) return;
-  if (!isKnownCloudV2Operation(method, path)) {
-    throw new Error(`Unknown Cloud v2 operation: ${method} ${path}`);
+function resolveVersionedPath(options: {
+  v2Path: string;
+  v3Path: string;
+  version: CloudApiVersion | undefined;
+}): string {
+  return options.version === 'v3' ? options.v3Path : options.v2Path;
+}
+
+function assertKnownOperation(method: 'GET' | 'POST', path: string): void {
+  if (path.startsWith('/api/v2/')) {
+    if (!isKnownCloudV2Operation(method, path)) {
+      throw new Error(`Unknown Cloud v2 operation: ${method} ${path}`);
+    }
+    return;
+  }
+  if (path.startsWith('/api/v3/')) {
+    if (!isKnownCloudV3Operation(method, path)) {
+      throw new Error(`Unknown Cloud v3 operation: ${method} ${path}`);
+    }
   }
 }
 
@@ -201,7 +292,7 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
   const authHeader = { authorization: `Bearer ${options.apiKey}` };
 
   async function getJson<T>(path: string): Promise<T> {
-    assertKnownV2('GET', path);
+    assertKnownOperation('GET', path);
     const url = joinUrl(options.baseUrl, path);
     const res = await fetch(url, { method: 'GET', headers: { ...authHeader } });
     if (!res.ok) throw new Error(await readErrorBody(res));
@@ -209,7 +300,7 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
   }
 
   async function postJson<T>(path: string, body: unknown): Promise<T> {
-    assertKnownV2('POST', path);
+    assertKnownOperation('POST', path);
     const url = joinUrl(options.baseUrl, path);
     const res = await fetch(url, {
       method: 'POST',
@@ -218,6 +309,15 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     });
     if (!res.ok) throw new Error(await readErrorBody(res));
     return (await res.json()) as T;
+  }
+
+  async function getBinary(path: string): Promise<{ res: Response; buf: Buffer }> {
+    assertKnownOperation('GET', path);
+    const url = joinUrl(options.baseUrl, path);
+    const res = await fetch(url, { method: 'GET', headers: { ...authHeader } });
+    if (!res.ok) throw new Error(await readErrorBody(res));
+    const buf = Buffer.from(await res.arrayBuffer());
+    return { res, buf };
   }
 
   async function getJsonWithQuery<T>(
@@ -282,7 +382,12 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async listAgentRuns(optionsInput) {
-      const data = await getJsonWithQuery<{ runs?: CloudAgentRun[] }>('/api/v2/agent/runs', {
+      const runsPath = resolveVersionedPath({
+        v2Path: '/api/v2/agent/runs',
+        v3Path: '/api/v3/agent/runs',
+        version: optionsInput?.apiVersion
+      });
+      const data = await getJsonWithQuery<{ runs?: CloudAgentRun[] }>(runsPath, {
         project_id: optionsInput?.projectId,
         status: optionsInput?.status,
         limit: optionsInput?.limit
@@ -291,7 +396,12 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async createAgentRun(input) {
-      return await postJson('/api/v2/agent/runs', {
+      const runsPath = resolveVersionedPath({
+        v2Path: '/api/v2/agent/runs',
+        v3Path: '/api/v3/agent/runs',
+        version: input.apiVersion
+      });
+      return await postJson(runsPath, {
         project_id: input.projectId,
         requirement: input.requirement,
         model_preference: input.modelPreference,
@@ -299,8 +409,13 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
       });
     },
 
-    async getAgentRun(runId: string) {
-      return await getJson(`/api/v2/agent/runs/${encodeURIComponent(runId)}`);
+    async getAgentRun(runId: string, optionsInput) {
+      const getPath = resolveVersionedPath({
+        v2Path: `/api/v2/agent/runs/${encodeURIComponent(runId)}`,
+        v3Path: `/api/v3/agent/runs/${encodeURIComponent(runId)}`,
+        version: optionsInput?.apiVersion
+      });
+      return await getJson(getPath);
     },
 
     async getUsageSummary(month?: string) {
@@ -308,13 +423,40 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async listUsageEvents(optionsInput) {
-      const data = await getJsonWithQuery<{ events?: CloudUsageEvent[] }>('/api/v2/usage/events', {
+      const eventsPath = resolveVersionedPath({
+        v2Path: '/api/v2/usage/events',
+        v3Path: '/api/v3/usage/events',
+        version: optionsInput?.apiVersion
+      });
+      const data = await getJsonWithQuery<{ events?: CloudUsageEvent[] }>(eventsPath, {
         project_id: optionsInput?.projectId,
         from: optionsInput?.from,
         to: optionsInput?.to,
         limit: optionsInput?.limit
       });
       return data.events ?? [];
+    },
+
+    async ingestUsageEvent(input, optionsInput) {
+      const eventsPath = resolveVersionedPath({
+        v2Path: '/api/v2/usage/events',
+        v3Path: '/api/v3/usage/events',
+        version: optionsInput?.apiVersion
+      });
+      return await postJson(eventsPath, {
+        project_id: input.projectId,
+        endpoint: input.endpoint,
+        idempotency_key: input.idempotencyKey,
+        status_code: input.statusCode,
+        request_count: input.requestCount,
+        input_tokens: input.inputTokens,
+        output_tokens: input.outputTokens,
+        compute_millis: input.computeMillis,
+        storage_bytes: input.storageBytes,
+        plugin_executions: input.pluginExecutions,
+        metadata: input.metadata,
+        occurred_at: input.occurredAt
+      });
     },
 
     async getBillingSubscription() {
@@ -328,6 +470,20 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
       });
     },
 
+    async getEntitlements() {
+      return await getJson('/api/v3/billing/entitlements');
+    },
+
+    async listRecommendations(optionsInput) {
+      const data = await getJsonWithQuery<{ recommendations?: CloudRecommendation[] }>(
+        '/api/v3/recommendations',
+        {
+          limit: optionsInput?.limit
+        }
+      );
+      return data.recommendations ?? [];
+    },
+
     async listPlugins(optionsInput) {
       const data = await getJsonWithQuery<{ plugins?: CloudPlugin[] }>('/api/v2/plugins', {
         visibility: optionsInput?.visibility,
@@ -337,22 +493,49 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async publishPlugin(input) {
-      const data = await postJson<{ plugin?: CloudPlugin }>('/api/v2/plugins', {
+      const publishPath = resolveVersionedPath({
+        v2Path: '/api/v2/plugins',
+        v3Path: '/api/v3/plugins/publish',
+        version: input.apiVersion
+      });
+      const data = await postJson<{ plugin?: CloudPlugin }>(publishPath, {
         name: input.name,
         version: input.version,
         visibility: input.visibility ?? 'private',
-        description: input.description,
-        manifest: input.manifest ?? {}
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.manifest !== undefined ? { manifest: input.manifest } : {}),
+        ...(input.artifactBase64 !== undefined ? { artifact_base64: input.artifactBase64 } : {}),
+        ...(input.entrypoint !== undefined ? { entrypoint: input.entrypoint } : {}),
+        ...(input.capabilities !== undefined ? { capabilities: input.capabilities } : {})
       });
       if (!data.plugin) throw new Error('Invalid response from server');
       return data.plugin;
     },
 
-    async installPlugin(input) {
-      return await postJson(
-        `/api/v2/plugins/${encodeURIComponent(input.pluginId)}/install`,
-        { project_id: input.projectId }
+    async downloadPluginArtifact(pluginId: string) {
+      const { res, buf } = await getBinary(
+        `/api/v3/plugins/${encodeURIComponent(pluginId)}/artifact`
       );
+
+      const sha = res.headers.get('x-contextos-artifact-sha256');
+      const sizeRaw = res.headers.get('x-contextos-artifact-size');
+      const size = sizeRaw ? Number(sizeRaw) : null;
+      const version = res.headers.get('x-contextos-plugin-version');
+      const entrypoint = res.headers.get('x-contextos-plugin-entrypoint');
+
+      return {
+        bytes: buf,
+        artifact_sha256: sha?.trim() || null,
+        artifact_size_bytes: Number.isFinite(size) && size !== null ? size : null,
+        version: version?.trim() || null,
+        entrypoint: entrypoint?.trim() || null
+      };
+    },
+
+    async installPlugin(input) {
+      return await postJson(`/api/v2/plugins/${encodeURIComponent(input.pluginId)}/install`, {
+        project_id: input.projectId
+      });
     }
   };
 }

@@ -11,7 +11,9 @@ describe('routeModel', () => {
     });
 
     expect(selected.provider).not.toBe('openai');
-    expect(selected.estimatedInputCostMicros + selected.estimatedOutputCostMicros).toBeLessThanOrEqual(20);
+    expect(
+      selected.estimatedInputCostMicros + selected.estimatedOutputCostMicros
+    ).toBeLessThanOrEqual(20);
   });
 
   it('allows higher-quality model selection for paid plans', () => {

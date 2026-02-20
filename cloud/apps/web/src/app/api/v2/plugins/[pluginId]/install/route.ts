@@ -42,7 +42,8 @@ export async function POST(
     }
     const visibleToOrg =
       plugin.visibility === 'public' || String(plugin.org_id) === String(ctx.auth.orgId);
-    if (!visibleToOrg) return Response.json({ error: 'Plugin not visible to org' }, { status: 404 });
+    if (!visibleToOrg)
+      return Response.json({ error: 'Plugin not visible to org' }, { status: 404 });
 
     const { data, error } = await ctx.admin
       .from('plugin_installs')

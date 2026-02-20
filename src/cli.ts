@@ -50,6 +50,10 @@ import { createUsageCommands } from './cli/usageCommands.js';
 import { createBillingCommands } from './cli/billingCommands.js';
 import { createPluginsCommands } from './cli/pluginsCommands.js';
 import { createAdminCommands } from './cli/adminCommands.js';
+import { createCostCommands } from './cli/costCommands.js';
+import { createWorkflowCommands } from './cli/workflowCommands.js';
+import { createLocalCommands } from './cli/localCommands.js';
+import { createRunnerCommands } from './cli/runnerCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
 
@@ -111,6 +115,10 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createBillingCommands());
   program.addCommand(createPluginsCommands());
   program.addCommand(createAdminCommands());
+  program.addCommand(createCostCommands());
+  program.addCommand(createWorkflowCommands());
+  program.addCommand(createLocalCommands());
+  program.addCommand(createRunnerCommands());
 
   program
     .command('check')
