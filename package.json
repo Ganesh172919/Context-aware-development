@@ -89,7 +89,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
-    "@types/node": "^25.2.1",
+    "@types/node": "^25.2.3",
     "@types/vscode": "^1.109.0",
     "@vitest/coverage-v8": "^3.2.4",
     "@vscode/vsce": "^3.6.0",
