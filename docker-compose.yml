@@ -1,0 +1,57 @@
+# ContextOS Cloud — docker-compose (Cloud Web + Cloud Worker).
+#
+# Requires an external Supabase project (or a locally running Supabase stack) and
+# a shared CONTEXTOS_INTERNAL_API_TOKEN between web and worker.
+
+version: '3.8'
+
+services:
+  cloud-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      CONTEXTOS_INTERNAL_API_TOKEN: ${CONTEXTOS_INTERNAL_API_TOKEN}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID_PRO_MONTHLY: ${STRIPE_PRICE_ID_PRO_MONTHLY:-}
+      STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/api/health?check=ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  cloud-worker:
+    build:
+      context: .
+      dockerfile: cloud/apps/worker/Dockerfile
+    depends_on:
+      cloud-web:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      CONTEXTOS_WEB_URL: http://cloud-web:3000
+      CONTEXTOS_INTERNAL_API_TOKEN: ${CONTEXTOS_INTERNAL_API_TOKEN}
+      HEALTH_PORT: 3001
+      WORKER_INTERVAL_MS: ${WORKER_INTERVAL_MS:-2000}
+      SCHEDULER_INTERVAL_MS: ${SCHEDULER_INTERVAL_MS:-60000}
+      WORKER_LIMIT: ${WORKER_LIMIT:-20}
+    ports:
+      - '3001:3001'
+    restart: unless-stopped
+

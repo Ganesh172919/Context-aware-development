@@ -23,7 +23,7 @@ export function createRunnerCommands(): Command {
     .option('--name <name>', 'Runner name (default: local-runner-<hostname>)')
     .option('--project <id>', 'Cloud project id override (default: linked project)')
     .option('--mode <mode>', 'Workspace mode: worktree|inplace', 'worktree')
-    .option('--no-apply', 'Do not auto-apply runner patch to root project')
+    .option('--apply', 'Auto-apply runner patch to root project', false)
     .option('--json', 'Output as JSON')
     .action(
       async (options: {
@@ -76,7 +76,7 @@ export function createRunnerCommands(): Command {
           runner_name: name,
           created_at: new Date().toISOString(),
           mode: mode as 'worktree' | 'inplace',
-          apply_patch_to_root: options.apply ?? true,
+          apply_patch_to_root: options.apply ?? false,
           poll_interval_ms: 4000,
           heartbeat_interval_ms: 15_000,
           max_concurrent: 1

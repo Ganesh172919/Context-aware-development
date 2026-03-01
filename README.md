@@ -131,6 +131,8 @@ cad ctx index
 cad ctx package --task "Add invariant check" --format summary
 cad ctx package --task "Tune retrieval" --diagnostics --json
 cad ctx semsearch "goal alignment" --limit 10
+cad ctx semsearch "goal alignment" --backend embedding --embed-provider openai --embed-model text-embedding-3-small --limit 10
+cad ctx embed warm --provider openai --model text-embedding-3-small
 cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.json
 cad ctx eval --suite docs/eval/suites/retrieval-solo-workflows.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.solo.json
 cad ctx eval --suite docs/eval/suites/retrieval-productivity.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.productivity.json
@@ -139,6 +141,13 @@ cad ctx suggest --from-diff
 cad ctx suggest list --status open
 cad ctx feedback add --task "Refactor retrieval" --accepted CTX-012 --rejected CTX-004 --strategy hybrid-v2
 cad ctx doctor --json
+
+# local agent (review-first; writes artifacts to .cad/runs/<runId>/, does not apply by default)
+cad agent local run --requirement "Make local agent runs review-first by default"
+cad agent local list --limit 10
+cad agent local diff --id <runId>
+cad agent local apply --id <runId>
+cad agent local eval --suite docs/eval/suites/agent-local-smoke.yml --json
 
 # goals / decisions / invariants / components
 cad goal validate
@@ -174,6 +183,10 @@ To run/debug:
 Extension commands:
 
 - ContextOS: Run Invariant Check
+- ContextOS: Run Local Agent (Staged)
+- ContextOS: List Local Runs
+- ContextOS: Show Run Diff
+- ContextOS: Apply Run Patch
 - ContextOS: Search Context Units
 - ContextOS: Show Metrics
 - ContextOS: Build Context Package

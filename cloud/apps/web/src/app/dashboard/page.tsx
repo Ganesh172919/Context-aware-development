@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensurePersonalOrg } from '@/lib/workspace/ensurePersonalOrg';
 
+export const dynamic = 'force-dynamic';
+
 export default async function Page(): Promise<React.ReactNode> {
   const supabase = await createSupabaseServerClient();
   const {
@@ -25,6 +27,9 @@ export default async function Page(): Promise<React.ReactNode> {
         <div className="row">
           <Link className="btn" href="/dashboard/usage">
             Usage
+          </Link>
+          <Link className="btn" href="/dashboard/runs">
+            Runs
           </Link>
           <Link className="btn" href="/dashboard/billing">
             Billing

@@ -46,6 +46,7 @@ import { createSupportCommands } from './cli/supportCommands.js';
 import { createGateCommand } from './cli/gateCommands.js';
 import { createCloudCommands } from './cli/cloudCommands.js';
 import { createAgentCommands } from './cli/agentCommands.js';
+import { createRunCommands } from './cli/runCommands.js';
 import { createUsageCommands } from './cli/usageCommands.js';
 import { createBillingCommands } from './cli/billingCommands.js';
 import { createPluginsCommands } from './cli/pluginsCommands.js';
@@ -56,6 +57,11 @@ import { createLocalCommands } from './cli/localCommands.js';
 import { createRunnerCommands } from './cli/runnerCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
+import { bootstrapServer, shutdownServer } from './server/bootstrap.js';
+
+// Keep stdout clean for command outputs (IDs, JSON, etc.) by default.
+// Structured logs should go to stderr unless the caller explicitly overrides.
+if (process.env.CAD_LOG_STDERR === undefined) process.env.CAD_LOG_STDERR = '1';
 
 async function readPackageVersion(): Promise<string> {
   try {
@@ -85,10 +91,26 @@ export function createProgram(options: { version: string }): Command {
       'Cache policy: read-write|read-only (default: CAD_CACHE_POLICY or read-write)'
     );
 
-  program.hook('preAction', () => {
+  program.hook('preAction', async () => {
     const opts = program.opts<{ cachePolicy?: string }>();
     if (opts.cachePolicy !== undefined) {
       process.env.CAD_CACHE_POLICY = resolveCachePolicy(opts.cachePolicy);
+    }
+
+    // Initialize infrastructure (config, logger, metrics, secrets)
+    try {
+      await bootstrapServer({
+        skipScheduler: true,   // CLI commands are short-lived
+        skipAlerts: true,      // No alert loop for CLI
+        skipSecrets: true,
+        skipDatabase: true,
+        skipHealthChecks: true,
+        skipHotReload: true,
+        skipWorkers: true,
+        skipGrpc: true,
+      });
+    } catch {
+      // Non-fatal — CLI works without infrastructure
     }
   });
 
@@ -111,6 +133,7 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createGateCommand());
   program.addCommand(createCloudCommands());
   program.addCommand(createAgentCommands());
+  program.addCommand(createRunCommands());
   program.addCommand(createUsageCommands());
   program.addCommand(createBillingCommands());
   program.addCommand(createPluginsCommands());
@@ -147,9 +170,13 @@ const isDirectRun =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isDirectRun) {
-  runCli(process.argv).catch((err) => {
-    const cliError = toCliError(err);
-    writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
-    process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
-  });
+  runCli(process.argv)
+    .catch((err) => {
+      const cliError = toCliError(err);
+      writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
+      process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
+    })
+    .finally(async () => {
+      await shutdownServer();
+    });
 }

@@ -300,10 +300,11 @@ export function buildApiKeyContext(
   scope: ApiKeyScope,
   teamId?: string,
 ): AuthContext {
-  return {
+  const ctx: AuthContext = {
     userId,
     role: 'api-key',
-    teamId,
     extraPermissions: SCOPE_PERMISSIONS[scope],
   };
+  if (teamId !== undefined) ctx.teamId = teamId;
+  return ctx;
 }

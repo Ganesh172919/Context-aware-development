@@ -38,7 +38,7 @@ paths:
             maximum: 100
             default: 25
       responses:
-        '200':
+        "200":
           description: Agent runs
           content:
             application/json:
@@ -48,7 +48,7 @@ paths:
                   runs:
                     type: array
                     items:
-                      $ref: '#/components/schemas/AgentRun'
+                      $ref: "#/components/schemas/AgentRun"
                 required:
                   - runs
     post:
@@ -81,7 +81,7 @@ paths:
                 - project_id
                 - requirement
       responses:
-        '201':
+        "201":
           description: Agent run created
           content:
             application/json:
@@ -89,11 +89,11 @@ paths:
                 type: object
                 properties:
                   run:
-                    $ref: '#/components/schemas/AgentRun'
+                    $ref: "#/components/schemas/AgentRun"
                   tasks:
                     type: array
                     items:
-                      $ref: '#/components/schemas/AgentRunTask'
+                      $ref: "#/components/schemas/AgentRunTask"
                 required:
                   - run
                   - tasks
@@ -109,7 +109,7 @@ paths:
             type: string
             format: uuid
       responses:
-        '200':
+        "200":
           description: Agent run details
           content:
             application/json:
@@ -117,16 +117,214 @@ paths:
                 type: object
                 properties:
                   run:
-                    $ref: '#/components/schemas/AgentRun'
+                    $ref: "#/components/schemas/AgentRun"
                   tasks:
                     type: array
                     items:
-                      $ref: '#/components/schemas/AgentRunTask'
+                      $ref: "#/components/schemas/AgentRunTask"
                 required:
                   - run
                   - tasks
-        '404':
+        "404":
           description: Run not found
+  /api/v3/agent/runs/{runId}/cancel:
+    post:
+      summary: Cancel an agent run
+      operationId: cancelAgentRunV3
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Run canceled (or already terminal)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  run_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                  idempotent:
+                    type: boolean
+                required:
+                  - ok
+                  - run_id
+                  - status
+        "404":
+          description: Run not found
+  /api/v3/agent/runs/{runId}/retry:
+    post:
+      summary: Retry an agent run (new attempt)
+      operationId: retryAgentRunV3
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Retry queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  run_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                  next_attempt:
+                    type: integer
+                  worker_job_id:
+                    type: integer
+                required:
+                  - ok
+                  - run_id
+                  - status
+        "404":
+          description: Run not found
+        "409":
+          description: Run already active
+  /api/v3/agent/runs/{runId}/artifacts/{kind}:
+    get:
+      summary: Download agent run artifact (patch diff or evidence)
+      operationId: downloadAgentRunArtifactV3
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: kind
+          required: true
+          schema:
+            type: string
+            enum:
+              - patch.diff
+              - evidence.json
+        - in: query
+          name: attempt
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 1
+      responses:
+        "200":
+          description: Run artifact
+          headers:
+            x-contextos-run-id:
+              schema:
+                type: string
+            x-contextos-artifact-kind:
+              schema:
+                type: string
+            x-contextos-artifact-attempt:
+              schema:
+                type: string
+            x-contextos-artifact-sha256:
+              schema:
+                type: string
+            x-contextos-artifact-size:
+              schema:
+                type: string
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400":
+          description: Invalid request
+        "404":
+          description: Not found
+  /api/v3/agent/runs/{runId}/progress:
+    get:
+      summary: List latest agent run progress rows
+      operationId: listAgentRunProgressV3
+      parameters:
+        - in: path
+          name: runId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: attempt
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 200
+      responses:
+        "200":
+          description: Run progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  run_id:
+                    type: string
+                    format: uuid
+                  attempt:
+                    type: integer
+                  progress:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        phase:
+                          type: string
+                        pct:
+                          type: integer
+                          minimum: 0
+                          maximum: 100
+                        message:
+                          type: string
+                        updated_at:
+                          type: string
+                          format: date-time
+                        attempt:
+                          type: integer
+                      required:
+                        - phase
+                        - pct
+                        - message
+                        - updated_at
+                        - attempt
+                required:
+                  - run_id
+                  - attempt
+                  - progress
+        "400":
+          description: Invalid request
+        "404":
+          description: Not found
   /api/v3/usage/events:
     get:
       summary: List usage events
@@ -155,7 +353,7 @@ paths:
             maximum: 500
             default: 100
       responses:
-        '200':
+        "200":
           description: Usage events
           content:
             application/json:
@@ -165,7 +363,7 @@ paths:
                   events:
                     type: array
                     items:
-                      $ref: '#/components/schemas/UsageEvent'
+                      $ref: "#/components/schemas/UsageEvent"
                 required:
                   - events
     post:
@@ -176,25 +374,117 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UsageEventIngestRequest'
+              $ref: "#/components/schemas/UsageEventIngestRequest"
       responses:
-        '200':
+        "200":
           description: Idempotent replay (already ingested)
-        '201':
+        "201":
           description: Usage event accepted
-        '409':
+        "409":
           description: Idempotency key conflict
   /api/v3/billing/entitlements:
     get:
       summary: Get active entitlement snapshot
       operationId: getEntitlementsV3
       responses:
-        '200':
+        "200":
           description: Entitlements snapshot
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EntitlementsSnapshot'
+                $ref: "#/components/schemas/EntitlementsSnapshot"
+  /api/v3/analytics:
+    get:
+      summary: Get org usage analytics aggregates
+      operationId: getOrgAnalyticsV3
+      parameters:
+        - in: query
+          name: days
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        "200":
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /api/v3/workflows:
+    get:
+      summary: List workflow definitions
+      operationId: listWorkflowsV3
+      parameters:
+        - in: query
+          name: project_id
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Workflows list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workflows:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+    post:
+      summary: Create workflow definition
+      operationId: createWorkflowV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                project_id:
+                  type: string
+                  format: uuid
+                trigger_type:
+                  type: string
+                  enum:
+                    - cron
+                    - webhook
+                    - bundle_push
+                    - metric_upload
+                    - manual
+                trigger_config:
+                  type: object
+                  additionalProperties: true
+                action_type:
+                  type: string
+                  enum:
+                    - agent_run
+                    - plugin_execute
+                    - webhook_call
+                action_config:
+                  type: object
+                  additionalProperties: true
+              required:
+                - name
+                - trigger_type
+                - action_type
+      responses:
+        "201":
+          description: Workflow created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /api/v3/plugins/publish:
     post:
       summary: Publish plugin revision
@@ -222,7 +512,8 @@ paths:
                   additionalProperties: true
                 artifact_base64:
                   type: string
-                  description: Base64 encoded artifact bytes (v1 distribution uses a single JS file)
+                  description: Base64 encoded artifact bytes (v1 distribution uses a single JS
+                    file)
                 entrypoint:
                   type: string
                   description: Entrypoint path for installed artifact (default plugin.js)
@@ -233,7 +524,7 @@ paths:
                 - name
                 - version
       responses:
-        '201':
+        "201":
           description: Plugin published
   /api/v3/plugins/{pluginId}/artifact:
     get:
@@ -247,7 +538,7 @@ paths:
             type: string
             format: uuid
       responses:
-        '200':
+        "200":
           description: Plugin artifact
           headers:
             x-contextos-plugin-version:
@@ -267,7 +558,7 @@ paths:
               schema:
                 type: string
                 format: binary
-        '404':
+        "404":
           description: Not found
   /api/v3/runners/register:
     post:
@@ -291,7 +582,7 @@ paths:
               required:
                 - project_id
       responses:
-        '201':
+        "201":
           description: Runner registered
   /api/v3/runners/heartbeat:
     post:
@@ -305,8 +596,42 @@ paths:
               type: object
               additionalProperties: true
       responses:
-        '200':
+        "200":
           description: Heartbeat accepted
+  /api/v3/runners/progress:
+    post:
+      summary: Report runner progress for a run attempt
+      operationId: reportRunnerProgressV3
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                run_id:
+                  type: string
+                  format: uuid
+                attempt:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+                  default: 1
+                phase:
+                  type: string
+                pct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                message:
+                  type: string
+              required:
+                - run_id
+                - phase
+                - pct
+      responses:
+        "200":
+          description: Progress accepted
   /api/v3/runners/claim:
     post:
       summary: Claim run assignments
@@ -324,7 +649,7 @@ paths:
                   maximum: 25
                   default: 5
       responses:
-        '200':
+        "200":
           description: Claimed assignments
   /api/v3/runners/report:
     post:
@@ -338,7 +663,7 @@ paths:
               type: object
               additionalProperties: true
       responses:
-        '200':
+        "200":
           description: Result accepted
   /api/v3/recommendations:
     get:
@@ -353,7 +678,7 @@ paths:
             maximum: 20
             default: 5
       responses:
-        '200':
+        "200":
           description: Recommendation list
           content:
             application/json:
@@ -369,7 +694,7 @@ paths:
                   recommendations:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Recommendation'
+                      $ref: "#/components/schemas/Recommendation"
                 required:
                   - generated_at
                   - recommendations

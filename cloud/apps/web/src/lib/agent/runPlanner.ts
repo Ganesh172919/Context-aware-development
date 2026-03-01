@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash } from 'crypto';
 
 export type AgentTaskPhase = 'analysis' | 'design' | 'implementation' | 'validation' | 'hardening';
 

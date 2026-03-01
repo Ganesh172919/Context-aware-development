@@ -155,8 +155,8 @@ export class LongTermMemory {
       category: 'pattern',
       title,
       content: pattern,
-      source,
       confidence: 0.7,
+      ...(source !== undefined ? { source } : {}),
     });
   }
 
@@ -168,8 +168,8 @@ export class LongTermMemory {
       category: 'error_fix',
       title: `Fix for: ${error.slice(0, 80)}`,
       content: `Error: ${error}\n\nFix: ${fix}`,
-      source,
       confidence: 0.6,
+      ...(source !== undefined ? { source } : {}),
     });
   }
 

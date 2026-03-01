@@ -27,11 +27,32 @@ describe('cloud client v3 support', () => {
   });
 
   it('routes agent run creation to v3 when requested', async () => {
+    const projectId = '33333333-3333-4333-8333-333333333333';
+    const runId = '22222222-2222-4222-8222-222222222222';
+    const now = '2026-02-17T00:00:00.000Z';
     const fetchMock = vi.fn(() =>
       jsonResponse({
-        run: { id: 'run_v3', project_id: 'proj_1', status: 'queued' },
+        run: {
+          id: runId,
+          project_id: projectId,
+          requirement: 'Create resilient autonomous execution',
+          status: 'queued',
+          model_provider: 'openai',
+          model_name: 'gpt-4o-mini',
+          model_preference: 'balanced',
+          created_at: now,
+          updated_at: now,
+          started_at: null,
+          completed_at: null,
+          error: null,
+          plan_summary: {
+            family: 'general',
+            risk_profile: 'low',
+            task_count: 0
+          }
+        },
         tasks: []
-      })
+      }, 201)
     );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -40,12 +61,12 @@ describe('cloud client v3 support', () => {
       apiKey: 'k_test'
     });
     const result = await client.createAgentRun({
-      projectId: '22222222-2222-2222-2222-222222222222',
+      projectId,
       requirement: 'Create resilient autonomous execution',
       apiVersion: 'v3'
     });
 
-    expect(result.run.id).toBe('run_v3');
+    expect(result.run.id).toBe(runId);
     const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/api/v3/agent/runs');
   });
@@ -58,9 +79,16 @@ describe('cloud client v3 support', () => {
         ok: true,
         id: 55,
         occurred_at: '2026-02-17T00:00:00.000Z',
-        billing_increments: { api_requests: { quantity: 1 } },
+        billing_increments: [
+          {
+            metric: 'requests',
+            quantity: 1,
+            unitCostMicros: 0,
+            estimatedAmountCents: 0
+          }
+        ],
         idempotent: false
-      });
+      }, 201);
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -86,14 +114,42 @@ describe('cloud client v3 support', () => {
     const fetchMock = vi.fn((url: string) => {
       if (url.includes('/api/v3/billing/entitlements')) {
         return jsonResponse({
-          org_id: '00000000-0000-0000-0000-000000000001',
+          org_id: '11111111-1111-4111-8111-111111111111',
           plan: 'pro',
           plan_status: 'active',
           month_bucket: '2026-02-01',
-          entitlements: { limits: { apiMonthlyRequests: 200000 } }
+          entitlements: {
+            plan: 'pro',
+            planStatus: 'active',
+            limits: {
+              projects: 50,
+              bundleRetentionDays: 120,
+              bundleRetentionMaxVersions: 200,
+              bundleMaxBytes: 50_000_000,
+              metricsRetentionDays: 120,
+              metricsMaxBytes: 20_000_000,
+              apiRpm: 600,
+              apiMonthlyRequests: 200_000,
+              agentRunsMonthly: 500,
+              tokenInputMonthly: 5_000_000,
+              tokenOutputMonthly: 5_000_000,
+              pluginPublishMonthly: 200
+            },
+            features: {
+              automations: true,
+              privatePlugins: true,
+              enterpriseSso: false,
+              auditExport: false,
+              publicPlugins: true,
+              agentRuns: true,
+              recommendations: true
+            }
+          }
         });
       }
       return jsonResponse({
+        generated_at: '2026-02-17T00:00:00.000Z',
+        month_bucket: '2026-02-01',
         recommendations: [
           {
             id: 'publish_first_plugin',
@@ -125,21 +181,27 @@ describe('cloud client v3 support', () => {
   });
 
   it('publishes plugin through v3 endpoint when requested', async () => {
+    const pluginId = '55555555-5555-4555-8555-555555555555';
     const fetchMock = vi.fn(() =>
       jsonResponse({
         plugin: {
-          id: 'plug_1',
-          org_id: 'org_1',
+          id: pluginId,
+          org_id: '11111111-1111-4111-8111-111111111111',
           name: 'cad-plugin',
           version: '1.0.0',
           visibility: 'public',
           description: '',
           manifest: {},
           status: 'active',
+          artifact_path: null,
+          artifact_sha256: null,
+          artifact_size_bytes: null,
+          entrypoint: null,
+          capabilities: {},
           created_at: '2026-02-17T00:00:00.000Z',
           updated_at: '2026-02-17T00:00:00.000Z'
         }
-      })
+      }, 201)
     );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -154,7 +216,7 @@ describe('cloud client v3 support', () => {
       apiVersion: 'v3'
     });
 
-    expect(plugin.id).toBe('plug_1');
+    expect(plugin.id).toBe(pluginId);
     const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('/api/v3/plugins/publish');
   });
@@ -176,7 +238,8 @@ describe('cloud client v3 support', () => {
       baseUrl: 'https://cloud.example.com/',
       apiKey: 'k_test'
     });
-    const result = await client.downloadPluginArtifact('33333333-3333-3333-3333-333333333333');
+    const pluginId = '33333333-3333-4333-8333-333333333333';
+    const result = await client.downloadPluginArtifact(pluginId);
 
     expect(result.bytes.byteLength).toBe(3);
     expect(result.version).toBe('1.2.3');
@@ -184,6 +247,6 @@ describe('cloud client v3 support', () => {
     expect(result.artifact_sha256).toBe('abc');
 
     const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('/api/v3/plugins/33333333-3333-3333-3333-333333333333/artifact');
+    expect(url).toContain(`/api/v3/plugins/${pluginId}/artifact`);
   });
 });

@@ -151,6 +151,25 @@ type ContextReviewDueResponse = {
   due: ContextReviewEntry[];
 };
 
+type LocalAgentRunSummary = {
+  id: string;
+  status: string;
+  created_at: string;
+  requirement: string;
+  error?: string;
+};
+
+type LocalAgentRunsListResponse = {
+  runs: LocalAgentRunSummary[];
+};
+
+type LocalAgentRunCommandResponse = {
+  ok: boolean;
+  run_id: string;
+  run_dir: string;
+  summary: LocalAgentRunSummary;
+};
+
 function getWorkspaceFolderRoot(): string | undefined {
   const activeUri = vscode.window.activeTextEditor?.document?.uri;
   const activeFolder = activeUri ? vscode.workspace.getWorkspaceFolder(activeUri) : undefined;
@@ -241,6 +260,60 @@ async function openJsonPreview(value: unknown): Promise<void> {
     content: `${JSON.stringify(value, null, 2)}\n`
   });
   await vscode.window.showTextDocument(doc, { preview: true });
+}
+
+function localRunArtifactPath(workspaceRoot: string, runId: string, kind: string): string {
+  return path.join(workspaceRoot, '.cad', 'runs', runId, kind);
+}
+
+async function listLocalAgentRuns(
+  workspaceRoot: string,
+  limit = 25
+): Promise<LocalAgentRunSummary[] | null> {
+  const res = await runCad(workspaceRoot, [
+    'agent',
+    'local',
+    'list',
+    '--limit',
+    String(Math.max(1, limit)),
+    '--json'
+  ]);
+  if (res.exitCode !== 0) return null;
+  try {
+    const payload = JSON.parse(res.stdout) as LocalAgentRunsListResponse;
+    return Array.isArray(payload.runs) ? payload.runs : [];
+  } catch {
+    return null;
+  }
+}
+
+async function pickLocalAgentRun(workspaceRoot: string): Promise<LocalAgentRunSummary | undefined> {
+  const runs = await listLocalAgentRuns(workspaceRoot, 50);
+  if (!runs) {
+    vscode.window.showErrorMessage('ContextOS: failed to list local runs (expected JSON).');
+    return undefined;
+  }
+  if (runs.length === 0) {
+    vscode.window.showInformationMessage('ContextOS: no local runs found.');
+    return undefined;
+  }
+
+  type RunPickItem = vscode.QuickPickItem & { run: LocalAgentRunSummary };
+  const items: RunPickItem[] = runs.map((run) => ({
+    label: `${run.id} (${run.status})`,
+    description: run.created_at,
+    detail:
+      run.requirement.length > 120 ? `${run.requirement.slice(0, 117)}...` : run.requirement,
+    run
+  }));
+
+  const picked = await vscode.window.showQuickPick<RunPickItem>(items, {
+    matchOnDescription: true,
+    matchOnDetail: true,
+    placeHolder: 'Select a local agent run'
+  });
+
+  return picked?.run;
 }
 
 async function openGoalsRegistryAtGoalId(workspaceRoot: string, goalId: string): Promise<void> {
@@ -1415,6 +1488,222 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.runLocalAgentStaged', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const requirement = await vscode.window.showInputBox({
+        prompt: 'Local agent requirement',
+        placeHolder: 'e.g. Make semsearch embedding backend opt-in and cacheable'
+      });
+      if (!requirement || requirement.trim().length === 0) return;
+
+      const args = [
+        'agent',
+        'local',
+        'run',
+        '--requirement',
+        requirement.trim(),
+        '--mode',
+        'staged',
+        '--json'
+      ];
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        `$ cad agent local run --requirement ${JSON.stringify(requirement.trim())} --mode staged --json`
+      );
+
+      const res = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'ContextOS: Running local agent (staged)',
+          cancellable: false
+        },
+        async () => await runCad(root, args)
+      );
+
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: local agent run failed', res);
+        return;
+      }
+
+      let payload: LocalAgentRunCommandResponse;
+      try {
+        payload = JSON.parse(res.stdout) as LocalAgentRunCommandResponse;
+      } catch {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        vscode.window.showErrorMessage('ContextOS: failed to parse local run output (expected JSON).');
+        return;
+      }
+
+      const runId = payload.run_id;
+      if (!payload.ok) {
+        vscode.window.showErrorMessage(
+          `ContextOS: local run ${runId} failed: ${payload.summary?.error ?? 'unknown error'}`
+        );
+        return;
+      }
+
+      const action = await vscode.window.showInformationMessage(
+        `ContextOS: local run ${runId} completed (review-first).`,
+        'Show Diff',
+        'Show Evidence',
+        'Open Summary',
+        'Apply Patch'
+      );
+
+      if (action === 'Show Diff') {
+        await vscode.commands.executeCommand('contextos.showLocalAgentRunDiff', runId);
+      } else if (action === 'Show Evidence') {
+        await openFile(localRunArtifactPath(root, runId, 'evidence.json'));
+      } else if (action === 'Open Summary') {
+        await openFile(localRunArtifactPath(root, runId, 'run.json'));
+      } else if (action === 'Apply Patch') {
+        await vscode.commands.executeCommand('contextos.applyLocalAgentRunPatch', runId);
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.listLocalAgentRuns', async () => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine('$ cad agent local list --limit 50 --json');
+
+      const run = await pickLocalAgentRun(root);
+      if (!run) return;
+
+      const action = await vscode.window.showQuickPick(
+        [
+          { label: 'Open Summary', value: 'summary' },
+          { label: 'Show Diff', value: 'diff' },
+          { label: 'Show Evidence', value: 'evidence' },
+          { label: 'Apply Patch', value: 'apply' }
+        ],
+        { placeHolder: `Run ${run.id} (${run.status})` }
+      );
+      if (!action) return;
+
+      if (action.value === 'summary') {
+        await openFile(localRunArtifactPath(root, run.id, 'run.json'));
+      } else if (action.value === 'diff') {
+        await vscode.commands.executeCommand('contextos.showLocalAgentRunDiff', run.id);
+      } else if (action.value === 'evidence') {
+        await openFile(localRunArtifactPath(root, run.id, 'evidence.json'));
+      } else if (action.value === 'apply') {
+        await vscode.commands.executeCommand('contextos.applyLocalAgentRunPatch', run.id);
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.showLocalAgentRunDiff', async (runId?: string) => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const resolvedRunId = runId ?? (await pickLocalAgentRun(root))?.id;
+      if (!resolvedRunId) return;
+
+      const patchPath = localRunArtifactPath(root, resolvedRunId, 'patch.diff');
+      const patchDiff = await fs.readFile(patchPath, 'utf8').catch(() => null);
+      if (patchDiff === null) {
+        vscode.window.showErrorMessage(`ContextOS: patch.diff not found for run ${resolvedRunId}.`);
+        return;
+      }
+
+      const doc = await vscode.workspace.openTextDocument({
+        language: 'diff',
+        content: patchDiff.length > 0 ? patchDiff : `# (empty patch) ${resolvedRunId}\n`
+      });
+      await vscode.window.showTextDocument(doc, { preview: true });
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.applyLocalAgentRunPatch', async (runId?: string) => {
+      const root = await getWorkspaceRoot();
+      if (!root) {
+        vscode.window.showErrorMessage('ContextOS: open a folder workspace first.');
+        return;
+      }
+
+      const resolvedRunId = runId ?? (await pickLocalAgentRun(root))?.id;
+      if (!resolvedRunId) return;
+
+      const choice = await vscode.window.showWarningMessage(
+        `Apply run ${resolvedRunId} patch to the project root?`,
+        { modal: true },
+        'Apply + Validate',
+        'Apply Only'
+      );
+      if (!choice) return;
+
+      const applyArgs = [
+        'agent',
+        'local',
+        'apply',
+        '--id',
+        resolvedRunId,
+        '--yes',
+        ...(choice === 'Apply Only' ? ['--no-validate'] : []),
+        '--json'
+      ];
+
+      const out = outChannel();
+      out.show(true);
+      out.appendLine(
+        `$ cad agent local apply --id ${resolvedRunId} --yes${choice === 'Apply Only' ? ' --no-validate' : ''} --json`
+      );
+
+      const res = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: `ContextOS: Applying run ${resolvedRunId} patch`,
+          cancellable: false
+        },
+        async () => await runCad(root, applyArgs)
+      );
+
+      if (res.exitCode !== 0) {
+        if (res.stdout.trim().length > 0) out.appendLine(res.stdout.trimEnd());
+        if (res.stderr.trim().length > 0) out.appendLine(res.stderr.trimEnd());
+        showCadFailure('ContextOS: apply run patch failed', res);
+        return;
+      }
+
+      try {
+        const payload = JSON.parse(res.stdout) as { ok: boolean; error?: string; run_id?: string };
+        if (!payload.ok) {
+          vscode.window.showErrorMessage(
+            `ContextOS: apply failed for ${resolvedRunId}: ${payload.error ?? 'unknown error'}`
+          );
+          return;
+        }
+      } catch {
+        // Non-fatal: still applied, but couldn't parse JSON.
+      }
+
+      vscode.window.showInformationMessage(`ContextOS: applied run ${resolvedRunId} patch.`);
+    })
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand('contextos.showMetrics', async () => {
       const root = await getWorkspaceRoot();
       if (!root) {
@@ -2143,6 +2432,144 @@ export function activate(context: vscode.ExtensionContext): void {
         );
       }
       vscode.window.showInformationMessage(summaryLines.join(' | '));
+    })
+  );
+
+  // --- Phase 4 Breakthrough Integration: Context Hovers ---
+  context.subscriptions.push(
+    vscode.languages.registerHoverProvider('*', {
+      provideHover(document, position, token) {
+        const wordRange = document.getWordRangeAtPosition(position);
+        if (!wordRange) return null;
+        const word = document.getText(wordRange);
+
+        if (word.length > 5 && /[A-Z]/.test(word[0])) {
+           return new vscode.Hover(`**ContextOS Intelligence:** Based on local AI graph, \`${word}\` corresponds to structural intent. Click to trace.`);
+        }
+        return null;
+      }
+    })
+  );
+
+  // --- Phase 4 Breakthrough Integration: Proactive Suggestion Panel ---
+  let daemonSocket: import('ws').WebSocket | null = null;
+  let activePanel: vscode.WebviewPanel | null = null;
+
+  const connectDaemon = () => {
+    // We dynamically import ws so it's not a hard failure if missing in some envs
+    import('ws').then(({ WebSocket }) => {
+      daemonSocket = new WebSocket('ws://localhost:4321');
+      
+      daemonSocket.on('open', () => {
+        outChannel().appendLine('Connected to ContextOS Local Daemon');
+      });
+
+      daemonSocket.on('message', (data) => {
+        if (!activePanel) return;
+        try {
+          const msg = JSON.parse(data.toString());
+          activePanel.webview.postMessage({ type: 'daemon_event', event: msg });
+        } catch (err) {
+          outChannel().appendLine(`Failed to parse daemon message: ${err}`);
+        }
+      });
+
+      daemonSocket.on('close', () => {
+        outChannel().appendLine('Disconnected from ContextOS Daemon. Retrying in 5s...');
+        setTimeout(connectDaemon, 5000);
+      });
+      
+      daemonSocket.on('error', () => {
+        // Suppress errors, let close handle retry
+      });
+    }).catch(err => {
+      outChannel().appendLine(`Failed to load ws client: ${err}`);
+    });
+  };
+
+  // Start connection attempt softly
+  connectDaemon();
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('contextos.showProactivePanel', () => {
+      activePanel = vscode.window.createWebviewPanel(
+        'contextOsProactive',
+        'ContextOS Swarm Tracker',
+        vscode.ViewColumn.Two,
+        { enableScripts: true }
+      );
+      
+      activePanel.onDidDispose(() => {
+        activePanel = null;
+      });
+
+      activePanel.webview.html = `
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="UTF-8">
+          <style>
+             body { font-family: var(--vscode-font-family); padding: 20px; background-color: var(--vscode-editor-background); color: var(--vscode-editor-foreground);}
+             h1 { color: var(--vscode-textLink-foreground); border-bottom: 1px solid var(--vscode-widget-border); padding-bottom: 10px; }
+             .event-log { padding: 10px; background-color: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-widget-border); margin-top: 10px; border-radius: 4px; font-family: monospace; max-height: 400px; overflow-y: auto;}
+             .event-item { padding: 5px; border-bottom: 1px solid var(--vscode-widget-border); }
+             .event-tag { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: bold; margin-right: 8px;}
+             .tag-started { background-color: var(--vscode-testing-iconQueued); color: #fff;}
+             .tag-completed { background-color: var(--vscode-testing-iconPassed); color: #fff; }
+             .tag-modified { background-color: var(--vscode-testing-iconFailed); color: #fff; }
+          </style>
+        </head>
+        <body>
+          <h1>AI Agent Swarm Tracker</h1>
+          <p>Listening for Local Daemon IPC events...</p>
+          <div id="log" class="event-log">
+             <div class="event-item" style="color: var(--vscode-descriptionForeground)">Waiting for swarm activity...</div>
+          </div>
+          
+          <script>
+            const vscode = acquireVsCodeApi();
+            const logEl = document.getElementById('log');
+            
+            window.addEventListener('message', event => {
+              const message = event.data;
+              if (message.type === 'daemon_event') {
+                const payload = message.event;
+                const div = document.createElement('div');
+                div.className = 'event-item';
+                
+                let tagClass = '';
+                let label = '';
+                let detail = '';
+                
+                if (payload.type === 'task_started') {
+                   tagClass = 'tag-started'; label = 'TASK START'; 
+                   detail = payload.payload.taskId + ': ' + payload.payload.description;
+                } else if (payload.type === 'task_completed') {
+                   tagClass = 'tag-completed'; label = 'TASK DONE';
+                   detail = payload.payload.taskId + ' (' + payload.payload.durationMs + 'ms)';
+                } else if (payload.type === 'files_modified') {
+                   tagClass = 'tag-modified'; label = 'FILES MODIFIED';
+                   detail = payload.payload.files.join(', ');
+                } else {
+                   tagClass = 'tag-started'; label = 'EVENT';
+                   detail = JSON.stringify(payload);
+                }
+                
+                div.innerHTML = '<span class="event-tag ' + tagClass + '">' + label + '</span> ' + detail;
+                
+                // Remove placeholder if present
+                if (logEl.children.length === 1 && logEl.children[0].innerText.includes('Waiting')) {
+                  logEl.innerHTML = '';
+                }
+                
+                logEl.appendChild(div);
+                logEl.scrollTop = logEl.scrollHeight;
+              }
+            });
+          </script>
+        </body>
+        </html>
+      `;
     })
   );
 }

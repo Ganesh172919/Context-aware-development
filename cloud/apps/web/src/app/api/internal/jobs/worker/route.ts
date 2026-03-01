@@ -10,8 +10,12 @@ import {
   type WorkerJob
 } from '@/lib/jobs/queue';
 import { processAgentRunExecutionJob } from '@/lib/jobs/processors/agentRuns';
+import { processWorkflowDispatchJob } from '@/lib/jobs/processors/workflow';
+import { processAbuseScanJob } from '@/lib/jobs/processors/abuse';
 import { processUsageOverageAlertsJob } from '@/lib/jobs/processors/usageAlerts';
 import { processBillingDunningScanJob } from '@/lib/jobs/processors/billingDunning';
+import { processStripeUsageReportJob } from '@/lib/jobs/processors/stripeUsageReport';
+import { processRetentionPruneJob } from '@/lib/jobs/processors/retentionPrune';
 import { logEvent } from '@/lib/obs/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -20,7 +24,17 @@ const BodySchema = z
     worker_id: z.string().min(3).max(120).optional(),
     limit: z.number().int().min(1).max(100).default(20),
     kinds: z
-      .array(z.enum(['agent.run.execute', 'usage.overage_alerts', 'billing.dunning_scan']))
+      .array(
+        z.enum([
+          'agent.run.execute',
+          'workflow.dispatch',
+          'abuse.scan',
+          'usage.overage_alerts',
+          'billing.dunning_scan',
+          'billing.stripe_usage_report',
+          'maintenance.retention_prune'
+        ])
+      )
       .optional()
   })
   .strict();
@@ -33,12 +47,28 @@ async function processJob(options: {
     const result = await processAgentRunExecutionJob(options.admin, options.job);
     return result as unknown as Record<string, unknown>;
   }
+  if (options.job.kind === 'workflow.dispatch') {
+    const result = await processWorkflowDispatchJob(options.admin, options.job);
+    return result as unknown as Record<string, unknown>;
+  }
+  if (options.job.kind === 'abuse.scan') {
+    const result = await processAbuseScanJob(options.admin, options.job);
+    return result as unknown as Record<string, unknown>;
+  }
   if (options.job.kind === 'usage.overage_alerts') {
     const summary = await processUsageOverageAlertsJob(options.admin, new Date());
     return summary as unknown as Record<string, unknown>;
   }
   if (options.job.kind === 'billing.dunning_scan') {
     const summary = await processBillingDunningScanJob(options.admin, new Date());
+    return summary as unknown as Record<string, unknown>;
+  }
+  if (options.job.kind === 'billing.stripe_usage_report') {
+    const summary = await processStripeUsageReportJob(options.admin, options.job);
+    return summary as unknown as Record<string, unknown>;
+  }
+  if (options.job.kind === 'maintenance.retention_prune') {
+    const summary = await processRetentionPruneJob(options.admin, options.job);
     return summary as unknown as Record<string, unknown>;
   }
   throw new Error(`Unsupported job kind: ${String(options.job.kind)}`);

@@ -142,7 +142,7 @@ export class AuditLogger {
       category: 'auth',
       severity: 'info',
       action: 'auth.login',
-      actor: { userId, ip },
+      actor: { userId, ...(ip ? { ip } : {}) },
       outcome: 'success',
       details: { method },
     });
@@ -156,7 +156,7 @@ export class AuditLogger {
       category: 'auth',
       severity: 'warning',
       action: 'auth.login_failed',
-      actor: { ip },
+      actor: { ...(ip ? { ip } : {}) },
       outcome: 'failure',
       details: { identifier, reason },
     });
@@ -214,7 +214,7 @@ export class AuditLogger {
       action,
       actor: { userId },
       outcome: 'success',
-      details,
+      ...(details ? { details } : {}),
     });
   }
 
@@ -232,7 +232,7 @@ export class AuditLogger {
       action,
       actor: { userId },
       outcome: 'success',
-      details,
+      ...(details ? { details } : {}),
     });
   }
 
@@ -252,7 +252,7 @@ export class AuditLogger {
       actor: { userId },
       resource: { type: 'agent_run', id: runId },
       outcome: 'success',
-      details,
+      ...(details ? { details } : {}),
     });
   }
 

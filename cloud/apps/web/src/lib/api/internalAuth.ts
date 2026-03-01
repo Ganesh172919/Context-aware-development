@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'crypto';
 import { resolveRequestContext } from './requestContext';
 
 function readTokenFromRequest(request: Request): string | null {

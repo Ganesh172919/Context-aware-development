@@ -18,6 +18,7 @@
  */
 import { Command } from 'commander';
 import { registerContextDoctorCommands } from './context/doctorCommands.js';
+import { registerContextEmbedCommands } from './context/embedCommands.js';
 import { registerContextEvalTuneCommands } from './context/evalTuneCommands.js';
 import { registerContextIndexCacheCommands } from './context/indexCacheCommands.js';
 import { registerContextPackageCommands } from './context/packageCommands.js';
@@ -35,6 +36,7 @@ export function createContextCommands(): Command {
   registerContextReviewCommands(cmd);
   registerContextValueCommands(cmd);
   registerContextIndexCacheCommands(cmd);
+  registerContextEmbedCommands(cmd);
   registerContextPackageCommands(cmd);
   registerContextSuggestFeedbackCommands(cmd);
   registerContextDoctorCommands(cmd);

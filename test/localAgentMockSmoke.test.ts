@@ -2,11 +2,19 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
 
+const execFileAsync = promisify(execFile);
+
+async function runGit(args: string[], cwd: string): Promise<void> {
+  await execFileAsync('git', args, { cwd });
+}
+
 describe('cad agent local run (mock provider)', () => {
-  it('applies a patch, runs validations, and writes run artifacts', async () => {
+  it('runs staged by default, writes artifacts, and applies only on explicit command', async () => {
     const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-agent-mock-'));
     await fs.mkdir(path.join(tmpRoot, 'src'), { recursive: true });
 
@@ -33,9 +41,22 @@ describe('cad agent local run (mock provider)', () => {
       'utf8'
     );
 
+    await fs.writeFile(
+      path.join(tmpRoot, '.gitignore'),
+      ['node_modules/', 'dist/', '.cad/*', '!.cad/project.json', ''].join('\n'),
+      'utf8'
+    );
+
     const cli = path.resolve(process.cwd(), 'dist', 'cli.js');
 
+    await runGit(['init'], tmpRoot);
+    await runGit(['config', 'user.email', 'test@example.com'], tmpRoot);
+    await runGit(['config', 'user.name', 'ContextOS Test'], tmpRoot);
+
     await runNode([cli, 'init', '--no-index'], { cwd: tmpRoot, timeoutMs: 120_000 });
+
+    await runGit(['add', '-A'], tmpRoot);
+    await runGit(['commit', '-m', 'init'], tmpRoot);
 
     const { stdout } = await runNode(
       [cli, 'agent', 'local', 'run', '--requirement', 'Add a hello helper and export it', '--json'],
@@ -67,7 +88,19 @@ describe('cad agent local run (mock provider)', () => {
     await fs.access(path.join(parsed.run_dir, 'patch.diff'));
 
     const indexNext = await fs.readFile(path.join(tmpRoot, 'src', 'index.ts'), 'utf8');
-    expect(indexNext).toContain("export { hello } from './hello.js';");
+    expect(indexNext).toBe('export const meaning = 42;\n');
+    await expect(fs.access(path.join(tmpRoot, 'src', 'hello.ts'))).rejects.toBeDefined();
+
+    const patchDiff = await fs.readFile(path.join(parsed.run_dir, 'patch.diff'), 'utf8');
+    expect(patchDiff).toContain("export { hello } from './hello.js';");
+
+    await runNode([cli, 'agent', 'local', 'apply', '--id', parsed.run_id, '--yes'], {
+      cwd: tmpRoot,
+      timeoutMs: 120_000
+    });
+
+    const indexApplied = await fs.readFile(path.join(tmpRoot, 'src', 'index.ts'), 'utf8');
+    expect(indexApplied).toContain("export { hello } from './hello.js';");
     await fs.access(path.join(tmpRoot, 'src', 'hello.ts'));
   }, 180_000);
 });

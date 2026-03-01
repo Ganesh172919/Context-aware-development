@@ -1,9 +1,17 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import { ContextProvider } from '../cad-sdk/contextProvider.js';
+import { buildCognitionState } from '../cognition/kernel.js';
 import { execShell } from '../local/exec.js';
+import { planTask } from '../planning/htnPlanner.js';
+import { resolveCachePolicy } from '../runtime/cachePolicy.js';
+import { loadGraphCache, warmGraphCache } from '../runtime/graphCache.js';
+import { loadStoreSnapshot } from '../runtime/storeCache.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { gitDiffWithUntracked } from '../shared/gitDiff.js';
+import { createGitWorktree, removeGitWorktree } from '../shared/gitWorktree.js';
 import {
   DEFAULT_AGENT_POLICY,
   isAllowedCommand,
@@ -25,6 +33,14 @@ import {
   writeRunPatchDiff,
   writeRunSummary
 } from './runStore.js';
+
+type AgentWorkspace = {
+  repoRoot: string;
+  workspaceRoot: string;
+  mode: 'staged' | 'inplace';
+  kind: 'git_worktree' | 'inplace';
+  branch?: string;
+};
 
 type FileSnapshot = {
   path: string;
@@ -109,19 +125,105 @@ async function deleteFile(projectRoot: string, relPath: string): Promise<void> {
   await fs.rm(fullPath, { force: true });
 }
 
-async function tryCreateGitBranch(projectRoot: string, runId: string): Promise<string | null> {
-  const branch = `cad-local/${runId.slice(0, 12)}`;
-  const result = await execShell(`git checkout -b ${branch}`, {
+async function isGitWorktreeCapableRepo(projectRoot: string): Promise<boolean> {
+  const res = await execShell('git rev-parse --is-inside-work-tree', {
     cwd: projectRoot,
-    timeoutMs: 20_000
+    timeoutMs: 10_000
   });
-  if (result.ok) return branch;
-  return null;
+  if (!res.ok) return false;
+  const inside = res.stdout.trim().toLowerCase() === 'true';
+  if (!inside) return false;
+  const worktree = await execShell('git worktree list', { cwd: projectRoot, timeoutMs: 10_000 });
+  return worktree.ok;
 }
 
-async function gitDiff(projectRoot: string): Promise<string> {
-  const result = await execShell('git diff --no-color', { cwd: projectRoot, timeoutMs: 30_000 });
-  return result.ok ? result.stdout : '';
+function agentWorktreeRootDir(repoRoot: string): string {
+  return path.join(repoRoot, '.cad', 'agent', 'worktrees');
+}
+
+async function resolveAgentWorkspace(options: {
+  repoRoot: string;
+  runId: string;
+  mode: 'staged' | 'inplace';
+  keepWorktree: boolean;
+}): Promise<
+  | { ok: true; workspace: AgentWorkspace; cleanup?: () => Promise<void> }
+  | { ok: false; error: string }
+> {
+  if (options.mode === 'inplace') {
+    return {
+      ok: true,
+      workspace: {
+        repoRoot: options.repoRoot,
+        workspaceRoot: options.repoRoot,
+        mode: 'inplace',
+        kind: 'inplace'
+      }
+    };
+  }
+
+  const capable = await isGitWorktreeCapableRepo(options.repoRoot);
+  if (!capable) {
+    return {
+      ok: false,
+      error:
+        'Staged mode requires a git repository with worktrees enabled. Initialize git (git init) or run with --mode inplace.'
+    };
+  }
+
+  const workspaceRoot = path.join(agentWorktreeRootDir(options.repoRoot), options.runId);
+  const short = options.runId.replace(/-/g, '').slice(0, 12);
+  const branch = `cad-agent/${short}`;
+  const created = await createGitWorktree({
+    projectRoot: options.repoRoot,
+    workspaceRoot,
+    branch
+  });
+  if (!created.ok) {
+    return { ok: false, error: created.error };
+  }
+
+  const cleanup = options.keepWorktree
+    ? undefined
+    : async () => {
+        await removeGitWorktree({
+          projectRoot: options.repoRoot,
+          workspaceRoot: created.workspaceRoot,
+          branch: created.branch
+        });
+      };
+
+  return {
+    ok: true,
+    workspace: {
+      repoRoot: options.repoRoot,
+      workspaceRoot: created.workspaceRoot,
+      mode: 'staged',
+      kind: 'git_worktree',
+      branch: created.branch
+    },
+    ...(cleanup ? { cleanup } : {})
+  };
+}
+
+async function tryLinkNodeModules(repoRoot: string, workspaceRoot: string): Promise<void> {
+  if (repoRoot === workspaceRoot) return;
+  const src = path.join(repoRoot, 'node_modules');
+  const dest = path.join(workspaceRoot, 'node_modules');
+  try {
+    const srcStat = await fs.stat(src);
+    if (!srcStat.isDirectory()) return;
+  } catch {
+    return;
+  }
+  try {
+    await fs.lstat(dest);
+    return;
+  } catch {
+    // continue
+  }
+  const type = process.platform === 'win32' ? 'junction' : 'dir';
+  await fs.symlink(src, dest, type).catch(() => undefined);
 }
 
 async function runCommand(
@@ -183,6 +285,24 @@ function buildSystemPrompt(): string {
   ].join('\n');
 }
 
+function renderDeterministicPlanForPrompt(plan: ReturnType<typeof planTask>): string {
+  const maxSteps = 12;
+  const steps = plan.steps.slice(0, maxSteps).map((step) => `- [${step.phase}] ${step.title}`);
+  if (plan.steps.length > maxSteps) {
+    steps.push(`- ... (${plan.steps.length - maxSteps} more steps)`);
+  }
+  const goals = plan.goal_ids.length > 0 ? plan.goal_ids.join(', ') : '(none)';
+  const invariants = plan.invariant_ids.length > 0 ? plan.invariant_ids.join(', ') : '(none)';
+  return [
+    `version=${plan.version}`,
+    `family=${plan.family}`,
+    `goals=${goals}`,
+    `invariants=${invariants}`,
+    'steps:',
+    ...steps
+  ].join('\n');
+}
+
 function buildUserPrompt(options: {
   requirement: string;
   contextSummary: string;
@@ -190,6 +310,7 @@ function buildUserPrompt(options: {
   policy: AgentPolicy;
   phase: 'implement' | 'repair';
   attempt: number;
+  plan?: ReturnType<typeof planTask> | null;
   lastError?: string;
 }): string {
   const files = options.fileSnapshots
@@ -210,6 +331,7 @@ function buildUserPrompt(options: {
     `REQUIREMENT:\n${options.requirement}`,
     '',
     `CONTEXT_PACKAGE_SUMMARY:\n${options.contextSummary}`,
+    ...(options.plan ? ['', `DETERMINISTIC_PLAN:\n${renderDeterministicPlanForPrompt(options.plan)}`] : []),
     '',
     `POLICY:\n${policyText}`,
     ...(options.lastError ? ['', `LAST_ERROR:\n${options.lastError}`] : []),
@@ -345,13 +467,32 @@ export type LocalAgentRunOptions = {
   projectRoot: string;
   requirement: string;
   runId?: string;
-  createBranch?: boolean;
+  mode?: 'staged' | 'inplace';
+  keepWorktree?: boolean;
+  validate?: boolean;
+  validation?: string[];
+  progress?: (update: { phase: string; pct: number; message: string }) => void | Promise<void>;
   provider?: LlmProvider;
   model?: string;
   modelPreference?: 'balanced' | 'quality' | 'cost';
   policy?: Partial<AgentPolicy>;
   maxModelSteps?: number;
 };
+
+function safeReportProgress(
+  reporter: LocalAgentRunOptions['progress'],
+  update: { phase: string; pct: number; message: string }
+): void {
+  if (!reporter) return;
+  try {
+    const result = reporter(update);
+    if (result && typeof (result as Promise<void>).then === 'function') {
+      void (result as Promise<void>).catch(() => undefined);
+    }
+  } catch {
+    // ignore progress reporter failures
+  }
+}
 
 export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   ok: boolean;
@@ -360,14 +501,58 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   summary: AgentRunSummary;
 }> {
   const policy: AgentPolicy = { ...DEFAULT_AGENT_POLICY, ...(options.policy ?? {}) };
+  const repoRoot = options.projectRoot;
   const runIdRaw = options.runId?.trim() ?? '';
   const runId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     runIdRaw
   )
     ? runIdRaw
     : createRunId();
-  const dir = await ensureRunDir(options.projectRoot, runId);
+  const dir = await ensureRunDir(repoRoot, runId);
   const createdAt = nowIso();
+  const mode = options.mode ?? 'staged';
+  const keepWorktree = options.keepWorktree ?? false;
+  const validationEnabled = options.validate ?? true;
+  const validationOverrides = options.validation?.map((cmd) => cmd.trim()).filter(Boolean) ?? [];
+
+  const workspaceResult = await resolveAgentWorkspace({
+    repoRoot,
+    runId,
+    mode,
+    keepWorktree
+  });
+  if (!workspaceResult.ok) {
+    const failed: AgentRunSummary = {
+      schema_version: 1,
+      id: runId,
+      requirement: options.requirement,
+      status: 'failed',
+      created_at: createdAt,
+      updated_at: createdAt,
+      started_at: createdAt,
+      completed_at: createdAt,
+      error: workspaceResult.error
+    };
+    await writeRunSummary(repoRoot, failed);
+    await writeRunEvidence(repoRoot, runId, {
+      workspace: { repoRoot, workspaceRoot: repoRoot, mode, kind: 'inplace' },
+      steps: [
+        {
+          kind: 'workspace',
+          name: 'resolve_workspace',
+          ok: false,
+          started_at: createdAt,
+          elapsed_ms: 0,
+          details: { error: workspaceResult.error, mode }
+        }
+      ]
+    });
+    await writeRunPatchDiff(repoRoot, runId, '');
+    return { ok: false, runId, runDir: dir, summary: failed };
+  }
+
+  const workspace = workspaceResult.workspace;
+  const workspaceCleanup = workspaceResult.cleanup;
 
   const baseSummary: AgentRunSummary = {
     schema_version: 1,
@@ -376,15 +561,29 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     status: 'running',
     created_at: createdAt,
     updated_at: createdAt,
-    started_at: createdAt
+    started_at: createdAt,
+    ...(workspace.branch ? { branch: workspace.branch } : {})
   };
-  await writeRunSummary(options.projectRoot, baseSummary);
-  await appendRunEvent(options.projectRoot, runId, {
+  await writeRunSummary(repoRoot, baseSummary);
+  await appendRunEvent(repoRoot, runId, {
     type: 'run_started',
-    requirement: options.requirement
+    requirement: options.requirement,
+    workspace: {
+      mode: workspace.mode,
+      kind: workspace.kind,
+      workspace_root: toPosixPath(path.relative(repoRoot, workspace.workspaceRoot) || '.')
+    }
+  });
+  safeReportProgress(options.progress, { phase: 'init', pct: 0, message: 'run started' });
+  safeReportProgress(options.progress, {
+    phase: 'workspace',
+    pct: 3,
+    message: `mode=${workspace.mode} kind=${workspace.kind}`
   });
 
-  const contextProvider = new ContextProvider({ projectRoot: options.projectRoot });
+  await tryLinkNodeModules(repoRoot, workspace.workspaceRoot);
+
+  const contextProvider = new ContextProvider({ projectRoot: repoRoot });
   const contextSummary = await contextProvider.buildPackageText({
     task: options.requirement,
     format: 'summary',
@@ -392,12 +591,101 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     budgetChars: 6000,
     diagnostics: true
   });
-
-  const branch =
-    options.createBranch === false ? null : await tryCreateGitBranch(options.projectRoot, runId);
+  safeReportProgress(options.progress, { phase: 'context', pct: 10, message: 'context ready' });
 
   const snapshots = new Map<string, FileSnapshot>();
   const evidenceSteps: Array<Record<string, unknown>> = [];
+  evidenceSteps.push({
+    kind: 'workspace',
+    name: 'workspace_resolved',
+    ok: true,
+    started_at: createdAt,
+    elapsed_ms: 0,
+    details: {
+      repo_root: toPosixPath(repoRoot),
+      workspace_root: toPosixPath(path.relative(repoRoot, workspace.workspaceRoot) || '.'),
+      mode: workspace.mode,
+      kind: workspace.kind,
+      ...(workspace.branch ? { branch: workspace.branch } : {})
+    }
+  });
+
+  let deterministicPlan: ReturnType<typeof planTask> | null = null;
+  try {
+    const snapshotResult = await loadStoreSnapshot({ projectRoot: repoRoot });
+    const snapshot = snapshotResult.snapshot;
+    const payload = snapshot.payload;
+
+    const selectedGoals = payload.goals
+      .filter((goal) => goal.status === 'active')
+      .map((goal) => ({ id: goal.id, statement: goal.statement }));
+
+    const selectedComponents = payload.components.map((component) => ({
+      id: component.id,
+      status: component.status,
+      dependencies: component.relationships.dependencies
+    }));
+
+    let graphMetrics: ReturnType<typeof buildCognitionState>['metrics'];
+    const graphCache = await loadGraphCache({ key: snapshot.fingerprint_key, projectRoot: repoRoot });
+    if (graphCache.cacheHit) {
+      graphMetrics = graphCache.metrics;
+    } else {
+      const state = buildCognitionState({
+        snapshot: {
+          fingerprint_key: snapshot.fingerprint_key,
+          payload
+        },
+        options: { includeRuntimeInGraph: false }
+      });
+      graphMetrics = state.metrics;
+      if (resolveCachePolicy() === 'read-write') {
+        await warmGraphCache({
+          key: snapshot.fingerprint_key,
+          graph: state.graph,
+          metrics: state.metrics,
+          projectRoot: repoRoot
+        }).catch(() => undefined);
+      }
+    }
+
+    deterministicPlan = planTask({
+      task: options.requirement,
+      goals: selectedGoals,
+      invariants: payload.invariants.map((invariant) => ({
+        id: invariant.id,
+        category: invariant.category,
+        severity: invariant.violation.severity,
+        statement: invariant.statement.informal
+      })),
+      components: selectedComponents,
+      graphMetrics: {
+        orphan_context_ids: graphMetrics.orphan_context_ids,
+        hotspots: graphMetrics.hotspots.map((hotspot) => ({
+          id: hotspot.id,
+          total_degree: hotspot.total_degree
+        }))
+      }
+    });
+
+    evidenceSteps.push({
+      kind: 'plan',
+      name: 'htn_plan',
+      ok: true,
+      started_at: nowIso(),
+      elapsed_ms: 0,
+      details: { version: deterministicPlan.version, family: deterministicPlan.family }
+    });
+  } catch (error) {
+    evidenceSteps.push({
+      kind: 'plan',
+      name: 'htn_plan',
+      ok: false,
+      started_at: nowIso(),
+      elapsed_ms: 0,
+      details: { error: error instanceof Error ? error.message : String(error) }
+    });
+  }
 
   let llmProvider: string | undefined;
   let llmModel: string | undefined;
@@ -414,48 +702,70 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
 
   let patchStats: { filesChanged: number; bytesWritten: number } | null = null;
 
-  while (true) {
-    if (await isRunCanceled(options.projectRoot, runId)) {
-      const canceled: AgentRunSummary = {
-        ...baseSummary,
-        status: 'canceled',
-        updated_at: nowIso(),
-        completed_at: nowIso(),
-        ...(branch ? { branch } : {}),
-        error: 'Canceled'
-      };
-      await writeRunSummary(options.projectRoot, canceled);
-      await writeRunEvidence(options.projectRoot, runId, { steps: evidenceSteps });
-      await writeRunPatchDiff(options.projectRoot, runId, await gitDiff(options.projectRoot));
-      await appendRunEvent(options.projectRoot, runId, { type: 'run_canceled' });
-      return { ok: false, runId, runDir: dir, summary: canceled };
-    }
+  try {
+    while (true) {
+      if (await isRunCanceled(repoRoot, runId)) {
+        const canceled: AgentRunSummary = {
+          ...baseSummary,
+          status: 'canceled',
+          updated_at: nowIso(),
+          completed_at: nowIso(),
+          ...(workspace.branch ? { branch: workspace.branch } : {}),
+          error: 'Canceled'
+        };
+        await writeRunSummary(repoRoot, canceled);
+        await writeRunEvidence(repoRoot, runId, {
+          workspace,
+          ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+          steps: evidenceSteps
+        });
+        await writeRunPatchDiff(repoRoot, runId, await gitDiffWithUntracked(workspace.workspaceRoot));
+        await appendRunEvent(repoRoot, runId, { type: 'run_canceled' });
+        safeReportProgress(options.progress, { phase: 'canceled', pct: 100, message: 'canceled' });
+        return { ok: false, runId, runDir: dir, summary: canceled };
+      }
 
-    if (step >= maxSteps) {
-      const failed: AgentRunSummary = {
-        ...baseSummary,
-        status: 'failed',
-        updated_at: nowIso(),
-        completed_at: nowIso(),
-        ...(branch ? { branch } : {}),
-        ...(llmProvider && llmModel
-          ? {
-              llm: {
-                provider: llmProvider,
-                model: llmModel,
-                ...(totalIn !== undefined ? { input_tokens: totalIn } : {}),
-                ...(totalOut !== undefined ? { output_tokens: totalOut } : {})
+      if (step >= maxSteps) {
+        const failed: AgentRunSummary = {
+          ...baseSummary,
+          status: 'failed',
+          updated_at: nowIso(),
+          completed_at: nowIso(),
+          ...(workspace.branch ? { branch: workspace.branch } : {}),
+          ...(llmProvider && llmModel
+            ? {
+                llm: {
+                  provider: llmProvider,
+                  model: llmModel,
+                  ...(totalIn !== undefined ? { input_tokens: totalIn } : {}),
+                  ...(totalOut !== undefined ? { output_tokens: totalOut } : {})
+                }
               }
-            }
-          : {}),
-        error: lastError ?? 'Exceeded model step budget.'
-      };
-      await writeRunSummary(options.projectRoot, failed);
-      await writeRunEvidence(options.projectRoot, runId, { steps: evidenceSteps });
-      await writeRunPatchDiff(options.projectRoot, runId, await gitDiff(options.projectRoot));
-      await appendRunEvent(options.projectRoot, runId, { type: 'run_failed', error: failed.error });
-      return { ok: false, runId, runDir: dir, summary: failed };
-    }
+            : {}),
+          error: lastError ?? 'Exceeded model step budget.'
+        };
+        await writeRunSummary(repoRoot, failed);
+        await writeRunEvidence(repoRoot, runId, {
+          workspace,
+          ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+          steps: evidenceSteps
+        });
+        await writeRunPatchDiff(repoRoot, runId, await gitDiffWithUntracked(workspace.workspaceRoot));
+        await appendRunEvent(repoRoot, runId, { type: 'run_failed', error: failed.error });
+        safeReportProgress(options.progress, {
+          phase: 'failed',
+          pct: 100,
+          message: failed.error ?? 'failed'
+        });
+        return { ok: false, runId, runDir: dir, summary: failed };
+      }
+
+    const stepPct = 10 + Math.floor(((step + 1) / maxSteps) * 40);
+    safeReportProgress(options.progress, {
+      phase: phase === 'implement' ? 'planning' : 'repair_planning',
+      pct: Math.min(50, Math.max(10, stepPct)),
+      message: `model_step=${step + 1}/${maxSteps}`
+    });
 
     const userPrompt = buildUserPrompt({
       requirement: options.requirement,
@@ -464,6 +774,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       policy,
       phase,
       attempt: step + 1,
+      ...(deterministicPlan ? { plan: deterministicPlan } : {}),
       ...(lastError ? { lastError } : {})
     });
 
@@ -517,6 +828,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     }
 
     if (action.action === 'read_files') {
+      safeReportProgress(options.progress, { phase: 'read_files', pct: 55, message: action.reason ?? 'reading files' });
       for (const p of action.paths) {
         const rel = toPosixPath(p);
         if (isProtectedPath(rel, policy)) {
@@ -524,9 +836,9 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           break;
         }
         try {
-          const snap = await readTextFile(options.projectRoot, rel);
+          const snap = await readTextFile(workspace.workspaceRoot, rel);
           snapshots.set(rel, snap);
-          await appendRunEvent(options.projectRoot, runId, {
+          await appendRunEvent(repoRoot, runId, {
             type: 'file_read',
             path: rel,
             sha256: snap.sha256
@@ -548,18 +860,24 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
 
     // propose_patch
     try {
+      safeReportProgress(options.progress, { phase: 'apply_patch', pct: 60, message: action.patch.summary });
       patchStats = await applyPatchPlan({
-        projectRoot: options.projectRoot,
+        projectRoot: workspace.workspaceRoot,
         policy,
         patch: action.patch,
         snapshots
       });
-      await appendRunEvent(options.projectRoot, runId, {
+      await appendRunEvent(repoRoot, runId, {
         type: 'patch_applied',
         summary: action.patch.summary,
         files_changed: patchStats.filesChanged,
         bytes_written: patchStats.bytesWritten,
         phase
+      });
+      safeReportProgress(options.progress, {
+        phase: 'patch_applied',
+        pct: 70,
+        message: `files_changed=${patchStats.filesChanged} bytes_written=${patchStats.bytesWritten}`
       });
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
@@ -567,36 +885,50 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       continue;
     }
 
-    const diffText = await gitDiff(options.projectRoot);
-    await writeRunPatchDiff(options.projectRoot, runId, diffText);
+    const diffText = await gitDiffWithUntracked(workspace.workspaceRoot);
+    await writeRunPatchDiff(repoRoot, runId, diffText);
 
-    const validationCommands = await defaultValidationCommands(options.projectRoot);
+    const validationCommands = validationOverrides.length
+      ? validationOverrides
+      : await defaultValidationCommands(workspace.workspaceRoot);
     const commandEvidence: CommandEvidence[] = [];
     let validationOk = true;
     let failedCommand: CommandEvidence | null = null;
-    for (const command of validationCommands) {
-      const started = Date.now();
-      const res = await runCommand(options.projectRoot, command, policy);
-      commandEvidence.push(res);
-      evidenceSteps.push({
-        kind: 'command',
-        name: command,
-        ok: res.ok,
-        started_at: new Date(started).toISOString(),
-        elapsed_ms: Date.now() - started,
-        details: { exit_code: res.exit_code }
+    if (validationEnabled) {
+      safeReportProgress(options.progress, {
+        phase: 'validation',
+        pct: 75,
+        message: `commands=${validationCommands.length}`
       });
-      await appendRunEvent(options.projectRoot, runId, {
-        type: 'command_executed',
-        command,
-        ok: res.ok,
-        exit_code: res.exit_code,
-        elapsed_ms: res.elapsed_ms
-      });
-      if (!res.ok) {
-        validationOk = false;
-        failedCommand = res;
-        break;
+      for (const command of validationCommands) {
+        const started = Date.now();
+        safeReportProgress(options.progress, {
+          phase: 'validation_command',
+          pct: 80,
+          message: command
+        });
+        const res = await runCommand(workspace.workspaceRoot, command, policy);
+        commandEvidence.push(res);
+        evidenceSteps.push({
+          kind: 'command',
+          name: command,
+          ok: res.ok,
+          started_at: new Date(started).toISOString(),
+          elapsed_ms: Date.now() - started,
+          details: { exit_code: res.exit_code }
+        });
+        await appendRunEvent(repoRoot, runId, {
+          type: 'command_executed',
+          command,
+          ok: res.ok,
+          exit_code: res.exit_code,
+          elapsed_ms: res.elapsed_ms
+        });
+        if (!res.ok) {
+          validationOk = false;
+          failedCommand = res;
+          break;
+        }
       }
     }
 
@@ -606,7 +938,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
         status: 'completed',
         updated_at: nowIso(),
         completed_at: nowIso(),
-        ...(branch ? { branch } : {}),
+        ...(workspace.branch ? { branch: workspace.branch } : {}),
         ...(llmProvider && llmModel
           ? {
               llm: {
@@ -620,20 +952,27 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
         changes: patchStats
           ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
           : undefined,
-        validation: {
-          ok: true,
-          commands: validationCommands
-        }
+        ...(validationEnabled
+          ? {
+              validation: {
+                ok: true,
+                commands: validationCommands
+              }
+            }
+          : {})
       };
-      await writeRunEvidence(options.projectRoot, runId, {
+      await writeRunEvidence(repoRoot, runId, {
+        workspace,
+        ...(deterministicPlan ? { plan: deterministicPlan } : {}),
         steps: evidenceSteps,
         commands: commandEvidence
       });
-      await writeRunSummary(options.projectRoot, finalSummary);
-      await appendRunEvent(options.projectRoot, runId, {
+      await writeRunSummary(repoRoot, finalSummary);
+      await appendRunEvent(repoRoot, runId, {
         type: 'run_completed',
-        validation_ok: true
+        ...(validationEnabled ? { validation_ok: true } : { validation_skipped: true })
       });
+      safeReportProgress(options.progress, { phase: 'completed', pct: 100, message: 'completed' });
       return { ok: true, runId, runDir: dir, summary: finalSummary };
     }
 
@@ -643,7 +982,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
         status: 'failed',
         updated_at: nowIso(),
         completed_at: nowIso(),
-        ...(branch ? { branch } : {}),
+        ...(workspace.branch ? { branch: workspace.branch } : {}),
         ...(llmProvider && llmModel
           ? {
               llm: {
@@ -657,29 +996,46 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
         changes: patchStats
           ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
           : undefined,
-        validation: {
-          ok: false,
-          commands: validationCommands
-        },
+        ...(validationEnabled
+          ? {
+              validation: {
+                ok: false,
+                commands: validationCommands
+              }
+            }
+          : {}),
         error: failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed'
       };
-      await writeRunEvidence(options.projectRoot, runId, {
+      await writeRunEvidence(repoRoot, runId, {
+        workspace,
+        ...(deterministicPlan ? { plan: deterministicPlan } : {}),
         steps: evidenceSteps,
         commands: commandEvidence
       });
-      await writeRunSummary(options.projectRoot, finalSummary);
-      await appendRunEvent(options.projectRoot, runId, {
+      await writeRunSummary(repoRoot, finalSummary);
+      await appendRunEvent(repoRoot, runId, {
         type: 'run_failed',
-        validation_ok: false
+        ...(validationEnabled ? { validation_ok: false } : { validation_skipped: true })
       });
+      safeReportProgress(options.progress, { phase: 'failed', pct: 100, message: finalSummary.error ?? 'failed' });
       return { ok: false, runId, runDir: dir, summary: finalSummary };
     }
 
-    // Repair cycle.
-    repairCount += 1;
-    phase = 'repair';
-    lastError = failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed';
-    step += 1;
+      // Repair cycle.
+      repairCount += 1;
+      phase = 'repair';
+      lastError = failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed';
+      step += 1;
+    }
+  } finally {
+    if (workspaceCleanup) {
+      safeReportProgress(options.progress, {
+        phase: 'workspace_cleanup',
+        pct: 99,
+        message: workspace.kind === 'git_worktree' ? 'removing worktree' : 'cleanup'
+      });
+      await workspaceCleanup().catch(() => undefined);
+    }
   }
 }
 

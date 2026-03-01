@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-15
+last_verified: 2026-03-01
 review_cycle_days: 30
 source_of_truth: hybrid
 depends_on: []
@@ -35,12 +35,16 @@ Commands:
 - `metrics` / `stats` - local analytics summary
 - `bundle` / `share` - export/import portable JSON bundle
 - `perf` - local benchmark harness for scale/retrieval workflows
+- `graph` - typed cognition graph tools
+- `plan` - deterministic task planning tools
 - `task` - task session workflow automation
 - `init` - bootstrap ContextOS scaffolding in a repository
 - `gate` - CI governance wrapper for invariant/docs checks
 - `support` - local support artifact export (anonymized)
 - `ops` - maintainer operations and evidence tooling
 - `cloud` - Cloud sync + metrics upload (optional)
+- `agent` - autonomous agent workflows (Cloud + local review-first runs)
+- `runner` - runner execution daemon and configs (Cloud)
 - `check` - shortcut for `cad inv check`
 
 ### Project root resolution (monorepo/subdir-friendly)
@@ -128,14 +132,23 @@ Options:
 
 ### `cad ctx semsearch <query>`
 
-"Semantic-ish" vector search using deterministic hashed embeddings.
+"Semantic-ish" vector search over context units.
+
+Backends:
+
+- `hashed` (default): deterministic feature-hash vectors (local-first baseline)
+- `embedding`: external embeddings (opt-in; uses cached vectors for reproducibility)
+- `hybrid`: deterministic combination of `hashed` + `embedding` scores
 
 Options:
 
 - `--root <path>`
 - `--load-mode <mode>`: `full|index|auto` (default: `auto`)
 - `--limit <n>` (default: `10`)
-- `--dims <n>` embedding dimensions (default: `512`)
+- `--dims <n>` hashed dimensions (default: `512`)
+- `--backend <backend>`: `hashed|embedding|hybrid` (default: `hashed`)
+- `--embed-provider <id>`: `openai|ollama|mock` (required for `embedding|hybrid`)
+- `--embed-model <name>` embedding model name override (provider-specific)
 - `--profile <name>` named retrieval profile for semsearch settings
 - `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
 - `--include-deprecated`
@@ -143,6 +156,20 @@ Options:
 - `--no-cache` disable persistent cache lookup for this run
 - `--cache-policy <read-write|read-only>` (default: `CAD_CACHE_POLICY` or `read-write`)
 - `--json`
+
+Embedding cache notes:
+
+- Warm external embedding vectors with `cad ctx embed warm --provider ... --model ...`.
+- Caches are stored under `.cad/cache/embeddings/<fingerprint>/<provider>/<model>.json`.
+- With `CAD_CACHE_POLICY=read-only`, embedding/hybrid semsearch requires the cache to exist (otherwise it errors).
+
+### `cad ctx embed`
+
+Opt-in embedding cache workflows for `cad ctx semsearch --backend embedding|hybrid`.
+
+Subcommands:
+
+- `cad ctx embed warm` - precompute and write embedding vectors to `.cad/cache/embeddings/**` (respects `CAD_CACHE_POLICY`)
 
 ### `cad ctx add`
 
@@ -639,6 +666,7 @@ Commands:
                            optional docs drift)
   cloud                    ContextOS Cloud sync + metrics (optional)
   agent                    Autonomous agent run workflows (Cloud v2)
+  runs                     Agent runs (Cloud v3)
   usage                    Cloud usage analytics and metering (v2)
   billing                  Cloud billing and subscription (v2)
   plugins                  Plugin registry + local install/runtime
@@ -672,8 +700,8 @@ Commands:
   update [options] <id>        Replace an existing context unit from a YAML file
   deprecate [options] <id>     Mark a context unit as deprecated
   search [options] <query>     Search context units (contains or bm25)
-  semsearch [options] <query>  Search context units (hashed embeddings; vector
-                               similarity)
+  semsearch [options] <query>  Search context units (hashed / embedding /
+                               hybrid)
   review                       Review cadence workflows for context units
   score [options]              Compute deterministic per-unit context value
                                scores
@@ -683,6 +711,7 @@ Commands:
                                units
   cache                        Manage persistent retrieval/search caches for
                                Context commands
+  embed                        Optional embedding cache workflows
   package [options] [task]     Build a minimal, budgeted context package for a
                                task/goal
   suggest [options]            Generate proactive context suggestions from
@@ -695,6 +724,78 @@ Commands:
   tune [options]               Tune retrieval profiles against one or more YAML
                                suites (deterministic)
   help [command]               display help for command
+```
+
+### Help: ctx semsearch
+
+Command: `cad ctx semsearch --help`
+
+```text
+Usage: cad ctx semsearch [options] <query>
+
+Search context units (hashed / embedding / hybrid)
+
+Arguments:
+  query                    Search query
+
+Options:
+  --root <path>            Context store root (default: ./Context)
+  --load-mode <mode>       Context load mode: full|index|auto (default: "auto")
+  --limit <n>              Maximum results (default: "10")
+  --dims <n>               Embedding dimensions (hashed) (default: "512")
+  --backend <backend>      Semsearch backend: hashed|embedding|hybrid (default:
+                           "hashed")
+  --embed-provider <id>    Embedding provider: openai|ollama|mock
+  --embed-model <name>     Embedding model name (provider-specific)
+  --profile <name>         Named retrieval profile for semsearch
+  --profile-file <path>    Retrieval profile file path (default:
+                           docs/eval/profiles/retrieval-profiles.yml)
+  --include-deprecated     Include deprecated context units
+  --diagnostics            Include semantic search diagnostics
+  --materialize            Materialize full context units for index-mode results
+                           (default: rank-only index metadata)
+  --no-cache               Disable persistent cache lookup for this run
+  --cache-policy <policy>  Cache policy: read-write|read-only (default:
+                           CAD_CACHE_POLICY or read-write)
+  --json                   Output as JSON
+  -h, --help               display help for command
+```
+
+### Help: ctx embed
+
+Command: `cad ctx embed --help`
+
+```text
+Usage: cad ctx embed [options] [command]
+
+Optional embedding cache workflows
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  warm [options]  Warm embedding cache for context units (opt-in)
+  help [command]  display help for command
+```
+
+### Help: ctx embed warm
+
+Command: `cad ctx embed warm --help`
+
+```text
+Usage: cad ctx embed warm [options]
+
+Warm embedding cache for context units (opt-in)
+
+Options:
+  --root <path>            Context store root (default: ./Context)
+  --provider <id>          Embedding provider: openai|ollama|mock (default:
+                           "openai")
+  --model <name>           Embedding model name (provider-specific)
+  --cache-policy <policy>  Cache policy: read-write|read-only (default:
+                           CAD_CACHE_POLICY or read-write)
+  --json                   Output as JSON
+  -h, --help               display help for command
 ```
 
 ### Help: ctx package
@@ -1371,6 +1472,153 @@ Options:
 Commands:
   push            Compute product metrics snapshot and upload to Cloud
   help [command]  display help for command
+```
+
+### Help: agent
+
+Command: `cad agent --help`
+
+```text
+Usage: cad agent [options] [command]
+
+Autonomous agent run workflows (Cloud v2)
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  list [options]  List autonomous agent runs
+  run [options]   Create a new autonomous agent run
+  get [options]   Get agent run details
+  local           Local autonomous runs (writes artifacts to .cad/runs)
+  help [command]  display help for command
+```
+
+### Help: agent local
+
+Command: `cad agent local --help`
+
+```text
+Usage: cad agent local [options] [command]
+
+Local autonomous runs (writes artifacts to .cad/runs)
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  run [options]       Execute a local agent run against the current repository
+  list [options]      List local agent runs
+  get [options]       Get a local run summary
+  cancel [options]    Cancel a local run by writing a cancel token (best-effort)
+  artifact [options]  Read a local run artifact from .cad/runs/<runId>
+  diff [options]      Print patch.diff for a local run
+  apply [options]     Apply patch.diff from a local run to the project root
+  eval [options]      Run a deterministic local agent eval suite (mock provider)
+  replay [options]    Replay validations for a local run without re-calling the
+                      LLM
+  help [command]      display help for command
+```
+
+### Help: agent local run
+
+Command: `cad agent local run --help`
+
+```text
+Usage: cad agent local run [options]
+
+Execute a local agent run against the current repository
+
+Options:
+  --requirement <text>       High-level requirement
+  --mode <mode>              Workspace mode: staged|inplace (default: "staged")
+  --apply                    Apply patch.diff to the project root (requires
+                             clean git status) (default: false)
+  --yes                      Skip apply confirmation prompt (only meaningful
+                             with --apply) (default: false)
+  --keep-worktree            Keep staged git worktree for debugging (default:
+                             false)
+  --no-validate              Skip validation commands in the workspace
+  --validation <cmd...>      Validation commands override (replaces defaults).
+                             Example: --validation "npm test" (default: [])
+  --provider <name>          LLM provider: openai|anthropic|ollama|mock
+  --model <name>             Model name override
+  --model-preference <pref>  Model routing preference: balanced|quality|cost
+                             (default: "balanced")
+  --json                     Output as JSON
+  -h, --help                 display help for command
+```
+
+### Help: agent local apply
+
+Command: `cad agent local apply --help`
+
+```text
+Usage: cad agent local apply [options]
+
+Apply patch.diff from a local run to the project root
+
+Options:
+  --id <runId>   Local run id
+  --yes          Skip apply confirmation prompt (default: false)
+  --no-validate  Skip validations after applying patch
+  --json         Output as JSON
+  -h, --help     display help for command
+```
+
+### Help: agent local eval
+
+Command: `cad agent local eval --help`
+
+```text
+Usage: cad agent local eval [options]
+
+Run a deterministic local agent eval suite (mock provider)
+
+Options:
+  --suite <path>  Path to agent eval suite YAML
+  --out <path>    Write JSON report to a file
+  --json          Output report as JSON
+  -h, --help      display help for command
+```
+
+### Help: runner
+
+Command: `cad runner --help`
+
+```text
+Usage: cad runner [options] [command]
+
+Local runner daemon for Cloud agent runs (v3)
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  init [options]    Register a runner for this linked Cloud project and persist
+                    local credentials
+  start [options]   Start the local runner loop (polls for assignments and
+                    reports results)
+  status [options]  Show local runner configuration
+  help [command]    display help for command
+```
+
+### Help: runner init
+
+Command: `cad runner init --help`
+
+```text
+Usage: cad runner init [options]
+
+Register a runner for this linked Cloud project and persist local credentials
+
+Options:
+  --name <name>   Runner name (default: local-runner-<hostname>)
+  --project <id>  Cloud project id override (default: linked project)
+  --mode <mode>   Workspace mode: worktree|inplace (default: "worktree")
+  --apply         Auto-apply runner patch to root project (default: false)
+  --json          Output as JSON
+  -h, --help      display help for command
 ```
 
 <!-- END GENERATED:cli-help-snapshots -->

@@ -1,9 +1,14 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { writeAuditEvent } from '@/lib/api/audit';
 import { monthBucketUtc } from '@/lib/api/usageCost';
 import { handleApiV2, type ApiV2AuthedContext } from '@/lib/api/v2Handler';
 import { handleApiV3 } from '@/lib/api/v3Handler';
+import { getEnvConfig } from '@/lib/config/env';
+import { computeArtifactHash, signPluginArtifact } from '@/lib/domain/plugins/pluginSigning';
+import {
+  validatePluginManifest,
+  type PluginManifest
+} from '@/lib/domain/plugins/pluginValidation';
 
 export type PluginsApiVersion = 'v2' | 'v3';
 
@@ -102,6 +107,25 @@ export async function publishPlugin(
       const parsed = CreatePluginBody.safeParse(body);
       if (!parsed.success) return Response.json({ error: 'Invalid request' }, { status: 400 });
 
+      let validatedManifest: PluginManifest | null = null;
+      let manifestWarnings: string[] = [];
+      if (parsed.data.manifest) {
+        const validation = validatePluginManifest(parsed.data.manifest, {
+          maxArtifactBytes: MAX_PLUGIN_ARTIFACT_BYTES
+        });
+        if (!validation.valid) {
+          return Response.json(
+            {
+              error: 'Invalid plugin manifest',
+              details: { errors: validation.errors, warnings: validation.warnings }
+            },
+            { status: 400 }
+          );
+        }
+        validatedManifest = validation.manifest ?? null;
+        manifestWarnings = validation.warnings;
+      }
+
       if (parsed.data.visibility === 'private' && !ctx.entitlements.features.privatePlugins) {
         return Response.json(
           { error: 'Private plugins require a plan with private plugin support.' },
@@ -113,6 +137,21 @@ export async function publishPlugin(
           { error: 'Public plugin publishing requires an upgraded plan.' },
           { status: 402 }
         );
+      }
+
+      if (parsed.data.visibility === 'public') {
+        if (!validatedManifest) {
+          return Response.json(
+            { error: 'Public plugin publishing requires a valid manifest.' },
+            { status: 400 }
+          );
+        }
+        if (!parsed.data.artifact_base64) {
+          return Response.json(
+            { error: 'Public plugin publishing requires an artifact.' },
+            { status: 400 }
+          );
+        }
       }
 
       const monthBucket = monthBucketUtc(ctx.now);
@@ -138,6 +177,7 @@ export async function publishPlugin(
         sha256: string;
         size_bytes: number;
       } | null = null;
+      let artifactBytes: Buffer | null = null;
       if (parsed.data.artifact_base64) {
         const bytes = Buffer.from(parsed.data.artifact_base64, 'base64');
         if (bytes.byteLength <= 0) {
@@ -150,7 +190,7 @@ export async function publishPlugin(
           );
         }
 
-        const sha256 = createHash('sha256').update(bytes).digest('hex');
+        const sha256 = computeArtifactHash(bytes);
         const storagePath = `${ctx.auth.orgId}/${parsed.data.name}/${parsed.data.version}/${sha256}.bin`;
         const upload = await ctx.admin.storage
           .from('plugin-artifacts')
@@ -165,7 +205,66 @@ export async function publishPlugin(
           throw new Error(upload.error.message);
         }
         artifact = { path: storagePath, sha256, size_bytes: bytes.byteLength };
+        artifactBytes = bytes;
       }
+
+      const env = getEnvConfig();
+      const signingPrivate = env.CONTEXTOS_PLUGIN_SIGNING_PRIVATE_KEY_BASE64?.trim() || '';
+      const signingPublic = env.CONTEXTOS_PLUGIN_SIGNING_PUBLIC_KEY_BASE64?.trim() || '';
+      const signingEnabled = signingPrivate.length > 0 && signingPublic.length > 0;
+
+      const signature =
+        signingEnabled && artifactBytes
+          ? signPluginArtifact(artifactBytes, {
+              privateKeyBase64: signingPrivate,
+              publicKeyBase64: signingPublic
+            })
+          : null;
+
+      if (parsed.data.visibility === 'public' && artifactBytes && signingEnabled && signature) {
+        if (signature.artifactSha256 !== (artifact?.sha256 ?? '')) {
+          return Response.json(
+            { error: 'Plugin signing sha256 mismatch; refusing publish.' },
+            { status: 500 }
+          );
+        }
+      }
+
+      if (parsed.data.visibility === 'public' && artifactBytes && !signingEnabled) {
+        // Public marketplace plugins should be signed in production deployments.
+        // Keep this as a hard error to prevent unsigned public artifacts.
+        return Response.json(
+          { error: 'Plugin artifact signing is not configured for public plugins.' },
+          { status: 500 }
+        );
+      }
+
+      const manifest = validatedManifest ?? null;
+      if (manifest) {
+        if (manifest.name !== parsed.data.name) {
+          return Response.json(
+            { error: 'Plugin manifest name must match publish name.' },
+            { status: 400 }
+          );
+        }
+        if (manifest.version !== parsed.data.version) {
+          return Response.json(
+            { error: 'Plugin manifest version must match publish version.' },
+            { status: 400 }
+          );
+        }
+      }
+
+      const resolvedEntrypoint =
+        parsed.data.entrypoint?.trim() ||
+        manifest?.entrypoint?.trim() ||
+        (artifact ? 'plugin.js' : null);
+
+      const resolvedDescription = parsed.data.description ?? manifest?.description ?? '';
+
+      const resolvedCapabilities =
+        parsed.data.capabilities ??
+        (manifest ? { capabilities: manifest.capabilities, permissions: manifest.permissions } : {});
 
       const { data, error } = await ctx.admin
         .from('plugins')
@@ -174,24 +273,38 @@ export async function publishPlugin(
           name: parsed.data.name,
           version: parsed.data.version,
           visibility: parsed.data.visibility,
-          description: parsed.data.description ?? '',
-          manifest: parsed.data.manifest ?? {},
+          description: resolvedDescription,
+          manifest: manifest ?? parsed.data.manifest ?? {},
           ...(artifact
             ? {
                 artifact_path: artifact.path,
                 artifact_sha256: artifact.sha256,
                 artifact_size_bytes: artifact.size_bytes,
-                entrypoint: parsed.data.entrypoint?.trim() || 'plugin.js',
-                capabilities: parsed.data.capabilities ?? {}
+                entrypoint: resolvedEntrypoint ?? 'plugin.js',
+                capabilities: resolvedCapabilities,
+                ...(signature
+                  ? {
+                      artifact_signature: signature.signature,
+                      artifact_signing_public_key: signature.publicKey,
+                      artifact_signing_algorithm: signature.algorithm
+                    }
+                  : {})
               }
             : {
-                entrypoint: parsed.data.entrypoint?.trim() || null,
-                capabilities: parsed.data.capabilities ?? {}
+                entrypoint: resolvedEntrypoint ?? null,
+                capabilities: resolvedCapabilities,
+                ...(signature
+                  ? {
+                      artifact_signature: signature.signature,
+                      artifact_signing_public_key: signature.publicKey,
+                      artifact_signing_algorithm: signature.algorithm
+                    }
+                  : {})
               }),
           status: 'active'
         })
         .select(
-          'id,org_id,name,version,visibility,description,manifest,status,artifact_path,artifact_sha256,artifact_size_bytes,entrypoint,capabilities,created_at,updated_at'
+          'id,org_id,name,version,visibility,description,manifest,status,artifact_path,artifact_sha256,artifact_size_bytes,artifact_signature,artifact_signing_public_key,artifact_signing_algorithm,entrypoint,capabilities,created_at,updated_at'
         )
         .single();
       if (error) throw new Error(error.message);
@@ -214,7 +327,14 @@ export async function publishPlugin(
                 artifact_sha256: artifact.sha256,
                 artifact_size_bytes: artifact.size_bytes
               }
-            : {})
+            : {}),
+          ...(signature
+            ? {
+                artifact_signature: signature.signature,
+                artifact_signing_algorithm: signature.algorithm
+              }
+            : {}),
+          ...(manifestWarnings.length > 0 ? { manifest_warnings: manifestWarnings } : {})
         }
       });
 

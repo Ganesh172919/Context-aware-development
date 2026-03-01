@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash } from 'crypto';
 import { createAdminClient } from '../supabase/admin';
 import { resolveOrgPlan, type PlanName, type PlanStatus } from './entitlements';
 
@@ -7,6 +7,7 @@ export type ApiAuthContext = {
   apiKeyId: string;
   plan: PlanName;
   planStatus: PlanStatus;
+  scopes: string[];
   authSource: 'api_key' | 'session';
   userId?: string;
 };
@@ -32,6 +33,20 @@ async function resolvePlan(
 }
 
 const DEV_KEY_ID = '00000000-0000-0000-0000-000000000002';
+const DEFAULT_SCOPES = ['read', 'write'] as const;
+
+function normalizeScopes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_SCOPES];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim().toLowerCase();
+    if (!trimmed) continue;
+    out.push(trimmed);
+  }
+  const unique = [...new Set(out)];
+  return unique.length > 0 ? unique : [...DEFAULT_SCOPES];
+}
 
 async function ensureDevApiKey(
   admin: ReturnType<typeof createAdminClient>,
@@ -48,6 +63,7 @@ async function ensureDevApiKey(
         key_prefix: 'ctxos_dev_',
         hashed_key: hashed,
         status: 'active',
+        scopes: [...DEFAULT_SCOPES],
         last_used_at: new Date().toISOString()
       },
       { onConflict: 'id' }
@@ -76,6 +92,7 @@ async function ensureSessionApiKey(
         key_prefix: prefix,
         hashed_key: hashed,
         status: 'active',
+        scopes: [...DEFAULT_SCOPES],
         last_used_at: new Date().toISOString()
       },
       { onConflict: 'hashed_key' }
@@ -116,6 +133,7 @@ async function resolveSessionAuth(
     apiKeyId,
     plan: plan.plan,
     planStatus: plan.planStatus,
+    scopes: [...DEFAULT_SCOPES],
     authSource: 'session',
     userId: user.id
   };
@@ -163,6 +181,7 @@ export async function requireApiAuth(
       apiKeyId,
       plan: 'pro',
       planStatus: 'active',
+      scopes: [...DEFAULT_SCOPES],
       authSource: 'api_key'
     };
   }
@@ -170,7 +189,7 @@ export async function requireApiAuth(
   const hashed = sha256Hex(token);
   const { data: keyRow, error } = await admin
     .from('api_keys')
-    .select('id,org_id,user_id,status')
+    .select('id,org_id,user_id,status,scopes')
     .eq('hashed_key', hashed)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -194,6 +213,7 @@ export async function requireApiAuth(
     apiKeyId: keyRow.id,
     plan: plan.plan,
     planStatus: plan.planStatus,
+    scopes: normalizeScopes((keyRow as { scopes?: unknown }).scopes),
     authSource: 'api_key',
     ...(keyRow.user_id ? { userId: keyRow.user_id } : {})
   };

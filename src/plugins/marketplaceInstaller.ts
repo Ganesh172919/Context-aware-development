@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
+import { verifyArtifactSignature } from './artifactSignature.js';
 
 const InstalledPluginSchema = z
   .object({
@@ -10,6 +11,9 @@ const InstalledPluginSchema = z
     version: z.string().min(1).max(32),
     entrypoint: z.string().min(1).max(200),
     artifact_sha256: z.string().min(64).max(64),
+    artifact_signature: z.string().min(1).max(8192).optional(),
+    artifact_signing_public_key: z.string().min(1).max(8192).optional(),
+    artifact_signing_algorithm: z.string().min(1).max(32).optional(),
     installed_at: z.string().min(1)
   })
   .strict();
@@ -23,6 +27,12 @@ const PluginInstallStateSchema = z
 
 export type InstalledPlugin = z.infer<typeof InstalledPluginSchema>;
 export type PluginInstallState = z.infer<typeof PluginInstallStateSchema>;
+
+export type PluginArtifactSignature = {
+  signature: string;
+  publicKey: string;
+  algorithm: string;
+};
 
 function sha256Hex(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex');
@@ -85,6 +95,9 @@ export async function installMarketplacePlugin(options: {
   entrypoint: string;
   artifactBytes: Buffer;
   expectedSha256?: string | null;
+  artifactSignature?: PluginArtifactSignature | null;
+  requireSignature?: boolean;
+  trustedSigningPublicKey?: string | null;
 }): Promise<{ entryAbsPath: string; sha256: string }> {
   const pluginId = options.pluginId.trim();
   const version = options.version.trim();
@@ -101,6 +114,31 @@ export async function installMarketplacePlugin(options: {
     }
   }
 
+  const requireSignature = options.requireSignature ?? false;
+  const signature = options.artifactSignature ?? null;
+  if (requireSignature) {
+    if (!signature?.signature || !signature.publicKey) {
+      throw new Error('Signed plugin artifact required but signature headers are missing');
+    }
+  }
+
+  if (signature && signature.signature.trim().length > 0 && signature.publicKey.trim().length > 0) {
+    const trusted = options.trustedSigningPublicKey?.trim() ?? '';
+    if (trusted.length > 0 && signature.publicKey.trim() !== trusted) {
+      throw new Error('Plugin artifact signing public key does not match trusted public key');
+    }
+
+    const verified = verifyArtifactSignature({
+      artifactBytes: options.artifactBytes,
+      algorithm: signature.algorithm,
+      signatureBase64: signature.signature,
+      publicKeyBase64: signature.publicKey
+    });
+    if (!verified.valid) {
+      throw new Error(verified.error ?? 'Plugin artifact signature verification failed');
+    }
+  }
+
   const pluginDir = path.join(options.projectRoot, '.cad', 'plugins', pluginId, version);
   await fs.mkdir(pluginDir, { recursive: true });
   const entryAbsPath = path.join(pluginDir, entrypoint);
@@ -113,6 +151,13 @@ export async function installMarketplacePlugin(options: {
     version,
     entrypoint,
     artifact_sha256: sha,
+    ...(signature && signature.signature.trim() && signature.publicKey.trim()
+      ? {
+          artifact_signature: signature.signature.trim(),
+          artifact_signing_public_key: signature.publicKey.trim(),
+          artifact_signing_algorithm: signature.algorithm?.trim() || 'ed25519'
+        }
+      : {}),
     installed_at: new Date().toISOString()
   });
   await writePluginInstallState({

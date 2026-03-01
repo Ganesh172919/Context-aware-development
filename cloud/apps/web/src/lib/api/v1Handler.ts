@@ -3,8 +3,12 @@ import { createAdminClient } from '../supabase/admin';
 import { logEvent } from '../obs/logger';
 import { resolveRequestContext } from './requestContext';
 import { requireApiAuth, type ApiAuthContext } from './auth';
-import { resolveEntitlements, type Entitlements } from './entitlements';
+import { type Entitlements } from './entitlements';
 import { checkMonthlyRequests, checkRateLimit, incrementHourlyUsage } from './metering';
+import { resolveEntitlementsCached } from '@/lib/domain/billing/entitlementsCache';
+
+import { getTracer } from '@/lib/obs/tracing';
+import { getMetricsCollector, METRICS } from '@/lib/obs/metricsCollector';
 
 export type ApiV1PublicContext = {
   request: Request;
@@ -34,7 +38,15 @@ function errorStatusForMessage(message: string): number {
   if (normalized === 'unauthorized') return 401;
   if (normalized.startsWith('missing authorization')) return 401;
   if (normalized.startsWith('invalid request')) return 400;
+  if (normalized.startsWith('forbidden')) return 403;
   return 500;
+}
+
+function requiredScopeForMethod(method: string): 'read' | 'write' | null {
+  const upper = method.trim().toUpperCase();
+  if (upper === 'GET' || upper === 'HEAD') return 'read';
+  if (upper === 'OPTIONS') return null;
+  return 'write';
 }
 
 export async function handleApiV1(
@@ -63,6 +75,14 @@ export async function handleApiV1(
   const req = resolveRequestContext(request);
   const now = new Date();
   const admin = createAdminClient();
+  const tracer = getTracer();
+  const metrics = getMetricsCollector();
+  const span = tracer.startSpan(`API ${options.endpoint}`);
+  span.setAttributes({
+    'http.method': request.method,
+    'http.endpoint': options.endpoint,
+    'http.request_id': req.requestId,
+  });
 
   const baseLog = {
     request_id: req.requestId,
@@ -80,6 +100,8 @@ export async function handleApiV1(
   const addHeaders = (response: Response): Response => {
     const headers = new Headers(response.headers);
     headers.set('x-request-id', req.requestId);
+    headers.set('x-trace-id', span.traceId);
+    headers.set('X-Content-Type-Options', 'nosniff');
     return new Response(response.body, { status: response.status, headers });
   };
 
@@ -103,10 +125,36 @@ export async function handleApiV1(
       requestId: req.requestId,
       allowSessionAuth: options.allowSessionAuth ?? false
     });
-    entitlements = await resolveEntitlements(admin, auth.orgId, {
+    entitlements = await resolveEntitlementsCached(admin, auth.orgId, {
       plan: auth.plan,
       planStatus: auth.planStatus
     });
+
+    const requiredScope = requiredScopeForMethod(request.method);
+    if (requiredScope) {
+      const scopes = new Set((auth.scopes ?? []).map((s) => s.toLowerCase()));
+      if (!scopes.has(requiredScope)) {
+        statusCode = 403;
+        const response = Response.json(
+          {
+            error: `Forbidden: missing required scope "${requiredScope}".`,
+            request_id: req.requestId
+          },
+          { status: 403 }
+        );
+        if (options.meter ?? true) {
+          await incrementHourlyUsage({
+            admin,
+            orgId: auth.orgId,
+            apiKeyId: auth.apiKeyId,
+            endpoint: options.endpoint,
+            statusCode: 403,
+            now
+          });
+        }
+        return addHeaders(response);
+      }
+    }
 
     const rateLimitEnabled = options.rateLimit ?? true;
     if (rateLimitEnabled) {
@@ -216,10 +264,29 @@ export async function handleApiV1(
     return addHeaders(response);
   } finally {
     const elapsedMs = Date.now() - startedAt;
+
+    // Record metrics
+    metrics.incCounter(METRICS.HTTP_REQUESTS_TOTAL, {
+      method: request.method,
+      route: options.endpoint,
+      status: String(statusCode),
+    });
+    metrics.observeHistogram(METRICS.HTTP_REQUEST_DURATION_MS, elapsedMs, {
+      method: request.method,
+      route: options.endpoint,
+    });
+
+    // End tracing span
+    span.setAttribute('http.status_code', statusCode);
+    if (statusCode >= 400) span.setStatus('error');
+    else span.setStatus('ok');
+    tracer.endSpan(span);
+
     logEvent('info', 'api_request_end', {
       ...baseLog,
       status_code: statusCode,
       elapsed_ms: elapsedMs,
+      trace_id: span.traceId,
       ...(auth ? { org_id: auth.orgId, api_key_id: auth.apiKeyId, plan: auth.plan } : {})
     });
   }

@@ -331,14 +331,24 @@ async function main() {
     artifacts: [checkOut]
   });
 
-  process.stdout.write('==> npm run docs:verify\n');
-  await runNpm(['run', 'docs:verify']);
-  pushCommand({
-    id: 'docs_verify',
-    command: 'npm run docs:verify',
-    args: {},
-    artifacts: []
-  });
+  if (!args.quick) {
+    process.stdout.write('==> npm run docs:verify\n');
+    await runNpm(['run', 'docs:verify']);
+    pushCommand({
+      id: 'docs_verify',
+      command: 'npm run docs:verify',
+      args: {},
+      artifacts: []
+    });
+  } else {
+    process.stdout.write('==> npm run docs:verify (skipped: quick_mode)\n');
+    pushCommand({
+      id: 'docs_verify',
+      command: 'npm run docs:verify',
+      args: { skipped: true, reason: 'quick_mode' },
+      artifacts: []
+    });
+  }
 
   process.stdout.write(
     `==> node scripts/docs/check-frontmatter.mjs --json > ${docsFrontmatterOut.replaceAll('\\', '/')}\n`

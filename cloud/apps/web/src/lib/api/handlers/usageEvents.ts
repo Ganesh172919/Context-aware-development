@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { z } from 'zod';
+import type { UsageEventIngestRequest } from '@contextos/contracts';
+import { CloudV3 } from '@contextos/contracts';
 import { writeAuditEvent } from '@/lib/api/audit';
 import {
   resolveUsagePricing,
@@ -32,31 +33,9 @@ type UsageEventRow = {
   idempotency_key: string | null;
 };
 
-const UsageEventIngestBody = z
-  .object({
-    project_id: z.string().uuid().optional(),
-    endpoint: z.string().min(1).max(200),
-    idempotency_key: z.string().trim().min(1).max(160).optional(),
-    status_code: z.number().int().min(100).max(599).default(200),
-    request_count: z.number().int().min(1).max(10_000).default(1),
-    input_tokens: z.number().int().min(0).max(100_000_000).default(0),
-    output_tokens: z.number().int().min(0).max(100_000_000).default(0),
-    compute_millis: z.number().int().min(0).max(86_400_000).default(0),
-    storage_bytes: z.number().int().min(0).max(1_000_000_000_000).default(0),
-    plugin_executions: z.number().int().min(0).max(100_000).default(0),
-    metadata: z.record(z.string(), z.unknown()).optional(),
-    occurred_at: z.string().datetime({ offset: true }).optional()
-  })
-  .strict();
+const UsageEventIngestBody = CloudV3.UsageEventIngestRequestSchema;
 
-const UsageEventsQuery = z
-  .object({
-    project_id: z.string().uuid().optional(),
-    from: z.string().datetime({ offset: true }).optional(),
-    to: z.string().datetime({ offset: true }).optional(),
-    limit: z.number().int().min(1).max(500).default(100)
-  })
-  .strict();
+const UsageEventsQuery = CloudV3.UsageEventsListQuerySchema;
 
 function isUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -66,7 +45,7 @@ function isUniqueViolation(error: unknown): boolean {
 
 function usagePayloadMatches(
   existing: UsageEventRow,
-  incoming: z.infer<typeof UsageEventIngestBody>
+  incoming: UsageEventIngestRequest
 ): boolean {
   return (
     existing.project_id === (incoming.project_id ?? null) &&

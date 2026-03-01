@@ -1,7 +1,7 @@
 export const runtime = 'nodejs';
 
 import { z } from 'zod';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'crypto';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveRequestContext } from '@/lib/api/requestContext';

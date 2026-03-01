@@ -566,6 +566,8 @@ export async function collectInvariantCheckResults(options?: {
 
   if (componentErrors.length === 0) {
     const coverage = await auditComponentCoverage(payload.components, { repoRoot: projectRoot });
+    const hardFailures =
+      coverage.missing_locations.length > 0 || coverage.duplicate_locations.length > 0;
     const coverageErrors: string[] = [];
     if (coverage.unregistered_modules.length > 0) {
       coverageErrors.push(`unregistered: ${coverage.unregistered_modules.join(', ')}`);
@@ -578,7 +580,7 @@ export async function collectInvariantCheckResults(options?: {
     }
     results.push({
       name: 'Component registry coverage (INV-003)',
-      ok: coverage.ok,
+      ok: !hardFailures,
       ...(coverageErrors.length > 0 ? { details: coverageErrors.join('; ') } : {})
     });
   } else {

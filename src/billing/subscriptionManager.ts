@@ -149,6 +149,7 @@ export class SubscriptionManager {
       status: isTrialing ? 'trialing' : 'active',
       currentPeriodStart: now.toISOString(),
       currentPeriodEnd: periodEnd.toISOString(),
+      cancelAtPeriodEnd: false,
       trialEndsAt: trialEnd?.toISOString(),
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
@@ -280,7 +281,7 @@ export class SubscriptionManager {
 
     sub.status = 'active';
     sub.cancelAtPeriodEnd = false;
-    sub.canceledAt = undefined;
+    delete sub.canceledAt;
     sub.updatedAt = new Date().toISOString();
 
     log.info('Subscription reactivated', { subscriptionId: sub.id, userId });
@@ -297,6 +298,13 @@ export class SubscriptionManager {
     const subId = this.userIndex.get(userId);
     if (!subId) return undefined;
     return this.subscriptions.get(subId);
+  }
+
+  /**
+   * List all subscriptions (all statuses).
+   */
+  listSubscriptions(): SubscriptionRecord[] {
+    return Array.from(this.subscriptions.values());
   }
 
   /**

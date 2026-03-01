@@ -13,84 +13,25 @@ export type CloudV3Operation = {
 };
 
 export const cloudV3Operations: CloudV3Operation[] = [
-  {
-    method: 'GET',
-    pathTemplate: '/api/v3/agent/runs',
-    operationId: 'listAgentRunsV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/agent\\/runs$')
-  },
-  {
-    method: 'GET',
-    pathTemplate: '/api/v3/agent/runs/{runId}',
-    operationId: 'getAgentRunV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/agent\\/runs\\/[^/]+$')
-  },
-  {
-    method: 'GET',
-    pathTemplate: '/api/v3/billing/entitlements',
-    operationId: 'getEntitlementsV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/billing\\/entitlements$')
-  },
-  {
-    method: 'GET',
-    pathTemplate: '/api/v3/plugins/{pluginId}/artifact',
-    operationId: 'downloadPluginArtifactV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/plugins\\/[^/]+\\/artifact$')
-  },
-  {
-    method: 'GET',
-    pathTemplate: '/api/v3/recommendations',
-    operationId: 'listRecommendationsV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/recommendations$')
-  },
-  {
-    method: 'GET',
-    pathTemplate: '/api/v3/usage/events',
-    operationId: 'listUsageEventsV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/usage\\/events$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/agent/runs',
-    operationId: 'createAgentRunV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/agent\\/runs$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/plugins/publish',
-    operationId: 'publishPluginV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/plugins\\/publish$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/runners/claim',
-    operationId: 'claimRunnerAssignmentsV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/runners\\/claim$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/runners/heartbeat',
-    operationId: 'runnerHeartbeatV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/runners\\/heartbeat$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/runners/register',
-    operationId: 'registerRunnerV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/runners\\/register$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/runners/report',
-    operationId: 'reportRunnerResultV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/runners\\/report$')
-  },
-  {
-    method: 'POST',
-    pathTemplate: '/api/v3/usage/events',
-    operationId: 'ingestUsageEventV3',
-    pathRegex: new RegExp('^\\/api\\/v3\\/usage\\/events$')
-  }
+  { method: 'GET', pathTemplate: '/api/v3/agent/runs', operationId: 'listAgentRunsV3', pathRegex: new RegExp("^\\/api\\/v3\\/agent\\/runs$") },
+  { method: 'GET', pathTemplate: '/api/v3/agent/runs/{runId}', operationId: 'getAgentRunV3', pathRegex: new RegExp("^\\/api\\/v3\\/agent\\/runs\\/[^/]+$") },
+  { method: 'GET', pathTemplate: '/api/v3/agent/runs/{runId}/artifacts/{kind}', operationId: 'downloadAgentRunArtifactV3', pathRegex: new RegExp("^\\/api\\/v3\\/agent\\/runs\\/[^/]+\\/artifacts\\/[^/]+$") },
+  { method: 'GET', pathTemplate: '/api/v3/agent/runs/{runId}/progress', operationId: 'listAgentRunProgressV3', pathRegex: new RegExp("^\\/api\\/v3\\/agent\\/runs\\/[^/]+\\/progress$") },
+  { method: 'GET', pathTemplate: '/api/v3/analytics', operationId: 'getOrgAnalyticsV3', pathRegex: new RegExp("^\\/api\\/v3\\/analytics$") },
+  { method: 'GET', pathTemplate: '/api/v3/billing/entitlements', operationId: 'getEntitlementsV3', pathRegex: new RegExp("^\\/api\\/v3\\/billing\\/entitlements$") },
+  { method: 'GET', pathTemplate: '/api/v3/plugins/{pluginId}/artifact', operationId: 'downloadPluginArtifactV3', pathRegex: new RegExp("^\\/api\\/v3\\/plugins\\/[^/]+\\/artifact$") },
+  { method: 'GET', pathTemplate: '/api/v3/recommendations', operationId: 'listRecommendationsV3', pathRegex: new RegExp("^\\/api\\/v3\\/recommendations$") },
+  { method: 'GET', pathTemplate: '/api/v3/usage/events', operationId: 'listUsageEventsV3', pathRegex: new RegExp("^\\/api\\/v3\\/usage\\/events$") },
+  { method: 'GET', pathTemplate: '/api/v3/workflows', operationId: 'listWorkflowsV3', pathRegex: new RegExp("^\\/api\\/v3\\/workflows$") },
+  { method: 'POST', pathTemplate: '/api/v3/agent/runs', operationId: 'createAgentRunV3', pathRegex: new RegExp("^\\/api\\/v3\\/agent\\/runs$") },
+  { method: 'POST', pathTemplate: '/api/v3/plugins/publish', operationId: 'publishPluginV3', pathRegex: new RegExp("^\\/api\\/v3\\/plugins\\/publish$") },
+  { method: 'POST', pathTemplate: '/api/v3/runners/claim', operationId: 'claimRunnerAssignmentsV3', pathRegex: new RegExp("^\\/api\\/v3\\/runners\\/claim$") },
+  { method: 'POST', pathTemplate: '/api/v3/runners/heartbeat', operationId: 'runnerHeartbeatV3', pathRegex: new RegExp("^\\/api\\/v3\\/runners\\/heartbeat$") },
+  { method: 'POST', pathTemplate: '/api/v3/runners/progress', operationId: 'reportRunnerProgressV3', pathRegex: new RegExp("^\\/api\\/v3\\/runners\\/progress$") },
+  { method: 'POST', pathTemplate: '/api/v3/runners/register', operationId: 'registerRunnerV3', pathRegex: new RegExp("^\\/api\\/v3\\/runners\\/register$") },
+  { method: 'POST', pathTemplate: '/api/v3/runners/report', operationId: 'reportRunnerResultV3', pathRegex: new RegExp("^\\/api\\/v3\\/runners\\/report$") },
+  { method: 'POST', pathTemplate: '/api/v3/usage/events', operationId: 'ingestUsageEventV3', pathRegex: new RegExp("^\\/api\\/v3\\/usage\\/events$") },
+  { method: 'POST', pathTemplate: '/api/v3/workflows', operationId: 'createWorkflowV3', pathRegex: new RegExp("^\\/api\\/v3\\/workflows$") }
 ];
 
 export const cloudV3OperationIds = cloudV3Operations.map((operation) => operation.operationId);

@@ -20,7 +20,7 @@ export const SubscriptionTierSchema = z.enum(['free', 'pro', 'team', 'enterprise
 export type SubscriptionTier = z.infer<typeof SubscriptionTierSchema>;
 
 export const TierLimitsSchema = z.object({
-  maxContextUnits: z.number().int().min(-1).default(50),
+  maxContextUnits: z.number().int().min(-1).default(100),
   maxAgentRunsPerMonth: z.number().int().min(-1).default(10),
   maxApiRequestsPerMonth: z.number().int().min(-1).default(1000),
   maxPlugins: z.number().int().min(-1).default(5),
@@ -33,7 +33,7 @@ export type TierLimits = z.infer<typeof TierLimitsSchema>;
 
 export const TIER_DEFAULTS: Record<SubscriptionTier, TierLimits> = {
   free: {
-    maxContextUnits: 50,
+    maxContextUnits: 100,
     maxAgentRunsPerMonth: 10,
     maxApiRequestsPerMonth: 1_000,
     maxPlugins: 5,
@@ -213,18 +213,28 @@ export type ServerConfig = z.infer<typeof ServerConfigSchema>;
 // Root Config
 // ---------------------------------------------------------------------------
 
+const DEFAULT_LOGGING = LoggingConfigSchema.parse({});
+const DEFAULT_CACHE = CacheConfigSchema.parse({});
+const DEFAULT_AGENT = AgentConfigSchema.parse({});
+const DEFAULT_RATE_LIMIT = RateLimitConfigSchema.parse({});
+const DEFAULT_SECURITY = SecurityConfigSchema.parse({});
+const DEFAULT_OBSERVABILITY = ObservabilityConfigSchema.parse({});
+const DEFAULT_QUEUE = QueueConfigSchema.parse({});
+const DEFAULT_PLUGINS = PluginConfigSchema.parse({});
+const DEFAULT_SERVER = ServerConfigSchema.parse({});
+
 export const AppConfigSchema = z.object({
   env: z.enum(['development', 'staging', 'production', 'test']).default('development'),
   projectRoot: z.string().optional(),
-  logging: LoggingConfigSchema.default({}),
-  cache: CacheConfigSchema.default({}),
-  agent: AgentConfigSchema.default({}),
-  rateLimit: RateLimitConfigSchema.default({}),
-  security: SecurityConfigSchema.default({}),
-  observability: ObservabilityConfigSchema.default({}),
-  queue: QueueConfigSchema.default({}),
-  plugins: PluginConfigSchema.default({}),
-  server: ServerConfigSchema.default({}),
+  logging: LoggingConfigSchema.default(DEFAULT_LOGGING),
+  cache: CacheConfigSchema.default(DEFAULT_CACHE),
+  agent: AgentConfigSchema.default(DEFAULT_AGENT),
+  rateLimit: RateLimitConfigSchema.default(DEFAULT_RATE_LIMIT),
+  security: SecurityConfigSchema.default(DEFAULT_SECURITY),
+  observability: ObservabilityConfigSchema.default(DEFAULT_OBSERVABILITY),
+  queue: QueueConfigSchema.default(DEFAULT_QUEUE),
+  plugins: PluginConfigSchema.default(DEFAULT_PLUGINS),
+  server: ServerConfigSchema.default(DEFAULT_SERVER),
 });
 export type AppConfig = z.infer<typeof AppConfigSchema>;
 

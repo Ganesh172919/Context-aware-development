@@ -38,7 +38,11 @@
     "onCommand:contextos.runContextDoctor",
     "onCommand:contextos.startTaskSession",
     "onCommand:contextos.checkpointTaskSession",
-    "onCommand:contextos.closeTaskSession"
+    "onCommand:contextos.closeTaskSession",
+    "onCommand:contextos.runLocalAgentStaged",
+    "onCommand:contextos.listLocalAgentRuns",
+    "onCommand:contextos.showLocalAgentRunDiff",
+    "onCommand:contextos.applyLocalAgentRunPatch"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -150,6 +154,22 @@
       {
         "command": "contextos.closeTaskSession",
         "title": "ContextOS: Close Task Session"
+      },
+      {
+        "command": "contextos.runLocalAgentStaged",
+        "title": "ContextOS: Run Local Agent (Staged)"
+      },
+      {
+        "command": "contextos.listLocalAgentRuns",
+        "title": "ContextOS: List Local Runs"
+      },
+      {
+        "command": "contextos.showLocalAgentRunDiff",
+        "title": "ContextOS: Show Run Diff"
+      },
+      {
+        "command": "contextos.applyLocalAgentRunPatch",
+        "title": "ContextOS: Apply Run Patch"
       }
     ],
     "configuration": {

@@ -95,25 +95,27 @@ export class ValidationPipeline<T = unknown> {
           const result = await Promise.resolve(validator(data as T));
           if (result === true) return { ok: true, data };
           const message = typeof result === 'string' ? result : label;
+          const error: FieldError = {
+            field: options?.field ?? '_root',
+            message,
+          };
+          if (options?.code !== undefined) error.code = options.code;
           return {
             ok: false,
             errors: [
-              {
-                field: options?.field ?? '_root',
-                message,
-                code: options?.code,
-              },
+              error,
             ],
           };
         } catch (err) {
+          const error: FieldError = {
+            field: options?.field ?? '_root',
+            message: err instanceof Error ? err.message : String(err),
+          };
+          if (options?.code !== undefined) error.code = options.code;
           return {
             ok: false,
             errors: [
-              {
-                field: options?.field ?? '_root',
-                message: err instanceof Error ? err.message : String(err),
-                code: options?.code,
-              },
+              error,
             ],
           };
         }

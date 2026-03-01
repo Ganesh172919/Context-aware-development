@@ -1,7 +1,7 @@
 export const runtime = 'nodejs';
 
-import { createHash } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { createHash } from 'crypto';
+import { gunzipSync, gzipSync } from 'zlib';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { handleApiV1 } from '@/lib/api/v1Handler';

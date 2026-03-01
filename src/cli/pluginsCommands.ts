@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { resolveCloudClient, writeJson } from './cloudV2Common.js';
+import { validatePluginManifest } from '@contextos/plugins';
 import { resolveProjectLayout } from '../runtime/projectLayout.js';
 import { runLocalPlugin } from '../plugins/localPluginRunner.js';
 import {
@@ -131,7 +132,18 @@ export function createPluginsCommands(): Command {
         if (!['private', 'public'].includes(visibility)) {
           throw new Error('Invalid --visibility, expected private|public');
         }
-        const manifest = parseManifestJson(options.manifest);
+        const rawManifest = parseManifestJson(options.manifest);
+        let manifest: Record<string, unknown> | undefined = rawManifest;
+        if (rawManifest) {
+          const validation = validatePluginManifest(rawManifest, { maxArtifactBytes: 2_000_000 });
+          if (!validation.valid) {
+            throw new Error(`Invalid plugin manifest: ${validation.errors.join('; ')}`);
+          }
+          for (const warning of validation.warnings) {
+            process.stderr.write(`manifest warning: ${warning}\n`);
+          }
+          manifest = validation.manifest as unknown as Record<string, unknown>;
+        }
         const apiVersion = (options.apiVersion ?? 'v3').trim().toLowerCase();
         if (!['v2', 'v3'].includes(apiVersion)) {
           throw new Error('Invalid --api-version, expected v2|v3');
@@ -207,13 +219,47 @@ export function createPluginsCommands(): Command {
         );
       }
 
+      try {
+        const plugins = await client.listPlugins({ visibility: 'all', limit: 200 });
+        const plugin = plugins.find((p) => p.id === pluginId) ?? null;
+        const manifest = plugin?.manifest;
+        const hasManifest =
+          manifest &&
+          typeof manifest === 'object' &&
+          !Array.isArray(manifest) &&
+          Object.keys(manifest).length > 0;
+        if (hasManifest) {
+          const validation = validatePluginManifest(manifest);
+          if (!validation.valid) {
+            process.stderr.write(
+              `Warning: Cloud plugin manifest failed validation; continuing install: ${validation.errors.join('; ')}\n`
+            );
+          }
+          for (const warning of validation.warnings) {
+            process.stderr.write(`manifest warning: ${warning}\n`);
+          }
+        }
+      } catch {
+        // Do not block local installs on metadata fetch/validation failures.
+      }
+
       const installed = await installMarketplacePlugin({
         projectRoot: layout.projectRoot,
         pluginId,
         version: artifact.version,
         entrypoint: artifact.entrypoint,
         artifactBytes: artifact.bytes,
-        expectedSha256: artifact.artifact_sha256
+        expectedSha256: artifact.artifact_sha256,
+        artifactSignature:
+          artifact.artifact_signature && artifact.artifact_signing_public_key
+            ? {
+                signature: artifact.artifact_signature,
+                publicKey: artifact.artifact_signing_public_key,
+                algorithm: artifact.artifact_signing_algorithm ?? 'ed25519'
+              }
+            : null,
+        requireSignature: process.env.CAD_PLUGIN_REQUIRE_SIGNATURE === '1',
+        trustedSigningPublicKey: process.env.CAD_PLUGIN_TRUSTED_SIGNING_PUBKEY ?? null
       });
 
       let cloudInstall: {

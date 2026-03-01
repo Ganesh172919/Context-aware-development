@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-15
+last_verified: 2026-03-01
 review_cycle_days: 30
 source_of_truth: narrative
 depends_on: []
@@ -24,6 +24,10 @@ Its design intent is to provide ergonomics and discoverability without duplicati
 
 The extension contributes commands like:
 
+- "ContextOS: Run Local Agent (Staged)"
+- "ContextOS: List Local Runs"
+- "ContextOS: Show Run Diff"
+- "ContextOS: Apply Run Patch"
 - "ContextOS: Run Invariant Check"
 - "ContextOS: Search Context Units"
 - "ContextOS: Show Review Due"
@@ -56,6 +60,9 @@ These commands call the CLI and render output in VS Code.
 
 Notable UX behaviors (recent additions):
 
+- **Review-first local agent runs**:
+  - Runs staged by default (isolated workspace) and writes artifacts under `.cad/runs/<runId>/`.
+  - Applying changes to the project root requires an explicit "Apply Run Patch" confirmation.
 - **Goal Doctor**: shows a findings quick-pick and navigates to the most relevant file:
   - goal registry (`goals_registry.md`) for missing/broken links,
   - context unit files for overdue linked context.

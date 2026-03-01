@@ -6,7 +6,7 @@ audience:
   - contributor
   - maintainer
 status: active
-last_verified: 2026-02-10
+last_verified: 2026-03-01
 review_cycle_days: 30
 source_of_truth: narrative
 depends_on:
@@ -45,6 +45,35 @@ npx tsx src/cli.ts ctx package --task "Add invariant check" --format summary
 ```powershell
 node dist/cli.js --help
 node dist/cli.js check
+```
+
+## Review-first local agent runs
+
+Local agent runs write artifacts under `.cad/runs/<runId>/`:
+
+- `run.json`
+- `evidence.json`
+- `patch.diff`
+
+Default behavior is **review-first** (staged workspace, no root mutation). Applying changes to the project root
+requires an explicit apply step.
+
+```powershell
+# staged by default; produces artifacts; does not apply patch to root
+node dist/cli.js agent local run --requirement "Refactor X without breaking Y"
+
+# review artifacts
+node dist/cli.js agent local diff --id <runId>
+node dist/cli.js agent local artifact --id <runId> --kind evidence.json
+
+# apply (prompts unless --yes)
+node dist/cli.js agent local apply --id <runId>
+```
+
+Deterministic smoke suite (mock provider):
+
+```powershell
+node dist/cli.js agent local eval --suite docs/eval/suites/agent-local-smoke.yml --json
 ```
 
 ## Test and Verification

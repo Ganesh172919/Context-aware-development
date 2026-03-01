@@ -1,6 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type WorkerJobKind = 'agent.run.execute' | 'usage.overage_alerts' | 'billing.dunning_scan';
+export type WorkerJobKind =
+  | 'agent.run.execute'
+  | 'workflow.dispatch'
+  | 'abuse.scan'
+  | 'usage.overage_alerts'
+  | 'billing.dunning_scan'
+  | 'billing.stripe_usage_report'
+  | 'maintenance.retention_prune';
 export type WorkerJobStatus =
   | 'queued'
   | 'running'

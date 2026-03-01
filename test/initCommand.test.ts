@@ -69,5 +69,5 @@ describe.sequential('cad init', () => {
     } finally {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });

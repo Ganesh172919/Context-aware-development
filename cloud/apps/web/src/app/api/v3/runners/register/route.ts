@@ -1,18 +1,12 @@
 export const runtime = 'nodejs';
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { z } from 'zod';
+import { CloudV3 } from '@contextos/contracts';
 import { handleApiV3 } from '@/lib/api/v3Handler';
 import { writeAuditEvent } from '@/lib/api/audit';
 
-const BodySchema = z
-  .object({
-    name: z.string().min(2).max(120).optional(),
-    project_id: z.string().uuid().optional(),
-    capabilities: z.record(z.string(), z.unknown()).optional()
-  })
-  .strict();
+const BodySchema = CloudV3.RunnerRegisterRequestSchema;
 
 function sha256Hex(text: string): string {
   return createHash('sha256').update(text).digest('hex');

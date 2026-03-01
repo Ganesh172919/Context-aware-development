@@ -1,0 +1,244 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: contextos-cloud-web
+  namespace: contextos
+  labels:
+    app: contextos
+    component: cloud-web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: contextos
+      component: cloud-web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: contextos
+        component: cloud-web
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: cloud-web
+          image: ghcr.io/contextos/contextos-cloud-web:latest
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: '3000'
+            - name: NEXT_PUBLIC_APP_URL
+              value: 'https://cloud.contextos.dev'
+            - name: NEXT_PUBLIC_SUPABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: supabase-url
+            - name: NEXT_PUBLIC_SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: supabase-anon-key
+            - name: SUPABASE_SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: supabase-service-role-key
+            - name: CONTEXTOS_INTERNAL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: internal-api-token
+            - name: STRIPE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: stripe-secret-key
+                  optional: true
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: stripe-webhook-secret
+                  optional: true
+            - name: STRIPE_PRICE_ID_PRO_MONTHLY
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: stripe-price-id-pro-monthly
+                  optional: true
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /api/health?check=ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health?check=live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              exec:
+                command: ['sh', '-c', 'sleep 5']
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: contextos-cloud-web
+  namespace: contextos
+  labels:
+    app: contextos
+    component: cloud-web
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app: contextos
+    component: cloud-web
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: contextos-cloud-web-hpa
+  namespace: contextos
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: contextos-cloud-web
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: contextos-cloud-web
+  namespace: contextos
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  tls:
+    - hosts:
+        - cloud.contextos.dev
+      secretName: contextos-cloud-tls
+  rules:
+    - host: cloud.contextos.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: contextos-cloud-web
+                port:
+                  name: http
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: contextos-cloud-worker
+  namespace: contextos
+  labels:
+    app: contextos
+    component: cloud-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: contextos
+      component: cloud-worker
+  template:
+    metadata:
+      labels:
+        app: contextos
+        component: cloud-worker
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: cloud-worker
+          image: ghcr.io/contextos/contextos-cloud-worker:latest
+          ports:
+            - containerPort: 3001
+              name: health
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: CONTEXTOS_WEB_URL
+              value: http://contextos-cloud-web:80
+            - name: CONTEXTOS_INTERNAL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: contextos-secrets
+                  key: internal-api-token
+            - name: HEALTH_PORT
+              value: '3001'
+            - name: WORKER_INTERVAL_MS
+              value: '2000'
+            - name: SCHEDULER_INTERVAL_MS
+              value: '60000'
+            - name: WORKER_LIMIT
+              value: '20'
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+

@@ -7,6 +7,7 @@ import {
   resolveUsagePricing
 } from '@/lib/api/usageCost';
 import { applyUsageLedgerIncrements } from '@/lib/api/usageLedger';
+import { isFeatureEnabled } from '@/lib/domain/flags/flagsService';
 import { calculateJobRetryDelaySeconds, enqueueWorkerJob, type WorkerJob } from '@/lib/jobs/queue';
 import { logEvent } from '@/lib/obs/logger';
 
@@ -21,6 +22,7 @@ type AgentRunRow = {
   status: string;
   attempts: number;
   started_at: string | null;
+  plan?: Record<string, unknown> | null;
 };
 
 type AgentTaskRow = {
@@ -105,6 +107,12 @@ function synthesizeTaskOutput(options: {
       tests: 'generated_or_reused'
     }
   };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && code === '23505';
 }
 
 export function estimateRunUsageFromExecution(options: {
@@ -213,14 +221,14 @@ export async function processAgentRunExecutionJob(
   const nowIso = new Date().toISOString();
   const { data: runData, error: runError } = await admin
     .from('agent_runs')
-    .select('id,org_id,project_id,requirement,status,attempts,started_at')
+    .select('id,org_id,project_id,requirement,status,attempts,started_at,plan')
     .eq('id', runId)
     .maybeSingle();
   if (runError) throw new Error(runError.message);
   if (!runData) return { outcome: 'skipped', reason: `run ${runId} not found` };
 
   const run = runData as unknown as AgentRunRow;
-  if (['completed', 'failed', 'canceled'].includes(run.status)) {
+  if (['completed', 'failed', 'canceled'].includes(run.status) && run.status !== 'awaiting_runner') {
     return { outcome: 'skipped', reason: `run ${runId} already ${run.status}` };
   }
 
@@ -236,8 +244,8 @@ export async function processAgentRunExecutionJob(
     })
     .eq('id', runId)
     .eq('attempts', Number(run.attempts ?? 0))
-    .in('status', ['queued', 'running'])
-    .select('id,org_id,project_id,requirement,status,attempts,started_at')
+    .in('status', ['queued', 'running', 'awaiting_runner'])
+    .select('id,org_id,project_id,requirement,status,attempts,started_at,plan')
     .maybeSingle();
   if (transitionError) throw new Error(transitionError.message);
   if (!transitioned) {
@@ -270,12 +278,14 @@ export async function processAgentRunExecutionJob(
         runId: currentRun.id,
         attempt: nextAttempt,
         payload: {
+          kind: 'agent_run',
           run_id: currentRun.id,
           project_id: currentRun.project_id,
           requirement: currentRun.requirement,
           attempt: nextAttempt,
           worker_job_id: job.id,
           queued_at: nowIso,
+          plan: currentRun.plan ?? null,
           tasks: tasks.map((task) => ({
             order: task.task_order,
             phase: task.phase,
@@ -312,132 +322,219 @@ export async function processAgentRunExecutionJob(
       };
     }
 
-    for (const task of tasks) {
-      const { error: startTaskError } = await admin
-        .from('agent_run_tasks')
-        .update({
-          status: 'running',
-          started_at: nowIso,
-          updated_at: nowIso
-        })
-        .eq('id', task.id);
-      if (startTaskError) throw new Error(startTaskError.message);
+    // -----------------------------------------------------------------------
+    // Runner-first enforcement: NO synthetic task completion.
+    // When no runner is available, queue the run for retry with backoff.
+    // The attempt counter is NOT incremented — only real runner executions count.
+    // -----------------------------------------------------------------------
 
-      const failure = classifyRunFailureDirective(
-        currentRun.requirement,
-        nextAttempt,
-        task.task_order
-      );
-      if (failure) {
-        const { error: failTaskError } = await admin
+    const allowSynthetic = await isFeatureEnabled(
+      admin,
+      'allow_synthetic_agent_runs',
+      currentRun.org_id
+    ).catch(() => false);
+
+    if (allowSynthetic) {
+      let failureReason: string | null = null;
+
+      for (const task of tasks) {
+        if (failureReason) {
+          await admin
+            .from('agent_run_tasks')
+            .update({
+              status: 'skipped',
+              output: { skipped: true, reason: failureReason },
+              completed_at: nowIso,
+              updated_at: nowIso
+            })
+            .eq('id', task.id);
+          continue;
+        }
+
+        const directive = classifyRunFailureDirective(
+          currentRun.requirement,
+          nextAttempt,
+          task.task_order
+        );
+        if (directive) {
+          failureReason = directive;
+          await admin
+            .from('agent_run_tasks')
+            .update({
+              status: 'failed',
+              output: { error: directive },
+              completed_at: nowIso,
+              updated_at: nowIso
+            })
+            .eq('id', task.id);
+          continue;
+        }
+
+        await admin
           .from('agent_run_tasks')
           .update({
-            status: 'failed',
-            output: {
-              error: failure,
-              phase: task.phase,
-              task_order: task.task_order,
-              attempt: nextAttempt
-            },
+            status: 'completed',
+            output: synthesizeTaskOutput({
+              task,
+              runId: currentRun.id,
+              attempt: nextAttempt,
+              requirement: currentRun.requirement
+            }),
             completed_at: nowIso,
             updated_at: nowIso
           })
           .eq('id', task.id);
-        if (failTaskError) throw new Error(failTaskError.message);
-        throw new Error(failure);
+        completedCount += 1;
       }
 
-      const output = synthesizeTaskOutput({
-        task,
+      const finalStatus = failureReason ? 'failed' : 'completed';
+
+      await admin
+        .from('agent_runs')
+        .update({
+          status: finalStatus,
+          completed_at: nowIso,
+          updated_at: nowIso,
+          error: failureReason
+        })
+        .eq('id', currentRun.id);
+
+      try {
+        const entitlements = await resolveEntitlements(admin, currentRun.org_id);
+        const pricing = resolveUsagePricing(entitlements.plan);
+        const dims = estimateRunUsageFromExecution({
+          requirement: currentRun.requirement,
+          attempt: nextAttempt,
+          taskCount: tasks.length
+        });
+        const increments = computeUsageLedgerIncrements(dims, pricing);
+        const monthBucket = monthBucketUtc(new Date(nowIso));
+
+        const idempotencyKey = `synthetic:${currentRun.id}:attempt:${String(nextAttempt)}`;
+        const inserted = await admin.from('usage_events_v2').insert({
+          org_id: currentRun.org_id,
+          project_id: currentRun.project_id,
+          api_key_id: null,
+          endpoint: 'agent.run.synthetic',
+          status_code: finalStatus === 'completed' ? 200 : 500,
+          request_count: dims.requestCount,
+          input_tokens: dims.inputTokens,
+          output_tokens: dims.outputTokens,
+          compute_millis: dims.computeMillis,
+          storage_bytes: dims.storageBytes,
+          plugin_executions: dims.pluginExecutions,
+          idempotency_key: idempotencyKey,
+          metadata: {
+            run_id: currentRun.id,
+            worker_job_id: job.id,
+            attempt: nextAttempt,
+            status: finalStatus
+          },
+          occurred_at: nowIso
+        });
+
+        if (!inserted.error) {
+          await applyUsageLedgerIncrements(admin, {
+            orgId: currentRun.org_id,
+            monthBucket,
+            increments
+          });
+        } else if (!isUniqueViolation(inserted.error)) {
+          throw new Error(inserted.error.message);
+        }
+      } catch {
+        // best-effort
+      }
+
+      await writeAuditEvent(admin, {
+        orgId: currentRun.org_id,
+        actor: { type: 'user', id: 'system.worker' },
+        action: finalStatus === 'completed' ? 'agent_run.completed' : 'agent_run.failed',
+        target: { type: 'agent_run', id: currentRun.id },
+        details: {
+          attempt: nextAttempt,
+          synthetic: true,
+          ...(failureReason ? { reason: failureReason } : {})
+        }
+      });
+
+      logEvent('info', 'agent_run_synthetic_completed', {
+        run_id: currentRun.id,
+        attempt: nextAttempt,
+        status: finalStatus
+      });
+
+      if (failureReason) {
+        return {
+          outcome: 'failed',
+          runId: currentRun.id,
+          attempt: nextAttempt,
+          reason: failureReason
+        };
+      }
+
+      return {
+        outcome: 'completed',
         runId: currentRun.id,
         attempt: nextAttempt,
-        requirement: currentRun.requirement
-      });
-      const { error: completeTaskError } = await admin
-        .from('agent_run_tasks')
-        .update({
-          status: 'completed',
-          output,
-          completed_at: nowIso,
-          updated_at: nowIso
-        })
-        .eq('id', task.id);
-      if (completeTaskError) throw new Error(completeTaskError.message);
-      completedCount += 1;
+        processedTasks: completedCount
+      };
     }
 
-    const usage = estimateRunUsageFromExecution({
-      requirement: currentRun.requirement,
-      attempt: nextAttempt,
-      taskCount: tasks.length
-    });
-    const entitlements = await resolveEntitlements(admin, currentRun.org_id);
-    const pricing = resolveUsagePricing(entitlements.plan);
-    const increments = computeUsageLedgerIncrements(usage, pricing);
-    const monthBucket = monthBucketUtc(new Date(nowIso));
-
-    const { error: usageInsertError } = await admin.from('usage_events_v2').insert({
-      org_id: currentRun.org_id,
-      project_id: currentRun.project_id,
-      api_key_id: null,
-      endpoint: 'agent.run.execute',
-      status_code: 200,
-      request_count: usage.requestCount,
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      compute_millis: usage.computeMillis,
-      storage_bytes: usage.storageBytes,
-      plugin_executions: usage.pluginExecutions,
-      metadata: {
-        run_id: currentRun.id,
-        worker_job_id: job.id,
-        attempt: nextAttempt,
-        task_count: tasks.length
-      },
-      occurred_at: nowIso
-    });
-    if (usageInsertError) throw new Error(usageInsertError.message);
-
-    await applyUsageLedgerIncrements(admin, {
-      orgId: currentRun.org_id,
-      monthBucket,
-      increments
-    });
-
-    const { error: completeRunError } = await admin
+    // Revert the attempt increment since no real execution occurred
+    const { error: revertAttemptError } = await admin
       .from('agent_runs')
       .update({
-        status: 'completed',
-        completed_at: nowIso,
-        updated_at: nowIso,
-        result: {
-          completed_tasks: completedCount,
-          task_count: tasks.length,
-          attempt: nextAttempt,
-          usage
-        },
-        error: null
+        status: 'awaiting_runner',
+        attempts: Number(run.attempts ?? 0), // restore original attempt count
+        error: 'runner_unavailable',
+        updated_at: nowIso
       })
       .eq('id', currentRun.id);
-    if (completeRunError) throw new Error(completeRunError.message);
+    if (revertAttemptError) throw new Error(revertAttemptError.message);
+
+    // Schedule a retry with backoff to check for runner availability
+    const RUNNER_POLL_BASE_SECONDS = 30;
+    const runnerRetryDelay = Math.min(
+      RUNNER_POLL_BASE_SECONDS * Math.pow(1.5, Number(run.attempts ?? 0)),
+      600 // cap at 10 minutes
+    );
+    const retryAt = new Date(Date.now() + runnerRetryDelay * 1000);
+
+    await enqueueWorkerJob(admin, {
+      kind: 'agent.run.execute',
+      orgId: currentRun.org_id,
+      payload: { run_id: currentRun.id },
+      priority: 200,
+      maxAttempts: 20, // generous retry cap for runner availability polling
+      availableAt: retryAt,
+      dedupeKey: `agent-run:${currentRun.id}:runner-poll:${Date.now()}`
+    });
 
     await writeAuditEvent(admin, {
       orgId: currentRun.org_id,
       actor: { type: 'user', id: 'system.worker' },
-      action: 'agent_run.completed',
+      action: 'agent_run.awaiting_runner',
       target: { type: 'agent_run', id: currentRun.id },
       details: {
-        attempt: nextAttempt,
-        task_count: tasks.length,
-        usage
+        attempt: Number(run.attempts ?? 0),
+        retry_after_seconds: Math.round(runnerRetryDelay),
+        reason: 'runner_unavailable'
       }
     });
 
+    logEvent('info', 'agent_run_awaiting_runner', {
+      run_id: currentRun.id,
+      retry_after_seconds: Math.round(runnerRetryDelay)
+    });
+
     return {
-      outcome: 'completed',
+      outcome: 'retry_scheduled',
       runId: currentRun.id,
-      attempt: nextAttempt,
-      processedTasks: completedCount
+      attempt: Number(run.attempts ?? 0),
+      retryAfterSeconds: Math.round(runnerRetryDelay),
+      reason:
+        'runner_unavailable — no active runner found for project; run will retry automatically when a runner registers'
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'Agent execution failed';

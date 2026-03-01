@@ -12,6 +12,9 @@ import { pathToFileURL } from 'node:url';
 const HELP_COMMANDS = [
   [],
   ['ctx'],
+  ['ctx', 'semsearch'],
+  ['ctx', 'embed'],
+  ['ctx', 'embed', 'warm'],
   ['ctx', 'package'],
   ['ctx', 'suggest'],
   ['ctx', 'feedback'],
@@ -41,7 +44,14 @@ const HELP_COMMANDS = [
   ['ops', 'evidence', 'verify'],
   ['cloud'],
   ['cloud', 'project'],
-  ['cloud', 'metrics']
+  ['cloud', 'metrics'],
+  ['agent'],
+  ['agent', 'local'],
+  ['agent', 'local', 'run'],
+  ['agent', 'local', 'apply'],
+  ['agent', 'local', 'eval'],
+  ['runner'],
+  ['runner', 'init']
 ];
 
 function labelFor(parts) {

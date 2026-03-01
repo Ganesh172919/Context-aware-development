@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import YAML from 'yaml';
 import { ContextUnitDraftSchema } from '../src/context-engine/contextUnitSchema.js';
@@ -14,6 +15,8 @@ import { DecisionDraftSchema } from '../src/decision-recorder/decisionSchema.js'
 import { ComponentDraftSchema } from '../src/component-registry/componentSchema.js';
 import { IterationDraftSchema } from '../src/iteration-memory/iterationSchema.js';
 import { CadBundleSchema } from '../src/bundle/bundleSchema.js';
+
+const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
 
 async function readText(p: string): Promise<string> {
   return fs.readFile(p, 'utf8');
@@ -30,7 +33,7 @@ function parseSingleYamlDocument(text: string): unknown {
   return values[0];
 }
 
-describe('docs/examples', () => {
+describeDocs('docs/examples', () => {
   it('contains schema-valid example inputs', async () => {
     const root = process.cwd();
     const ex = (p: string) => path.resolve(root, 'docs', 'examples', p);

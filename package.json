@@ -30,7 +30,12 @@
     "schemas/**"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build:contracts": "tsc -p packages/contracts/tsconfig.json",
+    "build:plugins": "tsc -p packages/plugins/tsconfig.json",
+    "build:core-engine": "tsc -p packages/core-engine/tsconfig.json",
+    "build:orchestration": "tsc -p packages/orchestration/tsconfig.json",
+    "build": "npm run build:plugins && npm run build:contracts && npm run build:core-engine && npm run build:orchestration && tsc -p tsconfig.json",
+    "predev": "npm run build:plugins && npm run build:contracts && npm run build:core-engine && npm run build:orchestration",
     "dev": "tsx src/cli.ts",
     "prepack": "npm run build",
     "pack:verify": "node scripts/verify-pack.mjs",
@@ -83,7 +88,12 @@
     "format:check": "prettier . --check"
   },
   "dependencies": {
+    "@contextos/contracts": "file:packages/contracts",
+    "@contextos/core-engine": "file:packages/core-engine",
+    "@contextos/orchestration": "file:packages/orchestration",
+    "@contextos/plugins": "file:packages/plugins",
     "commander": "^14.0.3",
+    "ws": "^8.19.0",
     "yaml": "^2.8.1",
     "zod": "^4.0.0"
   },
@@ -91,6 +101,7 @@
     "@eslint/js": "^9.39.2",
     "@types/node": "^25.2.1",
     "@types/vscode": "^1.109.0",
+    "@types/ws": "^8.18.1",
     "@vitest/coverage-v8": "^3.2.4",
     "@vscode/vsce": "^3.6.0",
     "eslint": "^9.39.2",

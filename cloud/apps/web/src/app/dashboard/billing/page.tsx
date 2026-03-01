@@ -4,6 +4,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensurePersonalOrg } from '@/lib/workspace/ensurePersonalOrg';
 import UpgradeButton from './upgradeButton';
 
+export const dynamic = 'force-dynamic';
+
 const PLAN_ENTITLEMENTS_SELECT =
   'plan,projects_limit,bundle_retention_days,bundle_retention_max_versions,bundle_max_bytes,metrics_retention_days,metrics_max_bytes,api_rpm_limit,api_monthly_requests_limit,feature_automations,feature_private_plugins,feature_enterprise_sso,feature_audit_export' as const;
 

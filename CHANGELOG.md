@@ -7,7 +7,19 @@ changes as the CLI and SDK stabilize.
 
 ## [Unreleased]
 
-- No changes yet.
+- Review-first local agent (safety default):
+  - `cad agent local run` now defaults to staged execution and **does not apply** changes to the project root.
+  - Root mutation requires explicit apply (`cad agent local apply` or `cad agent local run --apply`).
+  - New local subcommands: `artifact`, `diff`, `apply`, `eval`, `replay`.
+  - Added deterministic smoke suite: `docs/eval/suites/agent-local-smoke.yml`.
+- Hybrid embeddings (opt-in, cacheable):
+  - `cad ctx semsearch` supports `--backend hashed|embedding|hybrid` with `--embed-provider/--embed-model`.
+  - New embedding cache command: `cad ctx embed warm` (respects `CAD_CACHE_POLICY`).
+- Runner safety defaults:
+  - `cad runner init` now defaults `apply_patch_to_root=false` (opt-in via `--apply`; replaces `--no-apply`).
+  - Runner evidence artifacts include a policy record (mode, write allowlist, signature policy, apply-to-root settings/result).
+- VS Code extension:
+  - Added local run review workflow commands: Run Local Agent (Staged), List Local Runs, Show Run Diff, Apply Run Patch.
 
 ## [0.5.0] - 2026-02-11
 

@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensurePersonalOrg } from '@/lib/workspace/ensurePersonalOrg';
 
+export const dynamic = 'force-dynamic';
+
 type UsageRow = {
   endpoint: string;
   status_code: number;

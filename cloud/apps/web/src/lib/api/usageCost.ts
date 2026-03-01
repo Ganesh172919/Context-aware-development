@@ -20,6 +20,9 @@ export type UsageEventV2Dimensions = {
   pluginExecutions: number;
 };
 
+// Back-compat alias (older modules refer to this name).
+export type UsageDimensions = UsageEventV2Dimensions;
+
 export type UsageLedgerIncrement = {
   metric: BillingMetric;
   quantity: number;

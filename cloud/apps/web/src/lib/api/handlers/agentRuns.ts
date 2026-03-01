@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { z } from 'zod';
+import { CloudV3 } from '@contextos/contracts';
 import { buildAgentRunPlan } from '@/lib/agent/runPlanner';
 import { routeModel } from '@/lib/agent/modelRouter';
 import { writeAuditEvent } from '@/lib/api/audit';
@@ -10,22 +10,9 @@ import { enqueueWorkerJob } from '@/lib/jobs/queue';
 
 export type AgentRunsApiVersion = 'v2' | 'v3';
 
-const CreateAgentRunBody = z
-  .object({
-    project_id: z.string().uuid(),
-    requirement: z.string().min(8).max(4000),
-    model_preference: z.enum(['balanced', 'quality', 'cost']).optional(),
-    metadata: z.record(z.string(), z.unknown()).optional()
-  })
-  .strict();
+const CreateAgentRunBody = CloudV3.CreateAgentRunRequestSchema;
 
-const ListAgentRunsQuery = z
-  .object({
-    project_id: z.string().uuid().optional(),
-    status: z.enum(['queued', 'running', 'completed', 'failed', 'canceled']).optional(),
-    limit: z.number().int().min(1).max(100).default(25)
-  })
-  .strict();
+const ListAgentRunsQuery = CloudV3.ListAgentRunsQuerySchema;
 
 async function resolveProjectForOrg(options: {
   admin: SupabaseClient;
@@ -51,7 +38,11 @@ async function handleVersionedAuthedRequest(
   handler: (ctx: ApiV2AuthedContext) => Promise<Response>
 ): Promise<Response> {
   if (options.apiVersion === 'v3') {
-    return await handleApiV3(request, { endpoint: options.endpoint }, handler);
+    return await handleApiV3(
+      request,
+      { endpoint: options.endpoint, allowSessionAuth: true },
+      handler
+    );
   }
   return await handleApiV2(request, { endpoint: options.endpoint }, handler);
 }

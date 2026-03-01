@@ -135,6 +135,7 @@ function formatJson(entry: LogEntry): string {
 // ---------------------------------------------------------------------------
 
 export class Logger {
+  private readonly levelName: LogLevel;
   private readonly minLevel: number;
   private readonly format: 'json' | 'pretty';
   private readonly module: string | undefined;
@@ -143,7 +144,8 @@ export class Logger {
   private readonly writeFn: (entry: LogEntry) => void;
 
   constructor(options: LoggerOptions = {}) {
-    this.minLevel = LEVEL_VALUES[options.level ?? 'info'];
+    this.levelName = options.level ?? 'info';
+    this.minLevel = LEVEL_VALUES[this.levelName];
     this.format = options.format ?? 'json';
     this.module = options.module;
     this.correlationId = options.correlationId;
@@ -153,8 +155,13 @@ export class Logger {
       ((entry: LogEntry) => {
         const text =
           this.format === 'pretty' ? formatPretty(entry) : formatJson(entry);
-        const stream =
-          LEVEL_VALUES[entry.level] >= LEVEL_VALUES.error ? process.stderr : process.stdout;
+        // When emitting machine-readable JSON errors, keep stderr clean so callers can JSON.parse it reliably.
+        if (process.env.CAD_ERROR_FORMAT === 'json') return;
+        const forceStderr =
+          process.env.CAD_LOG_STDERR === '1' || process.argv.includes('--json');
+        const stream = forceStderr
+          ? process.stderr
+          : (LEVEL_VALUES[entry.level] >= LEVEL_VALUES.error ? process.stderr : process.stdout);
         stream.write(text + '\n');
       });
   }
@@ -163,14 +170,20 @@ export class Logger {
    * Create a child logger that inherits parent config and adds context.
    */
   child(overrides: Partial<LoggerOptions>): Logger {
-    return new Logger({
-      level: overrides.level ?? (Object.entries(LEVEL_VALUES).find(([, v]) => v === this.minLevel)?.[0] as LogLevel),
+    const options: LoggerOptions = {
+      level: overrides.level ?? this.levelName,
       format: overrides.format ?? this.format,
-      module: overrides.module ?? this.module,
-      correlationId: overrides.correlationId ?? this.correlationId,
       redactPatterns: overrides.redactPatterns ?? this.redactPatterns,
       write: overrides.write ?? this.writeFn,
-    });
+    };
+
+    const moduleName = overrides.module ?? this.module;
+    if (moduleName !== undefined) options.module = moduleName;
+
+    const correlationId = overrides.correlationId ?? this.correlationId;
+    if (correlationId !== undefined) options.correlationId = correlationId;
+
+    return new Logger(options);
   }
 
   /**
@@ -221,11 +234,16 @@ export class Logger {
     if (extra?.durationMs !== undefined) entry.durationMs = extra.durationMs;
 
     if (extra?.error) {
-      entry.error = {
+      const errorInfo: { name: string; message: string; code?: string; stack?: string } = {
         name: extra.error.name,
         message: extra.error.message,
-        code: (extra.error as NodeJS.ErrnoException).code,
-        stack: extra.error.stack,
+      };
+      const code = (extra.error as NodeJS.ErrnoException).code;
+      if (typeof code === 'string') errorInfo.code = code;
+      if (extra.error.stack !== undefined) errorInfo.stack = extra.error.stack;
+
+      entry.error = {
+        ...errorInfo,
       };
     }
 
@@ -241,27 +259,59 @@ export class Logger {
   // -------------------------------------------------------------------------
 
   trace(message: string, data?: Record<string, unknown>): void {
-    this.log('trace', message, { data });
+    this.log('trace', message, data !== undefined ? { data } : undefined);
   }
 
   debug(message: string, data?: Record<string, unknown>): void {
-    this.log('debug', message, { data });
+    this.log('debug', message, data !== undefined ? { data } : undefined);
   }
 
   info(message: string, data?: Record<string, unknown>): void {
-    this.log('info', message, { data });
+    this.log('info', message, data !== undefined ? { data } : undefined);
   }
 
   warn(message: string, data?: Record<string, unknown>): void {
-    this.log('warn', message, { data });
+    this.log('warn', message, data !== undefined ? { data } : undefined);
   }
 
-  error(message: string, error?: Error, data?: Record<string, unknown>): void {
-    this.log('error', message, { error, data });
+  error(message: string, error?: Error, data?: Record<string, unknown>): void;
+  error(message: string, data?: Record<string, unknown>): void;
+  error(
+    message: string,
+    arg2?: Error | Record<string, unknown>,
+    arg3?: Record<string, unknown>,
+  ): void {
+    if (arg2 instanceof Error) {
+      const extra: { error?: Error; data?: Record<string, unknown> } = { error: arg2 };
+      if (arg3 !== undefined) extra.data = arg3;
+      this.log('error', message, extra);
+      return;
+    }
+    if (arg2 !== undefined) {
+      this.log('error', message, { data: arg2 });
+      return;
+    }
+    this.log('error', message);
   }
 
-  fatal(message: string, error?: Error, data?: Record<string, unknown>): void {
-    this.log('fatal', message, { error, data });
+  fatal(message: string, error?: Error, data?: Record<string, unknown>): void;
+  fatal(message: string, data?: Record<string, unknown>): void;
+  fatal(
+    message: string,
+    arg2?: Error | Record<string, unknown>,
+    arg3?: Record<string, unknown>,
+  ): void {
+    if (arg2 instanceof Error) {
+      const extra: { error?: Error; data?: Record<string, unknown> } = { error: arg2 };
+      if (arg3 !== undefined) extra.data = arg3;
+      this.log('fatal', message, extra);
+      return;
+    }
+    if (arg2 !== undefined) {
+      this.log('fatal', message, { data: arg2 });
+      return;
+    }
+    this.log('fatal', message);
   }
 
   // -------------------------------------------------------------------------

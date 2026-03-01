@@ -13,7 +13,7 @@ export const RunnerConfigSchema = z
     runner_name: z.string().min(2).max(120),
     created_at: z.string().min(1),
     mode: z.enum(['worktree', 'inplace']).default('worktree'),
-    apply_patch_to_root: z.boolean().default(true),
+    apply_patch_to_root: z.boolean().default(false),
     poll_interval_ms: z.number().int().min(500).max(120_000).default(4000),
     heartbeat_interval_ms: z.number().int().min(1000).max(300_000).default(15_000),
     max_concurrent: z.number().int().min(1).max(4).default(1)

@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensurePersonalOrg } from '@/lib/workspace/ensurePersonalOrg';
 import ApiKeyForm from './apiKeyForm';
 
+export const dynamic = 'force-dynamic';
+
 export default async function Page(): Promise<React.ReactNode> {
   const supabase = await createSupabaseServerClient();
   const {

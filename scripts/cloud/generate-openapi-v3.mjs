@@ -9,6 +9,7 @@ const OUTPUT_FILE = path.join(ROOT, 'cloud', 'openapi', 'v3.yaml');
 const REQUIRED_PATHS = [
   '/api/v3/agent/runs',
   '/api/v3/agent/runs/{runId}',
+  '/api/v3/agent/runs/{runId}/artifacts/{kind}',
   '/api/v3/usage/events',
   '/api/v3/billing/entitlements',
   '/api/v3/plugins/publish',

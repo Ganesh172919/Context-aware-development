@@ -35,6 +35,7 @@ export const GatedFeature = {
 
   // Agent
   AGENT_RUN: 'agent.run',
+  AGENT_CODE_GENERATION: 'agent.codeGeneration',
   AGENT_ADVANCED_PLANNING: 'agent.advancedPlanning',
 
   // Plugins
@@ -79,6 +80,7 @@ const FEATURE_MIN_TIER: Record<GatedFeatureValue, SubscriptionTier> = {
   [GatedFeature.BUNDLE_IMPORT]: 'free',
 
   // Pro tier features
+  [GatedFeature.AGENT_CODE_GENERATION]: 'pro',
   [GatedFeature.CONTEXT_SEMSEARCH]: 'pro',
   [GatedFeature.PLUGIN_INSTALL]: 'pro',
   [GatedFeature.PLUGIN_MARKETPLACE]: 'pro',
@@ -209,15 +211,20 @@ export function requireFeatureAccess(
   const result = evaluateGate(feature, user);
 
   if (result.decision === GateDecision.TIER_UPGRADE_REQUIRED) {
-    throw new BillingError(result.message ?? 'Upgrade required', {
+    const options: {
+      code: typeof ErrorCode.TIER_UPGRADE_REQUIRED;
+      requiredTier?: string;
+      details: Record<string, unknown>;
+    } = {
       code: ErrorCode.TIER_UPGRADE_REQUIRED,
-      requiredTier: result.requiredTier,
       details: {
         feature,
         currentTier: result.currentTier,
         requiredTier: result.requiredTier,
       },
-    });
+    };
+    if (result.requiredTier) options.requiredTier = result.requiredTier;
+    throw new BillingError(result.message ?? 'Upgrade required', options);
   }
 
   if (result.decision === GateDecision.QUOTA_EXCEEDED) {
@@ -261,6 +268,7 @@ function checkQuotas(
       break;
 
     case GatedFeature.AGENT_RUN:
+    case GatedFeature.AGENT_CODE_GENERATION:
     case GatedFeature.AGENT_ADVANCED_PLANNING:
       if (limits.maxAgentRunsPerMonth >= 0 && usage.agentRunsThisMonth >= limits.maxAgentRunsPerMonth) {
         return {

@@ -95,6 +95,8 @@ import {
   toTaskSessionStrategy,
   type TaskSession
 } from '../runtime/taskSession.js';
+import { ContextGraph } from '@contextos/core-engine';
+import fsSync from 'node:fs';
 
 export type ContextProviderOptions = {
   projectRoot?: string;
@@ -367,6 +369,8 @@ export class ContextProvider {
   private readonly hasContextRootOverride: boolean;
   private readonly hasGoalsRegistryOverride: boolean;
   private layoutPromise?: Promise<ProjectLayout>;
+  private contextGraph?: ContextGraph;
+  private fsWatcher?: fsSync.FSWatcher | undefined;
 
   constructor(options?: ContextProviderOptions) {
     this.projectRoot = options?.projectRoot ? path.resolve(options.projectRoot) : process.cwd();
@@ -597,6 +601,70 @@ export class ContextProvider {
       ...(componentCatalog ? { componentCatalog } : {}),
       ...(options ? { buildOptions: options } : {})
     });
+  }
+
+  /**
+   * Initialize and get the in-memory ContextGraph instance.
+   */
+  async getGraph(): Promise<ContextGraph> {
+    if (!this.contextGraph) {
+      this.contextGraph = new ContextGraph();
+      const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
+      const units = await ctxStore.list();
+      
+      for (const unit of units) {
+        this.contextGraph.upsertNode({
+          id: unit.id,
+          type: 'context',
+          content: unit,
+          title: unit.statement,
+          tags: unit.tags || []
+        });
+      }
+    }
+    return this.contextGraph;
+  }
+
+  /**
+   * Start an event-driven file watcher that keeps the ContextGraph in sync.
+   * Fulfills Phase 1 real-time graph requirements.
+   */
+  async watch(): Promise<void> {
+    const graph = await this.getGraph();
+    const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
+    
+    // Naive file watcher for MVP event-driven synchronization
+    this.fsWatcher = fsSync.watch(this.contextRootDir, { recursive: true }, async (eventType, filename) => {
+      if (filename && filename.endsWith('.md') && !filename.includes('index.md')) {
+        try {
+          // Quick sync: For now, re-upsert or re-eval the specific node
+          const maybeId = filename.replace('.md', '').split('/').pop()?.split('\\').pop();
+          if (maybeId && maybeId.startsWith('CTX-')) {
+            const unit = await ctxStore.get(maybeId);
+            if (unit) {
+               graph.upsertNode({
+                 id: unit.id,
+                 type: 'context',
+                 content: unit,
+                 title: unit.statement,
+                 tags: unit.tags || []
+               });
+            } else {
+               graph.removeNode(maybeId);
+            }
+          }
+        } catch {
+          // Ignore partial read errors during file writes
+        }
+      }
+    });
+  }
+
+  async closeWatcher(): Promise<void> {
+    if (this.fsWatcher) {
+      this.fsWatcher.close();
+      this.fsWatcher = undefined;
+    }
   }
 
   async explainPackage(options?: ExplainPackageOptions): Promise<ContextPackageExplanation> {

@@ -1,17 +1,12 @@
 export const runtime = 'nodejs';
 
-import { z } from 'zod';
+import { CloudV3 } from '@contextos/contracts';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveRequestContext } from '@/lib/api/requestContext';
 import { requireRunnerAuth } from '@/lib/api/runnerAuth';
 import { logEvent } from '@/lib/obs/logger';
 
-const BodySchema = z
-  .object({
-    status: z.enum(['active', 'inactive']).optional(),
-    metadata: z.record(z.string(), z.unknown()).optional()
-  })
-  .strict();
+const BodySchema = CloudV3.RunnerHeartbeatRequestSchema;
 
 function errorStatusForMessage(message: string): number {
   const normalized = message.trim().toLowerCase();

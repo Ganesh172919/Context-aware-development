@@ -295,13 +295,16 @@ export class ToolRegistry {
 // Helper to extract type name from Zod schema
 // ---------------------------------------------------------------------------
 
-function getZodTypeName(schema: ZodType): string {
+function getZodTypeName(schema: unknown): string {
   if (schema instanceof z.ZodString) return 'string';
   if (schema instanceof z.ZodNumber) return 'number';
   if (schema instanceof z.ZodBoolean) return 'boolean';
   if (schema instanceof z.ZodArray) return 'array';
   if (schema instanceof z.ZodObject) return 'object';
-  if (schema instanceof z.ZodEnum) return `enum(${(schema as z.ZodEnum<[string, ...string[]]>).options.join('|')})`;
+  if (schema instanceof z.ZodEnum) {
+    const options = (schema as unknown as { options: readonly string[] }).options;
+    return `enum(${options.join('|')})`;
+  }
   if (schema instanceof z.ZodOptional) return `${getZodTypeName(schema.unwrap())}?`;
   return 'unknown';
 }

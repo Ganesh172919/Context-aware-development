@@ -183,8 +183,8 @@ export class ValidationError extends AppError {
       code: options?.code ?? ErrorCode.VALIDATION_FAILED,
       httpStatus: 400,
       message,
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'ValidationError';
     this.fieldErrors = options?.fields ?? [];
@@ -214,8 +214,8 @@ export class AuthError extends AppError {
       httpStatus: options?.httpStatus ?? 401,
       message,
       userMessage: 'Authentication required.',
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'AuthError';
   }
@@ -231,7 +231,7 @@ export class NotFoundError extends AppError {
       code: options?.code ?? ErrorCode.RESOURCE_NOT_FOUND,
       httpStatus: 404,
       message: `${resourceType} '${resourceId}' not found`,
-      cause: options?.cause,
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'NotFoundError';
   }
@@ -279,11 +279,11 @@ export class BillingError extends AppError {
       userMessage: options?.requiredTier
         ? `This feature requires the ${options.requiredTier} plan or higher.`
         : message,
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'BillingError';
-    this.requiredTier = options?.requiredTier;
+    if (options?.requiredTier) this.requiredTier = options.requiredTier;
   }
 }
 
@@ -301,8 +301,8 @@ export class AgentError extends AppError {
       code: options?.code ?? ErrorCode.AGENT_FAILED,
       httpStatus: options?.httpStatus ?? 500,
       message,
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'AgentError';
   }
@@ -324,8 +324,8 @@ export class PluginError extends AppError {
       code: options?.code ?? ErrorCode.PLUGIN_EXECUTION_ERROR,
       httpStatus: 500,
       message: `Plugin '${pluginName}': ${message}`,
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'PluginError';
     this.pluginName = pluginName;
@@ -345,8 +345,8 @@ export class ConfigError extends AppError {
       code: options?.code ?? ErrorCode.CONFIG_INVALID,
       httpStatus: 500,
       message,
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'ConfigError';
   }
@@ -366,8 +366,8 @@ export class InternalError extends AppError {
       httpStatus: 500,
       message,
       userMessage: 'An internal error occurred. Please try again later.',
-      details: options?.details,
-      cause: options?.cause,
+      ...(options?.details ? { details: options.details } : {}),
+      ...(options?.cause ? { cause: options.cause } : {}),
     });
     this.name = 'InternalError';
   }

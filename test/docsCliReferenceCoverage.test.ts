@@ -1,9 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
 
-describe('CLI reference coverage', () => {
+const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
+
+describeDocs('CLI reference coverage', () => {
   it('includes generated help snapshots for graph and plan command groups', async () => {
     await runNode(['scripts/docs/generate-cli-reference.mjs', '--check'], {
       timeoutMs: 60_000

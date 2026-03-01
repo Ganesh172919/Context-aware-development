@@ -73,13 +73,14 @@ export class RateLimiter {
     const remaining = Math.max(0, Math.floor(bucket.tokens));
     const resetMs = bucket.windowStart + this.config.windowMs - Date.now();
 
-    return {
+    const result: RateLimitResult = {
       allowed,
       remaining,
       limit: this.config.maxRequests,
       resetMs: Math.max(0, resetMs),
-      retryAfterMs: allowed ? undefined : Math.max(0, resetMs),
     };
+    if (!allowed) result.retryAfterMs = Math.max(0, resetMs);
+    return result;
   }
 
   /**

@@ -7,16 +7,23 @@
     "node": ">=20"
   },
   "scripts": {
+    "predev": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
     "dev": "next dev",
+    "prebuild": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "pretypecheck": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
+    "@contextos/contracts": "file:../../../packages/contracts",
+    "@contextos/plugins": "file:../../../packages/plugins",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.56.0",
+    "context-aware-development": "file:../../..",
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

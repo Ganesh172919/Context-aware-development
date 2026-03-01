@@ -43,6 +43,7 @@ async function readSchemaArtifacts() {
 async function readSchemaSourceModules() {
   const files = await listFilesUnder('src', (relPath) => {
     if (!relPath.endsWith('.ts')) return false;
+    if (relPath.startsWith('src/core/')) return false;
     const base = path.basename(relPath).toLowerCase();
     return base.includes('schema');
   });

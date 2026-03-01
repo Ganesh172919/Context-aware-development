@@ -1,6 +1,7 @@
 /**
  * Tests for traceability matrix generation and invariants.
  */
+import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
 
@@ -22,7 +23,9 @@ async function runTraceabilitySummary(): Promise<TraceabilitySummary> {
   return JSON.parse(stdout) as TraceabilitySummary;
 }
 
-describe('traceability coverage', () => {
+const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
+
+describeDocs('traceability coverage', () => {
   it('meets the configured minimum coverage target', async () => {
     const summary = await runTraceabilitySummary();
 

@@ -163,10 +163,25 @@ export async function resolveOrgPlan(
     .maybeSingle();
   if (error) throw new Error(error.message);
 
-  const status = String(data?.status ?? 'inactive');
+  const status = String(data?.status ?? 'inactive').trim().toLowerCase();
+  const periodEndRaw = data?.current_period_end ? String(data.current_period_end) : '';
+  const periodEndMs = periodEndRaw ? Date.parse(periodEndRaw) : NaN;
+
+  // Align with worker dunning grace defaults (see billingDunning processor).
+  const GRACE_DAYS = 7;
+  const GRACE_MS = GRACE_DAYS * 24 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+
+  const withinPaidWindow = !periodEndRaw
+    ? true
+    : Number.isFinite(periodEndMs) && periodEndMs > nowMs;
+
+  const withinGraceWindow =
+    Number.isFinite(periodEndMs) && periodEndMs + GRACE_MS > nowMs;
+
   const active =
-    status === 'active' &&
-    (!data?.current_period_end || Date.parse(String(data.current_period_end)) > Date.now());
+    (status === 'active' && withinPaidWindow) ||
+    (status === 'past_due' && (withinPaidWindow || withinGraceWindow));
 
   if (!active) return { plan: 'free', planStatus: 'inactive' };
   return { plan: asPlanName(String(data?.plan ?? 'free')), planStatus: 'active' };

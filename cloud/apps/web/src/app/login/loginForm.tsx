@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 export default function LoginForm(): React.ReactNode {
-  const supabase = createSupabaseBrowserClient();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'sent' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -13,6 +12,16 @@ export default function LoginForm(): React.ReactNode {
     event.preventDefault();
     setStatus('loading');
     setMessage('');
+
+    let supabase: ReturnType<typeof createSupabaseBrowserClient>;
+    try {
+      supabase = createSupabaseBrowserClient();
+    } catch (err) {
+      setStatus('error');
+      setMessage(err instanceof Error ? err.message : 'Supabase client init failed');
+      return;
+    }
+
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {

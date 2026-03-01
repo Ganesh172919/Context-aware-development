@@ -1,8 +1,8 @@
 export const runtime = 'nodejs';
 
-import { createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
-import { z } from 'zod';
+import { createHash } from 'crypto';
+import { gzipSync } from 'zlib';
+import { CloudV3 } from '@contextos/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resolveRequestContext } from '@/lib/api/requestContext';
@@ -18,33 +18,7 @@ import { applyUsageLedgerIncrements } from '@/lib/api/usageLedger';
 import { resolveEntitlements } from '@/lib/api/entitlements';
 import { logEvent } from '@/lib/obs/logger';
 
-const UsageDimsSchema = z
-  .object({
-    requestCount: z.number().int().min(0).max(1_000_000).optional(),
-    inputTokens: z.number().int().min(0).max(1_000_000_000).optional(),
-    outputTokens: z.number().int().min(0).max(1_000_000_000).optional(),
-    computeMillis: z.number().int().min(0).max(86_400_000).optional(),
-    storageBytes: z.number().int().min(0).max(10_000_000_000_000).optional(),
-    pluginExecutions: z.number().int().min(0).max(1_000_000).optional()
-  })
-  .strict();
-
-const BodySchema = z
-  .object({
-    assignment_id: z.number().int().min(1),
-    run_id: z.string().uuid(),
-    attempt: z.number().int().min(1).max(20).default(1),
-    status: z.enum(['completed', 'failed']),
-    local_run_id: z.string().uuid().optional(),
-    error: z.string().max(8000).optional(),
-    result: z.record(z.string(), z.unknown()).optional(),
-    patch_diff: z.string().max(2_000_000).optional(),
-    evidence: z.record(z.string(), z.unknown()).optional(),
-    usage: UsageDimsSchema.optional(),
-    applied_to_project: z.boolean().optional(),
-    apply_error: z.string().max(8000).optional()
-  })
-  .strict();
+const BodySchema = CloudV3.RunnerReportRequestSchema;
 
 function sha256Hex(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex');

@@ -4,6 +4,17 @@ import process from 'node:process';
 import { bm25Search } from '../../context-engine/bm25Search.js';
 import { ContextStore } from '../../context-engine/contextStore.js';
 import type { ContextCompiledIndexUnit } from '../../context-engine/indexRenderer.js';
+import { loadEmbeddingCache, warmEmbeddingCache } from '../../context-engine/embeddings/cache.js';
+import {
+  compiledIndexUnitToEmbeddingText,
+  contextUnitToEmbeddingText
+} from '../../context-engine/embeddings/contextText.js';
+import { embedHashedNormalized } from '../../context-engine/embeddings/hashed.js';
+import { dot, l2NormalizeToFloat32 } from '../../context-engine/embeddings/math.js';
+import {
+  resolveEmbeddingProvider,
+  type EmbeddingProviderId
+} from '../../context-engine/embeddings/providers/registry.js';
 import { tokenizeOrdered } from '../../shared/tokenization.js';
 import {
   countSemanticSearchTokens,
@@ -26,7 +37,7 @@ import {
   loadContextIndexCache,
   warmContextIndexCache
 } from '../../runtime/contextIndexCache.js';
-import { resolveCachePolicy } from '../../runtime/cachePolicy.js';
+import { resolveCachePolicy, type CachePolicy } from '../../runtime/cachePolicy.js';
 import { resolveProjectLayout } from '../../runtime/projectLayout.js';
 import { parseContextLoadMode, type ContextLoadMode } from '../loadMode.js';
 import {
@@ -102,6 +113,146 @@ function selectSemsearchCandidateIds(
     for (const id of postings) candidateIds.add(id);
   }
   return { candidateIds, keptTerms, droppedStopwords };
+}
+
+const HYBRID_SEMSEARCH_WEIGHTS = { hashed: 0.35, embedding: 0.65 };
+
+type RankedItem<T extends { id: string }> = { item: T; score: number };
+
+function rankTopK<T extends { id: string }>(
+  items: T[],
+  scoreFor: (item: T) => number,
+  limit: number
+): RankedItem<T>[] {
+  if (!Number.isFinite(limit) || limit <= 0) throw new Error(`Invalid limit ${limit}`);
+  if (items.length === 0) return [];
+
+  const maxResults = Math.min(limit, items.length);
+  const best: RankedItem<T>[] = [];
+
+  const isBetter = (aScore: number, aId: string, bScore: number, bId: string): boolean => {
+    if (aScore > bScore) return true;
+    if (aScore < bScore) return false;
+    return aId.localeCompare(bId) < 0;
+  };
+
+  const insertSorted = (entry: RankedItem<T>): void => {
+    let idx = 0;
+    while (idx < best.length) {
+      const current = best[idx];
+      if (!current) break;
+      if (isBetter(entry.score, entry.item.id, current.score, current.item.id)) break;
+      idx += 1;
+    }
+    best.splice(idx, 0, entry);
+    if (best.length > maxResults) best.pop();
+  };
+
+  for (const item of items) {
+    const score = scoreFor(item);
+    if (best.length < maxResults) {
+      insertSorted({ item, score });
+      continue;
+    }
+    const worst = best[best.length - 1];
+    if (!worst) continue;
+    if (isBetter(score, item.id, worst.score, worst.item.id)) {
+      insertSorted({ item, score });
+    }
+  }
+
+  return best;
+}
+
+function safeL2Normalize(values: number[] | undefined): Float32Array {
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error('Embedding provider returned an empty embedding vector.');
+  }
+  if (!values.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    throw new Error('Embedding provider returned a non-numeric embedding vector.');
+  }
+  return l2NormalizeToFloat32(values);
+}
+
+async function loadOrCreateUnitEmbeddings(options: {
+  fingerprint: string;
+  projectRoot: string;
+  cacheEnabled: boolean;
+  cachePolicy: CachePolicy;
+  provider: ReturnType<typeof resolveEmbeddingProvider>;
+  getUnitsForCache: () => Promise<Array<{ id: string; text: string }>>;
+}): Promise<{
+  dims: number;
+  vectors: Map<string, Float32Array>;
+  cacheHit?: boolean;
+  cachePath?: string;
+}> {
+  if (options.cacheEnabled) {
+    const loaded = await loadEmbeddingCache({
+      fingerprint: options.fingerprint,
+      provider: options.provider.id,
+      model: options.provider.model,
+      projectRoot: options.projectRoot
+    });
+    if (loaded.cacheHit) {
+      return {
+        dims: loaded.dims,
+        vectors: loaded.vectors,
+        cacheHit: true,
+        cachePath: loaded.cachePath
+      };
+    }
+    if (options.cachePolicy === 'read-only') {
+      throw new Error(
+        `Embedding cache miss for fingerprint ${options.fingerprint} (${options.provider.id}:${options.provider.model}). Run "cad ctx embed warm --provider ${options.provider.id} --model ${options.provider.model}".`
+      );
+    }
+  }
+
+  const unitsForCache = await options.getUnitsForCache();
+  if (unitsForCache.length === 0) {
+    return { dims: options.provider.dims ?? 0, vectors: new Map<string, Float32Array>() };
+  }
+
+  const sorted = unitsForCache.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const vectorsRaw = await options.provider.embed(sorted.map((unit) => unit.text));
+  if (vectorsRaw.length !== sorted.length) {
+    throw new Error(
+      `Embedding provider returned ${vectorsRaw.length} vectors for ${sorted.length} units`
+    );
+  }
+
+  const vectors = new Map<string, Float32Array>();
+  for (let i = 0; i < sorted.length; i += 1) {
+    const id = sorted[i]?.id;
+    if (!id) continue;
+    const row = vectorsRaw[i] as number[] | undefined;
+    vectors.set(id, safeL2Normalize(row));
+  }
+
+  const dims = (() => {
+    const first = vectors.values().next().value as Float32Array | undefined;
+    return first ? first.length : options.provider.dims ?? 0;
+  })();
+
+  if (options.cacheEnabled) {
+    const warmed = await warmEmbeddingCache({
+      fingerprint: options.fingerprint,
+      provider: options.provider.id,
+      model: options.provider.model,
+      vectors,
+      projectRoot: options.projectRoot,
+      cachePolicy: options.cachePolicy
+    });
+    return {
+      dims: warmed.dims,
+      vectors,
+      cacheHit: false,
+      cachePath: warmed.cachePath
+    };
+  }
+
+  return { dims, vectors };
 }
 
 export function registerContextSearchCommands(cmd: Command): void {
@@ -453,12 +604,15 @@ export function registerContextSearchCommands(cmd: Command): void {
 
   cmd
     .command('semsearch')
-    .description('Search context units (hashed embeddings; vector similarity)')
+    .description('Search context units (hashed / embedding / hybrid)')
     .argument('<query>', 'Search query')
     .option('--root <path>', 'Context store root (default: ./Context)')
     .option('--load-mode <mode>', 'Context load mode: full|index|auto', 'auto')
     .option('--limit <n>', 'Maximum results', '10')
     .option('--dims <n>', 'Embedding dimensions (hashed)', '512')
+    .option('--backend <backend>', 'Semsearch backend: hashed|embedding|hybrid', 'hashed')
+    .option('--embed-provider <id>', 'Embedding provider: openai|ollama|mock')
+    .option('--embed-model <name>', 'Embedding model name (provider-specific)')
     .option('--profile <name>', 'Named retrieval profile for semsearch')
     .option(
       '--profile-file <path>',
@@ -484,6 +638,9 @@ export function registerContextSearchCommands(cmd: Command): void {
           loadMode: string;
           limit: string;
           dims: string;
+          backend?: string;
+          embedProvider?: string;
+          embedModel?: string;
           profile?: string;
           profileFile?: string;
           includeDeprecated?: boolean;
@@ -513,6 +670,29 @@ export function registerContextSearchCommands(cmd: Command): void {
         if (profile?.semsearch?.dims !== undefined && !wasFlagProvided('--dims')) {
           dims = profile.semsearch.dims;
         }
+        const backendRaw = (options.backend ?? 'hashed').trim().toLowerCase();
+        if (!['hashed', 'embedding', 'hybrid'].includes(backendRaw)) {
+          throw new Error(`Invalid --backend ${options.backend}; expected hashed|embedding|hybrid`);
+        }
+        const backend = backendRaw as 'hashed' | 'embedding' | 'hybrid';
+        const embedProviderRaw = options.embedProvider ? options.embedProvider.trim().toLowerCase() : '';
+        const embedModel = options.embedModel ? options.embedModel.trim() : undefined;
+        const embeddingProvider =
+          backend === 'hashed'
+            ? null
+            : (() => {
+                if (!embedProviderRaw) {
+                  throw new Error('--embed-provider is required when --backend is embedding|hybrid');
+                }
+                if (!['openai', 'ollama', 'mock'].includes(embedProviderRaw)) {
+                  throw new Error('Invalid --embed-provider, expected openai|ollama|mock');
+                }
+                return resolveEmbeddingProvider({
+                  provider: embedProviderRaw as EmbeddingProviderId,
+                  ...(embedModel ? { model: embedModel } : {})
+                });
+              })();
+
         const includeDeprecated =
           options.includeDeprecated ?? profile?.semsearch?.include_deprecated ?? false;
         const materializeIndexResults = options.materialize ?? false;
@@ -549,6 +729,9 @@ export function registerContextSearchCommands(cmd: Command): void {
 
         let embeddingCache: ReturnType<typeof precomputeSemanticEmbeddings> | undefined;
         let embeddingCacheHit: boolean | undefined;
+        let externalEmbeddingCacheHit: boolean | undefined;
+        let externalEmbeddingDims: number | undefined;
+        let externalEmbeddingCachePath: string | undefined;
         let cacheKey: string | undefined;
         let results:
           | ReturnType<typeof semanticSearchContextUnits>
@@ -565,7 +748,7 @@ export function registerContextSearchCommands(cmd: Command): void {
           cacheKey = indexRuntime.key;
           const pseudoUnits = indexRuntime.units.map((unit) => toParsedUnitFromCompiledIndex(unit));
           let narrowedUnits = indexRuntime.units;
-          if (cacheEnabled) {
+          if (backend === 'hashed' && cacheEnabled) {
             let retrievalLoaded = await loadRetrievalCorpusCache({
               key: indexRuntime.key,
               includeDeprecated,
@@ -603,41 +786,48 @@ export function registerContextSearchCommands(cmd: Command): void {
               }
             }
           }
-          if (cacheEnabled) {
-            const loaded = await loadSemsearchEmbeddingCache({
-              key: indexRuntime.key,
-              dims,
-              includeDeprecated,
-              projectRoot: layout.projectRoot
-            });
-            if (loaded.cacheHit) {
-              embeddingCache = loaded.cache;
-              embeddingCacheHit = true;
+
+          if (backend !== 'embedding') {
+            if (cacheEnabled) {
+              const loaded = await loadSemsearchEmbeddingCache({
+                key: indexRuntime.key,
+                dims,
+                includeDeprecated,
+                projectRoot: layout.projectRoot
+              });
+              if (loaded.cacheHit) {
+                embeddingCache = loaded.cache;
+                embeddingCacheHit = true;
+              }
             }
-          }
-          if (!embeddingCache && cacheEnabled) {
-            if (cachePolicy === 'read-write') {
-              try {
-                await warmSemsearchEmbeddingCache({
-                  units: pseudoUnits,
-                  fingerprints: indexRuntime.fingerprints,
-                  dims,
-                  includeDeprecated,
-                  projectRoot: layout.projectRoot,
-                  cachePolicy
-                });
-                const warmed = await loadSemsearchEmbeddingCache({
-                  key: indexRuntime.key,
-                  dims,
-                  includeDeprecated,
-                  projectRoot: layout.projectRoot
-                });
-                if (warmed.cacheHit) {
-                  embeddingCache = warmed.cache;
-                  embeddingCacheHit = false;
+            if (!embeddingCache && cacheEnabled) {
+              if (cachePolicy === 'read-write') {
+                try {
+                  await warmSemsearchEmbeddingCache({
+                    units: pseudoUnits,
+                    fingerprints: indexRuntime.fingerprints,
+                    dims,
+                    includeDeprecated,
+                    projectRoot: layout.projectRoot,
+                    cachePolicy
+                  });
+                  const warmed = await loadSemsearchEmbeddingCache({
+                    key: indexRuntime.key,
+                    dims,
+                    includeDeprecated,
+                    projectRoot: layout.projectRoot
+                  });
+                  if (warmed.cacheHit) {
+                    embeddingCache = warmed.cache;
+                    embeddingCacheHit = false;
+                  }
+                } catch {
+                  // Non-fatal: fall back to in-memory embedding computation below.
                 }
-              } catch {
-                // Non-fatal: fall back to in-memory embedding computation below.
+              }
+              if (!embeddingCache) {
+                embeddingCache = precomputeSemanticEmbeddings(pseudoUnits, dims);
+                embeddingCacheHit = false;
               }
             }
             if (!embeddingCache) {
@@ -646,13 +836,96 @@ export function registerContextSearchCommands(cmd: Command): void {
             }
           }
 
-          const ranked = semanticSearchContextIndexUnits(narrowedUnits, query, {
-            limit,
-            dims,
-            includeDeprecated,
-            diagnostics: options.diagnostics ?? false,
-            ...(embeddingCache ? { embeddingCache } : {})
-          });
+          let ranked: Array<{
+            id: string;
+            score: number;
+            summary: string;
+            diagnostics?: {
+              query_token_count: number;
+              dims: number;
+              raw_score: number;
+              rank: number;
+            };
+          }>;
+
+          if (backend === 'hashed') {
+            ranked = semanticSearchContextIndexUnits(narrowedUnits, query, {
+              limit,
+              dims,
+              includeDeprecated,
+              diagnostics: options.diagnostics ?? false,
+              ...(embeddingCache ? { embeddingCache } : {})
+            });
+          } else {
+            if (!embeddingProvider) {
+              throw new Error('Internal error: embedding provider missing for backend');
+            }
+
+            const [embeddingRuntime, queryEmbeddingRows] = await Promise.all([
+              loadOrCreateUnitEmbeddings({
+                fingerprint: indexRuntime.key,
+                projectRoot: layout.projectRoot,
+                cacheEnabled,
+                cachePolicy,
+                provider: embeddingProvider,
+                getUnitsForCache: async () => {
+                  const runtime = await loadContextRuntimeWithLayout(layout, storeRoot, {
+                    cachePolicy
+                  });
+                  if (runtime.cacheKey !== indexRuntime.key) {
+                    throw new Error(
+                      `Embedding cache fingerprint mismatch: index=${indexRuntime.key} runtime=${runtime.cacheKey}`
+                    );
+                  }
+                  return runtime.units.map((unit) => ({
+                    id: unit.id,
+                    text: contextUnitToEmbeddingText(unit)
+                  }));
+                }
+              }),
+              embeddingProvider.embed([query.trim()])
+            ]);
+
+            externalEmbeddingCacheHit = embeddingRuntime.cacheHit;
+            externalEmbeddingDims = embeddingRuntime.dims;
+            externalEmbeddingCachePath = embeddingRuntime.cachePath;
+
+            const queryVec = safeL2Normalize(queryEmbeddingRows[0] as number[] | undefined);
+            const hashedQuery = backend === 'hybrid' ? embedHashedNormalized(query, dims) : null;
+            const hashedVectors = embeddingCache?.vectors;
+
+            const scored = rankTopK(indexRuntime.units, (entry) => {
+              const embedVec = embeddingRuntime.vectors.get(entry.id);
+              const embedScore = embedVec ? dot(queryVec, embedVec) : -1;
+              if (backend === 'embedding') return embedScore;
+              const hashedVec =
+                hashedVectors?.get(entry.id) ??
+                embedHashedNormalized(compiledIndexUnitToEmbeddingText(entry), dims);
+              const hashedScore = hashedQuery ? dot(hashedQuery, hashedVec) : 0;
+              return (
+                HYBRID_SEMSEARCH_WEIGHTS.embedding * embedScore +
+                HYBRID_SEMSEARCH_WEIGHTS.hashed * hashedScore
+              );
+            }, limit);
+
+            const tokenCount = countSemanticSearchTokens(query);
+            const diagDims = backend === 'embedding' ? embeddingRuntime.dims : dims;
+            ranked = scored.map(({ item, score }, idx) => ({
+              id: item.id,
+              score,
+              summary: summarize(item.statement, 140),
+              ...(options.diagnostics
+                ? {
+                    diagnostics: {
+                      query_token_count: tokenCount,
+                      dims: diagDims,
+                      raw_score: score,
+                      rank: idx + 1
+                    }
+                  }
+                : {})
+            }));
+          }
           if (!materializeIndexResults) {
             const entryById = new Map(indexRuntime.units.map((entry) => [entry.id, entry]));
             results = ranked.map((entry) => {
@@ -700,41 +973,51 @@ export function registerContextSearchCommands(cmd: Command): void {
           const runtime = await loadContextRuntimeWithLayout(layout, storeRoot, { cachePolicy });
           const units = runtime.units;
           cacheKey = runtime.cacheKey;
-          if (cacheEnabled) {
-            const loaded = await loadSemsearchEmbeddingCache({
-              key: runtime.cacheKey,
-              dims,
-              includeDeprecated,
-              projectRoot: runtime.projectRoot
-            });
-            if (loaded.cacheHit) {
-              embeddingCache = loaded.cache;
-              embeddingCacheHit = true;
+
+          if (backend !== 'embedding') {
+            if (cacheEnabled) {
+              const loaded = await loadSemsearchEmbeddingCache({
+                key: runtime.cacheKey,
+                dims,
+                includeDeprecated,
+                projectRoot: runtime.projectRoot
+              });
+              if (loaded.cacheHit) {
+                embeddingCache = loaded.cache;
+                embeddingCacheHit = true;
+              }
             }
-          }
-          if (!embeddingCache && cacheEnabled) {
-            if (cachePolicy === 'read-write') {
-              try {
-                await warmSemsearchEmbeddingCache({
-                  units,
-                  fingerprints: runtime.fingerprints,
-                  dims,
-                  includeDeprecated,
-                  projectRoot: runtime.projectRoot,
-                  cachePolicy
-                });
-                const warmed = await loadSemsearchEmbeddingCache({
-                  key: runtime.cacheKey,
-                  dims,
-                  includeDeprecated,
-                  projectRoot: runtime.projectRoot
-                });
-                if (warmed.cacheHit) {
-                  embeddingCache = warmed.cache;
-                  embeddingCacheHit = false;
+            if (!embeddingCache && cacheEnabled) {
+              if (cachePolicy === 'read-write') {
+                try {
+                  await warmSemsearchEmbeddingCache({
+                    units,
+                    fingerprints: runtime.fingerprints,
+                    dims,
+                    includeDeprecated,
+                    projectRoot: runtime.projectRoot,
+                    cachePolicy
+                  });
+                  const warmed = await loadSemsearchEmbeddingCache({
+                    key: runtime.cacheKey,
+                    dims,
+                    includeDeprecated,
+                    projectRoot: runtime.projectRoot
+                  });
+                  if (warmed.cacheHit) {
+                    embeddingCache = warmed.cache;
+                    embeddingCacheHit = false;
+                  }
+                } catch {
+                  // Non-fatal: fall back to in-memory embedding computation below.
                 }
-              } catch {
-                // Non-fatal: fall back to in-memory embedding computation below.
+              }
+              if (!embeddingCache) {
+                const eligibleUnits = includeDeprecated
+                  ? units
+                  : units.filter((unit) => unit.validity.state !== 'deprecated');
+                embeddingCache = precomputeSemanticEmbeddings(eligibleUnits, dims);
+                embeddingCacheHit = false;
               }
             }
             if (!embeddingCache) {
@@ -746,13 +1029,79 @@ export function registerContextSearchCommands(cmd: Command): void {
             }
           }
 
-          results = semanticSearchContextUnits(units, query, {
-            limit,
-            dims,
-            includeDeprecated,
-            diagnostics: options.diagnostics ?? false,
-            ...(embeddingCache ? { embeddingCache } : {})
-          });
+          if (backend === 'hashed') {
+            results = semanticSearchContextUnits(units, query, {
+              limit,
+              dims,
+              includeDeprecated,
+              diagnostics: options.diagnostics ?? false,
+              ...(embeddingCache ? { embeddingCache } : {})
+            });
+          } else {
+            if (!embeddingProvider) {
+              throw new Error('Internal error: embedding provider missing for backend');
+            }
+
+            const eligibleUnits = includeDeprecated
+              ? units
+              : units.filter((unit) => unit.validity.state !== 'deprecated');
+
+            const [embeddingRuntime, queryEmbeddingRows] = await Promise.all([
+              loadOrCreateUnitEmbeddings({
+                fingerprint: runtime.cacheKey,
+                projectRoot: runtime.projectRoot,
+                cacheEnabled,
+                cachePolicy,
+                provider: embeddingProvider,
+                getUnitsForCache: async () =>
+                  runtime.units.map((unit) => ({
+                    id: unit.id,
+                    text: contextUnitToEmbeddingText(unit)
+                  }))
+              }),
+              embeddingProvider.embed([query.trim()])
+            ]);
+
+            externalEmbeddingCacheHit = embeddingRuntime.cacheHit;
+            externalEmbeddingDims = embeddingRuntime.dims;
+            externalEmbeddingCachePath = embeddingRuntime.cachePath;
+
+            const queryVec = safeL2Normalize(queryEmbeddingRows[0] as number[] | undefined);
+            const hashedQuery = backend === 'hybrid' ? embedHashedNormalized(query, dims) : null;
+            const hashedVectors = embeddingCache?.vectors;
+
+            const scored = rankTopK(eligibleUnits, (unit) => {
+              const embedVec = embeddingRuntime.vectors.get(unit.id);
+              const embedScore = embedVec ? dot(queryVec, embedVec) : -1;
+              if (backend === 'embedding') return embedScore;
+              const hashedVec =
+                hashedVectors?.get(unit.id) ??
+                embedHashedNormalized(contextUnitToEmbeddingText(unit), dims);
+              const hashedScore = hashedQuery ? dot(hashedQuery, hashedVec) : 0;
+              return (
+                HYBRID_SEMSEARCH_WEIGHTS.embedding * embedScore +
+                HYBRID_SEMSEARCH_WEIGHTS.hashed * hashedScore
+              );
+            }, limit);
+
+            const tokenCount = countSemanticSearchTokens(query);
+            const diagDims = backend === 'embedding' ? embeddingRuntime.dims : dims;
+            results = scored.map(({ item: unit, score }, idx) => ({
+              unit,
+              score,
+              summary: summarize(unit.statement, 140),
+              ...(options.diagnostics
+                ? {
+                    diagnostics: {
+                      query_token_count: tokenCount,
+                      dims: diagDims,
+                      raw_score: score,
+                      rank: idx + 1
+                    }
+                  }
+                : {})
+            }));
+          }
 
           if (cacheEnabled && cachePolicy === 'read-write') {
             const indexStatus = await getContextIndexCacheStatus({
@@ -792,6 +1141,7 @@ export function registerContextSearchCommands(cmd: Command): void {
                   query_token_count: countSemanticSearchTokens(query),
                   dims,
                   limit,
+                  backend,
                   ...(effectiveLoadMode === 'index' ? { materialized: materializeIndexResults } : {}),
                   ...(narrowedCandidateCount !== undefined
                     ? {
@@ -804,7 +1154,26 @@ export function registerContextSearchCommands(cmd: Command): void {
                         cache: {
                           key: cacheKey,
                           enabled: cacheEnabled,
-                          embedding_cache_hit: embeddingCacheHit ?? null
+                          embedding_cache_hit: embeddingCacheHit ?? null,
+                          ...(backend !== 'hashed' && embeddingProvider
+                            ? {
+                                embeddings: {
+                                  provider: embeddingProvider.id,
+                                  model: embeddingProvider.model,
+                                  dims: externalEmbeddingDims ?? null,
+                                  cache_hit: externalEmbeddingCacheHit ?? null,
+                                  ...(externalEmbeddingCachePath
+                                    ? {
+                                        cache_path: externalEmbeddingCachePath
+                                          ? path
+                                              .relative(layout.projectRoot, externalEmbeddingCachePath)
+                                              .replaceAll('\\', '/')
+                                          : null
+                                      }
+                                    : {})
+                                }
+                              }
+                            : {})
                         }
                       }
                     : {}),
@@ -823,9 +1192,23 @@ export function registerContextSearchCommands(cmd: Command): void {
         }
         if (options.diagnostics) {
           process.stdout.write(
-            `Diagnostics: query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}, load_mode=${effectiveLoadMode}${
+            `Diagnostics: backend=${backend}, query_tokens=${countSemanticSearchTokens(query)}, dims=${dims}${
+              backend !== 'hashed' && externalEmbeddingDims ? `, embedding_dims=${externalEmbeddingDims}` : ''
+            }, load_mode=${effectiveLoadMode}${
               cacheKey
-                ? `, cache=${cacheEnabled ? (embeddingCacheHit ? 'embedding-hit' : 'embedding-miss') : 'disabled'}`
+                ? `, cache=${
+                    cacheEnabled
+                      ? backend === 'hashed'
+                        ? embeddingCacheHit
+                          ? 'semsearch-hit'
+                          : 'semsearch-miss'
+                        : backend === 'embedding'
+                          ? externalEmbeddingCacheHit
+                            ? 'embeddings-hit'
+                            : 'embeddings-miss'
+                          : `semsearch-${embeddingCacheHit ? 'hit' : 'miss'}+embeddings-${externalEmbeddingCacheHit ? 'hit' : 'miss'}`
+                      : 'disabled'
+                  }`
                 : ''
             }${
               narrowedCandidateCount !== undefined

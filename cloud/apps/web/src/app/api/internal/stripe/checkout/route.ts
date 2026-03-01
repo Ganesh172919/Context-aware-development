@@ -1,24 +1,39 @@
 export const runtime = 'nodejs';
 
 import Stripe from 'stripe';
+import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getEnvConfig } from '@/lib/config/env';
 import { ensurePersonalOrg } from '@/lib/workspace/ensurePersonalOrg';
+import { resolveCheckoutPriceId } from '@/lib/domain/billing/stripePlan';
 
 function stripeClient(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY;
+  const key = getEnvConfig().STRIPE_SECRET_KEY;
   if (!key) throw new Error('Missing STRIPE_SECRET_KEY');
   return new Stripe(key);
 }
 
+const BodySchema = z
+  .object({
+    plan: z.enum(['pro', 'team']).optional(),
+    interval: z.enum(['monthly', 'annual']).optional()
+  })
+  .strict();
+
 export async function POST(request: Request): Promise<Response> {
   try {
-    const priceId = process.env.STRIPE_PRICE_PRO_MONTHLY;
-    if (!priceId)
-      return Response.json(
-        { ok: false, error: 'Missing STRIPE_PRICE_PRO_MONTHLY' },
-        { status: 500 }
-      );
+    const config = getEnvConfig();
+    const body = await request.json().catch(() => ({}));
+    const parsed = BodySchema.safeParse(body);
+    const plan = parsed.success ? parsed.data.plan ?? 'pro' : 'pro';
+    const interval = parsed.success ? parsed.data.interval ?? 'monthly' : 'monthly';
+
+    const resolved = resolveCheckoutPriceId({
+      config,
+      plan,
+      interval
+    });
 
     const supabase = await createSupabaseServerClient();
     const {
@@ -58,11 +73,15 @@ export async function POST(request: Request): Promise<Response> {
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: resolved.priceId, quantity: 1 }],
       allow_promotion_codes: true,
       success_url: `${origin}/dashboard/billing?success=1`,
       cancel_url: `${origin}/dashboard/billing?canceled=1`,
-      metadata: { org_id: org.id }
+      metadata: { org_id: org.id, plan: resolved.plan, interval: resolved.interval },
+      client_reference_id: org.id,
+      subscription_data: {
+        metadata: { org_id: org.id, plan: resolved.plan, interval: resolved.interval }
+      }
     });
 
     if (!session.url) throw new Error('Stripe session missing url');

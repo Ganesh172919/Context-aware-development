@@ -1,0 +1,50 @@
+# CodeForge AI Configuration
+# All values below are defaults. Uncomment and modify as needed.
+
+[server]
+host = "127.0.0.1"
+port = 8000
+# response_compression = true
+# graceful_shutdown_timeout = 10
+
+[ai]
+# default_model = "gpt-4"
+# temperature = 0.2
+# max_tokens = 4096
+# api_key_env = "OPENAI_API_KEY"
+
+[features]
+code_generation = true
+project_scaffold = true
+code_review = true
+refactoring = true
+multi_file = true
+explain_code = true
+convert_language = true
+fix_code = true
+api_from_schema = true
+nl_to_sql = true
+dependency_analyzer = true
+regex_builder = true
+git_diff_summary = true
+doc_generator = true
+performance_profiler = true
+shell_command = true
+boilerplate_stripper = true
+learning_mode = true
+
+[rate_limiting]
+enabled = true
+default_rpm = 60
+default_burst = 10
+
+[metering]
+enabled = true
+persist_interval_seconds = 30
+
+[hot_reload]
+enabled = true
+watch_interval = 1.0
+
+[plugins]
+auto_load = true
