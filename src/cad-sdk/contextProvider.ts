@@ -359,6 +359,10 @@ function parseYyyyMmDdOrThrow(raw: string, label: string): string {
   return value;
 }
 
+/**
+ * @public
+ * Core class for programmatically accessing ContextOS retrieval.
+ */
 export class ContextProvider {
   private readonly projectRoot: string;
   private readonly contextRootDir: string;
@@ -493,6 +497,10 @@ export class ContextProvider {
     return buildContextPackage(packageOptions);
   }
 
+  /**
+   * @public
+   * Build a context package prioritizing the most relevant context units for a given task.
+   */
   async buildPackage(options?: BuildPackageOptions): Promise<ContextPackage> {
     const cacheEnabled = options?.cache ?? this.cacheEnabledByDefault;
     const components = options?.components?.map((c) => c.trim()).filter(Boolean) ?? [];
@@ -629,7 +637,7 @@ export class ContextProvider {
    * Start an event-driven file watcher that keeps the ContextGraph in sync.
    * Fulfills Phase 1 real-time graph requirements.
    */
-  async watch(): Promise<void> {
+  async watch(onGraphUpdated?: (nodeId: string, action: 'upsert' | 'delete') => void): Promise<void> {
     const graph = await this.getGraph();
     const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
     
@@ -649,8 +657,10 @@ export class ContextProvider {
                  title: unit.statement,
                  tags: unit.tags || []
                });
+               onGraphUpdated?.(unit.id, 'upsert');
             } else {
                graph.removeNode(maybeId);
+               onGraphUpdated?.(maybeId, 'delete');
             }
           }
         } catch {

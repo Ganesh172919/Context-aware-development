@@ -22,6 +22,7 @@ import * as vscode from 'vscode';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import { DaemonIPCClient } from './IPCClient';
 import { resolveCadFromProjectRoot } from './cadResolution';
 import { findProjectRoot } from './projectRoot';
 import {
@@ -199,7 +200,31 @@ async function resolveCad(workspaceRoot: string): Promise<{ command: string; arg
   });
 }
 
+export let globalIpcClient: DaemonIPCClient | null = null;
+
 async function runCad(workspaceRoot: string, cadArgs: string[]): Promise<ProcessResult> {
+  if (globalIpcClient?.isConnected()) {
+    try {
+      if (cadArgs[0] === 'ctx' && cadArgs[1] === 'search') {
+        const queryIndex = cadArgs.findIndex((a, i) => i > 1 && !a.startsWith('-'));
+        const query = queryIndex !== -1 ? cadArgs[queryIndex] : '';
+        const res = await globalIpcClient.sendRequest('context.search', { query, topK: 10 });
+        return { stdout: typeof res === 'string' ? res : JSON.stringify(res), stderr: '', exitCode: 0 };
+      }
+      if (cadArgs[0] === 'ctx' && cadArgs[1] === 'package') {
+        const taskIdx = cadArgs.indexOf('--task');
+        const formatIdx = cadArgs.indexOf('--format');
+        const res = await globalIpcClient.sendRequest('context.package', { 
+            task: taskIdx !== -1 ? cadArgs[taskIdx + 1] : '', 
+            format: formatIdx !== -1 ? cadArgs[formatIdx + 1] : 'summary' 
+        });
+        return { stdout: typeof res === 'string' ? res : JSON.stringify(res), stderr: '', exitCode: 0 };
+      }
+    } catch (e: any) {
+      console.warn('IPC command failed, falling back to CLI', e);
+    }
+  }
+
   const cad = await resolveCad(workspaceRoot);
   const hasProjectRootArg = cadArgs.some(
     (arg) => arg === '--project-root' || arg.startsWith('--project-root=')
@@ -675,6 +700,13 @@ async function runSuggestionInboxTriage(root: string): Promise<void> {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  getWorkspaceRoot().then(root => {
+    if (root) {
+      globalIpcClient = new DaemonIPCClient(root);
+      globalIpcClient.connect().catch(e => console.error('Daemon connection error', e));
+    }
+  });
+
   const goalStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   goalStatus.text = 'ContextOS: Goals ...';
   goalStatus.tooltip = 'Active goals (from goals_registry.md)';
@@ -2454,14 +2486,15 @@ export function activate(context: vscode.ExtensionContext): void {
   // --- Phase 4 Breakthrough Integration: Proactive Suggestion Panel ---
   let daemonSocket: import('ws').WebSocket | null = null;
   let activePanel: vscode.WebviewPanel | null = null;
+  let hasOfferedToStartDaemon = false;
 
   const connectDaemon = () => {
-    // We dynamically import ws so it's not a hard failure if missing in some envs
     import('ws').then(({ WebSocket }) => {
-      daemonSocket = new WebSocket('ws://localhost:4321');
+      daemonSocket = new WebSocket('ws://localhost:4545');
       
       daemonSocket.on('open', () => {
         outChannel().appendLine('Connected to ContextOS Local Daemon');
+        hasOfferedToStartDaemon = true; // reset or mark as success
       });
 
       daemonSocket.on('message', (data) => {
@@ -2480,14 +2513,25 @@ export function activate(context: vscode.ExtensionContext): void {
       });
       
       daemonSocket.on('error', () => {
-        // Suppress errors, let close handle retry
+        if (!hasOfferedToStartDaemon) {
+          hasOfferedToStartDaemon = true;
+          vscode.window.showInformationMessage(
+            'ContextOS Daemon is not running. Start it for real-time reactivity?',
+            'Start Daemon'
+          ).then(selection => {
+            if (selection === 'Start Daemon') {
+              const term = vscode.window.createTerminal('ContextOS Daemon');
+              term.show();
+              term.sendText('npx cad daemon start');
+            }
+          });
+        }
       });
     }).catch(err => {
       outChannel().appendLine(`Failed to load ws client: ${err}`);
     });
   };
 
-  // Start connection attempt softly
   connectDaemon();
 
   context.subscriptions.push(
@@ -2541,15 +2585,15 @@ export function activate(context: vscode.ExtensionContext): void {
                 let label = '';
                 let detail = '';
                 
-                if (payload.type === 'task_started') {
-                   tagClass = 'tag-started'; label = 'TASK START'; 
-                   detail = payload.payload.taskId + ': ' + payload.payload.description;
-                } else if (payload.type === 'task_completed') {
-                   tagClass = 'tag-completed'; label = 'TASK DONE';
-                   detail = payload.payload.taskId + ' (' + payload.payload.durationMs + 'ms)';
-                } else if (payload.type === 'files_modified') {
-                   tagClass = 'tag-modified'; label = 'FILES MODIFIED';
-                   detail = payload.payload.files.join(', ');
+                if (payload.method === 'agent.progress') {
+                   tagClass = 'tag-started'; label = 'AGENT PROGRESS'; 
+                   detail = payload.params.phase + ': ' + payload.params.message + ' (' + payload.params.pct + '%)';
+                } else if (payload.method === 'agent.completed') {
+                   tagClass = 'tag-completed'; label = 'AGENT DONE';
+                   detail = 'Run finished';
+                } else if (payload.method === 'graph.updated') {
+                   tagClass = 'tag-modified'; label = 'GRAPH SYNC';
+                   detail = payload.params.action + ': ' + payload.params.nodeId;
                 } else {
                    tagClass = 'tag-started'; label = 'EVENT';
                    detail = JSON.stringify(payload);
@@ -2557,7 +2601,6 @@ export function activate(context: vscode.ExtensionContext): void {
                 
                 div.innerHTML = '<span class="event-tag ' + tagClass + '">' + label + '</span> ' + detail;
                 
-                // Remove placeholder if present
                 if (logEl.children.length === 1 && logEl.children[0].innerText.includes('Waiting')) {
                   logEl.innerHTML = '';
                 }

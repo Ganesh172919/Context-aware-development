@@ -21,6 +21,8 @@ import {
 } from './policy.js';
 import { PatchPlanSchema, type PatchPlan } from './patchSchema.js';
 import { callLlm, type LlmProvider } from './llmClient.js';
+import { getSafetyPipeline } from './safety/safetyPipeline.js';
+import { MemoryManager } from './memory/memoryManager.js';
 import type { AgentRunSummary } from './runSchema.js';
 import {
   appendRunEvent,
@@ -33,6 +35,7 @@ import {
   writeRunPatchDiff,
   writeRunSummary
 } from './runStore.js';
+import { getFeedbackLoop } from './feedbackLoop.js';
 
 type AgentWorkspace = {
   repoRoot: string;
@@ -255,8 +258,10 @@ async function runCommand(
 async function defaultValidationCommands(projectRoot: string): Promise<string[]> {
   const commands: string[] = [];
   if (await fileExists(path.join(projectRoot, 'package.json'))) commands.push('npm test');
-  if (await fileExists(path.join(projectRoot, 'dist', 'cli.js')))
+  if (await fileExists(path.join(projectRoot, 'dist', 'cli.js'))) {
     commands.push('node dist/cli.js check');
+    commands.push('node dist/cli.js inv check');
+  }
   return commands.length > 0 ? commands : ['npm test'];
 }
 
@@ -584,7 +589,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   await tryLinkNodeModules(repoRoot, workspace.workspaceRoot);
 
   const contextProvider = new ContextProvider({ projectRoot: repoRoot });
-  const contextSummary = await contextProvider.buildPackageText({
+  let contextSummary = await contextProvider.buildPackageText({
     task: options.requirement,
     format: 'summary',
     strategy: 'adaptive-v2',
@@ -611,6 +616,9 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   });
 
   let deterministicPlan: ReturnType<typeof planTask> | null = null;
+  let activeGoalsStr: string[] = [];
+  let activeInvariantsStr: string[] = [];
+  
   try {
     const snapshotResult = await loadStoreSnapshot({ projectRoot: repoRoot });
     const snapshot = snapshotResult.snapshot;
@@ -619,12 +627,16 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     const selectedGoals = payload.goals
       .filter((goal) => goal.status === 'active')
       .map((goal) => ({ id: goal.id, statement: goal.statement }));
+      
+    activeGoalsStr = selectedGoals.map(g => `[${g.id}] ${g.statement}`);
 
     const selectedComponents = payload.components.map((component) => ({
       id: component.id,
       status: component.status,
       dependencies: component.relationships.dependencies
     }));
+    
+    activeInvariantsStr = payload.invariants.map(inv => `[${inv.id}] (${inv.category} - ${inv.violation.severity}) ${inv.statement.informal}`);
 
     let graphMetrics: ReturnType<typeof buildCognitionState>['metrics'];
     const graphCache = await loadGraphCache({ key: snapshot.fingerprint_key, projectRoot: repoRoot });
@@ -687,6 +699,21 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     });
   }
 
+  // --- Memory Manager pre-load ---
+  const memoryManager = new MemoryManager({ projectRoot: repoRoot });
+  const memPrep = await memoryManager.prepareForTask({
+    requirement: options.requirement,
+    contextSummary,
+    activatedGoals: activeGoalsStr,
+    activatedInvariants: activeInvariantsStr,
+  });
+  safeReportProgress(options.progress, {
+    phase: 'memory',
+    pct: 12,
+    message: `lessons=${memPrep.lessonsLoaded} similar_tasks=${memPrep.similarEpisodesFound}`
+  });
+  contextSummary = memoryManager.buildContextWindow();
+
   let llmProvider: string | undefined;
   let llmModel: string | undefined;
   let totalIn: number | undefined;
@@ -744,6 +771,16 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
             : {}),
           error: lastError ?? 'Exceeded model step budget.'
         };
+        await memoryManager.recordOutcome({
+          requirement: options.requirement,
+          ok: false,
+          summary: 'Failed to complete task within step limits.',
+          filesModified: patchStats ? [...snapshots.keys()] : [],
+          llmCalls: step,
+          durationMs: Date.now() - Date.parse(createdAt),
+          errors: [failed.error!],
+          lessons: ['Agent got stuck in a loop or exceeded budget.'],
+        });
         await writeRunSummary(repoRoot, failed);
         await writeRunEvidence(repoRoot, runId, {
           workspace,
@@ -888,6 +925,48 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     const diffText = await gitDiffWithUntracked(workspace.workspaceRoot);
     await writeRunPatchDiff(repoRoot, runId, diffText);
 
+    // --- Safety pipeline check (post-patch, pre-validation) ---
+    const safetyPipeline = getSafetyPipeline();
+    const patchedFilesList = action.patch.operations.map((op) => toPosixPath(op.path));
+    const patchedContents = action.patch.operations
+      .filter((op) => op.op === 'create' || op.op === 'update')
+      .map((op) => (op as { content?: string }).content ?? '')
+      .join('\n');
+    const safetyResult = await safetyPipeline.check({
+      output: patchedContents,
+      guardrailContext: {
+        projectRoot: workspace.workspaceRoot,
+        requirement: options.requirement,
+        iteration: step,
+        totalTokensUsed: totalIn ?? 0,
+        tokenBudget: 100_000,
+        elapsedMs: Date.now() - Date.parse(createdAt),
+        timeBudgetMs: 30 * 60 * 1000,
+        filesModified: patchedFilesList,
+        linesAdded: patchStats.bytesWritten,
+        linesRemoved: 0,
+      },
+      validationContext: {
+        knownFiles: [...snapshots.keys()],
+      },
+    });
+    await appendRunEvent(repoRoot, runId, {
+      type: 'safety_check',
+      safe: safetyResult.safe,
+      duration_ms: safetyResult.durationMs,
+      summary: safetyResult.summary,
+    });
+    safeReportProgress(options.progress, {
+      phase: 'safety_check',
+      pct: 72,
+      message: safetyResult.safe ? 'safety checks passed' : 'safety issue detected',
+    });
+    if (!safetyResult.safe) {
+      lastError = `Safety check failed:\n${safetyResult.summary}`;
+      step += 1;
+      continue;
+    }
+
     const validationCommands = validationOverrides.length
       ? validationOverrides
       : await defaultValidationCommands(workspace.workspaceRoot);
@@ -972,6 +1051,31 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
         type: 'run_completed',
         ...(validationEnabled ? { validation_ok: true } : { validation_skipped: true })
       });
+      getFeedbackLoop().recordOutcome({
+        generationId: runId,
+        taskTitle: options.requirement.slice(0, 100),
+        strategy: 'other',
+        moduleKind: 'other',
+        status: 'success',
+        qualityScore: 100,
+        revisionCount: repairCount,
+        totalTokensUsed: (totalIn || 0) + (totalOut || 0),
+        durationMs: Date.now() - Date.parse(createdAt),
+        violations: [],
+        errorPatterns: [],
+        successfulPatterns: [],
+        timestamp: nowIso(),
+      });
+      await memoryManager.recordOutcome({
+        requirement: options.requirement,
+        ok: true,
+        summary: `Successfully completed task in ${step + 1} steps.`,
+        filesModified: patchStats ? [...snapshots.keys()] : [],
+        llmCalls: step + 1,
+        durationMs: Date.now() - Date.parse(createdAt),
+        errors: [],
+        lessons: ['Task completed successfully without unrecoverable errors.'],
+      });
       safeReportProgress(options.progress, { phase: 'completed', pct: 100, message: 'completed' });
       return { ok: true, runId, runDir: dir, summary: finalSummary };
     }
@@ -1016,6 +1120,31 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       await appendRunEvent(repoRoot, runId, {
         type: 'run_failed',
         ...(validationEnabled ? { validation_ok: false } : { validation_skipped: true })
+      });
+      getFeedbackLoop().recordOutcome({
+        generationId: runId,
+        taskTitle: options.requirement.slice(0, 100),
+        strategy: 'other',
+        moduleKind: 'other',
+        status: 'failure',
+        qualityScore: 0,
+        revisionCount: repairCount,
+        totalTokensUsed: (totalIn || 0) + (totalOut || 0),
+        durationMs: Date.now() - Date.parse(createdAt),
+        violations: [],
+        errorPatterns: [failedCommand?.command || 'Unknown error'],
+        successfulPatterns: [],
+        timestamp: nowIso(),
+      });
+      await memoryManager.recordOutcome({
+        requirement: options.requirement,
+        ok: false,
+        summary: 'Failed validation steps, exceeded max repairs.',
+        filesModified: patchStats ? [...snapshots.keys()] : [],
+        llmCalls: step + 1,
+        durationMs: Date.now() - Date.parse(createdAt),
+        errors: [failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed'],
+        lessons: ['Agent patch failed validation commands.'],
       });
       safeReportProgress(options.progress, { phase: 'failed', pct: 100, message: finalSummary.error ?? 'failed' });
       return { ok: false, runId, runDir: dir, summary: finalSummary };

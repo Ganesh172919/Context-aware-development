@@ -162,6 +162,77 @@ export default function ApiReferencePage(): ReactNode {
           </div>
         </section>
 
+        {/* ─── Interactive API Playground ─── */}
+        <section className="cos-section" style={{ background: 'var(--ifm-color-emphasis-100)', padding: '4rem 0' }}>
+          <div className="container">
+            <div className="cos-section__header">
+              <span className="cos-section__eyebrow">🛠️ Try It Out</span>
+              <Heading as="h2" className="cos-section__title">Interactive API Playground</Heading>
+              <p className="cos-section__description">
+                Test the ContextOS agent endpoint right from your browser.
+              </p>
+            </div>
+            
+            <div style={{
+              maxWidth: 800, margin: '0 auto', background: 'var(--ifm-background-color)', 
+              borderRadius: 'var(--cos-radius-xl)', padding: '2rem', 
+              boxShadow: 'var(--cos-shadow-lg)', border: '1px solid var(--cos-gray-200)'
+            }}>
+              <div style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
+                <span className="cos-api-card__method cos-api-card__method--post" style={{ padding: '0.5rem 1rem', fontSize: '1rem' }}>POST</span>
+                <code className="cos-api-card__path" style={{ padding: '0.5rem 1rem', fontSize: '1rem', flex: 1 }}>/api/v1/agent/generate</code>
+              </div>
+              
+              <div style={{ marginBottom: '1.5rem' }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600 }}>Request Body (JSON)</label>
+                <textarea 
+                  readOnly
+                  style={{ 
+                    width: '100%', height: '120px', fontFamily: 'monospace', fontSize: '0.9rem',
+                    padding: '1rem', borderRadius: 'var(--cos-radius-md)', border: '1px solid var(--cos-gray-300)',
+                    background: 'var(--cos-gray-50)', color: 'var(--cos-gray-800)'
+                  }}
+                  value={`{\n  "requirement": "Add a new API endpoint for user profile retrieval.",\n  "framework": "express",\n  "includeTests": true\n}`}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.5rem' }}>
+                <button 
+                  className="cos-btn cos-btn--primary"
+                  onClick={(e) => {
+                    const btn = e.currentTarget;
+                    const resDiv = document.getElementById('api-playground-response');
+                    if (resDiv) {
+                      btn.textContent = 'Simulating...';
+                      btn.style.opacity = '0.7';
+                      setTimeout(() => {
+                        resDiv.style.display = 'block';
+                        btn.textContent = 'Send Request';
+                        btn.style.opacity = '1';
+                      }, 1200);
+                    }
+                  }}
+                >
+                  Send Request
+                </button>
+              </div>
+
+              <div id="api-playground-response" style={{ display: 'none' }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, color: 'var(--cos-success-600)' }}>Response (200 OK)</label>
+                <textarea 
+                  readOnly
+                  style={{ 
+                    width: '100%', height: '180px', fontFamily: 'monospace', fontSize: '0.9rem',
+                    padding: '1rem', borderRadius: 'var(--cos-radius-md)', border: '1px solid var(--cos-success-300)',
+                    background: '#f0fdf4', color: '#166534'
+                  }}
+                  value={`{\n  "status": "success",\n  "runId": "cad-run-9f8a7b6c",\n  "patch": {\n    "operations": [\n      { "op": "create", "path": "src/routes/profile.ts" },\n      { "op": "update", "path": "src/app.ts" }\n    ]\n  },\n  "validation_passed": true\n}`}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ─── Content ─── */}
         <section className="cos-section">
           <div className="container">

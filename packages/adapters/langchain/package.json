@@ -1,0 +1,23 @@
+{
+  "name": "@contextos/langchain-adapter",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "context-aware-development": "file:../../..",
+    "@langchain/core": "^0.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  }
+}

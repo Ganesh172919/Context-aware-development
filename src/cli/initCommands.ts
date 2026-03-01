@@ -235,7 +235,9 @@ async function initializeScaffolding(
   const iterationsRoot = layout.iterationsRoot;
   const registriesRoot = layout.registriesRoot;
 
+  const cadDir = path.join(projectRoot, '.cad');
   const directories = [
+    cadDir,
     contextRoot,
     path.join(contextRoot, 'units'),
     iterationsRoot,
@@ -246,6 +248,12 @@ async function initializeScaffolding(
   await Promise.all(directories.map((dir) => fs.mkdir(dir, { recursive: true })));
 
   const files: FileSeed[] = [
+    { 
+      path: path.join(cadDir, 'config.json'), 
+      content: JSON.stringify({
+        llm: { provider: 'gemini', model: 'gemini-2.5-flash' }
+      }, null, 2) + '\n'
+    },
     { path: path.join(contextRoot, 'seed_context.md'), content: renderSeedContext(date) },
     { path: path.join(contextRoot, 'README.md'), content: renderContextReadme() },
     { path: path.join(iterationsRoot, 'README.md'), content: renderIterationsReadme() },

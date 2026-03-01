@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 
-export type LlmProvider = 'openai' | 'anthropic' | 'ollama' | 'mock';
+export type LlmProvider = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock';
 
 export type LlmMessage = {
   role: 'system' | 'user' | 'assistant';
@@ -28,17 +30,54 @@ function env(name: string): string | null {
   return value && value.length > 0 ? value : null;
 }
 
+// ---------------------------------------------------------------------------
+// .cad/secrets.json credential store
+// ---------------------------------------------------------------------------
+
+let _cachedSecrets: Record<string, string> | null | undefined;
+
+function loadSecretsFile(): Record<string, string> {
+  if (_cachedSecrets !== undefined) return _cachedSecrets ?? {};
+  const projectRoot = env('CAD_PROJECT_ROOT') ?? process.cwd();
+  const secretsPath = path.join(projectRoot, '.cad', 'secrets.json');
+  try {
+    const raw = readFileSync(secretsPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      _cachedSecrets = parsed as Record<string, string>;
+      return _cachedSecrets;
+    }
+  } catch {
+    // file not found or invalid — that's fine
+  }
+  _cachedSecrets = null;
+  return {};
+}
+
+/** Resolve a config value from env vars first, then .cad/secrets.json fallback. */
+function secret(name: string): string | null {
+  return env(name) ?? (loadSecretsFile()[name]?.trim() || null);
+}
+
+/** Reset cached secrets (useful for testing). */
+export function resetSecretsCache(): void {
+  _cachedSecrets = undefined;
+}
+
 function inferProvider(): LlmProvider | null {
   const explicit = env('CAD_LLM_PROVIDER');
   if (
     explicit === 'openai' ||
     explicit === 'anthropic' ||
+    explicit === 'gemini' ||
     explicit === 'ollama' ||
     explicit === 'mock'
   )
     return explicit;
-  if (env('CAD_OPENAI_API_KEY') || env('OPENAI_API_KEY')) return 'openai';
-  if (env('CAD_ANTHROPIC_API_KEY') || env('ANTHROPIC_API_KEY')) return 'anthropic';
+  if (secret('CAD_OPENAI_API_KEY') || env('OPENAI_API_KEY')) return 'openai';
+  if (secret('CAD_ANTHROPIC_API_KEY') || env('ANTHROPIC_API_KEY')) return 'anthropic';
+  if (secret('CAD_GEMINI_API_KEY') || env('GEMINI_API_KEY') || env('GOOGLE_API_KEY'))
+    return 'gemini';
   if (env('CAD_OLLAMA_HOST') || env('OLLAMA_HOST')) return 'ollama';
   return null;
 }
@@ -225,8 +264,46 @@ function anthropicBaseUrl(): string {
   return env('CAD_ANTHROPIC_BASE_URL') ?? 'https://api.anthropic.com/v1';
 }
 
+function geminiBaseUrl(): string {
+  return env('CAD_GEMINI_BASE_URL') ?? 'https://generativelanguage.googleapis.com/v1beta';
+}
+
 function ollamaBaseUrl(): string {
   return env('CAD_OLLAMA_HOST') ?? env('OLLAMA_HOST') ?? 'http://localhost:11434';
+}
+
+function extractTextFromGemini(data: unknown): {
+  text: string;
+  usage?: { in?: number; out?: number };
+} {
+  if (!data || typeof data !== 'object') return { text: '' };
+  const obj = data as Record<string, unknown>;
+  const candidates = obj.candidates;
+  let text = '';
+  if (Array.isArray(candidates) && candidates.length > 0) {
+    const first = candidates[0] as Record<string, unknown>;
+    const content = first.content as Record<string, unknown> | undefined;
+    const parts = content?.parts;
+    if (Array.isArray(parts)) {
+      for (const part of parts) {
+        if (part && typeof part === 'object') {
+          const t = (part as Record<string, unknown>).text;
+          if (typeof t === 'string') text += t;
+        }
+      }
+    }
+  }
+  const usageMeta = obj.usageMetadata as Record<string, unknown> | undefined;
+  const inTokens =
+    typeof usageMeta?.promptTokenCount === 'number' ? usageMeta.promptTokenCount : undefined;
+  const outTokens =
+    typeof usageMeta?.candidatesTokenCount === 'number'
+      ? usageMeta.candidatesTokenCount
+      : undefined;
+  const usageOut: { in?: number; out?: number } = {};
+  if (inTokens !== undefined) usageOut.in = inTokens;
+  if (outTokens !== undefined) usageOut.out = outTokens;
+  return { text, ...(Object.keys(usageOut).length > 0 ? { usage: usageOut } : {}) };
 }
 
 export async function callLlm(options: {
@@ -275,7 +352,7 @@ export async function callLlm(options: {
   }
 
   if (provider === 'openai') {
-    const apiKey = env('CAD_OPENAI_API_KEY') ?? env('OPENAI_API_KEY');
+    const apiKey = secret('CAD_OPENAI_API_KEY') ?? env('OPENAI_API_KEY');
     if (!apiKey) {
       return {
         ok: false,
@@ -350,7 +427,7 @@ export async function callLlm(options: {
   }
 
   if (provider === 'anthropic') {
-    const apiKey = env('CAD_ANTHROPIC_API_KEY') ?? env('ANTHROPIC_API_KEY');
+    const apiKey = secret('CAD_ANTHROPIC_API_KEY') ?? env('ANTHROPIC_API_KEY');
     if (!apiKey) {
       return {
         ok: false,
@@ -432,6 +509,92 @@ export async function callLlm(options: {
     };
   }
 
+  // --- Google Gemini provider ---
+  if (provider === 'gemini') {
+    const apiKey = secret('CAD_GEMINI_API_KEY') ?? env('GEMINI_API_KEY') ?? env('GOOGLE_API_KEY');
+    if (!apiKey) {
+      return {
+        ok: false,
+        provider,
+        model: options.model ?? 'unknown',
+        content: '',
+        error: 'Missing Gemini API key. Set CAD_GEMINI_API_KEY, GEMINI_API_KEY, or GOOGLE_API_KEY.'
+      };
+    }
+
+    const model =
+      options.model ??
+      (options.modelPreference === 'quality'
+        ? env('CAD_GEMINI_MODEL_QUALITY')
+        : options.modelPreference === 'cost'
+          ? env('CAD_GEMINI_MODEL_COST')
+          : env('CAD_GEMINI_MODEL')) ??
+      env('CAD_GEMINI_MODEL') ??
+      'gemini-2.0-flash';
+
+    const geminiMessages = options.messages.map((m) => {
+      if (m.role === 'system')
+        return { role: 'user' as const, parts: [{ text: `[SYSTEM INSTRUCTION]\n${m.content}` }] };
+      return {
+        role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
+        parts: [{ text: m.content }]
+      };
+    });
+
+    // Gemini doesn't allow consecutive same-role messages, merge if needed
+    const mergedMessages: typeof geminiMessages = [];
+    for (const msg of geminiMessages) {
+      const prev = mergedMessages[mergedMessages.length - 1];
+      if (prev && prev.role === msg.role) {
+        prev.parts.push(...msg.parts);
+      } else {
+        mergedMessages.push({ ...msg, parts: [...msg.parts] });
+      }
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(`${geminiBaseUrl()}/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: mergedMessages,
+          generationConfig: {
+            temperature: options.temperature ?? 0.2,
+            ...(options.jsonOnly ? { responseMimeType: 'application/json' } : {})
+          }
+        })
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { ok: false, provider, model, content: '', error: message };
+    }
+
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      const message =
+        data && typeof data === 'object'
+          ? JSON.stringify((data as Record<string, unknown>).error ?? data)
+          : `HTTP ${res.status}`;
+      return { ok: false, provider, model, content: '', error: message };
+    }
+    const extracted = extractTextFromGemini(data);
+    return {
+      ok: true,
+      provider,
+      model,
+      content: extracted.text,
+      ...(extracted.usage?.in !== undefined ? { inputTokens: extracted.usage.in } : {}),
+      ...(extracted.usage?.out !== undefined ? { outputTokens: extracted.usage.out } : {})
+    };
+  }
+
+  // --- Ollama provider ---
   const model = options.model ?? env('CAD_OLLAMA_MODEL') ?? 'llama3.1';
   const url = `${ollamaBaseUrl()}/api/chat`;
   const seedText = options.messages.map((m) => m.content).join('\n');

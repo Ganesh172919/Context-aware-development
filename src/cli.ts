@@ -55,6 +55,7 @@ import { createCostCommands } from './cli/costCommands.js';
 import { createWorkflowCommands } from './cli/workflowCommands.js';
 import { createLocalCommands } from './cli/localCommands.js';
 import { createRunnerCommands } from './cli/runnerCommands.js';
+import { createDaemonCommands } from './cli/daemonCli.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
 import { bootstrapServer, shutdownServer } from './server/bootstrap.js';
@@ -142,6 +143,7 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createWorkflowCommands());
   program.addCommand(createLocalCommands());
   program.addCommand(createRunnerCommands());
+  program.addCommand(createDaemonCommands());
 
   program
     .command('check')

@@ -7,6 +7,7 @@ import { resolveCloudClient, writeJson } from './cloudV2Common.js';
 import { resolveProjectLayout } from '../runtime/projectLayout.js';
 import { runAgentEvalSuite } from '../agent/eval/agentEval.js';
 import { listLocalRuns, readRunSummary, runLocalAgent } from '../agent/localAgent.js';
+import { CadAgent } from '../agent/agentFacade.js';
 import { appendRunEvent, runDir, writeRunCancelToken } from '../agent/runStore.js';
 import { applyPatchToGitRoot } from '../shared/gitApplyPatch.js';
 import { execShell } from '../local/exec.js';
@@ -182,9 +183,13 @@ export function createAgentCommands(): Command {
 
   cmd
     .command('run')
-    .description('Create a new autonomous agent run')
+    .description('Unified autonomous agent run (auto-selects local or cloud execution)')
     .requiredOption('--requirement <text>', 'High-level requirement')
-    .option('--project <id>', 'Project id (defaults to linked Cloud project)')
+    .option('--mode <mode>', 'Workspace mode: staged|inplace', 'staged')
+    .option('--use-advanced', 'Use the complex autonomous multi-step agent', false)
+    .option('--apply', 'Apply patch.diff to the project root', false)
+    .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
+    .option('--model <name>', 'Model name override')
     .option(
       '--model-preference <pref>',
       'Model routing preference: balanced|quality|cost',
@@ -194,32 +199,40 @@ export function createAgentCommands(): Command {
     .action(
       async (options: {
         requirement: string;
-        project?: string;
+        mode?: string;
+        useAdvanced?: boolean;
+        apply?: boolean;
+        provider?: string;
+        model?: string;
         modelPreference?: string;
         json?: boolean;
       }) => {
-        const { client, projectId } = await resolveCloudClient({ requireProjectId: false });
-        const resolvedProject = options.project?.trim() || projectId;
-        if (!resolvedProject) {
-          throw new Error(
-            'Project id is required. Pass --project <id> or link one with `cad cloud link --project <id>`.'
-          );
-        }
-        const created = await client.createAgentRun({
-          projectId: resolvedProject,
+        const layout = await resolveProjectLayout();
+        const mode = (options.mode ?? 'staged').trim().toLowerCase() as 'staged' | 'inplace';
+
+        const result = await CadAgent.run({
+          projectRoot: layout.projectRoot,
           requirement: options.requirement.trim(),
-          modelPreference: (options.modelPreference ?? 'balanced') as
-            | 'balanced'
-            | 'quality'
-            | 'cost'
+          ...(options.useAdvanced !== undefined ? { useAdvancedAgent: options.useAdvanced } : {}),
+          mode,
+          ...(options.provider !== undefined ? { provider: options.provider } : {}),
+          ...(options.model !== undefined ? { model: options.model } : {}),
+          ...(options.modelPreference !== undefined ? { modelPreference: options.modelPreference as any } : {}),
+          validate: true,
         });
+
         if (options.json) {
-          writeJson(created);
+          writeJson(result);
+          if (!result.ok) process.exitCode = 1;
           return;
         }
+
         process.stdout.write(
-          `Created run ${created.run.id} (${created.run.status}) for project ${created.run.project_id}\n`
+          `run_id: ${result.runId}\nstatus: ${result.ok ? 'completed' : 'failed'}\nartifacts: ${result.artifactsDir}\n`
         );
+        if (!result.ok) {
+          process.exitCode = 1;
+        }
       }
     );
 

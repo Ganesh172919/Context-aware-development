@@ -46,6 +46,9 @@ export type {
 export { AgentRunner } from './agentRunner.js';
 export type { AgentRunResult, AgentRunnerOptions } from './agentRunner.js';
 
+export { CadAgent } from '../agent/agentFacade.js';
+export type { CadAgentRunOptions } from '../agent/agentFacade.js';
+
 export { PluginRuntime } from './pluginRuntime.js';
 export type { PluginRunOptions, PluginRuntimeOptions } from './pluginRuntime.js';
 
