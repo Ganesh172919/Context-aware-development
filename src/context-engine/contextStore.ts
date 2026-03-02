@@ -25,25 +25,51 @@ import { parseContextUnitsFromFile, type ParsedContextUnit } from './io.js';
 import { formatContextUnitAsYaml } from './serialize.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { mapWithConcurrency } from '../shared/concurrency.js';
+import { IncrementalCache } from './incrementalCache.js';
 
 export type ContextValidationResult = {
   ok: boolean;
   errors: string[];
 };
 
+export interface ContextStoreOptions {
+  rootDir: string;
+  enableCache?: boolean;
+  cacheDir?: string;
+  cacheTTL?: number;
+}
+
 export class ContextStore {
   private readonly rootDir: string;
   private readonly listConcurrency = 16;
+  private readonly cache: IncrementalCache;
 
-  constructor(options: { rootDir: string }) {
+  constructor(options: ContextStoreOptions) {
     this.rootDir = options.rootDir;
+    const cacheDir = options.cacheDir ?? path.join(this.rootDir, '..', '.cad', 'cache');
+    this.cache = new IncrementalCache({
+      cacheDir,
+      enabled: options.enableCache ?? true,
+      maxAge: options.cacheTTL
+    });
   }
 
   async list(): Promise<ParsedContextUnit[]> {
+    await this.cache.loadIndex();
     const files = await this.findContextFiles();
-    const parsedByFile = await mapWithConcurrency(files, this.listConcurrency, (file) =>
-      parseContextUnitsFromFile(file)
-    );
+
+    // Use cache-aware parsing
+    const parsedByFile = await mapWithConcurrency(files, this.listConcurrency, async (file) => {
+      const cached = await this.cache.getCachedUnits(file);
+      if (cached) {
+        return cached;
+      }
+
+      const units = await parseContextUnitsFromFile(file);
+      await this.cache.updateCache(file, units);
+      return units;
+    });
+
     const all = parsedByFile.flat();
     const byId = new Map<string, ParsedContextUnit>();
     for (const unit of all) {
@@ -55,6 +81,10 @@ export class ContextStore {
       }
       byId.set(unit.id, unit);
     }
+
+    // Save updated cache
+    await this.cache.saveIndex();
+
     return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
   }
 
@@ -138,6 +168,10 @@ export class ContextStore {
     await atomicWriteFile(outFile, `${formatContextUnitAsYaml(parsed.data)}\n`, {
       encoding: 'utf8'
     });
+
+    // Invalidate cache for this file
+    this.cache.invalidateFile(outFile);
+
     return stored;
   }
 
@@ -161,6 +195,9 @@ export class ContextStore {
       formatContextUnitAsYaml(parsed.data)
     );
     await atomicWriteFile(existing.__meta.file, updatedRaw, { encoding: 'utf8' });
+
+    // Invalidate cache for this file
+    this.cache.invalidateFile(existing.__meta.file);
 
     return stored;
   }
@@ -191,6 +228,28 @@ export class ContextStore {
   async writeFile(filePath: string, contents: string): Promise<void> {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     await atomicWriteFile(filePath, contents, { encoding: 'utf8' });
+  }
+
+  /**
+   * Get cache statistics for monitoring
+   */
+  getCacheStats(): { files: number; units: number; age: number } {
+    return this.cache.getStats();
+  }
+
+  /**
+   * Clear the cache (useful for debugging or forcing re-parse)
+   */
+  async clearCache(): Promise<void> {
+    await this.cache.clear();
+  }
+
+  /**
+   * Warm up the cache by pre-loading all files
+   */
+  async warmCache(): Promise<void> {
+    const files = await this.findContextFiles();
+    await this.cache.warmup(files, (file) => parseContextUnitsFromFile(file));
   }
 
   private nextId(existingIds: string[]): string {
