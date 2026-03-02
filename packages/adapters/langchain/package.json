@@ -13,9 +13,14 @@
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "context-aware-development": "file:../../..",
-    "@langchain/core": "^0.3.0"
+  "peerDependencies": {
+    "context-aware-development": ">=0.5.0",
+    "@langchain/core": ">=0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@langchain/core": {
+      "optional": false
+    }
   },
   "devDependencies": {
     "typescript": "^5.9.2"

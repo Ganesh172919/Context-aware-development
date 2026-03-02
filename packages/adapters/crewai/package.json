@@ -13,8 +13,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "context-aware-development": "file:../../.."
+  "peerDependencies": {
+    "context-aware-development": ">=0.5.0"
   },
   "devDependencies": {
     "typescript": "^5.9.2"
