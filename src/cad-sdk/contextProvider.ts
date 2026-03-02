@@ -677,6 +677,131 @@ export class ContextProvider {
     }
   }
 
+  /**
+   * @public
+   * Build and return the typed CognitionGraph snapshot (JSON-serializable).
+   * This is the canonical graph API — returns a pure data snapshot, not a class.
+   *
+   * The returned object includes graph structure, metrics, cache key, and
+   * whether the result was served from cache.
+   *
+   * @see src/cognition/graph.ts for the CognitionGraph type
+   */
+  async getCognitionGraph(options?: {
+    includeRuntime?: boolean;
+  }): Promise<{
+    graph: import('../cognition/graph.js').CognitionGraph;
+    metrics: import('../cognition/graph.js').CognitionGraphMetrics;
+    key: string;
+    cacheHit: boolean;
+  }> {
+    const { buildCognitionGraph, computeGraphMetrics } = await import(
+      '../cognition/graph.js'
+    );
+
+    const layout = await this.resolveLayout();
+    const { key } = await this.computeContextCacheFingerprintKey(layout);
+
+    // Load all store data
+    const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
+    const units = await ctxStore.list();
+    const goalStore = new GoalStore({ registryPath: this.goalsRegistryPath });
+    const goals = await goalStore.list();
+
+    let components: Array<{ id: string; status: string; dependencies: string[]; related: string[] }> = [];
+    try {
+      const compStore = new ComponentStore({ registryPath: this.componentRegistryPath });
+      const compList = await compStore.list();
+      components = compList.map((c) => ({
+        id: c.id,
+        status: c.status ?? 'active',
+        dependencies: c.relationships?.dependencies ?? [],
+        related: c.relationships?.related ?? [],
+      }));
+    } catch {
+      // No component registry
+    }
+
+    const graph = buildCognitionGraph({
+      context_units: units.map((u) => ({
+        id: u.id,
+        type: u.type,
+        related: u.related ?? [],
+        scope_components: u.scope?.components ?? [],
+      })),
+      goals: goals.map((g) => ({
+        id: g.id,
+        status: g.status,
+        related_context: g.related_context ?? [],
+      })),
+      decisions: [],
+      invariants: [],
+      components,
+      iterations: [],
+    });
+
+    const metrics = computeGraphMetrics(graph);
+
+    return { graph, metrics, key, cacheHit: false };
+  }
+
+  /**
+   * @public
+   * Watch store roots for changes and emit "snapshot changed" events.
+   * Uses debouncing to batch rapid filesystem events.
+   *
+   * Returns a disposable to stop watching.
+   */
+  watchStores(
+    onChange: (event: {
+      changedRoots: string[];
+      snapshotKey: string;
+      timestamp: string;
+    }) => void,
+    options?: { debounceMs?: number },
+  ): { dispose: () => void } {
+    const debounceMs = options?.debounceMs ?? 300;
+    const changedRoots = new Set<string>();
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const flush = async () => {
+      if (changedRoots.size === 0) return;
+      const roots = [...changedRoots];
+      changedRoots.clear();
+
+      try {
+        const layout = await this.resolveLayout();
+        const { key } = await this.computeContextCacheFingerprintKey(layout);
+        onChange({
+          changedRoots: roots,
+          snapshotKey: key,
+          timestamp: new Date().toISOString(),
+        });
+      } catch {
+        // Best effort
+      }
+    };
+
+    const watcher = fsSync.watch(
+      this.contextRootDir,
+      { recursive: true },
+      (_eventType, filename) => {
+        if (filename && !filename.includes('index.md')) {
+          changedRoots.add('Context');
+          if (debounceTimer) clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => void flush(), debounceMs);
+        }
+      },
+    );
+
+    return {
+      dispose: () => {
+        watcher.close();
+        if (debounceTimer) clearTimeout(debounceTimer);
+      },
+    };
+  }
+
   async explainPackage(options?: ExplainPackageOptions): Promise<ContextPackageExplanation> {
     const pkg = await this.buildPackage({
       ...(options ?? {}),

@@ -58,7 +58,6 @@ import { createRunnerCommands } from './cli/runnerCommands.js';
 import { createDaemonCommands } from './cli/daemonCli.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
-import { bootstrapServer, shutdownServer } from './server/bootstrap.js';
 
 // Keep stdout clean for command outputs (IDs, JSON, etc.) by default.
 // Structured logs should go to stderr unless the caller explicitly overrides.
@@ -92,26 +91,12 @@ export function createProgram(options: { version: string }): Command {
       'Cache policy: read-write|read-only (default: CAD_CACHE_POLICY or read-write)'
     );
 
+  // Minimal CLI bootstrap — no server infrastructure needed for CLI commands.
+  // Stores, caches, and providers are already lazy-initialized on first use.
   program.hook('preAction', async () => {
     const opts = program.opts<{ cachePolicy?: string }>();
     if (opts.cachePolicy !== undefined) {
       process.env.CAD_CACHE_POLICY = resolveCachePolicy(opts.cachePolicy);
-    }
-
-    // Initialize infrastructure (config, logger, metrics, secrets)
-    try {
-      await bootstrapServer({
-        skipScheduler: true,   // CLI commands are short-lived
-        skipAlerts: true,      // No alert loop for CLI
-        skipSecrets: true,
-        skipDatabase: true,
-        skipHealthChecks: true,
-        skipHotReload: true,
-        skipWorkers: true,
-        skipGrpc: true,
-      });
-    } catch {
-      // Non-fatal — CLI works without infrastructure
     }
   });
 
@@ -177,8 +162,6 @@ if (isDirectRun) {
       const cliError = toCliError(err);
       writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
       process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
-    })
-    .finally(async () => {
-      await shutdownServer();
     });
 }
+

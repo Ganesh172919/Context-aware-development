@@ -276,7 +276,7 @@ export function createAgentCommands(): Command {
       'Validation commands override (replaces defaults). Example: --validation \"npm test\"',
       []
     )
-    .option('--provider <name>', 'LLM provider: openai|anthropic|ollama|mock')
+    .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
     .option('--model <name>', 'Model name override')
     .option(
       '--model-preference <pref>',
@@ -300,8 +300,8 @@ export function createAgentCommands(): Command {
       }) => {
         const layout = await resolveProjectLayout();
         const providerRaw = options.provider ? options.provider.trim() : null;
-        if (providerRaw && !['openai', 'anthropic', 'ollama', 'mock'].includes(providerRaw)) {
-          throw new Error('Invalid --provider, expected openai|anthropic|ollama|mock');
+        if (providerRaw && !['openai', 'anthropic', 'gemini', 'ollama', 'mock'].includes(providerRaw)) {
+          throw new Error('Invalid --provider, expected openai|anthropic|gemini|ollama|mock');
         }
         const mode = (options.mode ?? 'staged').trim().toLowerCase();
         if (!['staged', 'inplace'].includes(mode)) {
@@ -339,7 +339,7 @@ export function createAgentCommands(): Command {
           validate,
           ...(options.validation.length > 0 ? { validation: options.validation } : {}),
           ...(providerRaw
-            ? { provider: providerRaw as 'openai' | 'anthropic' | 'ollama' | 'mock' }
+            ? { provider: providerRaw as 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock' }
             : {}),
           ...(options.model ? { model: options.model.trim() } : {}),
           modelPreference: (options.modelPreference ?? 'balanced') as

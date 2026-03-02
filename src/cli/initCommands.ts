@@ -249,9 +249,32 @@ async function initializeScaffolding(
 
   const files: FileSeed[] = [
     { 
-      path: path.join(cadDir, 'config.json'), 
+      path: path.join(cadDir, 'config.yaml'), 
+      content: [
+        '# ContextOS project configuration',
+        '# Env vars (CAD_*) override these values. See docs/CLI_REFERENCE.md for details.',
+        '',
+        'llm:',
+        '  provider: gemini',
+        '  model: gemini-2.5-flash',
+        '',
+        '# daemon:',
+        '#   port: 7483',
+        '#   host: 127.0.0.1',
+        '',
+        '# budgets:',
+        '#   maxTokens: 16000',
+        '#   maxUnits: 50',
+        '',
+      ].join('\n')
+    },
+    {
+      path: path.join(cadDir, 'secrets.example.json'),
       content: JSON.stringify({
-        llm: { provider: 'gemini', model: 'gemini-2.5-flash' }
+        _comment: 'Copy this file to secrets.json and fill in your API keys. Never commit secrets.json.',
+        OPENAI_API_KEY: '',
+        ANTHROPIC_API_KEY: '',
+        GEMINI_API_KEY: '',
       }, null, 2) + '\n'
     },
     { path: path.join(contextRoot, 'seed_context.md'), content: renderSeedContext(date) },

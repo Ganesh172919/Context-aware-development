@@ -33,6 +33,8 @@ describe.sequential('cad init', () => {
 
       const requiredFiles = [
         '.cad/project.json',
+        '.cad/config.yaml',
+        '.cad/secrets.example.json',
         'Context/seed_context.md',
         'Context/README.md',
         'Context/index.md',
@@ -46,6 +48,11 @@ describe.sequential('cad init', () => {
       for (const relPath of requiredFiles) {
         await fs.access(path.join(tmpRoot, relPath));
       }
+
+      // config.json must NOT exist (replaced by config.yaml)
+      await expect(fs.access(path.join(tmpRoot, '.cad', 'config.json'))).rejects.toThrow();
+      // secrets.json must NOT be created (only the example template)
+      await expect(fs.access(path.join(tmpRoot, '.cad', 'secrets.json'))).rejects.toThrow();
 
       const components = await new ComponentStore({
         registryPath: path.join(
