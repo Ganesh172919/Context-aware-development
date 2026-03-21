@@ -60,11 +60,14 @@ function decodeVectorFromBase64(raw: string, dims: number): Float32Array | undef
   return new Float32Array(view);
 }
 
-function parseEmbeddingCacheFile(raw: unknown, expected: {
-  fingerprint: string;
-  provider: string;
-  model: string;
-}): EmbeddingCacheFile | undefined {
+function parseEmbeddingCacheFile(
+  raw: unknown,
+  expected: {
+    fingerprint: string;
+    provider: string;
+    model: string;
+  }
+): EmbeddingCacheFile | undefined {
   const obj = asRecord(raw);
   if (!obj) return undefined;
   if (obj.version !== EMBEDDING_CACHE_VERSION) return undefined;
@@ -73,7 +76,11 @@ function parseEmbeddingCacheFile(raw: unknown, expected: {
   if (obj.model !== expected.model) return undefined;
   if (typeof obj.generated_at !== 'string') return undefined;
   if (typeof obj.dims !== 'number' || !Number.isFinite(obj.dims) || obj.dims <= 0) return undefined;
-  if (typeof obj.units_count !== 'number' || !Number.isFinite(obj.units_count) || obj.units_count < 0)
+  if (
+    typeof obj.units_count !== 'number' ||
+    !Number.isFinite(obj.units_count) ||
+    obj.units_count < 0
+  )
     return undefined;
   const vectors = asRecord(obj.vectors_by_id);
   if (!vectors) return undefined;
@@ -187,9 +194,7 @@ export async function warmEmbeddingCache(options: {
 
   for (const [id, vector] of options.vectors.entries()) {
     if (vector.length !== dims) {
-      throw new Error(
-        `Embedding dims mismatch for ${id}: expected ${dims} got ${vector.length}`
-      );
+      throw new Error(`Embedding dims mismatch for ${id}: expected ${dims} got ${vector.length}`);
     }
   }
 
@@ -287,4 +292,3 @@ export async function getEmbeddingCacheStatus(options: {
     units_count: parsed.units_count
   };
 }
-

@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { computeMetricsSummary } from '../analytics/metrics.js';
 import { buildAdoptionSnapshot } from '../analytics/adoptionSnapshot.js';
 import { buildProductMetricsSnapshot } from '../analytics/productMetricsSnapshot.js';
+import { listLocalRuns } from '../agent/localAgent.js';
 import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import { computeContextReview } from '../context-engine/contextReview.js';
@@ -217,6 +218,7 @@ export function createMetricsCommands(): Command {
       '--feedback-file <path>',
       'Retrieval feedback JSONL file (default: .cad/feedback/events.jsonl)'
     )
+    .option('--agent-cost', 'Include local agent run cost summaries from .cad/runs')
     .option('--suggestions-dir <path>', 'Context suggestion directory (default: .cad/suggestions)')
     .option(
       '--include-deprecated-context',
@@ -236,6 +238,7 @@ export function createMetricsCommands(): Command {
         sessionsDir?: string;
         analyticsFile?: string;
         feedbackFile?: string;
+        agentCost?: boolean;
         suggestionsDir?: string;
         includeDeprecatedContext?: boolean;
         loadMode: string;
@@ -391,6 +394,7 @@ export function createMetricsCommands(): Command {
             ...(options.suggestionsDir ? { suggestionsDir: options.suggestionsDir } : {})
           }).catch(() => [])
         ]);
+        const agentRuns = options.agentCost ? await listLocalRuns(projectRoot) : undefined;
 
         const summary = computeMetricsSummary({
           ...(options.today ? { today: options.today } : {}),
@@ -403,6 +407,7 @@ export function createMetricsCommands(): Command {
           retrieval_feedback_events: feedbackEvents,
           task_sessions: taskSessions,
           productivity_events: productivityEvents,
+          ...(agentRuns ? { agent_runs: agentRuns } : {}),
           include_deprecated_context: options.includeDeprecatedContext ?? false
         });
 
@@ -633,6 +638,14 @@ export function createMetricsCommands(): Command {
             `Retrieval feedback: ${summary.retrieval.feedback_events} events, acceptance=${(
               summary.retrieval.acceptance_rate * 100
             ).toFixed(1)}%\n`
+          );
+        }
+        if (summary.agent_cost) {
+          process.stdout.write(
+            `Agent cost: runs=${summary.agent_cost.total_runs}, tokens=${summary.agent_cost.total_tokens}, estimated_cost_usd=${summary.agent_cost.estimated_cost_usd}, actual_cost_usd=${summary.agent_cost.actual_cost_usd}\n`
+          );
+          process.stdout.write(
+            `Value scoreboard: tokens_saved=${summary.agent_cost.value_scoreboard.tokens_saved}, cost_avoided_usd=${summary.agent_cost.value_scoreboard.cost_avoided_usd}, cache_reuse_rate=${(summary.agent_cost.value_scoreboard.cache_reuse_rate * 100).toFixed(1)}%, failure_rate=${(summary.agent_cost.value_scoreboard.failure_rate * 100).toFixed(1)}%\n`
           );
         }
         process.stdout.write(

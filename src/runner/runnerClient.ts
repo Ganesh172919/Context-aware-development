@@ -188,7 +188,10 @@ export function createRunnerClient(options: RunnerClientOptions): {
       const pluginId = input.pluginId.trim();
       if (!pluginId) throw new Error('pluginId is required');
 
-      const { res, buf } = await getBinary(`/api/v3/plugins/${encodeURIComponent(pluginId)}/artifact`, 'runner');
+      const { res, buf } = await getBinary(
+        `/api/v3/plugins/${encodeURIComponent(pluginId)}/artifact`,
+        'runner'
+      );
 
       const sha = res.headers.get('x-contextos-artifact-sha256');
       const sizeRaw = res.headers.get('x-contextos-artifact-size');

@@ -92,7 +92,10 @@ export interface CostReport {
   /** Total operations. */
   totalOperations: number;
   /** Cost per operation type. */
-  byOperation: Record<string, { count: number; totalTokens: number; totalCostUsd: number; avgCostUsd: number }>;
+  byOperation: Record<
+    string,
+    { count: number; totalTokens: number; totalCostUsd: number; avgCostUsd: number }
+  >;
   /** Cost per model. */
   byModel: Record<string, { count: number; totalTokens: number; totalCostUsd: number }>;
   /** Period covered. */
@@ -117,21 +120,72 @@ export interface BudgetCheckResult {
 // ---------------------------------------------------------------------------
 
 const DEFAULT_MODEL_PRICING: ModelPricing[] = [
-  { model: 'gpt-4', inputCostPer1k: 0.03, outputCostPer1k: 0.06, maxContextTokens: 128_000, maxOutputTokens: 4096 },
-  { model: 'gpt-4-turbo', inputCostPer1k: 0.01, outputCostPer1k: 0.03, maxContextTokens: 128_000, maxOutputTokens: 4096 },
-  { model: 'gpt-3.5-turbo', inputCostPer1k: 0.0005, outputCostPer1k: 0.0015, maxContextTokens: 16_385, maxOutputTokens: 4096 },
-  { model: 'claude-3-opus', inputCostPer1k: 0.015, outputCostPer1k: 0.075, maxContextTokens: 200_000, maxOutputTokens: 4096 },
-  { model: 'claude-3-sonnet', inputCostPer1k: 0.003, outputCostPer1k: 0.015, maxContextTokens: 200_000, maxOutputTokens: 4096 },
-  { model: 'claude-3-haiku', inputCostPer1k: 0.00025, outputCostPer1k: 0.00125, maxContextTokens: 200_000, maxOutputTokens: 4096 },
-  { model: 'gemini-pro', inputCostPer1k: 0.00025, outputCostPer1k: 0.0005, maxContextTokens: 1_000_000, maxOutputTokens: 8192 },
-  { model: 'gemini-flash', inputCostPer1k: 0.000075, outputCostPer1k: 0.0003, maxContextTokens: 1_000_000, maxOutputTokens: 8192 },
+  {
+    model: 'gpt-4',
+    inputCostPer1k: 0.03,
+    outputCostPer1k: 0.06,
+    maxContextTokens: 128_000,
+    maxOutputTokens: 4096
+  },
+  {
+    model: 'gpt-4-turbo',
+    inputCostPer1k: 0.01,
+    outputCostPer1k: 0.03,
+    maxContextTokens: 128_000,
+    maxOutputTokens: 4096
+  },
+  {
+    model: 'gpt-3.5-turbo',
+    inputCostPer1k: 0.0005,
+    outputCostPer1k: 0.0015,
+    maxContextTokens: 16_385,
+    maxOutputTokens: 4096
+  },
+  {
+    model: 'claude-3-opus',
+    inputCostPer1k: 0.015,
+    outputCostPer1k: 0.075,
+    maxContextTokens: 200_000,
+    maxOutputTokens: 4096
+  },
+  {
+    model: 'claude-3-sonnet',
+    inputCostPer1k: 0.003,
+    outputCostPer1k: 0.015,
+    maxContextTokens: 200_000,
+    maxOutputTokens: 4096
+  },
+  {
+    model: 'claude-3-haiku',
+    inputCostPer1k: 0.00025,
+    outputCostPer1k: 0.00125,
+    maxContextTokens: 200_000,
+    maxOutputTokens: 4096
+  },
+  {
+    model: 'gemini-pro',
+    inputCostPer1k: 0.00025,
+    outputCostPer1k: 0.0005,
+    maxContextTokens: 1_000_000,
+    maxOutputTokens: 8192
+  },
+  {
+    model: 'gemini-flash',
+    inputCostPer1k: 0.000075,
+    outputCostPer1k: 0.0003,
+    maxContextTokens: 1_000_000,
+    maxOutputTokens: 8192
+  }
 ];
 
 // ---------------------------------------------------------------------------
 // Token estimation heuristics
 // ---------------------------------------------------------------------------
 
-const OPERATION_TOKEN_ESTIMATES: Record<string, { inputMultiplier: number; outputMultiplier: number }> = {
+const OPERATION_TOKEN_ESTIMATES: Record<
+  string,
+  { inputMultiplier: number; outputMultiplier: number }
+> = {
   code_generation: { inputMultiplier: 1.0, outputMultiplier: 2.0 },
   code_review: { inputMultiplier: 1.5, outputMultiplier: 0.5 },
   refactoring: { inputMultiplier: 1.2, outputMultiplier: 1.5 },
@@ -139,14 +193,14 @@ const OPERATION_TOKEN_ESTIMATES: Record<string, { inputMultiplier: number; outpu
   planning: { inputMultiplier: 0.5, outputMultiplier: 1.0 },
   documentation: { inputMultiplier: 0.6, outputMultiplier: 1.5 },
   debugging: { inputMultiplier: 1.5, outputMultiplier: 0.8 },
-  architecture_check: { inputMultiplier: 1.0, outputMultiplier: 0.3 },
+  architecture_check: { inputMultiplier: 1.0, outputMultiplier: 0.3 }
 };
 
 const COMPLEXITY_MULTIPLIERS: Record<string, number> = {
   low: 0.5,
   medium: 1.0,
   high: 2.0,
-  critical: 3.0,
+  critical: 3.0
 };
 
 // ---------------------------------------------------------------------------
@@ -160,7 +214,11 @@ export class CostEstimator {
   private readonly maxHistorySize: number;
   private recordCounter = 0;
 
-  constructor(options?: { defaultModel?: string; maxHistorySize?: number; customPricing?: ModelPricing[] }) {
+  constructor(options?: {
+    defaultModel?: string;
+    maxHistorySize?: number;
+    customPricing?: ModelPricing[];
+  }) {
     this.defaultModel = options?.defaultModel ?? 'gpt-4-turbo';
     this.maxHistorySize = options?.maxHistorySize ?? 10_000;
     this.modelPricing = new Map();
@@ -188,7 +246,7 @@ export class CostEstimator {
       model?: string;
       contextSize?: number;
       codeSize?: number;
-    },
+    }
   ): CostEstimate {
     const model = options?.model ?? this.defaultModel;
     const pricing = this.modelPricing.get(model);
@@ -201,14 +259,21 @@ export class CostEstimator {
     }
 
     // Fallback to heuristic estimation
-    const opConfig = OPERATION_TOKEN_ESTIMATES[operation] ?? { inputMultiplier: 1.0, outputMultiplier: 1.0 };
+    const opConfig = OPERATION_TOKEN_ESTIMATES[operation] ?? {
+      inputMultiplier: 1.0,
+      outputMultiplier: 1.0
+    };
     const complexityMult = COMPLEXITY_MULTIPLIERS[complexity] ?? 1.0;
 
     const baseInputTokens = options?.contextSize ?? 2000;
     const baseOutputTokens = options?.codeSize ?? 1000;
 
-    const estimatedInputTokens = Math.round(baseInputTokens * opConfig.inputMultiplier * complexityMult);
-    const estimatedOutputTokens = Math.round(baseOutputTokens * opConfig.outputMultiplier * complexityMult);
+    const estimatedInputTokens = Math.round(
+      baseInputTokens * opConfig.inputMultiplier * complexityMult
+    );
+    const estimatedOutputTokens = Math.round(
+      baseOutputTokens * opConfig.outputMultiplier * complexityMult
+    );
     const estimatedTotalTokens = estimatedInputTokens + estimatedOutputTokens;
 
     const estimatedCostUsd = pricing
@@ -222,7 +287,7 @@ export class CostEstimator {
       estimatedTotalTokens,
       estimatedCostUsd: Math.round(estimatedCostUsd * 100_000) / 100_000,
       confidence: 0.4,
-      method: 'heuristic',
+      method: 'heuristic'
     };
   }
 
@@ -233,7 +298,7 @@ export class CostEstimator {
     const full: CostRecord = {
       ...record,
       id: `cost_${++this.recordCounter}`,
-      timestamp: new Date().toISOString(),
+      timestamp: new Date().toISOString()
     };
 
     this.history.push(full);
@@ -247,7 +312,7 @@ export class CostEstimator {
       operation: record.operation,
       model: record.model,
       tokens: record.inputTokens + record.outputTokens,
-      costUsd: record.costUsd,
+      costUsd: record.costUsd
     });
 
     return full;
@@ -259,7 +324,7 @@ export class CostEstimator {
   checkBudget(
     estimate: CostEstimate,
     remainingBudgetUsd: number,
-    totalBudgetUsd?: number,
+    totalBudgetUsd?: number
   ): BudgetCheckResult {
     const withinBudget = estimate.estimatedCostUsd <= remainingBudgetUsd;
     const remainingAfter = remainingBudgetUsd - estimate.estimatedCostUsd;
@@ -277,7 +342,7 @@ export class CostEstimator {
       withinBudget,
       estimatedCost: estimate.estimatedCostUsd,
       remainingAfter: Math.max(0, remainingAfter),
-      utilizationPercent: Math.round(utilizationPercent * 10) / 10,
+      utilizationPercent: Math.round(utilizationPercent * 10) / 10
     };
     if (warning !== undefined) result.warning = warning;
     return result;
@@ -309,7 +374,12 @@ export class CostEstimator {
 
       // By operation
       if (!byOperation[record.operation]) {
-        byOperation[record.operation] = { count: 0, totalTokens: 0, totalCostUsd: 0, avgCostUsd: 0 };
+        byOperation[record.operation] = {
+          count: 0,
+          totalTokens: 0,
+          totalCostUsd: 0,
+          avgCostUsd: 0
+        };
       }
       byOperation[record.operation]!.count++;
       byOperation[record.operation]!.totalTokens += tokens;
@@ -334,8 +404,8 @@ export class CostEstimator {
       byModel,
       period: {
         from: new Date(since).toISOString(),
-        to: new Date(until).toISOString(),
-      },
+        to: new Date(until).toISOString()
+      }
     };
   }
 
@@ -391,7 +461,7 @@ export class CostEstimator {
       estimatedTotalTokens: avgInput + avgOutput,
       estimatedCostUsd: Math.round(avgCost * 100_000) / 100_000,
       confidence: Math.round(confidence * 100) / 100,
-      method: 'historical',
+      method: 'historical'
     };
   }
 }

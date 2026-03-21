@@ -66,10 +66,19 @@ async function main() {
     { command: npmCmd, args: ['run', 'docs:verify'], label: 'docs:verify' },
     { command: npmCmd, args: ['run', 'adoption:check'], label: 'adoption:check' },
     { command: process.execPath, args: ['dist/cli.js', 'check'], label: 'cad check' },
-    { command: npmCmd, args: ['run', 'vscode:build'], label: 'vscode:build' }
+    { command: npmCmd, args: ['run', 'vscode:build'], label: 'vscode:build' },
+    { command: npmCmd, args: ['run', 'cloud:web:typecheck'], label: 'cloud:web:typecheck' },
+    { command: npmCmd, args: ['run', 'cloud:worker:typecheck'], label: 'cloud:worker:typecheck' },
+    { command: npmCmd, args: ['run', 'website:typecheck'], label: 'website:typecheck' }
   ]);
 
   await run(npmCmd, ['test'], 'test');
+  await runParallel([
+    { command: npmCmd, args: ['run', 'cloud:web:test'], label: 'cloud:web:test' },
+    { command: npmCmd, args: ['run', 'cloud:worker:test'], label: 'cloud:worker:test' },
+    { command: npmCmd, args: ['run', 'website:build'], label: 'website:build' },
+    { command: npmCmd, args: ['run', 'labs:python:smoke'], label: 'labs:python:smoke' }
+  ]);
   await run(npmCmd, ['run', 'test:stability'], 'test:stability');
   await run(npmCmd, ['run', 'test:coverage'], 'test:coverage');
 
@@ -87,6 +96,7 @@ async function main() {
   ]);
 
   await run(npmCmd, ['run', 'perf:bench'], 'perf:bench');
+  await run(npmCmd, ['run', 'vscode:package'], 'vscode:package');
   await run(npmCmd, ['run', 'pack:verify'], 'pack:verify');
 
   const durationMs = Math.round(performance.now() - started);

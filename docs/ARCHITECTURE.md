@@ -5,470 +5,230 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-11
+last_verified: 2026-03-20
 review_cycle_days: 30
 source_of_truth: narrative
-depends_on: []
+depends_on:
+  - README.md
+  - cloud/README.md
+  - context-ide/vscode/README.md
+  - platform/README.md
+  - docs/DAEMON_PROTOCOL.md
+  - research/README.md
 ---
 
-# Architecture (ContextOS / cad)
+# ContextOS Architecture
 
 ## Executive Summary
 
-ContextOS is a **local-first cognitive infrastructure** for agentic software development.
-It stores and validates “decision-shaping memory” (context units, goals, decisions, invariants, components, iterations)
-as plain text (Markdown + YAML), and provides a CLI (`cad`) and SDK (`cad-sdk`) for:
+ContextOS is a CLI-first product for developer workflows that need persistent context, deterministic retrieval, and review-first agent execution.
 
-- validation,
-- indexing,
-- retrieval (budgeted “context packages”),
-- search (full-text and deterministic hashed-vector similarity),
-- observability (metrics),
-- portable sharing (bundle export/import).
+The primary product loop is:
 
-This repository contains research framing under `agent-cognition-research/` and a working MVP implementation under `src/`.
+- `Retrieve`: select the minimum viable context package for a task.
+- `Run`: execute a review-first local agent run with hard budgets and validation.
+- `Optimize`: inspect token/cost traces, waste drivers, cache reuse, and recommended savings actions.
 
-## System Boundaries (What ContextOS is / is not)
+The system is intentionally split into product lanes:
 
-**In scope (current repo):**
+- `core-cli-sdk`: the release-defining surface
+- `cloud-control-plane`: optional hosted coordination
+- `ide`: VS Code wrapper over stable CLI commands
+- `website-docs`: docs and product site
+- `research`: theory and reproducibility corpus
+- `labs-python`: separate experimental runtime lane
 
-- File-backed structured stores (Markdown/YAML) with strict schema validation.
-- CLI workflows for CRUD, validation, indexing, retrieval, export/import.
-- Deterministic “semantic-ish” search using hashed embeddings (feature hashing).
-- A thin VS Code extension scaffold that shells out to `cad`.
+The root npm artifact ships only the CLI and TypeScript SDK entrypoints. Active code that does not ship in the root artifact is expected to sit behind an explicit app or package boundary with its own CI gate.
 
-**Out of scope (current repo):**
-
-- Cloud sync / multi-user collaboration.
-- Hosted services and remote vector databases.
-- Model training pipelines.
-- Authentication/authorization for a server (there is no server).
-
-## High-Level Diagram
+## Product Topology
 
 ```text
-                 ┌────────────────────────────────────────┐
-                 │  agent-cognition-research/ (theory)     │
-                 │  core-concepts / protocols / research   │
-                 │  registries (goals/decisions/etc)       │
-                 └────────────────────────────────────────┘
-                                   │
-                                   │ (Markdown + YAML)
-                                   v
-┌─────────────────────────┐   ┌─────────────────────────────┐
-│ Context/ (ContextStore) │   │ agent-cognition-research/     │
-│ - seed_context.md       │   │ registries/*.md (YAML fences) │
-│ - units/CTX-*.md        │   └─────────────────────────────┘
-└─────────────────────────┘                 │
-               │                             │
-               │                             │
-               ├───────────────┐             │
-               v               v             v
-     ┌────────────────┐  ┌──────────────┐  ┌──────────────────┐
-     │ Retrieval       │  │ Search       │  │ Validation        │
-     │ buildContext... │  │ semsearch    │  │ (zod schemas)     │
-     └────────────────┘  └──────────────┘  └──────────────────┘
-               │               │             │
-               └──────┬────────┴──────┬──────┘
-                      v               v
-                ┌──────────────────────────┐
-                │ CLI (cad) + SDK (cad-sdk)│
-                │ - commands (commander)   │
-                │ - stores + helpers       │
-                └──────────────────────────┘
-                      │
-                      │ (shell out)
-                      v
-            ┌──────────────────────────┐
-            │ context-ide/vscode/       │
-            │ (VS Code extension)       │
-            └──────────────────────────┘
+structured stores + registries
+  Context/ + Iterations/ + agent-cognition-research/
+           |
+           v
+core runtime and retrieval engine
+  src/context-engine/ + src/runtime/ + src/shared/
+           |
+           v
+stable public interfaces
+  cad CLI + context-aware-development SDK
+           |
+     +-----+-------------------+
+     |                         |
+     v                         v
+VS Code wrapper          Cloud control plane
+context-ide/vscode/      cloud/apps/web + cloud/apps/worker
+
+parallel but separate lanes
+  website/                platform/              research/
+  docs + marketing        experimental Python    generated paper + diagrams
+                           runtime               from measured repo state
 ```
 
-## Runtime Components (Code-Level)
+## Stable Public Interfaces
 
-### CLI entrypoint
+These interfaces should remain semver-compatible unless explicitly versioned:
 
-- `src/cli.ts` — defines the `cad` command and registers subcommands.
-  - uses `commander` for argument parsing and help output.
+- `cad` command groups and machine-readable JSON envelopes
+- SDK exports from `src/cad-sdk/index.ts`
+- local-agent staged run artifacts under `.cad/runs/`, including `run.json`, `trace.json`, `budget.json`, `retrieval.json`, `cache.json`, and `optimization.json`
+- Cloud v3 contracts for active feature development
 
-### Stores (file-backed, schema-validated)
+## Experimental Interfaces
 
-**Context**
+These stay active, but are not part of the default support bar:
 
-- `src/context-engine/contextStore.ts` — reads/writes context units under `Context/`.
-- `src/context-engine/contextUnitSchema.ts` — Zod schema for context units.
-- `schemas/context-unit.schema.json` — JSON Schema artifact (useful for editor validation).
+- kernel orchestration in `src/agent/kernel/`
+- advanced autonomous agent path
+- daemon-backed IDE behaviors
+- Python labs runtime APIs under `platform/`
 
-**Goals**
+Experimental interfaces must be labeled as such in docs, help text, and UI affordances.
 
-- `src/goal-tracker/goalStore.ts` and `src/goal-tracker/goalSchema.ts`
-- storage: `agent-cognition-research/registries/goals_registry.md`
-  - YAML list inside a code fence under heading `## Current Goals`.
-  - invariant: hierarchy checks (primary goal requirements + cycle detection).
+## Shipping Boundaries
 
-**Decisions**
+### Root npm package
 
-- `src/decision-recorder/decisionHistoryStore.ts` and `src/decision-recorder/decisionSchema.ts`
-- storage: `agent-cognition-research/registries/decision_history.md`
-  - YAML list in code fence under heading `## Current Decision History`.
+The published package is built from:
 
-**Invariants**
+- `src/cli.ts`
+- `src/cad-sdk/index.ts`
 
-- `src/invariant-guardian/invariantStore.ts` and `src/invariant-guardian/invariantSchema.ts`
-- storage: `agent-cognition-research/registries/invariants_registry.md`
-  - YAML list in code fence under heading `## Current Invariants`.
+This is the canonical developer-facing artifact. It owns:
 
-**Components**
+- retrieval
+- bundle export/import
+- task/session workflows
+- the review-first local agent
+- plugin loading and local runtime support
 
-- `src/component-registry/componentStore.ts` and `src/component-registry/componentSchema.ts`
-- `src/component-registry/componentIntelligence.ts`
-- storage: `agent-cognition-research/registries/component_registry.md`
-  - three YAML-list sections:
-    - `### Active Components`
-    - `### Proposed Components`
-    - `### Deprecated Components`
-  - invariants:
-    - ID uniqueness,
-    - bidirectional dependency/dependent consistency,
-    - stable components depend only on stable/frozen components,
-    - registry coverage against detected repo modules (`cad comp audit` / `cad check`).
-  - dependency graph rendering:
-    - `cad comp graph --format mermaid` (or `--format json`).
+### Separate app/package boundaries
 
-**Iterations**
+These remain active but do not define root package health:
 
-- `src/iteration-memory/iterationStore.ts` and `src/iteration-memory/iterationSchema.ts`
-- storage: `Iterations/units/ITER-XXX.md` (YAML doc), and generated `Iterations/index.md`
-  - invariant: at most one `in_progress` record.
-  - optional git snapshot capture via `src/shared/git.ts`.
+- `cloud/apps/web/`
+- `cloud/apps/worker/`
+- `context-ide/vscode/`
+- `website/`
+- `platform/`
 
-### Retrieval and Search
+## Runtime Model
 
-**Budgeted context packaging**
+### Structured stores
 
-- `src/context-engine/retrieval.ts` exports `buildContextPackage()`.
-- It selects relevant context units across “layers”:
-  1. core types + broad applies_to,
-  2. goal-related and component-anchored units,
-  3. task token match,
-  4. expansion along `related` links.
-- It enforces a **character budget** measured as YAML size.
+The system stores durable developer memory in plain files:
 
-**Semantic-ish search**
+- `Context/` for context units
+- `Iterations/` for iteration records
+- `agent-cognition-research/registries/` for goals, decisions, invariants, and component metadata
 
-- `src/context-engine/semanticSearch.ts` exports `semanticSearchContextUnits()`.
-- It uses:
-  - tokenization,
-  - feature hashing with deterministic FNV-1a 32-bit hashing,
-  - cosine-like similarity via dot product of normalized hashed vectors.
-- There is no model training, no external API calls.
+Those stores are validated by schemas and consumed by deterministic retrieval and packaging workflows.
 
-### Observability
+### Research lane
 
-- `src/analytics/metrics.ts` exports `computeMetricsSummary()` used by:
-  - `cad metrics` (`src/cli/metricsCommands.ts`)
-- It computes counts and warnings such as:
-  - overdue context reviews,
-  - active goals missing related_context,
-  - status distributions.
+The repository has two related but distinct research surfaces:
 
-### Portable sharing (“Bundles”)
+- `agent-cognition-research/` stores theory-facing registries and reproducibility inputs that participate in local retrieval and planning.
+- `research/` stores generated case-study outputs, diagrams, and measured release snapshots derived from the current repository state.
 
-- `src/bundle/bundleSchema.ts` defines `CadBundleSchema` and `stableStringify()`.
-- `cad bundle export/import` (`src/cli/bundleCommands.ts`) supports:
-  - export of local stores to a JSON bundle,
-  - non-destructive import: adds missing items, detects conflicts by stable normalization.
+This keeps production docs, reproducibility material, and generated research outputs visible without mixing them into the root npm artifact.
 
-### SDK (programmatic API)
+### Core runtime
 
-- `src/cad-sdk/contextProvider.ts` implements `ContextProvider`.
-  - It mirrors `cad ctx package` logic for programmatic use.
-- `src/cad-sdk/index.ts` re-exports:
-  - stores, retrieval, search, metrics, bundle schema helpers.
+The core runtime lives in `src/` and `packages/`. Key responsibilities:
 
-### IDE Integration (VS Code)
+- schema validation
+- indexing and retrieval
+- search and ranking
+- bundle portability
+- local run artifacts
+- CLI command orchestration
+- SDK export surface
 
-- `context-ide/vscode/src/extension.ts`:
-  - resolves `cad` location (configured vs `dist/cli.js` vs `node_modules/.bin`),
-  - shells out to `cad` and renders results inside VS Code.
+### Local agent
 
-## Data Flow Details
+The canonical v1 execution engine is the review-first local agent. It stages patches and evidence before apply.
 
-### 1) Validation flow (`cad ... validate`, `cad check`)
+- stable path: `src/agent/localAgent.ts`
+- experimental path: `src/agent/kernel/` and the advanced autonomous agent modules
 
-1. Read Markdown/YAML from the relevant store.
-2. Parse YAML and validate with Zod schemas.
-3. Run store-specific invariant checks:
-   - goal hierarchy consistency,
-   - component dependency consistency,
-   - iteration single in_progress rule,
-   - iteration cross-store link integrity (goal/decision/component/context IDs),
-   - component registry coverage (INV-003),
-   - core module boundary checks for architectural separation,
-   - index drift checks (Context/index.md and Iterations/index.md).
+### Agent efficiency core
 
-### 2) Index generation flow
+The shared agent-efficiency layer lives under `src/agent/efficiency/`.
 
-`cad ctx index`:
+It owns the additive token/cost model used across retrieval, the SDK, the local agent, and metrics:
 
-- reads all context units under `Context/` (excluding `index.md` and `README.md`),
-- regenerates `Context/index.md` as a table of units, file locations, and last review date.
+- token estimation and chars-to-tokens conversion
+- run profiling before execution
+- cost estimation and budget status
+- cache-effectiveness summaries
+- waste attribution and optimization recommendations
 
-`cad iter index`:
+This keeps token and cost reasoning out of duplicated point implementations such as standalone context-window heuristics.
 
-- reads `Iterations/units/*.md`,
-- regenerates `Iterations/index.md` as a table of iteration records.
+### Run artifacts
 
-### 3) Store snapshot caching (runtime)
+Every local run now produces a versioned artifact set under `.cad/runs/<id>/`:
 
-Some read-heavy workflows benefit from caching a parsed snapshot of local stores:
+- `run.json`: compact run summary used by listings and metrics
+- `evidence.json`: step-by-step run evidence
+- `patch.diff`: staged patch for review/apply
+- `trace.json`: full token/cost profile for the run
+- `budget.json`: extracted run budget summary
+- `retrieval.json`: retrieval selection/exclusion snapshot
+- `cache.json`: cache hit/miss and reuse ratio snapshot
+- `optimization.json`: waste attribution and recommended savings actions
 
-- implementation: `src/runtime/storeCache.ts` (`loadStoreSnapshot()`)
-- cache file: `.cad/cache/store-snapshot.json`
+Those artifacts are local-first and file-backed so the CLI/SDK lane does not require a database or hosted control plane.
 
-Fingerprint strategies (effective behavior):
+### IDE
 
-- `CAD_FINGERPRINT_STRATEGY=auto` (default)
-  - uses **git-tree** fingerprints when git is available and the working tree is clean,
-  - otherwise falls back to **stat** fingerprints (path + size + mtime).
-- `CAD_FINGERPRINT_STRATEGY=git-tree` attempts git-tree but falls back to stat when unavailable/dirty.
-- `CAD_FINGERPRINT_STRATEGY=stat` always uses stat fingerprints.
+The IDE surface should stay thin:
 
-Incremental refresh (best-effort):
+- resolve the local `cad` executable
+- invoke stable commands
+- render structured results
+- keep experimental daemon/proactive features behind explicit opt-in boundaries documented in `docs/DAEMON_PROTOCOL.md`
 
-- stat -> stat: uses a file-index to re-parse only changed files by comparing fingerprints.
-- git-tree -> dirty stat: uses `git status --porcelain` to refresh only changed paths.
-- git-tree head -> head: uses `git diff --name-only <old> <new> -- <store roots>` to refresh only changed paths.
-- on any failure, it falls back to a full refresh.
+### Cloud
 
-Cache write policy:
+Cloud is an optional control plane, not a replacement for the local product:
 
-- `CAD_CACHE_POLICY=read-only` (or `cad --cache-policy read-only`) prevents writing `.cad/cache/**` artifacts.
+- `cloud/apps/web/`: API, dashboard, auth, billing, project coordination
+- `cloud/apps/worker/`: runner and scheduler background processing
+- `cloud/openapi/`: versioned API contracts
 
-### 4) Retrieval flow (`cad ctx package`)
+New feature work targets Cloud v3. Older API surfaces stay compatibility-only.
 
-Inputs:
+## Release Engineering
 
-- task string (optional),
-- anchors: goals (explicit or active goals), components, related links,
-- parameters: layer depth, character budget, max units.
+The release model is lane-aware:
 
-Output:
+- one CI workflow covers all active surfaces
+- one release/deploy workflow handles package gates, container gates, and deployment
+- docs tests run by default
+- `npm pack` install smoke is mandatory
+- VS Code packaging, website build, cloud typecheck/tests, and Python labs smoke all have explicit gates
 
-- a “context package” with chosen units, selection reasons, and budget use.
+## File Ownership Model
 
-## Deployment Surfaces (Current and Intended)
+The generated file inventory in `docs/FILE_INVENTORY.md` classifies every tracked file by:
 
-Current:
+- lane
+- maturity
+- shipped artifact
+- CI gate
+- owner
+- edit policy
+- release relevance
 
-- CLI is built with `tsc` into `dist/` and invoked as `node dist/cli.js ...`.
-- VS Code extension is built with `tsc` into `context-ide/vscode/out/`.
+That inventory is the operational map for deciding whether a file is stable product code, optional lane code, generated output, or runtime state.
 
-Intended (productization path):
+## Design Rules
 
-- publish CLI + SDK as an npm package (requires license + metadata updates),
-- package VS Code extension for Marketplace distribution (requires publishing tooling and policy).
-
-## Design Rationale (Why these choices)
-
-The implementation intentionally prefers:
-
-- **local-first** operation (no network access required),
-- **git-friendly** storage (plain text registries),
-- **strict validation** (schema-checked data is the foundation of trustworthy retrieval),
-- **thin IDE integration** (IDE shells out to CLI to avoid logic drift).
-
-For deeper theory and research framing, see:
-
-- `agent-cognition-research/core-concepts/`
-- `agent-cognition-research/protocols/`
-- `agent-cognition-research/research/`
-
-## Theory -> Store -> Command -> Governance Flow
-
-ContextOS documentation and runtime behavior align through a four-stage chain:
-
-1. Theory: `agent-cognition-research/` defines concepts and protocols.
-2. Store/schema: `Context/`, `Iterations/`, and registries are validated by `src/*Schema.ts`.
-3. Command/runtime: `cad` CLI and `cad-sdk` execute deterministic workflows.
-4. Governance: CI, reproducibility checks, eval baselines, and docs-system controls enforce drift resistance.
-
-```text
-Research concept
-  -> schema + storage contract
-    -> CLI/SDK operation
-      -> tests + CI + release gates
-        -> docs and traceability evidence
-```
-
-## Deterministic Dataflow: `ctx suggest`
-
-```text
-Git state (status/diff/since)
-  -> change signal snapshot (`changeSignals.ts`)
-    -> suggestion candidates (`contextSuggestion.ts`)
-      -> local store `.cad/suggestions/*.json`
-        -> explicit user action
-          - apply: writes Context unit via normal context store flow
-          - dismiss: updates suggestion resolution only
-```
-
-Properties:
-
-- no automatic `Context/` mutation;
-- deterministic ordering and duplicate suppression;
-- explicit lifecycle states: `open|applied|dismissed`.
-
-## Deterministic Dataflow: Feedback and Tuning
-
-```text
-`cad ctx feedback add`
-  -> validate input (`feedbackStore.ts`)
-    -> append JSONL event (`.cad/feedback/events.jsonl`)
-      -> `cad ctx tune --feedback-file ...`
-        -> deterministic candidate scoring + rationale deltas
-```
-
-Properties:
-
-- append-only local feedback store;
-- overlap/dup checks on accepted/rejected IDs;
-- deterministic tie-break and ranking behavior.
-
-## Deterministic Dataflow: `ctx doctor`
-
-```text
-Context units + repository references
-  -> quality heuristics (`contextDoctor.ts`)
-    -> findings (`sparse_signal|weak_related_links|stale_evidence_reference|overlong_statement`)
-      -> actionable CLI/JSON report
-```
-
-## Retrieval Strategy Flow (`legacy` vs `hybrid-v2`)
-
-```text
-Input task + anchors + profile
-  -> strategy select (default `legacy`, opt-in `hybrid-v2`)
-    -> layered scoring core
-      -> optional hybrid boosts
-         - lexical rarity
-         - related graph proximity
-    -> budget/max-unit constraints
-      -> package output + optional diagnostics
-```
-
-## Evaluation Loop Flow
-
-```text
-Suite YAML + profile(s)
-  -> `cad ctx eval`
-    -> report JSON (`docs/eval/latest/*.json`)
-      -> regression script vs committed baseline
-         -> CI gate pass/fail
-```
-
-Related controls:
-
-- core: `docs/eval/baselines/retrieval-baseline.json`
-- solo: `docs/eval/baselines/retrieval-solo-baseline.json`
-- check script: `scripts/check-retrieval-regression.mjs`
-
-## Cognition & Planning Layer (v1)
-
-The architecture now includes an explicit cognition/planning layer above canonical stores:
-
-- typed cognition graph:
-  - module: `src/cognition/graph.ts`
-  - CLI: `cad graph build|stats|neighbors`
-- probabilistic feedback model:
-  - module: `src/cognition/acceptanceModel.ts`
-  - retrieval strategy integration: `adaptive-v2`
-  - model artifacts: `.cad/models/acceptance-model.<fingerprint>.json`
-- deterministic planner:
-  - module: `src/planning/htnPlanner.ts`
-  - CLI: `cad plan task`
-  - task-session integration: plan summaries + protocol events
-
-These features remain local-first and deterministic by default.
-
-## Runtime Coordination (v1)
-
-Runtime stores under `.cad/` are treated as multi-agent coordination surfaces:
-
-- cross-process lock wrapper: `src/shared/fileLock.ts`
-- protected runtime writers:
-  - feedback store
-  - task sessions / analytics events
-  - suggestions
-  - derived caches
-- bundle runtime merge (schema v2):
-  - `cad bundle export --include-runtime`
-  - `cad bundle import --merge-runtime`
-- leases:
-  - storage: `.cad/leases/*.json`
-  - CLI: `cad leases list|release`
-
-## Documentation-System Governance Integration
-
-Architecture governance now includes docs-system controls:
-
-- generated reference blocks (`CLI_REFERENCE`, `API_REFERENCE`, `SCHEMA_REFERENCE`),
-- link/anchor/frontmatter/traceability checks,
-- baseline + scorecard artifacts under `docs/ops/`.
-
-References:
-
-- `docs/DOCS_STANDARDS.md`
-- `docs/DOCS_GOVERNANCE.md`
-- `docs/traceability/TRACEABILITY_MATRIX.md`
-
----
-
-## Learning Notes (Added)
-
-### A plain-ASCII high-level view (encoding-safe)
-
-Some terminals/editors render box-drawing characters inconsistently. This is the same architecture in plain ASCII:
-
-```text
-  [Markdown/YAML stores]
-      |
-      | validate / index / retrieve
-      v
-  [CLI: cad]  <->  [SDK: ContextProvider]
-      |
-      | evidence / gates / regressions
-      v
-  [CI + local verify + docs gates]
-```
-
-### “Follow the code” for one concrete command
-
-If you want to understand the system by tracing one path, `cad ctx package` is a good choice:
-
-1. CLI surface: `src/cli/contextCommands.ts` (flags, output formats, error handling)
-2. Retrieval selection: `src/context-engine/retrieval.ts` (layering, scoring, budgets)
-3. Context parsing/IO: `src/context-engine/io.ts` + `src/context-engine/contextStore.ts`
-4. Determinism helpers: token canonicalization + tie-break rules in retrieval/search modules
-5. Tests: `test/contextPackage.test.ts` (expected behavior) + eval suites under `docs/eval/`
-
-This trace is useful because it touches the core contracts: store format, validation, deterministic ranking, and packaging budgets.
-
-### Where determinism is intentionally enforced
-
-When youâ€™re making changes, ask “could this introduce non-determinism?” Common culprits:
-
-- relying on filesystem iteration order without sorting,
-- using current time in output (unless itâ€™s explicitly a generated_at field),
-- using random values without a seeded PRNG,
-- using platform-dependent path separators without normalizing (`/` vs `\\`).
-
-### Extension points (safe places to evolve the system)
-
-If you want to add capability without destabilizing invariants, these tend to be safer:
-
-- add new CLI flags that are additive and default to existing behavior,
-- add new eval suites/cases and keep old baselines unless you intend a behavior shift,
-- add new derived metrics (additive fields) rather than redefining existing ones,
-- add new “doctor” heuristics with severity levels (warn first, gate later).
+1. The CLI is the single source of truth for workflow logic.
+2. IDE and Cloud wrap or extend stable CLI contracts; they do not fork core behavior.
+3. If a surface is active but not part of the root build, it must have its own boundary and CI gate.
+4. Generated and runtime-owned files should be regenerated or produced by tooling, not hand-edited.
+5. Experimental features remain visible, but they must be labeled and isolated from the default stable path.

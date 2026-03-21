@@ -41,4 +41,3 @@ export const EntitlementsSchema = z
   .strict();
 
 export type Entitlements = z.infer<typeof EntitlementsSchema>;
-

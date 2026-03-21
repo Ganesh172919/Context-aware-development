@@ -8,10 +8,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 // Billing
-import { BillingOrchestrator, getBillingOrchestrator, resetBillingOrchestrator } from '../../src/billing/billingOrchestrator.js';
+import type { BillingOrchestrator } from '../../src/billing/billingOrchestrator.js';
+import {
+  getBillingOrchestrator,
+  resetBillingOrchestrator
+} from '../../src/billing/billingOrchestrator.js';
 import { resetSubscriptionManager } from '../../src/billing/subscriptionManager.js';
 import { resetUsageMeter, getUsageMeter } from '../../src/billing/usageMeter.js';
-import { resetTokenTracker, getTokenTracker } from '../../src/billing/tokenTracker.js';
+import { resetTokenTracker } from '../../src/billing/tokenTracker.js';
 import { GateDecision } from '../../src/billing/featureGate.js';
 
 describe('SaaS Flow Integration', () => {
@@ -45,7 +49,9 @@ describe('SaaS Flow Integration', () => {
 
     it('should reject duplicate signups', async () => {
       await orchestrator.signup('user-002');
-      await expect(orchestrator.signup('user-002')).rejects.toThrow('already has an active subscription');
+      await expect(orchestrator.signup('user-002')).rejects.toThrow(
+        'already has an active subscription'
+      );
     });
 
     it('should create a pro-tier subscription with trial', async () => {
@@ -87,7 +93,9 @@ describe('SaaS Flow Integration', () => {
 
     it('should reject downgrade via upgrade path', async () => {
       await orchestrator.signup('user-upgrade-002', { tier: 'pro' });
-      await expect(orchestrator.upgrade('user-upgrade-002', 'free')).rejects.toThrow('use downgrade instead');
+      await expect(orchestrator.upgrade('user-upgrade-002', 'free')).rejects.toThrow(
+        'use downgrade instead'
+      );
     });
   });
 

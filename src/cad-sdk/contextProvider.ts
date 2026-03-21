@@ -22,6 +22,7 @@ import {
   buildContextPackage,
   type HybridV2Settings,
   type ContextPackage,
+  type ContextPackageCacheUsage,
   type ContextPackageExplanation,
   type ContextPackageGoal,
   precomputeRetrievalCorpusCaches,
@@ -29,6 +30,7 @@ import {
   type RetrievalStrategy,
   type RetrievalWeights
 } from '../context-engine/retrieval.js';
+import { enrichContextPackageWithSupplementalSources } from '../context-engine/supplementalSources.js';
 import { renderContextIndexMarkdown } from '../context-engine/indexRenderer.js';
 import {
   applyContextSuggestion,
@@ -53,6 +55,7 @@ import {
 } from '../context-engine/contextValue.js';
 import type { ParsedContextUnit } from '../context-engine/io.js';
 import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
+import type { ContextCompiledIndexUnit } from '../context-engine/indexRenderer.js';
 import { ComponentStore } from '../component-registry/componentStore.js';
 import { formatContextUnitAsYaml } from '../context-engine/serialize.js';
 import { GoalStore } from '../goal-tracker/goalStore.js';
@@ -61,6 +64,7 @@ import {
   clearContextCachesForKey,
   getOrCreateRetrievalCorpusCache,
   getRetrievalCorpusCacheStatus,
+  loadRetrievalCorpusCache,
   getSemsearchEmbeddingCacheStatus,
   resolveContextCacheKey,
   warmRetrievalCorpusCache,
@@ -69,6 +73,7 @@ import {
   type SemsearchEmbeddingCacheStatus
 } from '../runtime/contextCache.js';
 import {
+  loadContextIndexCache,
   getContextIndexCacheStatus,
   warmContextIndexCache,
   type ContextIndexCacheStatus
@@ -97,6 +102,12 @@ import {
 } from '../runtime/taskSession.js';
 import { ContextGraph } from '@contextos/core-engine';
 import fsSync from 'node:fs';
+import {
+  buildAgentRunTrace,
+  type AgentOptimizationReport,
+  type AgentRunTrace
+} from '../agent/efficiency/index.js';
+import { readRunOptimizationReport, readRunTrace } from '../agent/runStore.js';
 
 export type ContextProviderOptions = {
   projectRoot?: string;
@@ -112,6 +123,7 @@ export type BuildPackageOptions = {
   components?: string[];
   layer?: number;
   budgetChars?: number;
+  budgetTokens?: number;
   maxUnits?: number;
   includeDeprecated?: boolean;
   strategy?: RetrievalStrategy;
@@ -127,6 +139,15 @@ export type BuildPackageTextOptions = BuildPackageOptions & {
 };
 
 export type ExplainPackageOptions = BuildPackageOptions;
+
+export type ProfileLocalRunOptions = BuildPackageOptions & {
+  task: string;
+  provider?: 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock';
+  model?: string;
+  modelPreference?: 'balanced' | 'quality' | 'cost';
+  budgetUsd?: number;
+  validation?: string[];
+};
 
 export type SuggestContextOptions = {
   fromDiff?: boolean;
@@ -359,6 +380,46 @@ function parseYyyyMmDdOrThrow(raw: string, label: string): string {
   return value;
 }
 
+function toCacheReuseRatio(cache: Partial<ContextPackageCacheUsage> | undefined): number {
+  if (!cache) return 0;
+  const values = [cache.retrieval_corpus_cache_hit, cache.context_index_cache_hit].filter(
+    (value) => value !== undefined
+  );
+  if (values.length === 0) return 0;
+  const hits = values.filter((value) => value === true).length;
+  return hits / values.length;
+}
+
+function toParsedUnitFromCompiledIndex(entry: ContextCompiledIndexUnit): ParsedContextUnit {
+  return {
+    id: entry.id,
+    type: entry.type,
+    scope: {
+      level: entry.scope.level as ParsedContextUnit['scope']['level'],
+      components: [...entry.scope.components],
+      applies_to: [...entry.scope.applies_to],
+      temporal: entry.scope.temporal as ParsedContextUnit['scope']['temporal']
+    },
+    statement: entry.statement,
+    rationale: entry.rationale,
+    source: { origin: 'repository', references: [] },
+    evidence: { kind: 'paraphrase', details: '' },
+    validity: {
+      state: entry.validity.state as ParsedContextUnit['validity']['state'],
+      reviewed: entry.derived.reviewed,
+      review_interval_days: entry.derived.review_interval_days
+    },
+    confidence: 'medium',
+    tags: [...entry.tags],
+    related: [...entry.related],
+    last_reviewed: entry.derived.last_reviewed,
+    __meta: {
+      file: entry.meta.file,
+      docIndex: entry.meta.docIndex
+    }
+  };
+}
+
 /**
  * @public
  * Core class for programmatically accessing ContextOS retrieval.
@@ -449,6 +510,7 @@ export class ContextProvider {
     componentCatalog?: Awaited<ReturnType<ComponentStore['list']>>;
     buildOptions?: BuildPackageOptions;
     retrievalCaches?: RetrievalCorpusCaches;
+    cacheMeta?: ContextPackageCacheUsage;
   }): ContextPackage {
     const task = options.buildOptions?.task?.trim();
     const packageOptions: Parameters<typeof buildContextPackage>[0] = {
@@ -466,6 +528,8 @@ export class ContextProvider {
       packageOptions.layer = options.buildOptions.layer;
     if (options.buildOptions?.budgetChars !== undefined)
       packageOptions.budgetChars = options.buildOptions.budgetChars;
+    if (options.buildOptions?.budgetTokens !== undefined)
+      packageOptions.budgetTokens = options.buildOptions.budgetTokens;
     if (options.buildOptions?.maxUnits !== undefined)
       packageOptions.maxUnits = options.buildOptions.maxUnits;
     if (options.buildOptions?.includeDeprecated !== undefined)
@@ -494,7 +558,13 @@ export class ContextProvider {
     packageOptions.costCharsById = retrievalCaches.cost_chars_by_id;
     packageOptions.corpusIndex = retrievalCaches.index;
 
-    return buildContextPackage(packageOptions);
+    const pkg = buildContextPackage(packageOptions);
+    if (options.cacheMeta) {
+      pkg.cache = {
+        ...options.cacheMeta
+      };
+    }
+    return pkg;
   }
 
   /**
@@ -506,6 +576,7 @@ export class ContextProvider {
     const components = options?.components?.map((c) => c.trim()).filter(Boolean) ?? [];
     const goalIds = options?.goalIds?.map((g) => g.trim()).filter(Boolean) ?? [];
     const strategy = options?.strategy;
+    const includeDeprecated = options?.includeDeprecated ?? false;
 
     const useSnapshotPath = !this.hasContextRootOverride && !this.hasGoalsRegistryOverride;
     if (useSnapshotPath) {
@@ -516,7 +587,7 @@ export class ContextProvider {
         ...(layout.manifest ? { storeRoots: layout.manifest.stores } : {})
       });
       const snapshot = snapshotResult.snapshot;
-      const units = snapshot.payload.context_units;
+      let units = snapshot.payload.context_units;
       const goalsById = new Map(snapshot.payload.goals.map((goal) => [goal.id, goal]));
       const selectedGoals: ContextPackageGoal[] =
         goalIds.length > 0
@@ -542,27 +613,60 @@ export class ContextProvider {
           ? snapshot.payload.components
           : undefined;
 
-      const retrievalCaches =
-        cacheEnabled && snapshot.fingerprints.length > 0
-          ? (
-              await getOrCreateRetrievalCorpusCache({
-                units,
-                key: snapshot.fingerprint_key,
-                includeDeprecated: options?.includeDeprecated ?? false,
-                projectRoot: layout.projectRoot,
-                cachePolicy: this.cachePolicy
-              })
-            ).caches
-          : undefined;
+      let retrievalCaches: RetrievalCorpusCaches | undefined;
+      let cacheMeta: ContextPackageCacheUsage = {
+        cache_enabled: cacheEnabled,
+        load_mode: 'snapshot',
+        store_snapshot_cache_hit: snapshotResult.cacheHit
+      };
+      if (cacheEnabled && snapshot.fingerprint_key) {
+        const [retrievalLoaded, indexLoaded] = await Promise.all([
+          loadRetrievalCorpusCache({
+            key: snapshot.fingerprint_key,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          }),
+          loadContextIndexCache({
+            key: snapshot.fingerprint_key,
+            includeDeprecated,
+            projectRoot: layout.projectRoot
+          })
+        ]);
+        cacheMeta = {
+          ...cacheMeta,
+          retrieval_corpus_cache_hit: retrievalLoaded.cacheHit,
+          context_index_cache_hit: indexLoaded.cacheHit
+        };
 
-      return this.buildPackageFromState({
+        if (retrievalLoaded.cacheHit && indexLoaded.cacheHit) {
+          retrievalCaches = retrievalLoaded.caches;
+          units = indexLoaded.units.map((entry) => toParsedUnitFromCompiledIndex(entry));
+        } else if (snapshot.fingerprints.length > 0) {
+          retrievalCaches = (
+            await getOrCreateRetrievalCorpusCache({
+              units,
+              key: snapshot.fingerprint_key,
+              includeDeprecated,
+              projectRoot: layout.projectRoot,
+              cachePolicy: this.cachePolicy
+            })
+          ).caches;
+        }
+      }
+
+      const pkg = this.buildPackageFromState({
         units,
         goals: selectedGoals,
         components,
         ...(strategy ? { strategy } : {}),
         ...(componentCatalog ? { componentCatalog } : {}),
         ...(options ? { buildOptions: options } : {}),
-        ...(retrievalCaches ? { retrievalCaches } : {})
+        ...(retrievalCaches ? { retrievalCaches } : {}),
+        cacheMeta
+      });
+      return await enrichContextPackageWithSupplementalSources({
+        projectRoot: layout.projectRoot,
+        pkg
       });
     }
 
@@ -601,13 +705,21 @@ export class ContextProvider {
       }
     }
 
-    return this.buildPackageFromState({
+    const pkg = this.buildPackageFromState({
       units,
       goals: selectedGoals,
       components,
       ...(strategy ? { strategy } : {}),
       ...(componentCatalog ? { componentCatalog } : {}),
-      ...(options ? { buildOptions: options } : {})
+      ...(options ? { buildOptions: options } : {}),
+      cacheMeta: {
+        cache_enabled: cacheEnabled,
+        load_mode: 'filesystem'
+      }
+    });
+    return await enrichContextPackageWithSupplementalSources({
+      projectRoot: this.projectRoot,
+      pkg
     });
   }
 
@@ -619,7 +731,7 @@ export class ContextProvider {
       this.contextGraph = new ContextGraph();
       const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
       const units = await ctxStore.list();
-      
+
       for (const unit of units) {
         this.contextGraph.upsertNode({
           id: unit.id,
@@ -637,37 +749,43 @@ export class ContextProvider {
    * Start an event-driven file watcher that keeps the ContextGraph in sync.
    * Fulfills Phase 1 real-time graph requirements.
    */
-  async watch(onGraphUpdated?: (nodeId: string, action: 'upsert' | 'delete') => void): Promise<void> {
+  async watch(
+    onGraphUpdated?: (nodeId: string, action: 'upsert' | 'delete') => void
+  ): Promise<void> {
     const graph = await this.getGraph();
     const ctxStore = new ContextStore({ rootDir: this.contextRootDir });
-    
+
     // Naive file watcher for MVP event-driven synchronization
-    this.fsWatcher = fsSync.watch(this.contextRootDir, { recursive: true }, async (eventType, filename) => {
-      if (filename && filename.endsWith('.md') && !filename.includes('index.md')) {
-        try {
-          // Quick sync: For now, re-upsert or re-eval the specific node
-          const maybeId = filename.replace('.md', '').split('/').pop()?.split('\\').pop();
-          if (maybeId && maybeId.startsWith('CTX-')) {
-            const unit = await ctxStore.get(maybeId);
-            if (unit) {
-               graph.upsertNode({
-                 id: unit.id,
-                 type: 'context',
-                 content: unit,
-                 title: unit.statement,
-                 tags: unit.tags || []
-               });
-               onGraphUpdated?.(unit.id, 'upsert');
-            } else {
-               graph.removeNode(maybeId);
-               onGraphUpdated?.(maybeId, 'delete');
+    this.fsWatcher = fsSync.watch(
+      this.contextRootDir,
+      { recursive: true },
+      async (eventType, filename) => {
+        if (filename && filename.endsWith('.md') && !filename.includes('index.md')) {
+          try {
+            // Quick sync: For now, re-upsert or re-eval the specific node
+            const maybeId = filename.replace('.md', '').split('/').pop()?.split('\\').pop();
+            if (maybeId && maybeId.startsWith('CTX-')) {
+              const unit = await ctxStore.get(maybeId);
+              if (unit) {
+                graph.upsertNode({
+                  id: unit.id,
+                  type: 'context',
+                  content: unit,
+                  title: unit.statement,
+                  tags: unit.tags || []
+                });
+                onGraphUpdated?.(unit.id, 'upsert');
+              } else {
+                graph.removeNode(maybeId);
+                onGraphUpdated?.(maybeId, 'delete');
+              }
             }
+          } catch {
+            // Ignore partial read errors during file writes
           }
-        } catch {
-          // Ignore partial read errors during file writes
         }
       }
-    });
+    );
   }
 
   async closeWatcher(): Promise<void> {
@@ -687,17 +805,13 @@ export class ContextProvider {
    *
    * @see src/cognition/graph.ts for the CognitionGraph type
    */
-  async getCognitionGraph(options?: {
-    includeRuntime?: boolean;
-  }): Promise<{
+  async getCognitionGraph(options?: { includeRuntime?: boolean }): Promise<{
     graph: import('../cognition/graph.js').CognitionGraph;
     metrics: import('../cognition/graph.js').CognitionGraphMetrics;
     key: string;
     cacheHit: boolean;
   }> {
-    const { buildCognitionGraph, computeGraphMetrics } = await import(
-      '../cognition/graph.js'
-    );
+    const { buildCognitionGraph, computeGraphMetrics } = await import('../cognition/graph.js');
 
     const layout = await this.resolveLayout();
     const { key } = await this.computeContextCacheFingerprintKey(layout);
@@ -708,7 +822,12 @@ export class ContextProvider {
     const goalStore = new GoalStore({ registryPath: this.goalsRegistryPath });
     const goals = await goalStore.list();
 
-    let components: Array<{ id: string; status: string; dependencies: string[]; related: string[] }> = [];
+    let components: Array<{
+      id: string;
+      status: string;
+      dependencies: string[];
+      related: string[];
+    }> = [];
     try {
       const compStore = new ComponentStore({ registryPath: this.componentRegistryPath });
       const compList = await compStore.list();
@@ -716,7 +835,7 @@ export class ContextProvider {
         id: c.id,
         status: c.status ?? 'active',
         dependencies: c.relationships?.dependencies ?? [],
-        related: c.relationships?.related ?? [],
+        related: c.relationships?.related ?? []
       }));
     } catch {
       // No component registry
@@ -727,17 +846,17 @@ export class ContextProvider {
         id: u.id,
         type: u.type,
         related: u.related ?? [],
-        scope_components: u.scope?.components ?? [],
+        scope_components: u.scope?.components ?? []
       })),
       goals: goals.map((g) => ({
         id: g.id,
         status: g.status,
-        related_context: g.related_context ?? [],
+        related_context: g.related_context ?? []
       })),
       decisions: [],
       invariants: [],
       components,
-      iterations: [],
+      iterations: []
     });
 
     const metrics = computeGraphMetrics(graph);
@@ -753,12 +872,8 @@ export class ContextProvider {
    * Returns a disposable to stop watching.
    */
   watchStores(
-    onChange: (event: {
-      changedRoots: string[];
-      snapshotKey: string;
-      timestamp: string;
-    }) => void,
-    options?: { debounceMs?: number },
+    onChange: (event: { changedRoots: string[]; snapshotKey: string; timestamp: string }) => void,
+    options?: { debounceMs?: number }
   ): { dispose: () => void } {
     const debounceMs = options?.debounceMs ?? 300;
     const changedRoots = new Set<string>();
@@ -775,7 +890,7 @@ export class ContextProvider {
         onChange({
           changedRoots: roots,
           snapshotKey: key,
-          timestamp: new Date().toISOString(),
+          timestamp: new Date().toISOString()
         });
       } catch {
         // Best effort
@@ -791,14 +906,14 @@ export class ContextProvider {
           if (debounceTimer) clearTimeout(debounceTimer);
           debounceTimer = setTimeout(() => void flush(), debounceMs);
         }
-      },
+      }
     );
 
     return {
       dispose: () => {
         watcher.close();
         if (debounceTimer) clearTimeout(debounceTimer);
-      },
+      }
     };
   }
 
@@ -833,9 +948,15 @@ export class ContextProvider {
     if (pkg.task) lines.push(`Task: ${pkg.task}`);
     if (pkg.goals.length > 0) lines.push(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}`);
     if (pkg.components.length > 0) lines.push(`Components: ${pkg.components.join(', ')}`);
+    const tokenBudget = pkg.budget.tokens;
     lines.push(
-      `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}`
+      `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), ${tokenBudget?.used ?? 0}/${tokenBudget?.requested ?? 0} tokens, Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}`
     );
+    if (pkg.cache) {
+      lines.push(
+        `Cache: mode=${pkg.cache.load_mode}, enabled=${String(pkg.cache.cache_enabled)}, reuse=${(toCacheReuseRatio(pkg.cache) * 100).toFixed(0)}%`
+      );
+    }
     if (pkg.diagnostics) {
       const w = pkg.diagnostics.weights;
       lines.push(
@@ -864,6 +985,44 @@ export class ContextProvider {
       }
     }
     return `${lines.join('\n')}\n`;
+  }
+
+  async profileLocalRun(options: ProfileLocalRunOptions): Promise<AgentRunTrace> {
+    const task = options.task.trim();
+    if (!task) throw new Error('Task must not be empty');
+
+    const contextPackage = await this.buildPackage({
+      ...options,
+      task,
+      diagnostics: true,
+      explain: true
+    });
+
+    return buildAgentRunTrace({
+      mode: 'profile',
+      requirement: task,
+      contextPackage,
+      strategy: contextPackage.strategy,
+      ...(options.provider ? { provider: options.provider } : {}),
+      ...(options.model ? { model: options.model } : {}),
+      ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
+      ...(options.budgetTokens !== undefined ? { budgetTokens: options.budgetTokens } : {}),
+      ...(options.budgetUsd !== undefined ? { budgetUsd: options.budgetUsd } : {}),
+      ...(options.maxUnits !== undefined ? { maxContextUnits: options.maxUnits } : {}),
+      ...(options.validation ? { validationCommands: options.validation } : {}),
+      subagentCount: 0,
+      importSource: 'contextos-profile',
+      ...(contextPackage.cache
+        ? {
+            cache: {
+              cache_enabled: contextPackage.cache.cache_enabled,
+              retrieval_corpus_hit: contextPackage.cache.retrieval_corpus_cache_hit ?? null,
+              context_index_hit: contextPackage.cache.context_index_cache_hit ?? null,
+              reuse_ratio: toCacheReuseRatio(contextPackage.cache)
+            }
+          }
+        : {})
+    });
   }
 
   async suggestContext(options?: SuggestContextOptions): Promise<ContextSuggestionBatch> {
@@ -911,6 +1070,14 @@ export class ContextProvider {
       projectRoot: this.projectRoot,
       ...(options?.filePath ? { filePath: options.filePath } : {})
     });
+  }
+
+  async getRunTrace(runId: string): Promise<AgentRunTrace | null> {
+    return readRunTrace(this.projectRoot, runId.trim());
+  }
+
+  async getOptimizationReport(runId: string): Promise<AgentOptimizationReport | null> {
+    return readRunOptimizationReport(this.projectRoot, runId.trim());
   }
 
   async runContextDoctor(options?: RunContextDoctorOptions): Promise<ContextDoctorReport> {

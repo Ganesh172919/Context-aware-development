@@ -63,7 +63,10 @@ describe('contracts runtime validation (clients)', () => {
     });
     globalThis.fetch = fetchMock as any;
 
-    const client = createCloudClient({ baseUrl: 'https://cloud.example', apiKey: 'ctxos_test_key' });
+    const client = createCloudClient({
+      baseUrl: 'https://cloud.example',
+      apiKey: 'ctxos_test_key'
+    });
     const snapshot = await client.getEntitlements();
     expect(snapshot.org_id).toBe(valid.org_id);
 
@@ -103,7 +106,10 @@ describe('contracts runtime validation (clients)', () => {
     });
     globalThis.fetch = fetchMock as any;
 
-    const client = createCloudClient({ baseUrl: 'https://cloud.example', apiKey: 'ctxos_test_key' });
+    const client = createCloudClient({
+      baseUrl: 'https://cloud.example',
+      apiKey: 'ctxos_test_key'
+    });
     const runs = await client.listAgentRuns({ apiVersion: 'v3', limit: 1 });
     expect(runs).toHaveLength(1);
     expect(runs[0]?.status).toBe('awaiting_runner');

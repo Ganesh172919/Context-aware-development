@@ -11,14 +11,17 @@ describe('Agent Integration (End-to-End)', () => {
 
   beforeEach(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cad-agent-test-'));
-    
+
     // Setup boilerplate ContextOS structure
-    await initializeScaffolding({
-      projectRoot: tmpDir,
-      contextRoot: path.join(tmpDir, '.cad', 'Context'),
-      iterationsRoot: path.join(tmpDir, '.cad', 'Iterations'),
-      registriesRoot: path.join(tmpDir, '.cad', 'Context', 'registries')
-    }, { noIndex: true });
+    await initializeScaffolding(
+      {
+        projectRoot: tmpDir,
+        contextRoot: path.join(tmpDir, '.cad', 'Context'),
+        iterationsRoot: path.join(tmpDir, '.cad', 'Iterations'),
+        registriesRoot: path.join(tmpDir, '.cad', 'Context', 'registries')
+      },
+      { noIndex: true }
+    );
 
     // The mock local agent expects `src/index.ts` to exist to apply the patch
     await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
@@ -54,7 +57,7 @@ describe('Agent Integration (End-to-End)', () => {
     // Verify ContextOS local state was updated with run metadata
     const runs = await listLocalRuns(tmpDir);
     expect(runs.length).toBeGreaterThan(0);
-    expect(runs.some(r => r.id === result.runId)).toBe(true);
+    expect(runs.some((r) => r.id === result.runId)).toBe(true);
 
     const summary = await readRunSummary(tmpDir, result.runId);
     expect(summary).toBeDefined();

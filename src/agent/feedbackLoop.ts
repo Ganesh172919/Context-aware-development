@@ -99,7 +99,7 @@ const DEFAULT_CONFIG: Required<FeedbackLoopConfig> = {
   maxHistorySize: 500,
   learningRate: 0.1,
   minSamplesForAdjustment: 5,
-  adjustmentInterval: 10,
+  adjustmentInterval: 10
 };
 
 // ---------------------------------------------------------------------------
@@ -111,13 +111,16 @@ export class FeedbackLoop {
   private readonly history: GenerationOutcome[] = [];
   private readonly errorPatterns = new Map<string, PatternFrequency>();
   private readonly successPatterns = new Map<string, PatternFrequency>();
-  private readonly strategyStats = new Map<string, {
-    totalUses: number;
-    successCount: number;
-    totalScore: number;
-    totalTokens: number;
-    totalDurationMs: number;
-  }>();
+  private readonly strategyStats = new Map<
+    string,
+    {
+      totalUses: number;
+      successCount: number;
+      totalScore: number;
+      totalTokens: number;
+      totalDurationMs: number;
+    }
+  >();
   private adjustmentHistory: PlannerAdjustment[] = [];
   private outcomesSinceLastAdjustment = 0;
 
@@ -125,8 +128,9 @@ export class FeedbackLoop {
     this.config = {
       maxHistorySize: config?.maxHistorySize ?? DEFAULT_CONFIG.maxHistorySize,
       learningRate: config?.learningRate ?? DEFAULT_CONFIG.learningRate,
-      minSamplesForAdjustment: config?.minSamplesForAdjustment ?? DEFAULT_CONFIG.minSamplesForAdjustment,
-      adjustmentInterval: config?.adjustmentInterval ?? DEFAULT_CONFIG.adjustmentInterval,
+      minSamplesForAdjustment:
+        config?.minSamplesForAdjustment ?? DEFAULT_CONFIG.minSamplesForAdjustment,
+      adjustmentInterval: config?.adjustmentInterval ?? DEFAULT_CONFIG.adjustmentInterval
     };
     log.info('Feedback loop initialized', { config: this.config });
   }
@@ -156,7 +160,7 @@ export class FeedbackLoop {
           pattern,
           occurrences: 1,
           lastSeen: outcome.timestamp,
-          associatedOutcome: outcome.status,
+          associatedOutcome: outcome.status
         });
       }
     }
@@ -172,14 +176,18 @@ export class FeedbackLoop {
           pattern,
           occurrences: 1,
           lastSeen: outcome.timestamp,
-          associatedOutcome: 'success',
+          associatedOutcome: 'success'
         });
       }
     }
 
     // Track strategy performance
     const stats = this.strategyStats.get(outcome.strategy) ?? {
-      totalUses: 0, successCount: 0, totalScore: 0, totalTokens: 0, totalDurationMs: 0,
+      totalUses: 0,
+      successCount: 0,
+      totalScore: 0,
+      totalTokens: 0,
+      totalDurationMs: 0
     };
     stats.totalUses++;
     if (outcome.status === 'success') stats.successCount++;
@@ -192,21 +200,28 @@ export class FeedbackLoop {
     this.outcomesSinceLastAdjustment++;
     let adjustments: PlannerAdjustment[] = [];
 
-    if (this.outcomesSinceLastAdjustment >= this.config.adjustmentInterval &&
-        this.history.length >= this.config.minSamplesForAdjustment) {
+    if (
+      this.outcomesSinceLastAdjustment >= this.config.adjustmentInterval &&
+      this.history.length >= this.config.minSamplesForAdjustment
+    ) {
       adjustments = this.computeAdjustments();
       this.adjustmentHistory.push(...adjustments);
       this.outcomesSinceLastAdjustment = 0;
     }
 
     // Emit event
-    this.emitFeedbackEvent(outcome.generationId, outcome.status, outcome.qualityScore, adjustments.length);
+    this.emitFeedbackEvent(
+      outcome.generationId,
+      outcome.status,
+      outcome.qualityScore,
+      adjustments.length
+    );
 
     log.info('Outcome recorded', {
       generationId: outcome.generationId,
       status: outcome.status,
       score: outcome.qualityScore,
-      adjustmentsComputed: adjustments.length,
+      adjustmentsComputed: adjustments.length
     });
 
     return adjustments;
@@ -223,11 +238,16 @@ export class FeedbackLoop {
     const total = this.history.length;
     if (total === 0) {
       return {
-        totalOutcomes: 0, successRate: 0, avgQualityScore: 0,
-        avgRevisions: 0, avgTokensPerGeneration: 0,
-        topErrorPatterns: [], topSuccessPatterns: [],
-        strategyPerformance: [], recommendations: ['No data yet — run some generations'],
-        generatedAt: new Date().toISOString(),
+        totalOutcomes: 0,
+        successRate: 0,
+        avgQualityScore: 0,
+        avgRevisions: 0,
+        avgTokensPerGeneration: 0,
+        topErrorPatterns: [],
+        topSuccessPatterns: [],
+        strategyPerformance: [],
+        recommendations: ['No data yet — run some generations'],
+        generatedAt: new Date().toISOString()
       };
     }
 
@@ -253,11 +273,16 @@ export class FeedbackLoop {
         avgScore: Math.round(stats.totalScore / stats.totalUses),
         avgTokens: Math.round(stats.totalTokens / stats.totalUses),
         avgDurationMs: Math.round(stats.totalDurationMs / stats.totalUses),
-        successRate: stats.totalUses > 0 ? stats.successCount / stats.totalUses : 0,
+        successRate: stats.totalUses > 0 ? stats.successCount / stats.totalUses : 0
       });
     }
 
-    const recommendations = this.generateRecommendations(successes / total, avgScore, avgRevisions, topErrors);
+    const recommendations = this.generateRecommendations(
+      successes / total,
+      avgScore,
+      avgRevisions,
+      topErrors
+    );
 
     return {
       totalOutcomes: total,
@@ -269,7 +294,7 @@ export class FeedbackLoop {
       topSuccessPatterns: topSuccess,
       strategyPerformance: strategyPerf,
       recommendations,
-      generatedAt: new Date().toISOString(),
+      generatedAt: new Date().toISOString()
     };
   }
 
@@ -289,7 +314,7 @@ export class FeedbackLoop {
       uniqueErrorPatterns: this.errorPatterns.size,
       uniqueSuccessPatterns: this.successPatterns.size,
       strategiesTracked: this.strategyStats.size,
-      totalAdjustments: this.adjustmentHistory.length,
+      totalAdjustments: this.adjustmentHistory.length
     };
   }
 
@@ -325,7 +350,7 @@ export class FeedbackLoop {
         parameter: 'minQualityScore',
         previousValue: 70,
         newValue: Math.max(50, Math.round(70 - (1 - successRate) * 20 * this.config.learningRate)),
-        reason: `Low success rate (${(successRate * 100).toFixed(0)}%) — lowering quality threshold to reduce retries`,
+        reason: `Low success rate (${(successRate * 100).toFixed(0)}%) — lowering quality threshold to reduce retries`
       });
     }
 
@@ -335,7 +360,7 @@ export class FeedbackLoop {
         parameter: 'maxIterations',
         previousValue: 5,
         newValue: Math.min(10, Math.round(5 + avgRevisions * this.config.learningRate)),
-        reason: `High revision count (avg: ${avgRevisions.toFixed(1)}) but good eventual success — increasing max iterations`,
+        reason: `High revision count (avg: ${avgRevisions.toFixed(1)}) but good eventual success — increasing max iterations`
       });
     }
 
@@ -346,14 +371,14 @@ export class FeedbackLoop {
         parameter: 'maxTokenBudget',
         previousValue: 50000,
         newValue: Math.round(avgTokens * 1.3),
-        reason: `Average token usage (${Math.round(avgTokens).toLocaleString()}) approaching budget — adjusting upward`,
+        reason: `Average token usage (${Math.round(avgTokens).toLocaleString()}) approaching budget — adjusting upward`
       });
     } else if (avgTokens < 10000) {
       adjustments.push({
         parameter: 'maxTokenBudget',
         previousValue: 50000,
         newValue: Math.max(20000, Math.round(avgTokens * 2.5)),
-        reason: `Low average token usage (${Math.round(avgTokens).toLocaleString()}) — reducing budget for cost efficiency`,
+        reason: `Low average token usage (${Math.round(avgTokens).toLocaleString()}) — reducing budget for cost efficiency`
       });
     }
 
@@ -361,7 +386,7 @@ export class FeedbackLoop {
       log.info('Planner adjustments computed', {
         adjustmentCount: adjustments.length,
         recentSuccessRate: successRate,
-        recentAvgScore: avgScore,
+        recentAvgScore: avgScore
       });
     }
 
@@ -376,22 +401,30 @@ export class FeedbackLoop {
     successRate: number,
     avgScore: number,
     avgRevisions: number,
-    topErrors: PatternFrequency[],
+    topErrors: PatternFrequency[]
   ): string[] {
     const recs: string[] = [];
 
     if (successRate < 0.5) {
-      recs.push('Critical: Success rate below 50%. Review task decomposition quality and tool availability.');
+      recs.push(
+        'Critical: Success rate below 50%. Review task decomposition quality and tool availability.'
+      );
     }
     if (avgScore < 60) {
-      recs.push('Quality scores are low. Consider adding more specific context to generation requests.');
+      recs.push(
+        'Quality scores are low. Consider adding more specific context to generation requests.'
+      );
     }
     if (avgRevisions > 3) {
-      recs.push('Excessive revision cycles. Consider stricter upfront validation before generation.');
+      recs.push(
+        'Excessive revision cycles. Consider stricter upfront validation before generation.'
+      );
     }
     if (topErrors.length > 0) {
       const topError = topErrors[0]!;
-      recs.push(`Most common error: "${topError.pattern}" (${topError.occurrences} occurrences). Add a targeted mitigation.`);
+      recs.push(
+        `Most common error: "${topError.pattern}" (${topError.occurrences} occurrences). Add a targeted mitigation.`
+      );
     }
     if (successRate > 0.9 && avgScore > 85) {
       recs.push('Excellent performance! Consider reducing token budget for cost savings.');
@@ -411,7 +444,7 @@ export class FeedbackLoop {
     generationId: string,
     status: OutcomeStatus,
     qualityScore: number,
-    adjustmentsApplied: number,
+    adjustmentsApplied: number
   ): void {
     try {
       const bus = getEventBus();
@@ -420,9 +453,11 @@ export class FeedbackLoop {
         generationId,
         status,
         qualityScore,
-        adjustmentsApplied,
+        adjustmentsApplied
       } as FeedbackEvent);
-    } catch { /* Event bus may not be initialized */ }
+    } catch {
+      /* Event bus may not be initialized */
+    }
   }
 }
 
@@ -437,4 +472,6 @@ export function getFeedbackLoop(config?: FeedbackLoopConfig): FeedbackLoop {
   return _instance;
 }
 
-export function resetFeedbackLoop(): void { _instance = null; }
+export function resetFeedbackLoop(): void {
+  _instance = null;
+}

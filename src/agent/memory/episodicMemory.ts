@@ -75,7 +75,7 @@ export class EpisodicMemory {
     const full: Episode = {
       ...episode,
       id: `ep_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString()
     };
 
     this.episodes.push(full);
@@ -93,17 +93,19 @@ export class EpisodicMemory {
   search(options?: MemorySearchOptions): Episode[] {
     let results = [...this.episodes];
 
-    if (options?.outcome) results = results.filter(e => e.outcome === options.outcome);
-    if (options?.minScore !== undefined) results = results.filter(e => e.qualityScore >= options.minScore!);
+    if (options?.outcome) results = results.filter((e) => e.outcome === options.outcome);
+    if (options?.minScore !== undefined)
+      results = results.filter((e) => e.qualityScore >= options.minScore!);
     if (options?.tags && options.tags.length > 0) {
-      results = results.filter(e => options.tags!.some(t => e.tags.includes(t)));
+      results = results.filter((e) => options.tags!.some((t) => e.tags.includes(t)));
     }
     if (options?.query) {
       const lower = options.query.toLowerCase();
-      results = results.filter(e =>
-        e.requirement.toLowerCase().includes(lower) ||
-        e.summary.toLowerCase().includes(lower) ||
-        e.lessons.some(l => l.toLowerCase().includes(lower))
+      results = results.filter(
+        (e) =>
+          e.requirement.toLowerCase().includes(lower) ||
+          e.summary.toLowerCase().includes(lower) ||
+          e.lessons.some((l) => l.toLowerCase().includes(lower))
       );
     }
 
@@ -113,18 +115,21 @@ export class EpisodicMemory {
 
   findSimilar(requirement: string, limit = 5): Episode[] {
     // Simple keyword-overlap similarity
-    const keywords = requirement.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+    const keywords = requirement
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 3);
 
     return this.episodes
-      .map(ep => {
+      .map((ep) => {
         const epWords = (ep.requirement + ' ' + ep.summary).toLowerCase().split(/\s+/);
-        const overlap = keywords.filter(k => epWords.includes(k)).length;
+        const overlap = keywords.filter((k) => epWords.includes(k)).length;
         return { ep, score: overlap / Math.max(keywords.length, 1) };
       })
-      .filter(r => r.score > 0.1)
+      .filter((r) => r.score > 0.1)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit)
-      .map(r => r.ep);
+      .map((r) => r.ep);
   }
 
   getLessonsLearned(limit = 10): string[] {
@@ -144,19 +149,25 @@ export class EpisodicMemory {
     return allLessons
       .sort((a, b) => b.count - a.count)
       .slice(0, limit)
-      .map(l => l.lesson);
+      .map((l) => l.lesson);
   }
 
   getSuccessRate(): number {
     if (this.episodes.length === 0) return 0;
-    return this.episodes.filter(e => e.outcome === 'success').length / this.episodes.length;
+    return this.episodes.filter((e) => e.outcome === 'success').length / this.episodes.length;
   }
 
-  getStats(): { total: number; success: number; failure: number; partial: number; avgScore: number } {
+  getStats(): {
+    total: number;
+    success: number;
+    failure: number;
+    partial: number;
+    avgScore: number;
+  } {
     const total = this.episodes.length;
-    const success = this.episodes.filter(e => e.outcome === 'success').length;
-    const failure = this.episodes.filter(e => e.outcome === 'failure').length;
-    const partial = this.episodes.filter(e => e.outcome === 'partial').length;
+    const success = this.episodes.filter((e) => e.outcome === 'success').length;
+    const failure = this.episodes.filter((e) => e.outcome === 'failure').length;
+    const partial = this.episodes.filter((e) => e.outcome === 'partial').length;
     const avgScore = total > 0 ? this.episodes.reduce((s, e) => s + e.qualityScore, 0) / total : 0;
     return { total, success, failure, partial, avgScore };
   }
@@ -180,4 +191,6 @@ export function getEpisodicMemory(storePath?: string): EpisodicMemory {
   return _instance;
 }
 
-export function resetEpisodicMemory(): void { _instance = null; }
+export function resetEpisodicMemory(): void {
+  _instance = null;
+}

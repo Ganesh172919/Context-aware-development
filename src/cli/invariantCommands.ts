@@ -566,11 +566,30 @@ export async function collectInvariantCheckResults(options?: {
 
   if (componentErrors.length === 0) {
     const coverage = await auditComponentCoverage(payload.components, { repoRoot: projectRoot });
+    const experimentalPrefixes = ['src/agent/kernel', 'src/daemon', 'src/labs', 'src/experimental'];
+    const stableUnregistered = coverage.unregistered_modules.filter(
+      (modulePath) => !experimentalPrefixes.some((prefix) => modulePath === prefix || modulePath.startsWith(`${prefix}/`))
+    );
+    const experimentalUnregistered = coverage.unregistered_modules.filter((modulePath) =>
+      experimentalPrefixes.some((prefix) => modulePath === prefix || modulePath.startsWith(`${prefix}/`))
+    );
+    const strictCoverage = process.env.CAD_STRICT_COMPONENT_COVERAGE === '1';
     const hardFailures =
-      coverage.missing_locations.length > 0 || coverage.duplicate_locations.length > 0;
+      coverage.missing_locations.length > 0 ||
+      coverage.duplicate_locations.length > 0 ||
+      (strictCoverage && stableUnregistered.length > 0);
     const coverageErrors: string[] = [];
-    if (coverage.unregistered_modules.length > 0) {
-      coverageErrors.push(`unregistered: ${coverage.unregistered_modules.join(', ')}`);
+    if (stableUnregistered.length > 0) {
+      coverageErrors.push(
+        `${
+          strictCoverage ? 'blocking stable unregistered modules' : 'stable unregistered modules'
+        }: ${stableUnregistered.join(', ')}`
+      );
+    }
+    if (experimentalUnregistered.length > 0) {
+      coverageErrors.push(
+        `experimental warnings (${experimentalUnregistered.length}): ${experimentalUnregistered.join(', ')}`
+      );
     }
     if (coverage.missing_locations.length > 0) {
       coverageErrors.push(`missing paths: ${coverage.missing_locations.join(', ')}`);

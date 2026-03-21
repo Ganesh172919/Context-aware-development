@@ -53,12 +53,12 @@ export interface SubTask {
   description: string;
   type: TaskType;
   complexity: TaskComplexity;
-  priority: number;          // 1 (highest) to 10 (lowest)
-  dependencies: string[];    // IDs of tasks that must complete first
+  priority: number; // 1 (highest) to 10 (lowest)
+  dependencies: string[]; // IDs of tasks that must complete first
   status: TaskStatus;
-  estimatedTokens: number;   // Estimated LLM tokens needed
+  estimatedTokens: number; // Estimated LLM tokens needed
   estimatedDurationMs: number;
-  riskLevel: number;         // 0.0 to 1.0
+  riskLevel: number; // 0.0 to 1.0
   tags: string[];
   /** Files this task will likely modify/create. */
   affectedFiles: string[];
@@ -90,7 +90,7 @@ export interface TaskDAG {
 export interface TaskPhase {
   name: string;
   description: string;
-  tasks: string[];  // Task IDs in this phase
+  tasks: string[]; // Task IDs in this phase
   order: number;
 }
 
@@ -127,7 +127,7 @@ const COMPLEXITY_WEIGHTS: Record<TaskComplexity, number> = {
   simple: 2,
   moderate: 4,
   complex: 8,
-  epic: 16,
+  epic: 16
 };
 
 const COMPLEXITY_TOKEN_ESTIMATES: Record<TaskComplexity, number> = {
@@ -135,15 +135,15 @@ const COMPLEXITY_TOKEN_ESTIMATES: Record<TaskComplexity, number> = {
   simple: 1_000,
   moderate: 2_500,
   complex: 5_000,
-  epic: 10_000,
+  epic: 10_000
 };
 
 const COMPLEXITY_DURATION_ESTIMATES: Record<TaskComplexity, number> = {
-  trivial: 5_000,    // 5s
-  simple: 15_000,    // 15s
-  moderate: 45_000,  // 45s
-  complex: 120_000,  // 2min
-  epic: 300_000,     // 5min
+  trivial: 5_000, // 5s
+  simple: 15_000, // 15s
+  moderate: 45_000, // 45s
+  complex: 120_000, // 2min
+  epic: 300_000 // 5min
 };
 
 // ---------------------------------------------------------------------------
@@ -158,15 +158,60 @@ interface ClassificationPattern {
 }
 
 const CLASSIFICATION_PATTERNS: ClassificationPattern[] = [
-  { keywords: ['analyze', 'investigate', 'research', 'understand', 'study'], type: 'analysis', complexity: 'simple', riskLevel: 0.1 },
-  { keywords: ['design', 'architect', 'plan', 'blueprint', 'schema'], type: 'design', complexity: 'moderate', riskLevel: 0.2 },
-  { keywords: ['implement', 'build', 'create', 'add', 'develop', 'write'], type: 'implementation', complexity: 'moderate', riskLevel: 0.3 },
-  { keywords: ['test', 'verify', 'validate', 'assert', 'check'], type: 'test', complexity: 'simple', riskLevel: 0.1 },
-  { keywords: ['refactor', 'restructure', 'optimize', 'improve', 'clean'], type: 'refactor', complexity: 'moderate', riskLevel: 0.4 },
-  { keywords: ['document', 'readme', 'jsdoc', 'comment', 'explain'], type: 'documentation', complexity: 'trivial', riskLevel: 0.05 },
-  { keywords: ['review', 'audit', 'inspect', 'evaluate'], type: 'review', complexity: 'simple', riskLevel: 0.1 },
-  { keywords: ['configure', 'setup', 'install', 'config', 'env'], type: 'configuration', complexity: 'simple', riskLevel: 0.2 },
-  { keywords: ['integrate', 'connect', 'wire', 'hook', 'link'], type: 'integration', complexity: 'complex', riskLevel: 0.5 },
+  {
+    keywords: ['analyze', 'investigate', 'research', 'understand', 'study'],
+    type: 'analysis',
+    complexity: 'simple',
+    riskLevel: 0.1
+  },
+  {
+    keywords: ['design', 'architect', 'plan', 'blueprint', 'schema'],
+    type: 'design',
+    complexity: 'moderate',
+    riskLevel: 0.2
+  },
+  {
+    keywords: ['implement', 'build', 'create', 'add', 'develop', 'write'],
+    type: 'implementation',
+    complexity: 'moderate',
+    riskLevel: 0.3
+  },
+  {
+    keywords: ['test', 'verify', 'validate', 'assert', 'check'],
+    type: 'test',
+    complexity: 'simple',
+    riskLevel: 0.1
+  },
+  {
+    keywords: ['refactor', 'restructure', 'optimize', 'improve', 'clean'],
+    type: 'refactor',
+    complexity: 'moderate',
+    riskLevel: 0.4
+  },
+  {
+    keywords: ['document', 'readme', 'jsdoc', 'comment', 'explain'],
+    type: 'documentation',
+    complexity: 'trivial',
+    riskLevel: 0.05
+  },
+  {
+    keywords: ['review', 'audit', 'inspect', 'evaluate'],
+    type: 'review',
+    complexity: 'simple',
+    riskLevel: 0.1
+  },
+  {
+    keywords: ['configure', 'setup', 'install', 'config', 'env'],
+    type: 'configuration',
+    complexity: 'simple',
+    riskLevel: 0.2
+  },
+  {
+    keywords: ['integrate', 'connect', 'wire', 'hook', 'link'],
+    type: 'integration',
+    complexity: 'complex',
+    riskLevel: 0.5
+  }
 ];
 
 // ---------------------------------------------------------------------------
@@ -177,7 +222,7 @@ const DEFAULT_CONFIG: Required<DecomposerConfig> = {
   maxTasks: 20,
   maxDepth: 3,
   recursionThreshold: 'complex',
-  defaultTokenEstimate: 2_000,
+  defaultTokenEstimate: 2_000
 };
 
 export class TaskDecomposer {
@@ -190,7 +235,7 @@ export class TaskDecomposer {
       maxTasks: config?.maxTasks ?? DEFAULT_CONFIG.maxTasks,
       maxDepth: config?.maxDepth ?? DEFAULT_CONFIG.maxDepth,
       recursionThreshold: config?.recursionThreshold ?? DEFAULT_CONFIG.recursionThreshold,
-      defaultTokenEstimate: config?.defaultTokenEstimate ?? DEFAULT_CONFIG.defaultTokenEstimate,
+      defaultTokenEstimate: config?.defaultTokenEstimate ?? DEFAULT_CONFIG.defaultTokenEstimate
     };
 
     log.info('Task decomposer initialized', { config: this.config });
@@ -203,16 +248,13 @@ export class TaskDecomposer {
   /**
    * Decompose a high-level requirement into a task DAG.
    */
-  decompose(
-    requirement: string,
-    context?: DecompositionContext,
-  ): TaskDAG {
+  decompose(requirement: string, context?: DecompositionContext): TaskDAG {
     this.totalDecompositions++;
     const startTime = performance.now();
 
     log.info('Decomposing requirement', {
       requirement: requirement.slice(0, 100),
-      context: context?.language,
+      context: context?.language
     });
 
     // Step 1: Extract key components from requirement
@@ -228,7 +270,7 @@ export class TaskDecomposer {
       description: `Understand the scope and requirements of: ${requirement}`,
       type: 'analysis',
       complexity: 'simple',
-      priority: 1,
+      priority: 1
     });
     tasks.push(analysisTask);
 
@@ -240,7 +282,7 @@ export class TaskDecomposer {
         type: 'design',
         complexity: components.overallComplexity === 'epic' ? 'complex' : 'moderate',
         priority: 2,
-        dependencies: [analysisTask.id],
+        dependencies: [analysisTask.id]
       });
       tasks.push(designTask);
     }
@@ -258,7 +300,7 @@ export class TaskDecomposer {
         dependencies: tasks.length > 1 ? [tasks[1]?.id ?? tasks[0]!.id] : [analysisTask.id],
         affectedFiles: component.affectedFiles,
         requiredTools: component.requiredTools,
-        tags: component.tags,
+        tags: component.tags
       });
       tasks.push(implTask);
     }
@@ -273,7 +315,7 @@ export class TaskDecomposer {
         complexity: 'moderate',
         priority: 8,
         dependencies: testableImpl.map((t) => t.id),
-        requiredTools: ['test_runner'],
+        requiredTools: ['test_runner']
       });
       tasks.push(testTask);
     }
@@ -285,7 +327,7 @@ export class TaskDecomposer {
       type: 'review',
       complexity: 'simple',
       priority: 9,
-      dependencies: tasks.filter((t) => t.type !== 'analysis').map((t) => t.id),
+      dependencies: tasks.filter((t) => t.type !== 'analysis').map((t) => t.id)
     });
     tasks.push(reviewTask);
 
@@ -305,7 +347,7 @@ export class TaskDecomposer {
       taskCount: tasks.length,
       totalEstimatedTokens,
       phases: phases.length,
-      durationMs,
+      durationMs
     });
 
     return {
@@ -317,7 +359,7 @@ export class TaskDecomposer {
       totalEstimatedDurationMs,
       maxParallelism,
       criticalPathLength,
-      phases,
+      phases
     };
   }
 
@@ -377,13 +419,11 @@ export class TaskDecomposer {
    */
   getReadyTasks(dag: TaskDAG): SubTask[] {
     const completedIds = new Set(
-      dag.tasks.filter((t) => t.status === 'completed' || t.status === 'skipped').map((t) => t.id),
+      dag.tasks.filter((t) => t.status === 'completed' || t.status === 'skipped').map((t) => t.id)
     );
 
     return dag.tasks.filter(
-      (t) =>
-        t.status === 'pending' &&
-        t.dependencies.every((dep) => completedIds.has(dep)),
+      (t) => t.status === 'pending' && t.dependencies.every((dep) => completedIds.has(dep))
     );
   }
 
@@ -426,9 +466,10 @@ export class TaskDecomposer {
     return {
       totalDecompositions: this.totalDecompositions,
       totalTasksGenerated: this.totalTasksGenerated,
-      avgTasksPerDecomposition: this.totalDecompositions > 0
-        ? Math.round(this.totalTasksGenerated / this.totalDecompositions)
-        : 0,
+      avgTasksPerDecomposition:
+        this.totalDecompositions > 0
+          ? Math.round(this.totalTasksGenerated / this.totalDecompositions)
+          : 0
     };
   }
 
@@ -474,7 +515,9 @@ export class TaskDecomposer {
   /**
    * Find bottleneck tasks — those that block the most downstream tasks.
    */
-  getBottlenecks(dag: TaskDAG): Array<{ task: SubTask; blockedCount: number; impactScore: number }> {
+  getBottlenecks(
+    dag: TaskDAG
+  ): Array<{ task: SubTask; blockedCount: number; impactScore: number }> {
     const taskMap = new Map(dag.tasks.map((t) => [t.id, t]));
 
     // Build reverse dependency map (task → all transitive dependents)
@@ -499,19 +542,20 @@ export class TaskDecomposer {
       return {
         task,
         blockedCount: dependents.size,
-        impactScore: dependents.size * COMPLEXITY_WEIGHTS[task.complexity] + blockedTokens / 1000,
+        impactScore: dependents.size * COMPLEXITY_WEIGHTS[task.complexity] + blockedTokens / 1000
       };
     });
 
-    return results
-      .filter((r) => r.blockedCount > 0)
-      .sort((a, b) => b.impactScore - a.impactScore);
+    return results.filter((r) => r.blockedCount > 0).sort((a, b) => b.impactScore - a.impactScore);
   }
 
   /**
    * Analyze the impact of a task — what happens if it fails?
    */
-  analyzeImpact(dag: TaskDAG, taskId: string): {
+  analyzeImpact(
+    dag: TaskDAG,
+    taskId: string
+  ): {
     directDependents: SubTask[];
     transitiveDependents: SubTask[];
     blockedTokens: number;
@@ -554,9 +598,7 @@ export class TaskDecomposer {
    */
   inferDependencies(dag: TaskDAG): TaskDAG {
     const tasks = dag.tasks.map((t) => ({ ...t, dependencies: [...t.dependencies] }));
-    const existingDeps = new Set(
-      tasks.flatMap((t) => t.dependencies.map((d) => `${d}->${t.id}`)),
-    );
+    const existingDeps = new Set(tasks.flatMap((t) => t.dependencies.map((d) => `${d}->${t.id}`)));
 
     // Tasks that write/create files should run before tasks that read the same files
     const writersByFile = new Map<string, string>();
@@ -589,7 +631,7 @@ export class TaskDecomposer {
       ...dag,
       tasks,
       maxParallelism: this.computeMaxParallelism(tasks),
-      criticalPathLength: this.computeCriticalPath(tasks),
+      criticalPathLength: this.computeCriticalPath(tasks)
     };
   }
 
@@ -615,7 +657,7 @@ export class TaskDecomposer {
 
       const result = {
         duration: bestDep.duration + task.estimatedDurationMs,
-        path: [...bestDep.path, id],
+        path: [...bestDep.path, id]
       };
       memo.set(id, result);
       return result;
@@ -694,7 +736,7 @@ export class TaskDecomposer {
         priority: 3 + i,
         affectedFiles: this.inferAffectedFiles(sentence),
         requiredTools: this.inferTools(classification.type),
-        tags: [classification.type],
+        tags: [classification.type]
       });
     }
 
@@ -708,16 +750,21 @@ export class TaskDecomposer {
         priority: 3,
         affectedFiles: [],
         requiredTools: ['file_write', 'file_read'],
-        tags: ['implementation'],
+        tags: ['implementation']
       });
     }
 
-    const needsDesign = overallComplexity === 'complex' || overallComplexity === 'epic' || parts.length > 3;
+    const needsDesign =
+      overallComplexity === 'complex' || overallComplexity === 'epic' || parts.length > 3;
 
     return { primaryAction, parts, needsDesign, overallComplexity };
   }
 
-  private classify(text: string): { type: TaskType; complexity: TaskComplexity; riskLevel: number } {
+  private classify(text: string): {
+    type: TaskType;
+    complexity: TaskComplexity;
+    riskLevel: number;
+  } {
     const lower = text.toLowerCase();
 
     for (const pattern of CLASSIFICATION_PATTERNS) {
@@ -725,7 +772,7 @@ export class TaskDecomposer {
         return {
           type: pattern.type,
           complexity: pattern.complexity,
-          riskLevel: pattern.riskLevel,
+          riskLevel: pattern.riskLevel
         };
       }
     }
@@ -754,7 +801,7 @@ export class TaskDecomposer {
       documentation: ['file_write'],
       review: ['file_read', 'search'],
       configuration: ['file_write', 'file_read'],
-      integration: ['file_write', 'file_read', 'test_runner'],
+      integration: ['file_write', 'file_read', 'test_runner']
     };
     return toolMap[type] ?? ['file_read'];
   }
@@ -784,7 +831,7 @@ export class TaskDecomposer {
       riskLevel: CLASSIFICATION_PATTERNS.find((p) => p.type === params.type)?.riskLevel ?? 0.3,
       tags: params.tags ?? [params.type],
       affectedFiles: params.affectedFiles ?? [],
-      requiredTools: params.requiredTools ?? [],
+      requiredTools: params.requiredTools ?? []
     };
   }
 
@@ -800,7 +847,7 @@ export class TaskDecomposer {
           name: phaseNames[i]!,
           description: `${phaseNames[i]} phase tasks`,
           tasks: phaseTasks.map((t) => t.id),
-          order: i + 1,
+          order: i + 1
         });
       }
     }
@@ -813,7 +860,7 @@ export class TaskDecomposer {
         name: 'Other',
         description: 'Additional tasks',
         tasks: otherTasks.map((t) => t.id),
-        order: phases.length + 1,
+        order: phases.length + 1
       });
     }
 
@@ -839,9 +886,8 @@ export class TaskDecomposer {
       const task = taskMap.get(id);
       if (!task) return 0;
 
-      const maxDepDuration = task.dependencies.length > 0
-        ? Math.max(...task.dependencies.map((d) => depth(d)))
-        : 0;
+      const maxDepDuration =
+        task.dependencies.length > 0 ? Math.max(...task.dependencies.map((d) => depth(d))) : 0;
 
       const total = maxDepDuration + task.estimatedDurationMs;
       memo.set(id, total);

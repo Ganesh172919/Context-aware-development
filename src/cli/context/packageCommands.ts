@@ -22,6 +22,7 @@ import {
   type RetrievalStrategy,
   type RetrievalWeights
 } from '../../context-engine/retrieval.js';
+import { enrichContextPackageWithSupplementalSources } from '../../context-engine/supplementalSources.js';
 import {
   profileWeightsToRetrievalWeights,
   type RetrievalProfile
@@ -190,6 +191,7 @@ export function registerContextPackageCommands(cmd: Command): void {
       'Character budget (applies to YAML size)',
       `${DEFAULT_RETRIEVAL_DEFAULTS.budgetChars}`
     )
+    .option('--budget-tokens <n>', 'Token budget (takes precedence over --budget)')
     .option('--max-units <n>', 'Maximum units to include', '20')
     .option('--profile <name>', 'Named retrieval profile for context packaging')
     .option(
@@ -243,6 +245,7 @@ export function registerContextPackageCommands(cmd: Command): void {
           component: string[];
           layer: string;
           budget: string;
+          budgetTokens?: string;
           maxUnits: string;
           profile?: string;
           profileFile?: string;
@@ -399,12 +402,19 @@ export function registerContextPackageCommands(cmd: Command): void {
           throw new Error(`Invalid --layer ${options.layer}; expected 1..4`);
         }
         let budgetChars = parsePositiveIntOrThrow(options.budget, '--budget');
+        let budgetTokens = options.budgetTokens
+          ? parsePositiveIntOrThrow(options.budgetTokens, '--budget-tokens')
+          : undefined;
         let maxUnits = parsePositiveIntOrThrow(options.maxUnits, '--max-units');
 
         if (profile?.package?.layer !== undefined && !wasFlagProvided('--layer')) {
           layer = profile.package.layer;
         }
-        if (profile?.package?.budget_chars !== undefined && !wasFlagProvided('--budget')) {
+        if (
+          profile?.package?.budget_chars !== undefined &&
+          !wasFlagProvided('--budget') &&
+          !wasFlagProvided('--budget-tokens')
+        ) {
           budgetChars = profile.package.budget_chars;
         }
         if (profile?.package?.max_units !== undefined && !wasFlagProvided('--max-units')) {
@@ -514,7 +524,7 @@ export function registerContextPackageCommands(cmd: Command): void {
             ? { componentCatalog }
             : {}),
           layer,
-          budgetChars,
+          ...(budgetTokens !== undefined ? { budgetTokens } : { budgetChars }),
           maxUnits,
           strategy: effectiveStrategy,
           includeDeprecated,
@@ -596,9 +606,12 @@ export function registerContextPackageCommands(cmd: Command): void {
             indexEntriesById,
             ids: plan.units.map((entry) => entry.id)
           });
-          const pkg = materializeContextPackageFromPlan({
-            plan,
-            unitsById: materialized
+          const pkg = await enrichContextPackageWithSupplementalSources({
+            projectRoot: layout.projectRoot,
+            pkg: materializeContextPackageFromPlan({
+              plan,
+              unitsById: materialized
+            })
           });
 
           if (pkg.missing_context_ids.length > 0) {
@@ -667,10 +680,15 @@ export function registerContextPackageCommands(cmd: Command): void {
           if (pkg.goals.length > 0) process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
           if (pkg.components.length > 0) process.stdout.write(`Components: ${pkg.components.join(', ')}\n`);
           process.stdout.write(
-            `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${
+            `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), ${pkg.budget.tokens?.used ?? 0}/${pkg.budget.tokens?.requested ?? 0} tokens, Units: ${pkg.units.length}${
               pkg.truncated ? ' (truncated)' : ''
             }\n`
           );
+          if ((pkg.supplemental_sources?.length ?? 0) > 0) {
+            process.stdout.write(
+              `Supplemental sources: ${pkg.supplemental_sources?.length ?? 0} runtime/code artifacts\n`
+            );
+          }
           if (options.diagnostics && pkg.diagnostics) {
             const w = pkg.diagnostics.weights;
             process.stdout.write(
@@ -690,6 +708,14 @@ export function registerContextPackageCommands(cmd: Command): void {
                 })
                 .join(', ');
               process.stdout.write(`  score=${entry.score} [${breakdownText}]\n`);
+            }
+          }
+          if ((pkg.supplemental_sources?.length ?? 0) > 0) {
+            process.stdout.write('Supplemental:\n');
+            for (const source of pkg.supplemental_sources ?? []) {
+              process.stdout.write(
+                `- ${source.title}: ${source.summary}${source.path ? ` [${source.path}]` : ''}\n`
+              );
             }
           }
           if (options.diagnostics && pkg.diagnostics) {
@@ -713,7 +739,7 @@ export function registerContextPackageCommands(cmd: Command): void {
               }
             }
             process.stdout.write(
-              `- layer=${pkg.explanation.layer}, budget=${pkg.explanation.budget.used}/${pkg.explanation.budget.chars}, truncated=${pkg.explanation.budget.truncated}\n`
+              `- layer=${pkg.explanation.layer}, budget=${pkg.explanation.budget.used}/${pkg.explanation.budget.chars} chars, tokens=${pkg.explanation.budget.tokens?.used ?? 0}/${pkg.explanation.budget.tokens?.requested ?? 0}, truncated=${pkg.explanation.budget.truncated}\n`
             );
             process.stdout.write(
               `- exclusions: ${
@@ -776,9 +802,12 @@ export function registerContextPackageCommands(cmd: Command): void {
           ...(acceptanceModel ? { acceptanceModel } : {})
         });
         const unitsById = new Map(units.map((unit) => [unit.id, unit]));
-        const pkg = materializeContextPackageFromPlan({
-          plan,
-          unitsById
+        const pkg = await enrichContextPackageWithSupplementalSources({
+          projectRoot: layout.projectRoot,
+          pkg: materializeContextPackageFromPlan({
+            plan,
+            unitsById
+          })
         });
 
         if (pkg.missing_context_ids.length > 0) {
@@ -848,10 +877,15 @@ export function registerContextPackageCommands(cmd: Command): void {
         if (pkg.goals.length > 0) process.stdout.write(`Goals: ${pkg.goals.map((g) => g.id).join(', ')}\n`);
         if (pkg.components.length > 0) process.stdout.write(`Components: ${pkg.components.join(', ')}\n`);
         process.stdout.write(
-          `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), Units: ${pkg.units.length}${
+          `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), ${pkg.budget.tokens?.used ?? 0}/${pkg.budget.tokens?.requested ?? 0} tokens, Units: ${pkg.units.length}${
             pkg.truncated ? ' (truncated)' : ''
           }\n`
         );
+        if ((pkg.supplemental_sources?.length ?? 0) > 0) {
+          process.stdout.write(
+            `Supplemental sources: ${pkg.supplemental_sources?.length ?? 0} runtime/code artifacts\n`
+          );
+        }
         if (options.diagnostics && pkg.diagnostics) {
           const w = pkg.diagnostics.weights;
           process.stdout.write(
@@ -871,6 +905,14 @@ export function registerContextPackageCommands(cmd: Command): void {
               })
               .join(', ');
             process.stdout.write(`  score=${entry.score} [${breakdownText}]\n`);
+          }
+        }
+        if ((pkg.supplemental_sources?.length ?? 0) > 0) {
+          process.stdout.write('Supplemental:\n');
+          for (const source of pkg.supplemental_sources ?? []) {
+            process.stdout.write(
+              `- ${source.title}: ${source.summary}${source.path ? ` [${source.path}]` : ''}\n`
+            );
           }
         }
         if (options.diagnostics && pkg.diagnostics) {
@@ -894,7 +936,7 @@ export function registerContextPackageCommands(cmd: Command): void {
             }
           }
           process.stdout.write(
-            `- layer=${pkg.explanation.layer}, budget=${pkg.explanation.budget.used}/${pkg.explanation.budget.chars}, truncated=${pkg.explanation.budget.truncated}\n`
+            `- layer=${pkg.explanation.layer}, budget=${pkg.explanation.budget.used}/${pkg.explanation.budget.chars} chars, tokens=${pkg.explanation.budget.tokens?.used ?? 0}/${pkg.explanation.budget.tokens?.requested ?? 0}, truncated=${pkg.explanation.budget.truncated}\n`
           );
           process.stdout.write(
             `- exclusions: ${

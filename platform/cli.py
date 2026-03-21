@@ -1,4 +1,4 @@
-"""CodeForge AI CLI — Standalone interactive CLI connecting to the localhost server."""
+"""ContextOS Labs CLI - Experimental interactive CLI for the local labs runtime."""
 
 import sys
 import json
@@ -92,12 +92,12 @@ def _print_result(data: dict):
 
 
 def _interactive():
-    print("⚡ CodeForge AI Interactive CLI v2.0")
+    print("ContextOS Labs Interactive CLI v2.0")
     print("Type 'help' for commands, 'quit' to exit\n")
     lang = "python"
     while True:
         try:
-            line = input("codeforge> ").strip()
+            line = input("contextos-labs> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBye!")
             break

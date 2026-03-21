@@ -4,6 +4,13 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "context-ide/vscode/src/**/*.ts", "vitest.config.ts"],
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "context-ide/vscode/src/**/*.ts",
+    "packages/*/src/**/*.ts",
+    "packages/adapters/*/index.ts",
+    "vitest.config.ts"
+  ],
   "exclude": ["node_modules", "dist", "context-ide/vscode/out"]
 }

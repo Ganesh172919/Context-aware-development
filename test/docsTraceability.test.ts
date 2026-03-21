@@ -23,7 +23,7 @@ async function runTraceabilitySummary(): Promise<TraceabilitySummary> {
   return JSON.parse(stdout) as TraceabilitySummary;
 }
 
-const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
+const describeDocs = process.env.CAD_SKIP_DOCS_TESTS === '1' ? describe.skip : describe;
 
 describeDocs('traceability coverage', () => {
   it('meets the configured minimum coverage target', async () => {

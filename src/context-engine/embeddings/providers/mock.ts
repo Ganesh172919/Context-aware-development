@@ -54,4 +54,3 @@ export function createMockEmbeddingProvider(options?: {
     }
   };
 }
-

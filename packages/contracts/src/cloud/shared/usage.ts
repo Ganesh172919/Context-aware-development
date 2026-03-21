@@ -19,7 +19,7 @@ export const UsageLedgerMetricSchema = z.enum([
   'output_tokens',
   'compute_millis',
   'storage_bytes',
-  'plugin_executions',
+  'plugin_executions'
 ]);
 
 export type UsageLedgerMetric = z.infer<typeof UsageLedgerMetricSchema>;
@@ -34,4 +34,3 @@ export const UsageLedgerIncrementSchema = z
   .strict();
 
 export type UsageLedgerIncrement = z.infer<typeof UsageLedgerIncrementSchema>;
-

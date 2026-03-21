@@ -112,38 +112,38 @@ const HALLUCINATION_PATTERNS: Array<{
     regex: /(?:TODO|FIXME|HACK):\s*(?:implement|fill in|add logic|replace with actual)/i,
     type: 'fabricated_data',
     severity: 'high',
-    message: 'Placeholder code detected — implementation is incomplete',
+    message: 'Placeholder code detected — implementation is incomplete'
   },
   {
     regex: /\b(?:example\.com|foo\.bar|test\.test|placeholder\.io)\b/,
     type: 'fabricated_data',
     severity: 'medium',
-    message: 'Placeholder URL/domain detected in code',
+    message: 'Placeholder URL/domain detected in code'
   },
   {
     regex: /(?:api_key|secret|password|token)\s*[:=]\s*['"][A-Za-z0-9]{8,}['"]/,
     type: 'fabricated_data',
     severity: 'critical',
-    message: 'Hardcoded credential detected — likely fabricated',
+    message: 'Hardcoded credential detected — likely fabricated'
   },
   {
     regex: /(?:version|v)\s*[:=]\s*['"](?:99\.|100\.|\d{3,}\.)/,
     type: 'fabricated_data',
     severity: 'low',
-    message: 'Suspicious version number detected',
+    message: 'Suspicious version number detected'
   },
   {
     regex: /\bthrow\s+new\s+Error\s*\(\s*['"]Not?\s*implemented['"]\s*\)/i,
     type: 'fabricated_data',
     severity: 'high',
-    message: 'Stub implementation detected — function throws "not implemented"',
+    message: 'Stub implementation detected — function throws "not implemented"'
   },
   {
     regex: /\/\/\s*\.\.\.\s*(?:rest of|remaining|other|more)\s/i,
     type: 'fabricated_data',
     severity: 'high',
-    message: 'Truncated code comment detected — content may be missing',
-  },
+    message: 'Truncated code comment detected — content may be missing'
+  }
 ];
 
 // ---------------------------------------------------------------------------
@@ -202,17 +202,82 @@ function extractReferencedSymbols(code: string): string[] {
 
 function isKeywordOrBuiltin(name: string): boolean {
   const keywords = new Set([
-    'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue',
-    'return', 'throw', 'try', 'catch', 'finally', 'new', 'delete', 'typeof',
-    'instanceof', 'void', 'this', 'super', 'class', 'extends', 'function',
-    'const', 'let', 'var', 'import', 'export', 'default', 'from', 'async',
-    'await', 'yield', 'require', 'module', 'console', 'process', 'Buffer',
-    'Promise', 'Array', 'Object', 'String', 'Number', 'Boolean', 'Date',
-    'Map', 'Set', 'WeakMap', 'WeakSet', 'Symbol', 'Error', 'TypeError',
-    'RangeError', 'JSON', 'Math', 'parseInt', 'parseFloat', 'isNaN',
-    'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval',
-    'RegExp', 'Proxy', 'Reflect', 'URL', 'fetch', 'describe', 'it',
-    'test', 'expect', 'beforeEach', 'afterEach', 'beforeAll', 'afterAll',
+    'if',
+    'else',
+    'for',
+    'while',
+    'do',
+    'switch',
+    'case',
+    'break',
+    'continue',
+    'return',
+    'throw',
+    'try',
+    'catch',
+    'finally',
+    'new',
+    'delete',
+    'typeof',
+    'instanceof',
+    'void',
+    'this',
+    'super',
+    'class',
+    'extends',
+    'function',
+    'const',
+    'let',
+    'var',
+    'import',
+    'export',
+    'default',
+    'from',
+    'async',
+    'await',
+    'yield',
+    'require',
+    'module',
+    'console',
+    'process',
+    'Buffer',
+    'Promise',
+    'Array',
+    'Object',
+    'String',
+    'Number',
+    'Boolean',
+    'Date',
+    'Map',
+    'Set',
+    'WeakMap',
+    'WeakSet',
+    'Symbol',
+    'Error',
+    'TypeError',
+    'RangeError',
+    'JSON',
+    'Math',
+    'parseInt',
+    'parseFloat',
+    'isNaN',
+    'setTimeout',
+    'setInterval',
+    'clearTimeout',
+    'clearInterval',
+    'RegExp',
+    'Proxy',
+    'Reflect',
+    'URL',
+    'fetch',
+    'describe',
+    'it',
+    'test',
+    'expect',
+    'beforeEach',
+    'afterEach',
+    'beforeAll',
+    'afterAll'
   ]);
   return keywords.has(name);
 }
@@ -241,10 +306,7 @@ export class HallucinationDetector {
   /**
    * Validate generated code for hallucinations.
    */
-  async validate(
-    code: string,
-    context: ValidationContext = {},
-  ): Promise<HallucinationReport> {
+  async validate(code: string, context: ValidationContext = {}): Promise<HallucinationReport> {
     const startMs = performance.now();
     const violations: HallucinationViolation[] = [];
     let checksPerformed = 0;
@@ -262,7 +324,7 @@ export class HallucinationDetector {
             violations.push({
               ...pattern,
               line: i + 1,
-              snippet: lines[i]!.trim(),
+              snippet: lines[i]!.trim()
             });
             found = true;
           }
@@ -288,7 +350,7 @@ export class HallucinationDetector {
         // Check if the import path resolves to a known file
         const normalizedImport = importPath.replace(/\.(js|ts|mjs|cjs)$/, '');
         const matchFound = [...knownFiles].some(
-          (f) => f.includes(normalizedImport) || f.includes(importPath),
+          (f) => f.includes(normalizedImport) || f.includes(importPath)
         );
 
         if (matchFound) {
@@ -299,7 +361,7 @@ export class HallucinationDetector {
             severity: 'high',
             message: `Import path '${importPath}' does not match any known file`,
             snippet: importPath,
-            suggestion: 'Verify the import path exists in the project',
+            suggestion: 'Verify the import path exists in the project'
           });
         }
       }
@@ -330,7 +392,7 @@ export class HallucinationDetector {
               severity: 'medium',
               message: `Referenced symbol '${symbol}' not found in known symbols or local definitions`,
               snippet: symbol,
-              suggestion: `Check if '${symbol}' is defined or imported correctly`,
+              suggestion: `Check if '${symbol}' is defined or imported correctly`
             });
           } else {
             checksPassed++;
@@ -346,7 +408,7 @@ export class HallucinationDetector {
         // Check if code calls this API with wrong number of arguments
         const callRegex = new RegExp(
           `\\b${api.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\(([^)]*)\\)`,
-          'g',
+          'g'
         );
         let callMatch: RegExpExecArray | null;
         while ((callMatch = callRegex.exec(code)) !== null) {
@@ -357,7 +419,7 @@ export class HallucinationDetector {
               severity: 'high',
               message: `API '${api.name}' called with ${args.length} args, expected ${api.params.length}`,
               snippet: callMatch[0],
-              suggestion: `Expected params: ${api.params.join(', ')}`,
+              suggestion: `Expected params: ${api.params.join(', ')}`
             });
           } else {
             checksPassed++;
@@ -385,7 +447,7 @@ export class HallucinationDetector {
             type: 'contradictory_logic',
             severity: 'high',
             message: `Code comments may contradict known fact: "${fact}"`,
-            suggestion: 'Verify code logic aligns with project constraints',
+            suggestion: 'Verify code logic aligns with project constraints'
           });
         }
       }
@@ -396,11 +458,10 @@ export class HallucinationDetector {
 
     // Calculate confidence score
     const confidence =
-      checksPerformed === 0
-        ? 1.0
-        : Math.max(0, Math.min(1, checksPassed / checksPerformed));
+      checksPerformed === 0 ? 1.0 : Math.max(0, Math.min(1, checksPassed / checksPerformed));
 
-    const passed = confidence >= this.threshold && !violations.some((v) => v.severity === 'critical');
+    const passed =
+      confidence >= this.threshold && !violations.some((v) => v.severity === 'critical');
     const durationMs = Math.round(performance.now() - startMs);
 
     const report: HallucinationReport = {
@@ -409,7 +470,7 @@ export class HallucinationDetector {
       violations,
       checksPerformed,
       checksPassed,
-      durationMs,
+      durationMs
     };
 
     log.debug('Hallucination check complete', {
@@ -417,7 +478,7 @@ export class HallucinationDetector {
       confidence: confidence.toFixed(3),
       violations: violations.length,
       checksPerformed,
-      durationMs,
+      durationMs
     });
 
     return report;

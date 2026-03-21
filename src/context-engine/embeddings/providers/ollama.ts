@@ -12,7 +12,11 @@ function ollamaBaseUrl(): string {
 }
 
 export function createOllamaEmbeddingProvider(options?: { model?: string }): EmbeddingProvider {
-  const model = options?.model?.trim() || env('CAD_OLLAMA_EMBED_MODEL') || env('CAD_OLLAMA_MODEL') || 'nomic-embed-text';
+  const model =
+    options?.model?.trim() ||
+    env('CAD_OLLAMA_EMBED_MODEL') ||
+    env('CAD_OLLAMA_MODEL') ||
+    'nomic-embed-text';
 
   return {
     id: 'ollama',
@@ -29,7 +33,9 @@ export function createOllamaEmbeddingProvider(options?: { model?: string }): Emb
         const data = (await res.json().catch(() => null)) as any;
         if (!res.ok) {
           const message =
-            data && typeof data === 'object' ? JSON.stringify(data.error ?? data) : `HTTP ${res.status}`;
+            data && typeof data === 'object'
+              ? JSON.stringify(data.error ?? data)
+              : `HTTP ${res.status}`;
           throw new Error(`Ollama embeddings error: ${message}`);
         }
         const embedding = data?.embedding;
@@ -42,4 +48,3 @@ export function createOllamaEmbeddingProvider(options?: { model?: string }): Emb
     }
   };
 }
-

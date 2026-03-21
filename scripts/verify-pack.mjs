@@ -50,7 +50,15 @@ mustInclude(entries, [
   'package/dist/cli.js',
   'package/dist/cad-sdk/index.js',
   'package/dist/cad-sdk/index.d.ts',
-  'package/schemas/context-unit.schema.json'
+  'package/schemas/context-unit.schema.json',
+  'package/node_modules/@contextos/contracts/package.json',
+  'package/node_modules/@contextos/contracts/dist/index.js',
+  'package/node_modules/@contextos/core-engine/package.json',
+  'package/node_modules/@contextos/core-engine/dist/index.js',
+  'package/node_modules/@contextos/orchestration/package.json',
+  'package/node_modules/@contextos/orchestration/dist/index.js',
+  'package/node_modules/@contextos/plugins/package.json',
+  'package/node_modules/@contextos/plugins/dist/index.js'
 ]);
 
 console.log('Tarball contents look good.');

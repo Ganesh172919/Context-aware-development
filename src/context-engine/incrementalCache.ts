@@ -255,7 +255,10 @@ export class IncrementalCache {
   /**
    * Perform cache warmup by pre-loading all files
    */
-  async warmup(files: string[], parseFile: (file: string) => Promise<ParsedContextUnit[]>): Promise<void> {
+  async warmup(
+    files: string[],
+    parseFile: (file: string) => Promise<ParsedContextUnit[]>
+  ): Promise<void> {
     if (!this.enabled) return;
 
     await this.loadIndex();

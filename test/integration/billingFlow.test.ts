@@ -6,14 +6,14 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
+import type { BillingOrchestrator } from '../../src/billing/billingOrchestrator.js';
 import {
-  BillingOrchestrator,
   getBillingOrchestrator,
-  resetBillingOrchestrator,
+  resetBillingOrchestrator
 } from '../../src/billing/billingOrchestrator.js';
 import {
   resetSubscriptionManager,
-  getSubscriptionManager,
+  getSubscriptionManager
 } from '../../src/billing/subscriptionManager.js';
 import { resetUsageMeter } from '../../src/billing/usageMeter.js';
 import { resetTokenTracker, getTokenTracker } from '../../src/billing/tokenTracker.js';

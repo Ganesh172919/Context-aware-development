@@ -16,7 +16,7 @@ export const NonNegativeIntSchema = z.number().int().min(0);
 export function parseWithSchema<T>(
   schema: z.ZodType<T>,
   value: unknown,
-  options?: { label?: string },
+  options?: { label?: string }
 ): T {
   const parsed = schema.safeParse(value);
   if (parsed.success) return parsed.data;
@@ -27,4 +27,3 @@ export function parseWithSchema<T>(
     : parsed.error.message;
   throw new Error(`${label}Schema validation failed: ${issueText}`);
 }
-

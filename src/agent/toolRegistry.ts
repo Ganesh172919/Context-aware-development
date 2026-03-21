@@ -110,26 +110,29 @@ export interface ToolRegistryConfig {
 const DEFAULT_CONFIG: Required<ToolRegistryConfig> = {
   defaultTimeoutMs: 30_000,
   validateInputs: true,
-  maxConcurrent: 5,
+  maxConcurrent: 5
 };
 
 export class ToolRegistry {
   private readonly config: Required<ToolRegistryConfig>;
   private readonly tools = new Map<string, ToolDefinition>();
-  private readonly metrics = new Map<string, {
-    totalCalls: number;
-    successCount: number;
-    failureCount: number;
-    totalDurationMs: number;
-    lastCalledAt?: string;
-  }>();
+  private readonly metrics = new Map<
+    string,
+    {
+      totalCalls: number;
+      successCount: number;
+      failureCount: number;
+      totalDurationMs: number;
+      lastCalledAt?: string;
+    }
+  >();
   private activeConcurrent = 0;
 
   constructor(config?: ToolRegistryConfig) {
     this.config = {
       defaultTimeoutMs: config?.defaultTimeoutMs ?? DEFAULT_CONFIG.defaultTimeoutMs,
       validateInputs: config?.validateInputs ?? DEFAULT_CONFIG.validateInputs,
-      maxConcurrent: config?.maxConcurrent ?? DEFAULT_CONFIG.maxConcurrent,
+      maxConcurrent: config?.maxConcurrent ?? DEFAULT_CONFIG.maxConcurrent
     };
 
     log.info('Tool registry initialized', { config: this.config });
@@ -152,13 +155,13 @@ export class ToolRegistry {
       totalCalls: 0,
       successCount: 0,
       failureCount: 0,
-      totalDurationMs: 0,
+      totalDurationMs: 0
     });
 
     log.debug('Tool registered', {
       name: tool.name,
       category: tool.category,
-      capabilities: tool.capabilities,
+      capabilities: tool.capabilities
     });
   }
 
@@ -220,10 +223,11 @@ export class ToolRegistry {
    */
   findByCapability(capability: string): ToolDefinition[] {
     const lower = capability.toLowerCase();
-    return [...this.tools.values()].filter((t) =>
-      t.capabilities?.some((c) => c.toLowerCase().includes(lower)) ||
-      t.description.toLowerCase().includes(lower) ||
-      t.name.toLowerCase().includes(lower),
+    return [...this.tools.values()].filter(
+      (t) =>
+        t.capabilities?.some((c) => c.toLowerCase().includes(lower)) ||
+        t.description.toLowerCase().includes(lower) ||
+        t.name.toLowerCase().includes(lower)
     );
   }
 
@@ -273,7 +277,7 @@ export class ToolRegistry {
       name: t.name,
       description: t.description,
       category: t.category,
-      isDangerous: t.isDangerous ?? false,
+      isDangerous: t.isDangerous ?? false
     }));
   }
 
@@ -293,7 +297,7 @@ export class ToolRegistry {
         error: `Tool "${name}" is not registered`,
         durationMs: 0,
         inputValidationPassed: false,
-        timedOut: false,
+        timedOut: false
       };
     }
 
@@ -310,7 +314,7 @@ export class ToolRegistry {
         error: `Concurrent execution limit reached (${this.config.maxConcurrent})`,
         durationMs: 0,
         inputValidationPassed: true,
-        timedOut: false,
+        timedOut: false
       };
     }
 
@@ -329,7 +333,7 @@ export class ToolRegistry {
           error: `Input validation failed: ${errors}`,
           durationMs: 0,
           inputValidationPassed: false,
-          timedOut: false,
+          timedOut: false
         };
       }
       input = validation.data;
@@ -341,11 +345,7 @@ export class ToolRegistry {
     const timeoutMs = tool.timeoutMs ?? this.config.defaultTimeoutMs;
 
     try {
-      const output = await this.executeWithTimeout(
-        tool.execute(input),
-        timeoutMs,
-        name,
-      );
+      const output = await this.executeWithTimeout(tool.execute(input), timeoutMs, name);
 
       const durationMs = Math.round(performance.now() - startTime);
       metric.successCount++;
@@ -359,7 +359,7 @@ export class ToolRegistry {
         output: output as T,
         durationMs,
         inputValidationPassed: true,
-        timedOut: false,
+        timedOut: false
       };
     } catch (err) {
       const durationMs = Math.round(performance.now() - startTime);
@@ -373,7 +373,7 @@ export class ToolRegistry {
         name,
         durationMs,
         error: errorMsg,
-        timedOut: isTimeout,
+        timedOut: isTimeout
       });
 
       return {
@@ -382,7 +382,7 @@ export class ToolRegistry {
         error: errorMsg,
         durationMs,
         inputValidationPassed: true,
-        timedOut: isTimeout,
+        timedOut: isTimeout
       };
     } finally {
       this.activeConcurrent--;
@@ -405,9 +405,7 @@ export class ToolRegistry {
         totalCalls: m.totalCalls,
         successCount: m.successCount,
         failureCount: m.failureCount,
-        avgDurationMs: m.totalCalls > 0
-          ? Math.round(m.totalDurationMs / m.totalCalls)
-          : 0,
+        avgDurationMs: m.totalCalls > 0 ? Math.round(m.totalDurationMs / m.totalCalls) : 0
       };
       if (m.lastCalledAt !== undefined) metrics.lastCalledAt = m.lastCalledAt;
       return metrics;
@@ -441,7 +439,7 @@ export class ToolRegistry {
   private async executeWithTimeout<T>(
     promise: Promise<T>,
     timeoutMs: number,
-    toolName: string,
+    toolName: string
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -478,7 +476,7 @@ export function createFileTools(): ToolDefinition[] {
       inputSchema: z.object({
         path: z.string().min(1, 'File path is required'),
         startLine: z.number().int().positive().optional(),
-        endLine: z.number().int().positive().optional(),
+        endLine: z.number().int().positive().optional()
       }),
       execute: async (input) => {
         const fs = await import('node:fs/promises');
@@ -491,7 +489,7 @@ export function createFileTools(): ToolDefinition[] {
           return {
             content: lines.slice(start, end).join('\n'),
             totalLines: lines.length,
-            range: { start: start + 1, end },
+            range: { start: start + 1, end }
           };
         }
 
@@ -500,8 +498,8 @@ export function createFileTools(): ToolDefinition[] {
       parameterDescriptions: {
         path: 'Absolute or relative file path to read',
         startLine: 'Optional start line (1-indexed)',
-        endLine: 'Optional end line (1-indexed, inclusive)',
-      },
+        endLine: 'Optional end line (1-indexed, inclusive)'
+      }
     },
     {
       name: 'file_write',
@@ -512,7 +510,7 @@ export function createFileTools(): ToolDefinition[] {
       inputSchema: z.object({
         path: z.string().min(1, 'File path is required'),
         content: z.string(),
-        createDirs: z.boolean().default(true),
+        createDirs: z.boolean().default(true)
       }),
       execute: async (input) => {
         const fs = await import('node:fs/promises');
@@ -525,14 +523,14 @@ export function createFileTools(): ToolDefinition[] {
         await fs.writeFile(input.path, input.content, 'utf-8');
         return {
           path: input.path,
-          bytesWritten: Buffer.byteLength(input.content, 'utf-8'),
+          bytesWritten: Buffer.byteLength(input.content, 'utf-8')
         };
       },
       parameterDescriptions: {
         path: 'File path to write to',
         content: 'Content to write',
-        createDirs: 'Create parent directories if they do not exist',
-      },
+        createDirs: 'Create parent directories if they do not exist'
+      }
     },
     {
       name: 'file_list',
@@ -542,7 +540,7 @@ export function createFileTools(): ToolDefinition[] {
       inputSchema: z.object({
         path: z.string().min(1),
         recursive: z.boolean().default(false),
-        pattern: z.string().optional(),
+        pattern: z.string().optional()
       }),
       execute: async (input) => {
         const fs = await import('node:fs/promises');
@@ -568,8 +566,8 @@ export function createFileTools(): ToolDefinition[] {
       parameterDescriptions: {
         path: 'Directory path to list',
         recursive: 'Recursively list subdirectories',
-        pattern: 'Filter entries by name pattern',
-      },
+        pattern: 'Filter entries by name pattern'
+      }
     },
     {
       name: 'file_search',
@@ -580,7 +578,7 @@ export function createFileTools(): ToolDefinition[] {
         path: z.string().min(1),
         query: z.string().min(1),
         caseSensitive: z.boolean().default(false),
-        maxResults: z.number().int().positive().default(50),
+        maxResults: z.number().int().positive().default(50)
       }),
       execute: async (input) => {
         const fs = await import('node:fs/promises');
@@ -598,7 +596,11 @@ export function createFileTools(): ToolDefinition[] {
             if (results.length >= input.maxResults) break;
             const fullPath = pathMod.join(dir, entry.name);
 
-            if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
+            if (
+              entry.isDirectory() &&
+              !entry.name.startsWith('.') &&
+              entry.name !== 'node_modules'
+            ) {
               await searchDir(fullPath);
             } else if (entry.isFile()) {
               try {
@@ -624,9 +626,9 @@ export function createFileTools(): ToolDefinition[] {
         path: 'Directory to search in',
         query: 'Text pattern to search for',
         caseSensitive: 'Whether search is case sensitive',
-        maxResults: 'Maximum number of results to return',
-      },
-    },
+        maxResults: 'Maximum number of results to return'
+      }
+    }
   ];
 }
 

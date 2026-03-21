@@ -3,14 +3,20 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { installMarketplacePlugin, readPluginInstallState } from '../src/plugins/marketplaceInstaller.js';
+import {
+  installMarketplacePlugin,
+  readPluginInstallState
+} from '../src/plugins/marketplaceInstaller.js';
 
 function createEd25519KeyPairBase64(): { publicKeyBase64: string; privateKeyBase64: string } {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519', {
     publicKeyEncoding: { type: 'spki', format: 'der' },
     privateKeyEncoding: { type: 'pkcs8', format: 'der' }
   });
-  return { publicKeyBase64: publicKey.toString('base64'), privateKeyBase64: privateKey.toString('base64') };
+  return {
+    publicKeyBase64: publicKey.toString('base64'),
+    privateKeyBase64: privateKey.toString('base64')
+  };
 }
 
 function signEd25519Base64(artifactBytes: Buffer, privateKeyBase64: string): string {
@@ -38,7 +44,11 @@ describe('marketplace installer signature verification', () => {
       expectedSha256: null,
       requireSignature: true,
       trustedSigningPublicKey: publicKeyBase64,
-      artifactSignature: { algorithm: 'ed25519', publicKey: publicKeyBase64, signature: signatureBase64 }
+      artifactSignature: {
+        algorithm: 'ed25519',
+        publicKey: publicKeyBase64,
+        signature: signatureBase64
+      }
     });
 
     const onDisk = await fs.readFile(installed.entryAbsPath, 'utf8');
@@ -73,7 +83,11 @@ describe('marketplace installer signature verification', () => {
         expectedSha256: null,
         requireSignature: true,
         trustedSigningPublicKey: publicKeyBase64,
-        artifactSignature: { algorithm: 'ed25519', publicKey: publicKeyBase64, signature: signatureBase64 }
+        artifactSignature: {
+          algorithm: 'ed25519',
+          publicKey: publicKeyBase64,
+          signature: signatureBase64
+        }
       })
     ).rejects.toThrow(/signature/i);
   });

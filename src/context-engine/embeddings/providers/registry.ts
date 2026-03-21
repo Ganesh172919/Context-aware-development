@@ -21,4 +21,3 @@ export function resolveEmbeddingProvider(options: {
     ...(options.dims ? { dims: options.dims } : {})
   });
 }
-

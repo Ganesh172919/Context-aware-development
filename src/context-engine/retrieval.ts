@@ -14,6 +14,11 @@ import { formatContextUnitAsYaml } from './serialize.js';
 import type { ParsedContextUnit } from './io.js';
 import { tokenizeOrdered, tokenizeUnique } from '../shared/tokenization.js';
 import { scoreAcceptancePrior, type AcceptanceModel } from '../cognition/acceptanceModel.js';
+import {
+  DEFAULT_CHARS_PER_TOKEN,
+  estimateCharsForTokens,
+  estimateTokensFromChars
+} from '../agent/efficiency/tokens.js';
 
 export type ContextPackageGoal = {
   id: string;
@@ -161,10 +166,50 @@ export type ContextPackageExplanationUnit = {
   contributions: ContextPackageScoreContribution[];
 };
 
+export type ContextPackageTokenBudget = {
+  requested: number;
+  used: number;
+  chars_per_token: number;
+};
+
+export type ContextPackageBudget = {
+  chars: number;
+  used: number;
+  max_units: number;
+  tokens?: ContextPackageTokenBudget;
+};
+
+export type ContextPackageCacheUsage = {
+  cache_enabled: boolean;
+  load_mode: 'snapshot' | 'filesystem';
+  store_snapshot_cache_hit?: boolean;
+  retrieval_corpus_cache_hit?: boolean;
+  context_index_cache_hit?: boolean;
+};
+
+export type ContextPackageSupplementalSourceKind =
+  | 'run_trace'
+  | 'optimization_report'
+  | 'patch_diff'
+  | 'validation_failure'
+  | 'imported_session'
+  | 'code_file'
+  | 'doc';
+
+export type ContextPackageSupplementalSource = {
+  id: string;
+  kind: ContextPackageSupplementalSourceKind;
+  title: string;
+  summary: string;
+  path?: string;
+  tokens_hint?: number;
+  score?: number;
+};
+
 export type ContextPackageExplanation = {
   strategy: RetrievalStrategy;
   layer: number;
-  budget: { chars: number; used: number; max_units: number; truncated: boolean };
+  budget: ContextPackageBudget & { truncated: boolean };
   missing_context_ids: string[];
   selected_units: ContextPackageExplanationUnit[];
   exclusions: ContextPackageExclusion[];
@@ -177,12 +222,14 @@ export type ContextPackage = {
   strategy: RetrievalStrategy;
   goals: Array<{ id: string; statement: string }>;
   components: string[];
-  budget: { chars: number; used: number; max_units: number };
+  budget: ContextPackageBudget;
   truncated: boolean;
   missing_context_ids: string[];
   units: ContextPackageUnit[];
   diagnostics?: ContextPackageDiagnostics;
   explanation?: ContextPackageExplanation;
+  cache?: ContextPackageCacheUsage;
+  supplemental_sources?: ContextPackageSupplementalSource[];
 };
 
 export type ContextPackagePlanUnit = {
@@ -199,12 +246,13 @@ export type ContextPackagePlan = {
   strategy: RetrievalStrategy;
   goals: Array<{ id: string; statement: string }>;
   components: string[];
-  budget: { chars: number; used: number; max_units: number };
+  budget: ContextPackageBudget;
   truncated: boolean;
   missing_context_ids: string[];
   units: ContextPackagePlanUnit[];
   diagnostics?: ContextPackageDiagnostics;
   explanation?: ContextPackageExplanation;
+  cache?: ContextPackageCacheUsage;
 };
 
 type Candidate = {
@@ -213,6 +261,7 @@ type Candidate = {
   why: Set<string>;
   breakdown: Map<string, number>;
   task_tokens: Set<string>;
+  task_signal: number;
   anchor: boolean;
 };
 
@@ -242,6 +291,7 @@ export type BuildContextPackageOptions = {
   componentCatalog?: ComponentCatalogEntry[];
   layer?: number;
   budgetChars?: number;
+  budgetTokens?: number;
   maxUnits?: number;
   includeDeprecated?: boolean;
   weights?: Partial<RetrievalWeights>;
@@ -260,6 +310,93 @@ export type BuildContextPackageOptions = {
 
 const LAYER1_CORE_TYPES = ['purpose', 'principle', 'definition', 'invariant'] as const;
 const LAYER1_BROAD_APPLIES_TO = ['all_work', 'all_agent_actions', 'all_documents'] as const;
+const SUPPORTING_TASK_MATCH_MULTIPLIER = 0.35;
+const SUPPORTING_TASK_PHRASE_MULTIPLIER = 0.6;
+const SHALLOW_TASK_MATCH_PENALTY_MULTIPLIER = 1.35;
+const ZERO_MATCH_CORE_PENALTY_MULTIPLIER = 0.35;
+const LOW_SIGNAL_TASK_CONTRIBUTION_THRESHOLD = 8;
+const LOW_SIGNAL_PRUNE_MIN_STRONG_CANDIDATES = 2;
+const TYPE_INTENT_BONUS_MULTIPLIER = 0.8;
+const TYPE_INTENT_MISMATCH_PENALTY_MULTIPLIER = 1.5;
+const LOW_SIGNAL_TASK_TOKENS = new Set([
+  'a',
+  'acros',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'aware',
+  'behavior',
+  'be',
+  'before',
+  'between',
+  'bootstrap',
+  'but',
+  'by',
+  'can',
+  'cod',
+  'coding',
+  'command',
+  'could',
+  'current',
+  'did',
+  'detection',
+  'do',
+  'does',
+  'during',
+  'for',
+  'from',
+  'guidance',
+  'had',
+  'has',
+  'have',
+  'how',
+  'in',
+  'into',
+  'is',
+  'it',
+  'its',
+  'local',
+  'new',
+  'note',
+  'no',
+  'of',
+  'old',
+  'on',
+  'or',
+  'preserv',
+  'run',
+  'should',
+  'solo',
+  'that',
+  'the',
+  'their',
+  'there',
+  'these',
+  'they',
+  'this',
+  'those',
+  'through',
+  'to',
+  'together',
+  'update',
+  'use',
+  'want',
+  'was',
+  'were',
+  'what',
+  'when',
+  'where',
+  'which',
+  'while',
+  'workflow',
+  'who',
+  'why',
+  'with',
+  'without',
+  'would'
+]);
 
 function collapseWhitespace(text: string): string {
   return text.replaceAll(/\s+/g, ' ').trim();
@@ -271,7 +408,7 @@ function summarizeStatement(statement: string, maxLen: number): string {
   return `${line.slice(0, Math.max(0, maxLen - 3)).trimEnd()}...`;
 }
 
-function buildHaystack(unit: ParsedContextUnit): string {
+function buildPrimaryHaystack(unit: ParsedContextUnit): string {
   const parts: string[] = [
     unit.id,
     unit.type,
@@ -280,16 +417,43 @@ function buildHaystack(unit: ParsedContextUnit): string {
     ...unit.scope.applies_to,
     unit.statement,
     unit.rationale,
+    ...unit.tags,
+    ...unit.related
+  ];
+  return parts.join('\n').toLowerCase();
+}
+
+function buildSupportingHaystack(unit: ParsedContextUnit): string {
+  const parts: string[] = [
     ...unit.source.references,
     unit.evidence.details,
     unit.validity.state,
     unit.validity.reviewed,
     unit.last_reviewed,
-    unit.confidence,
-    ...unit.tags,
-    ...unit.related
+    unit.confidence
   ];
   return parts.join('\n').toLowerCase();
+}
+
+function buildHaystack(unit: ParsedContextUnit): string {
+  const primary = buildPrimaryHaystack(unit);
+  const supporting = buildSupportingHaystack(unit);
+  return [primary, supporting].filter(Boolean).join('\n');
+}
+
+function buildMetadataTokenSet(unit: ParsedContextUnit): Set<string> {
+  const tokens = new Set<string>();
+  const addAll = (values: string[]): void => {
+    for (const value of values) {
+      for (const token of extractTokens(value)) tokens.add(token);
+    }
+  };
+
+  addAll([unit.type]);
+  addAll(unit.tags);
+  addAll(unit.scope.applies_to);
+  addAll(unit.scope.components);
+  return tokens;
 }
 
 export function precomputeRetrievalHaystacks(units: ParsedContextUnit[]): RetrievalHaystackCache {
@@ -308,8 +472,115 @@ function extractTokens(text: string): string[] {
   return tokenizeUnique(text);
 }
 
+const REQUESTABLE_UNIT_TYPE_TOKENS = new Set([
+  'architecture',
+  'assumption',
+  'boundary',
+  'constraint',
+  'decision',
+  'definition',
+  'intent',
+  'invariant',
+  'principle',
+  'process',
+  'purpose',
+  'tradeoff'
+]);
+
+const RETRIEVAL_TASK_TOKEN_ALIASES = new Map<string, string[]>([
+  ['benchmark', ['metric']],
+  ['contexto', ['context']],
+  ['performance', ['metric']]
+]);
+
 function canonicalizeTextForMatching(text: string): string {
   return tokenizeOrdered(text).join(' ');
+}
+
+function expandTaskTokensWithAliases(tokens: string[]): string[] {
+  const expanded: string[] = [];
+  for (const token of tokens) {
+    expanded.push(token);
+    const aliases = RETRIEVAL_TASK_TOKEN_ALIASES.get(token) ?? [];
+    if (aliases.length > 0) {
+      expanded.pop();
+      for (const alias of aliases) expanded.push(alias);
+    }
+  }
+  return expanded;
+}
+
+function isLowSignalTaskToken(token: string): boolean {
+  return LOW_SIGNAL_TASK_TOKENS.has(token);
+}
+
+function buildTaskTokenSignalMap(
+  taskTokens: string[],
+  tokenDocumentFrequency: ReadonlyMap<string, number>,
+  docCount: number
+): Map<string, number> {
+  const idfByToken = new Map<string, number>();
+  let maxIdf = 1;
+  for (const token of taskTokens) {
+    const dfValue = tokenDocumentFrequency.get(token) ?? 0;
+    const idf = Math.log((docCount + 1) / (dfValue + 1)) + 1;
+    idfByToken.set(token, idf);
+    if (idf > maxIdf) maxIdf = idf;
+  }
+
+  const denominator = maxIdf - 1;
+  const signalByToken = new Map<string, number>();
+  for (const [token, idf] of idfByToken.entries()) {
+    const signal = denominator > 0 ? Math.max(0, (idf - 1) / denominator) : 1;
+    signalByToken.set(token, signal);
+  }
+  return signalByToken;
+}
+
+function scoreTaskTokens(
+  tokens: Iterable<string>,
+  signalByToken: ReadonlyMap<string, number>
+): number {
+  let total = 0;
+  for (const token of tokens) {
+    total += signalByToken.get(token) ?? 1;
+  }
+  return total;
+}
+
+function scoreTaskPhrase(phrase: string, signalByToken: ReadonlyMap<string, number>): number {
+  const parts = phrase.split(' ').filter(Boolean);
+  if (parts.length === 0) return 0;
+  return scoreTaskTokens(parts, signalByToken) / parts.length;
+}
+
+function isHighSignalTaskPhrase(
+  phrase: string,
+  signalByToken: ReadonlyMap<string, number>,
+  minSignal = 0.5
+): boolean {
+  return scoreTaskPhrase(phrase, signalByToken) >= minSignal;
+}
+
+function orderTaskTokensBySignal(
+  tokens: string[],
+  signalByToken: ReadonlyMap<string, number>
+): string[] {
+  return tokens
+    .slice()
+    .sort(
+      (a, b) => (signalByToken.get(b) ?? 0) - (signalByToken.get(a) ?? 0) || a.localeCompare(b)
+    );
+}
+
+function orderTaskPhrasesBySignal(
+  phrases: string[],
+  signalByToken: ReadonlyMap<string, number>
+): string[] {
+  return phrases.slice().sort((a, b) => {
+    const delta = scoreTaskPhrase(b, signalByToken) - scoreTaskPhrase(a, signalByToken);
+    return delta || a.localeCompare(b);
+  });
 }
 
 export function tokenizeRetrievalText(text: string): string[] {
@@ -333,6 +604,54 @@ function buildTaskPhrases(tokens: string[]): string[] {
   return [...phrases];
 }
 
+function isTaskContributionReason(reason: string): boolean {
+  return (
+    reason.startsWith('task:') ||
+    reason.startsWith('task_phrase:') ||
+    reason.startsWith('task_metadata:') ||
+    reason.startsWith('task_support:') ||
+    reason.startsWith('task_support_phrase:') ||
+    reason.startsWith('task_type:')
+  );
+}
+
+function sumPositiveBreakdownContributions(
+  breakdown: ReadonlyMap<string, number>,
+  predicate: (reason: string) => boolean
+): number {
+  let total = 0;
+  for (const [reason, delta] of breakdown.entries()) {
+    if (delta <= 0 || !predicate(reason)) continue;
+    total += delta;
+  }
+  return total;
+}
+
+function getTaskContributionTotal(candidate: Candidate): number {
+  return sumPositiveBreakdownContributions(candidate.breakdown, isTaskContributionReason);
+}
+
+function hasTaskPhraseReason(reasons: Iterable<string>): boolean {
+  for (const reason of reasons) {
+    if (reason.startsWith('task_phrase:') || reason.startsWith('task_support_phrase:')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasStrongTaskFocus(candidate: Candidate): boolean {
+  return (
+    candidate.task_tokens.size >= 2 ||
+    hasTaskPhraseReason(candidate.why) ||
+    getTaskContributionTotal(candidate) >= LOW_SIGNAL_TASK_CONTRIBUTION_THRESHOLD
+  );
+}
+
+function hasMultiTokenTaskFocus(candidate: Candidate): boolean {
+  return candidate.task_tokens.size >= 2 || hasTaskPhraseReason(candidate.why);
+}
+
 function addContribution(candidate: Candidate, delta: number, reason: string): void {
   candidate.score += delta;
   candidate.why.add(reason);
@@ -344,7 +663,7 @@ function upsertCandidate(
   unit: ParsedContextUnit,
   scoreDelta: number,
   reason: string,
-  options?: { markAnchor?: boolean; taskTokens?: string[] }
+  options?: { markAnchor?: boolean; taskTokens?: string[]; taskSignalDelta?: number }
 ): void {
   const existing = candidates.get(unit.id);
   if (!existing) {
@@ -357,6 +676,7 @@ function upsertCandidate(
       why: new Set([reason]),
       breakdown,
       task_tokens: taskTokens,
+      task_signal: options?.taskSignalDelta ?? 0,
       anchor: options?.markAnchor ?? false
     });
     return;
@@ -364,6 +684,7 @@ function upsertCandidate(
   addContribution(existing, scoreDelta, reason);
   if (options?.markAnchor) existing.anchor = true;
   for (const token of options?.taskTokens ?? []) existing.task_tokens.add(token);
+  existing.task_signal += options?.taskSignalDelta ?? 0;
 }
 
 function resolveWeights(overrides?: Partial<RetrievalWeights>): RetrievalWeights {
@@ -770,7 +1091,19 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     throw new Error(`Invalid layer ${layer}; expected 1..4`);
   }
 
-  const budgetChars = options.budgetChars ?? DEFAULT_RETRIEVAL_DEFAULTS.budgetChars;
+  if (
+    options.budgetTokens !== undefined &&
+    (!Number.isFinite(options.budgetTokens) || options.budgetTokens <= 0)
+  ) {
+    throw new Error(
+      `Invalid budgetTokens ${String(options.budgetTokens)}; expected a positive number`
+    );
+  }
+
+  const budgetChars =
+    options.budgetTokens !== undefined
+      ? estimateCharsForTokens(options.budgetTokens, DEFAULT_CHARS_PER_TOKEN)
+      : (options.budgetChars ?? DEFAULT_RETRIEVAL_DEFAULTS.budgetChars);
   if (!Number.isFinite(budgetChars) || budgetChars <= 0) {
     throw new Error(`Invalid budgetChars ${budgetChars}; expected a positive number`);
   }
@@ -813,6 +1146,14 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const haystackCache = options.haystackCache ?? precomputeRetrievalHaystacks(eligibleUnits);
   const canonicalHaystackCache = new Map<string, string>();
   const haystackTokenSetCache = new Map<string, Set<string>>();
+  const primaryHaystackCache = new Map<string, string>();
+  const primaryCanonicalHaystackCache = new Map<string, string>();
+  const primaryHaystackTokenSetCache = new Map<string, Set<string>>();
+  const supportingHaystackCache = new Map<string, string>();
+  const supportingCanonicalHaystackCache = new Map<string, string>();
+  const supportingHaystackTokenSetCache = new Map<string, Set<string>>();
+  const metadataTokenSetCache = new Map<string, Set<string>>();
+  const unitTypeTokenSetCache = new Map<string, Set<string>>();
   const getCanonicalHaystack = (unitId: string, haystack: string): string => {
     const cached = canonicalHaystackCache.get(unitId);
     if (cached !== undefined) return cached;
@@ -827,13 +1168,88 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     haystackTokenSetCache.set(unitId, tokens);
     return tokens;
   };
+  const getPrimaryHaystack = (unit: ParsedContextUnit): string => {
+    const cached = primaryHaystackCache.get(unit.id);
+    if (cached !== undefined) return cached;
+    const haystack = buildPrimaryHaystack(unit);
+    primaryHaystackCache.set(unit.id, haystack);
+    return haystack;
+  };
+  const getPrimaryCanonicalHaystack = (unit: ParsedContextUnit): string => {
+    const cached = primaryCanonicalHaystackCache.get(unit.id);
+    if (cached !== undefined) return cached;
+    const canonical = canonicalizeTextForMatching(getPrimaryHaystack(unit));
+    primaryCanonicalHaystackCache.set(unit.id, canonical);
+    return canonical;
+  };
+  const getPrimaryHaystackTokenSet = (unit: ParsedContextUnit): Set<string> => {
+    const cached = primaryHaystackTokenSetCache.get(unit.id);
+    if (cached) return cached;
+    const tokens = new Set(extractTokens(getPrimaryHaystack(unit)));
+    primaryHaystackTokenSetCache.set(unit.id, tokens);
+    return tokens;
+  };
+  const getSupportingHaystack = (unit: ParsedContextUnit): string => {
+    const cached = supportingHaystackCache.get(unit.id);
+    if (cached !== undefined) return cached;
+    const haystack = buildSupportingHaystack(unit);
+    supportingHaystackCache.set(unit.id, haystack);
+    return haystack;
+  };
+  const getSupportingCanonicalHaystack = (unit: ParsedContextUnit): string => {
+    const cached = supportingCanonicalHaystackCache.get(unit.id);
+    if (cached !== undefined) return cached;
+    const canonical = canonicalizeTextForMatching(getSupportingHaystack(unit));
+    supportingCanonicalHaystackCache.set(unit.id, canonical);
+    return canonical;
+  };
+  const getSupportingHaystackTokenSet = (unit: ParsedContextUnit): Set<string> => {
+    const cached = supportingHaystackTokenSetCache.get(unit.id);
+    if (cached) return cached;
+    const tokens = new Set(extractTokens(getSupportingHaystack(unit)));
+    supportingHaystackTokenSetCache.set(unit.id, tokens);
+    return tokens;
+  };
+  const getMetadataTokenSet = (unit: ParsedContextUnit): Set<string> => {
+    const cached = metadataTokenSetCache.get(unit.id);
+    if (cached) return cached;
+    const tokens = buildMetadataTokenSet(unit);
+    metadataTokenSetCache.set(unit.id, tokens);
+    return tokens;
+  };
+  const getUnitTypeTokenSet = (unit: ParsedContextUnit): Set<string> => {
+    const cached = unitTypeTokenSetCache.get(unit.id);
+    if (cached) return cached;
+    const tokens = new Set(extractTokens(unit.type));
+    unitTypeTokenSetCache.set(unit.id, tokens);
+    return tokens;
+  };
   let effectiveLayer = layer;
   let effectiveComponents = components.slice();
   let adaptiveDiagnostics: AdaptiveV1Diagnostics | undefined;
   let adaptiveV2Diagnostics: AdaptiveV2Diagnostics | undefined;
-  const orderedTaskTokens = task ? extractOrderedCanonicalTokens(task) : [];
-  const taskTokens = [...new Set(orderedTaskTokens)];
+  const usesSignalWeightedTaskMatching = strategy !== 'legacy';
+  const rawOrderedTaskTokens = task ? extractOrderedCanonicalTokens(task) : [];
+  const filteredTaskTokens = rawOrderedTaskTokens.filter((token) => !isLowSignalTaskToken(token));
+  const orderedTaskTokens = usesSignalWeightedTaskMatching
+    ? filteredTaskTokens.length > 0
+      ? filteredTaskTokens
+      : rawOrderedTaskTokens
+    : rawOrderedTaskTokens;
+  const taskTokens = [...new Set(expandTaskTokensWithAliases(orderedTaskTokens))];
   const taskPhrases = buildTaskPhrases(orderedTaskTokens);
+  const tokenDocumentFrequency =
+    taskTokens.length > 0
+      ? (options.tokenDocumentFrequency ??
+        computeTokenDocumentFrequency(eligibleUnits, haystackCache))
+      : new Map<string, number>();
+  const taskTokenSignals = usesSignalWeightedTaskMatching
+    ? buildTaskTokenSignalMap(taskTokens, tokenDocumentFrequency, Math.max(1, eligibleUnits.length))
+    : new Map(taskTokens.map((token) => [token, 1]));
+  const totalTaskSignal = Math.max(1, scoreTaskTokens(taskTokens, taskTokenSignals));
+  const requestedTypeTokens = new Set(
+    taskTokens.filter((token) => REQUESTABLE_UNIT_TYPE_TOKENS.has(token))
+  );
 
   if (usesAdaptiveFamily && taskTokens.length > 0) {
     const family = inferAdaptiveTaskFamily(taskTokens);
@@ -956,6 +1372,144 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
         : eligibleUnits;
 
     for (const unit of unitsForTaskMatch) {
+      if (usesSignalWeightedTaskMatching) {
+        const primaryHaystackTokenSet = getPrimaryHaystackTokenSet(unit);
+        const primaryMatchedTokens = taskTokens.filter((token) =>
+          primaryHaystackTokenSet.has(token)
+        );
+        const supportingHaystackTokenSet = getSupportingHaystackTokenSet(unit);
+        const supportingMatchedTokens = taskTokens.filter(
+          (token) => !primaryHaystackTokenSet.has(token) && supportingHaystackTokenSet.has(token)
+        );
+        const primaryCanonicalHaystack = getPrimaryCanonicalHaystack(unit);
+        const primaryMatchedPhrases = taskPhrases.filter((phrase) =>
+          primaryCanonicalHaystack.includes(phrase)
+        );
+        const supportingCanonicalHaystack = getSupportingCanonicalHaystack(unit);
+        const supportingMatchedPhrases = taskPhrases.filter(
+          (phrase) =>
+            !primaryCanonicalHaystack.includes(phrase) &&
+            supportingCanonicalHaystack.includes(phrase)
+        );
+        if (
+          primaryMatchedTokens.length === 0 &&
+          supportingMatchedTokens.length === 0 &&
+          primaryMatchedPhrases.length === 0 &&
+          supportingMatchedPhrases.length === 0
+        ) {
+          continue;
+        }
+
+        if (primaryMatchedTokens.length > 0) {
+          const matchedTokenScore = scoreTaskTokens(primaryMatchedTokens, taskTokenSignals);
+          upsertCandidate(
+            candidates,
+            unit,
+            matchedTokenScore * weights.task_token,
+            `task:${orderTaskTokensBySignal(primaryMatchedTokens, taskTokenSignals)
+              .slice(0, 5)
+              .join(',')}`,
+            {
+              markAnchor: true,
+              taskTokens: primaryMatchedTokens,
+              taskSignalDelta: matchedTokenScore
+            }
+          );
+
+          const metadataTokenSet = getMetadataTokenSet(unit);
+          const metadataMatchedTokens = primaryMatchedTokens.filter((token) =>
+            metadataTokenSet.has(token)
+          );
+          if (metadataMatchedTokens.length > 0) {
+            const metadataMatchScore = metadataMatchedTokens.reduce(
+              (sum, token) => sum + Math.max(taskTokenSignals.get(token) ?? 1, 0.6),
+              0
+            );
+            upsertCandidate(
+              candidates,
+              unit,
+              metadataMatchScore * weights.task_token * 0.25,
+              `task_metadata:${orderTaskTokensBySignal(metadataMatchedTokens, taskTokenSignals)
+                .slice(0, 4)
+                .join(',')}`,
+              {
+                markAnchor: true,
+                taskTokens: metadataMatchedTokens,
+                taskSignalDelta: metadataMatchScore
+              }
+            );
+          }
+        }
+        if (supportingMatchedTokens.length > 0) {
+          const supportingTokenScore = scoreTaskTokens(supportingMatchedTokens, taskTokenSignals);
+          upsertCandidate(
+            candidates,
+            unit,
+            supportingTokenScore * weights.task_token * SUPPORTING_TASK_MATCH_MULTIPLIER,
+            `task_support:${orderTaskTokensBySignal(supportingMatchedTokens, taskTokenSignals)
+              .slice(0, 5)
+              .join(',')}`,
+            {
+              markAnchor: true,
+              taskSignalDelta: supportingTokenScore * SUPPORTING_TASK_MATCH_MULTIPLIER
+            }
+          );
+        }
+
+        const highSignalPrimaryPhrases = primaryMatchedPhrases.filter((phrase) =>
+          isHighSignalTaskPhrase(phrase, taskTokenSignals)
+        );
+        const primaryPhraseScore = highSignalPrimaryPhrases.reduce(
+          (sum, phrase) => sum + scoreTaskPhrase(phrase, taskTokenSignals),
+          0
+        );
+        if (primaryPhraseScore > 0) {
+          const phraseReason = orderTaskPhrasesBySignal(highSignalPrimaryPhrases, taskTokenSignals)
+            .slice(0, 3)
+            .map((phrase) => phrase.replaceAll(' ', '_'))
+            .join('|');
+          upsertCandidate(
+            candidates,
+            unit,
+            primaryPhraseScore * weights.task_token * 1.4,
+            `task_phrase:${phraseReason}`,
+            {
+              markAnchor: true,
+              taskTokens: primaryMatchedTokens,
+              taskSignalDelta: primaryPhraseScore
+            }
+          );
+        }
+
+        const highSignalSupportingPhrases = supportingMatchedPhrases.filter((phrase) =>
+          isHighSignalTaskPhrase(phrase, taskTokenSignals)
+        );
+        const supportingPhraseScore = highSignalSupportingPhrases.reduce(
+          (sum, phrase) => sum + scoreTaskPhrase(phrase, taskTokenSignals),
+          0
+        );
+        if (supportingPhraseScore > 0) {
+          const phraseReason = orderTaskPhrasesBySignal(
+            highSignalSupportingPhrases,
+            taskTokenSignals
+          )
+            .slice(0, 3)
+            .map((phrase) => phrase.replaceAll(' ', '_'))
+            .join('|');
+          upsertCandidate(
+            candidates,
+            unit,
+            supportingPhraseScore * weights.task_token * 1.4 * SUPPORTING_TASK_PHRASE_MULTIPLIER,
+            `task_support_phrase:${phraseReason}`,
+            {
+              markAnchor: true,
+              taskSignalDelta: supportingPhraseScore * SUPPORTING_TASK_PHRASE_MULTIPLIER
+            }
+          );
+        }
+        continue;
+      }
+
       const haystack = haystackCache.get(unit.id) ?? buildHaystack(unit);
       const haystackTokenSet = getHaystackTokenSet(unit.id, haystack);
       const matchedTokens = taskTokens.filter((token) => haystackTokenSet.has(token));
@@ -964,26 +1518,36 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
       if (matchedTokens.length === 0 && matchedPhrases.length === 0) continue;
 
       if (matchedTokens.length > 0) {
+        const matchedTokenScore = scoreTaskTokens(matchedTokens, taskTokenSignals);
         upsertCandidate(
           candidates,
           unit,
-          matchedTokens.length * weights.task_token,
-          `task:${matchedTokens.slice(0, 5).join(',')}`,
-          { markAnchor: true, taskTokens: matchedTokens }
+          matchedTokenScore * weights.task_token,
+          `task:${orderTaskTokensBySignal(matchedTokens, taskTokenSignals).slice(0, 5).join(',')}`,
+          { markAnchor: true, taskTokens: matchedTokens, taskSignalDelta: matchedTokenScore }
         );
       }
       if (matchedPhrases.length > 0) {
-        const phraseReason = matchedPhrases
-          .slice(0, 3)
-          .map((phrase) => phrase.replaceAll(' ', '_'))
-          .join('|');
-        upsertCandidate(
-          candidates,
-          unit,
-          matchedPhrases.length * weights.task_token * 1.4,
-          `task_phrase:${phraseReason}`,
-          { markAnchor: true, taskTokens: matchedTokens }
+        const highSignalPhrases = matchedPhrases.filter((phrase) =>
+          isHighSignalTaskPhrase(phrase, taskTokenSignals)
         );
+        const matchedPhraseScore = highSignalPhrases.reduce(
+          (sum, phrase) => sum + scoreTaskPhrase(phrase, taskTokenSignals),
+          0
+        );
+        if (matchedPhraseScore > 0) {
+          const phraseReason = orderTaskPhrasesBySignal(highSignalPhrases, taskTokenSignals)
+            .slice(0, 3)
+            .map((phrase) => phrase.replaceAll(' ', '_'))
+            .join('|');
+          upsertCandidate(
+            candidates,
+            unit,
+            matchedPhraseScore * weights.task_token * 1.4,
+            `task_phrase:${phraseReason}`,
+            { markAnchor: true, taskTokens: matchedTokens, taskSignalDelta: matchedPhraseScore }
+          );
+        }
       }
     }
   }
@@ -999,30 +1563,57 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
     }
   }
 
+  if (requestedTypeTokens.size > 0 && candidates.size > 0) {
+    const typeIntentBonus = Math.max(1, weights.task_token * TYPE_INTENT_BONUS_MULTIPLIER);
+    const typeIntentMismatchPenalty = Math.max(
+      1,
+      weights.task_token * TYPE_INTENT_MISMATCH_PENALTY_MULTIPLIER
+    );
+    for (const candidate of candidates.values()) {
+      const matchedTypeTokens = [...requestedTypeTokens].filter((token) =>
+        getUnitTypeTokenSet(candidate.unit).has(token)
+      );
+      if (matchedTypeTokens.length > 0) {
+        addContribution(
+          candidate,
+          typeIntentBonus * matchedTypeTokens.length,
+          `task_type:${matchedTypeTokens.join(',')}`
+        );
+        continue;
+      }
+
+      const reasons = [...candidate.why];
+      const hasTaskOrCoreSignal = reasons.some(
+        (reason) =>
+          reason.startsWith('core:') ||
+          reason.startsWith('task:') ||
+          reason.startsWith('task_phrase:') ||
+          reason.startsWith('task_metadata:') ||
+          reason.startsWith('task_support:') ||
+          reason.startsWith('task_support_phrase:')
+      );
+      if (!hasTaskOrCoreSignal) continue;
+      addContribution(candidate, -typeIntentMismatchPenalty, 'penalty:type_mismatch');
+    }
+  }
+
   if (usesHybridBoosts && candidates.size > 0) {
     if (taskTokens.length > 0) {
-      const df =
-        options.tokenDocumentFrequency ??
-        computeTokenDocumentFrequency(eligibleUnits, haystackCache);
-      const docCount = Math.max(1, eligibleUnits.length);
-      let maxIdf = 0;
-      const idfCache = new Map<string, number>();
-      for (const token of taskTokens) {
-        const dfValue = df.get(token) ?? 0;
-        const idf = Math.log((docCount + 1) / (dfValue + 1)) + 1;
-        idfCache.set(token, idf);
-        if (idf > maxIdf) maxIdf = idf;
-      }
-      const denominator = maxIdf > 0 ? maxIdf : 1;
-
       for (const candidate of candidates.values()) {
         if (candidate.task_tokens.size === 0) continue;
-        const idfValues = [...candidate.task_tokens].map((token) => idfCache.get(token) ?? 0);
-        const avgIdf = idfValues.reduce((sum, value) => sum + value, 0) / idfValues.length;
-        const rarityNormalized = avgIdf / denominator;
+        const rarityNormalized =
+          scoreTaskTokens(candidate.task_tokens, taskTokenSignals) / candidate.task_tokens.size;
         const delta = rarityNormalized * weights.task_token * hybrid.lexical_rarity_boost;
         if (delta > 0) {
           addContribution(candidate, delta, 'hybrid:lexical_rarity');
+        }
+        if (candidate.task_tokens.size >= 2) {
+          const coverage =
+            scoreTaskTokens(candidate.task_tokens, taskTokenSignals) / totalTaskSignal;
+          const coverageDelta = coverage * weights.task_token * 1.25;
+          if (coverageDelta > 0) {
+            addContribution(candidate, coverageDelta, 'hybrid:task_coverage');
+          }
         }
       }
     }
@@ -1062,22 +1653,80 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
   const hasStrongAnchors =
     taskTokens.length > 0 || goals.length > 0 || effectiveComponents.length > 0;
   if (hasStrongAnchors && candidates.size > 0) {
+    const hasExplicitAnchors = goals.length > 0 || effectiveComponents.length > 0;
+    const hasStrongTaskFocusedCandidate = [...candidates.values()].some((candidate) =>
+      hasStrongTaskFocus(candidate)
+    );
     const penalty = Math.max(1, weights.task_token * 0.75);
+    const shallowTaskPenalty = Math.max(
+      1,
+      weights.task_token * SHALLOW_TASK_MATCH_PENALTY_MULTIPLIER
+    );
+    const zeroMatchCorePenalty = Math.max(
+      1,
+      weights.task_token * ZERO_MATCH_CORE_PENALTY_MULTIPLIER
+    );
     for (const candidate of candidates.values()) {
       const reasons = [...candidate.why];
+      const isCoreCandidate = reasons.some((reason) => reason.startsWith('core:'));
       const hasAnchorSignal = reasons.some(
         (reason) =>
           reason.startsWith('goal:') ||
           reason.startsWith('component:') ||
           reason.startsWith('adaptive:component_infer:') ||
-          reason.startsWith('task:') ||
-          reason.startsWith('task_phrase:') ||
-          reason.startsWith('related:') ||
-          reason.startsWith('hybrid:lexical_rarity')
+          reason.startsWith('related:')
       );
-      if (hasAnchorSignal) continue;
-      if (!reasons.some((reason) => reason.startsWith('core:'))) continue;
+      if (
+        !hasExplicitAnchors &&
+        taskTokens.length >= 4 &&
+        candidate.task_tokens.size <= 1 &&
+        isCoreCandidate
+      ) {
+        addContribution(
+          candidate,
+          -(candidate.task_tokens.size === 0 && !hasStrongTaskFocusedCandidate
+            ? zeroMatchCorePenalty
+            : shallowTaskPenalty),
+          'penalty:shallow_task_match'
+        );
+      }
+      if (hasAnchorSignal || candidate.task_signal >= 1) continue;
+      if (!isCoreCandidate) continue;
       addContribution(candidate, -penalty, 'penalty:generic_core');
+    }
+  }
+
+  if (taskTokens.length > 0 && candidates.size > 0) {
+    const candidateList = [...candidates.values()];
+    const strongTaskCandidateCount = candidateList.filter((candidate) =>
+      hasStrongTaskFocus(candidate)
+    ).length;
+    const hasMultiTokenTaskCandidate = candidateList.some((candidate) =>
+      hasMultiTokenTaskFocus(candidate)
+    );
+    if (
+      strongTaskCandidateCount >= LOW_SIGNAL_PRUNE_MIN_STRONG_CANDIDATES &&
+      hasMultiTokenTaskCandidate
+    ) {
+      for (const [candidateId, candidate] of [...candidates.entries()]) {
+        if (hasStrongTaskFocus(candidate)) continue;
+        const reasons = [...candidate.why];
+        const isCoreOrBroadGoalCandidate = reasons.some(
+          (reason) => reason.startsWith('core:') || reason.startsWith('goal:')
+        );
+        if (!isCoreOrBroadGoalCandidate) continue;
+        const hasSpecificAnchor = reasons.some(
+          (reason) =>
+            reason.startsWith('component:') ||
+            reason.startsWith('adaptive:component_infer:') ||
+            reason.startsWith('related:')
+        );
+        if (hasSpecificAnchor) continue;
+        if (getTaskContributionTotal(candidate) >= LOW_SIGNAL_TASK_CONTRIBUTION_THRESHOLD) {
+          continue;
+        }
+        candidates.delete(candidateId);
+      }
     }
   }
 
@@ -1134,12 +1783,25 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
 
   const uniqueMissing = [...new Set(missingContextIds)].sort();
   const truncated = selected.length < scoredUnits.length;
+  const requestedBudgetTokens =
+    options.budgetTokens ?? estimateTokensFromChars(budgetChars, DEFAULT_CHARS_PER_TOKEN);
+  const usedBudgetTokens = estimateTokensFromChars(used, DEFAULT_CHARS_PER_TOKEN);
+  const budget: ContextPackageBudget = {
+    chars: budgetChars,
+    used,
+    max_units: maxUnits,
+    tokens: {
+      requested: requestedBudgetTokens,
+      used: usedBudgetTokens,
+      chars_per_token: DEFAULT_CHARS_PER_TOKEN
+    }
+  };
 
   const result: ContextPackage = {
     strategy,
     goals: goals.map((goal) => ({ id: goal.id, statement: goal.statement })),
     components: effectiveComponents,
-    budget: { chars: budgetChars, used, max_units: maxUnits },
+    budget,
     truncated,
     missing_context_ids: uniqueMissing,
     units: selected
@@ -1164,9 +1826,7 @@ export function buildContextPackage(options: BuildContextPackageOptions): Contex
       strategy,
       layer: effectiveLayer,
       budget: {
-        chars: budgetChars,
-        used,
-        max_units: maxUnits,
+        ...budget,
         truncated
       },
       missing_context_ids: uniqueMissing,
@@ -1226,6 +1886,13 @@ export function buildContextPackagePlan(options: BuildContextPackageOptions): Co
                 }
               : {}),
             exclusions: pkg.diagnostics.exclusions.map((item) => ({ ...item }))
+          }
+        }
+      : {}),
+    ...(pkg.cache
+      ? {
+          cache: {
+            ...pkg.cache
           }
         }
       : {}),
@@ -1306,6 +1973,13 @@ export function materializeContextPackageFromPlan(options: {
                 }
               : {}),
             exclusions: options.plan.diagnostics.exclusions.map((item) => ({ ...item }))
+          }
+        }
+      : {}),
+    ...(options.plan.cache
+      ? {
+          cache: {
+            ...options.plan.cache
           }
         }
       : {}),

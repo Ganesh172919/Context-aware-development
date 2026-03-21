@@ -3,6 +3,20 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { AgentRunSummarySchema, type AgentRunSummary } from './runSchema.js';
+import type { AgentOptimizationReport, AgentRunTrace } from './efficiency/index.js';
+
+export const LOCAL_RUN_ARTIFACT_KINDS = [
+  'patch.diff',
+  'evidence.json',
+  'run.json',
+  'trace.json',
+  'budget.json',
+  'retrieval.json',
+  'cache.json',
+  'optimization.json'
+] as const;
+
+export type LocalRunArtifactKind = (typeof LOCAL_RUN_ARTIFACT_KINDS)[number];
 
 function runsRoot(projectRoot: string): string {
   return path.join(projectRoot, '.cad', 'runs');
@@ -64,10 +78,33 @@ export async function writeRunEvidence(
   runId: string,
   evidence: unknown
 ): Promise<void> {
+  await writeRunJsonArtifact(projectRoot, runId, 'evidence.json', evidence);
+}
+
+export async function writeRunJsonArtifact(
+  projectRoot: string,
+  runId: string,
+  fileName: Exclude<LocalRunArtifactKind, 'patch.diff'>,
+  payload: unknown
+): Promise<void> {
   const dir = await ensureRunDir(projectRoot, runId);
-  await atomicWriteFile(path.join(dir, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, {
+  await atomicWriteFile(path.join(dir, fileName), `${JSON.stringify(payload, null, 2)}\n`, {
     encoding: 'utf8'
   });
+}
+
+export async function readRunJsonArtifact<T>(
+  projectRoot: string,
+  runId: string,
+  fileName: Exclude<LocalRunArtifactKind, 'patch.diff'>
+): Promise<T | null> {
+  const dir = runDir(projectRoot, runId);
+  try {
+    const raw = await fs.readFile(path.join(dir, fileName), 'utf8');
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function writeRunPatchDiff(
@@ -96,6 +133,60 @@ export async function isRunCanceled(projectRoot: string, runId: string): Promise
   } catch {
     return false;
   }
+}
+
+export async function writeRunTrace(
+  projectRoot: string,
+  runId: string,
+  trace: AgentRunTrace
+): Promise<void> {
+  await writeRunJsonArtifact(projectRoot, runId, 'trace.json', trace);
+}
+
+export async function readRunTrace(
+  projectRoot: string,
+  runId: string
+): Promise<AgentRunTrace | null> {
+  return readRunJsonArtifact<AgentRunTrace>(projectRoot, runId, 'trace.json');
+}
+
+export async function writeRunBudgetArtifact(
+  projectRoot: string,
+  runId: string,
+  budget: unknown
+): Promise<void> {
+  await writeRunJsonArtifact(projectRoot, runId, 'budget.json', budget);
+}
+
+export async function writeRunRetrievalArtifact(
+  projectRoot: string,
+  runId: string,
+  retrieval: unknown
+): Promise<void> {
+  await writeRunJsonArtifact(projectRoot, runId, 'retrieval.json', retrieval);
+}
+
+export async function writeRunCacheArtifact(
+  projectRoot: string,
+  runId: string,
+  cache: unknown
+): Promise<void> {
+  await writeRunJsonArtifact(projectRoot, runId, 'cache.json', cache);
+}
+
+export async function writeRunOptimizationReport(
+  projectRoot: string,
+  runId: string,
+  optimization: AgentOptimizationReport
+): Promise<void> {
+  await writeRunJsonArtifact(projectRoot, runId, 'optimization.json', optimization);
+}
+
+export async function readRunOptimizationReport(
+  projectRoot: string,
+  runId: string
+): Promise<AgentOptimizationReport | null> {
+  return readRunJsonArtifact<AgentOptimizationReport>(projectRoot, runId, 'optimization.json');
 }
 
 export async function listLocalRuns(projectRoot: string): Promise<AgentRunSummary[]> {

@@ -1,4 +1,4 @@
-"""CodeForge AI — Autonomous AI code generation platform. Single command startup."""
+"""ContextOS Labs Runtime - Experimental local Python runtime surface."""
 
 import os
 import sys
@@ -122,16 +122,16 @@ def main():
 
     profile = diagnostics.profile.to_dict()
     print(f'{{"ts":"{time.strftime("%Y-%m-%dT%H:%M:%S")}","event":"server_ready","host":"{host}","port":{port},"startup_ms":{elapsed:.0f}}}', flush=True)
-    print(f"\n  ⚡ CodeForge AI running at http://{host}:{port}", flush=True)
-    print(f"  📖 API docs at http://{host}:{port}/docs", flush=True)
-    print(f"  💚 Health at http://{host}:{port}/health", flush=True)
-    print(f"  🔬 Diagnostics at http://{host}:{port}/api/v1/diagnostics", flush=True)
-    print(f"  🤖 Agent API at http://{host}:{port}/api/v1/agent/state", flush=True)
-    print(f"  📊 Performance at http://{host}:{port}/api/v1/performance", flush=True)
-    print(f"  🛡️  Safety at http://{host}:{port}/api/v1/safety", flush=True)
-    print(f"  🧩 {len(loaded)} plugin(s) loaded", flush=True)
-    print(f"  💻 {profile['os']} {profile['arch']} | {profile['cpu_count']} cores | {profile['memory_mb']}MB RAM", flush=True)
-    print(f"  ⏱️  Started in {elapsed:.0f}ms\n", flush=True)
+    print(f"\n  ContextOS Labs Runtime running at http://{host}:{port}", flush=True)
+    print(f"  API docs: http://{host}:{port}/docs", flush=True)
+    print(f"  Health: http://{host}:{port}/health", flush=True)
+    print(f"  Diagnostics: http://{host}:{port}/api/v1/diagnostics", flush=True)
+    print(f"  Agent API: http://{host}:{port}/api/v1/agent/state", flush=True)
+    print(f"  Performance: http://{host}:{port}/api/v1/performance", flush=True)
+    print(f"  Safety: http://{host}:{port}/api/v1/safety", flush=True)
+    print(f"  Plugins loaded: {len(loaded)}", flush=True)
+    print(f"  Host profile: {profile['os']} {profile['arch']} | {profile['cpu_count']} cores | {profile['memory_mb']}MB RAM", flush=True)
+    print(f"  Started in {elapsed:.0f}ms\n", flush=True)
 
     try:
         _server.serve_forever()

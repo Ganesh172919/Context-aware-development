@@ -1,4 +1,4 @@
-"""CodeForge AI SDK — Lightweight local package for programmatic access."""
+"""ContextOS Labs SDK - Lightweight client for the experimental Python runtime."""
 
 import json
 import urllib.request
@@ -6,7 +6,7 @@ import urllib.error
 from typing import Any, Optional
 
 
-class CodeForgeClient:
+class ContextOSLabsClient:
     __slots__ = ("base_url", "session_id", "timeout")
 
     def __init__(self, base_url: str = "http://127.0.0.1:8000", session_id: str = "", timeout: int = 120):
@@ -184,3 +184,6 @@ class CodeForgeClient:
 
     def validation_stats(self) -> dict:
         return self._request("GET", "/api/v1/validation/stats")
+
+
+CodeForgeClient = ContextOSLabsClient

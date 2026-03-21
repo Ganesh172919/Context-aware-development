@@ -5,7 +5,7 @@ export interface AutoGenTool {
   name: string;
   description: string;
   parameters: {
-    type: "object";
+    type: 'object';
     properties: Record<string, any>;
     required: string[];
   };
@@ -18,16 +18,17 @@ export interface AutoGenTool {
 export function createContextOSAutoGenTool(contextProvider: ContextProvider): AutoGenTool {
   return {
     name: 'search_context_os',
-    description: 'Searches the ContextOS knowledge graph to retrieve relevant context for a given task or query.',
+    description:
+      'Searches the ContextOS knowledge graph to retrieve relevant context for a given task or query.',
     parameters: {
-      type: "object",
+      type: 'object',
       properties: {
         query: {
-          type: "string",
-          description: "The task description or search query to find context for."
+          type: 'string',
+          description: 'The task description or search query to find context for.'
         }
       },
-      required: ["query"]
+      required: ['query']
     },
     execute: async ({ query }: { query: string }) => {
       try {

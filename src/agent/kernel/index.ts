@@ -180,7 +180,8 @@ function generateRunId(): string {
 }
 
 /**
- * Run the agent kernel. This is the single entry point for all agent runs.
+ * Run the agent kernel. This is a transitional experimental entry point while
+ * the stable local-agent flow remains the canonical v1 execution path.
  *
  * The current implementation delegates to the existing `runLocalAgent()` under
  * the hood. Future iterations will inline the stages (context → plan → impl →
@@ -201,7 +202,7 @@ export async function runKernel(config: KernelRunConfig): Promise<KernelRunResul
   try {
     // For now, delegate to the existing localAgent.  The kernel will
     // progressively absorb the stages in subsequent iterations.
-    const { runLocalAgent } = await import('../agent/localAgent.js');
+    const { runLocalAgent } = await import('../localAgent.js');
 
     const result = await runLocalAgent({
       projectRoot: config.projectRoot,

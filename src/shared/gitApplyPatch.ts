@@ -25,8 +25,7 @@ export async function applyPatchToGitRoot(options: {
   threeWay?: boolean;
 }): Promise<{ ok: true; patchPath: string } | { ok: false; error: string; patchPath?: string }> {
   const patchDiff = options.patchDiff ?? '';
-  const patchDir =
-    options.patchDir ?? path.join(options.projectRoot, '.cad', 'patches');
+  const patchDir = options.patchDir ?? path.join(options.projectRoot, '.cad', 'patches');
   const prefix = options.patchNamePrefix ?? 'patch';
   const requireClean = options.requireClean ?? true;
 

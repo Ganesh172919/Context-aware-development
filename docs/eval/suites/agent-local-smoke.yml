@@ -8,4 +8,3 @@ cases:
       expected_patch_contains:
         - "export { hello } from './hello.js';"
       expected_files_changed_max: 5
-

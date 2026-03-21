@@ -18,6 +18,10 @@ agent-cognition-research/registries/
 docs/examples/
 docs/experiment-logs/
 docs/eval/latest/
+test-results.json
+test_init_out.json
+test_output.log
+test_output.txt
 
 # Lockfile is huge; keep npm as the source of truth
 package-lock.json

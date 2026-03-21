@@ -22,8 +22,8 @@ describe('importResolutionCheck', () => {
     // Log summary for visibility
     console.log(
       `Scanned ${result.scannedFiles} files, ` +
-      `found ${result.totalImports} imports, ` +
-      `${result.issues.length} issues`
+        `found ${result.totalImports} imports, ` +
+        `${result.issues.length} issues`
     );
 
     if (result.issues.length > 0) {
@@ -35,16 +35,15 @@ describe('importResolutionCheck', () => {
         console.log(`  ... and ${result.issues.length - 10} more`);
       }
     }
-  });
+  }, 20_000);
 
   it('should return zero issues for a well-formed codebase', async () => {
-    // This test documents the aspiration; currently there may be some issues
-    // from prior import inconsistencies. The scanner itself should work correctly.
     const srcDir = path.resolve(__dirname, '..', 'src');
     const result = await checkImportResolution(srcDir);
 
-    // Just verify the scanner completes without throwing
     expect(result.scannedFiles).toBeGreaterThan(50); // we have 400+ files
     expect(result.totalImports).toBeGreaterThan(100);
-  });
+    expect(result.ok).toBe(true);
+    expect(result.issues).toHaveLength(0);
+  }, 20_000);
 });

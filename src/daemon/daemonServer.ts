@@ -25,14 +25,6 @@ import { ContextProvider } from '../cad-sdk/contextProvider.js';
 import { CadAgent, type CadAgentRunOptions } from '../agent/agentFacade.js';
 import { listLocalRuns, readRunSummary } from '../agent/localAgent.js';
 import { runDir } from '../agent/runStore.js';
-import {
-  buildCognitionGraph,
-  computeGraphMetrics,
-  queryGraphNeighbors,
-  type CognitionGraph,
-  type CognitionGraphMetrics,
-  type GraphNeighborsResult,
-} from '../cognition/graph.js';
 
 const log = createLogger('daemon-server');
 
@@ -62,9 +54,13 @@ function rpcError(
   id: string | number | null | undefined,
   code: number,
   message: string,
-  data?: unknown,
+  data?: unknown
 ): JsonRpcResponse {
-  return { jsonrpc: '2.0', id: id ?? null, error: { code, message, ...(data !== undefined ? { data } : {}) } };
+  return {
+    jsonrpc: '2.0',
+    id: id ?? null,
+    error: { code, message, ...(data !== undefined ? { data } : {}) }
+  };
 }
 
 function rpcNotification(method: string, params: unknown): JsonRpcResponse {
@@ -179,15 +175,17 @@ export class DaemonServer extends EventEmitter {
         this.writeRuntimeFiles();
 
         // Start file watcher for stores.changed notifications
-        this.contextProvider.watch((nodeId, action) => {
-          this.broadcast('stores.changed', {
-            changed_roots: [nodeId],
-            action,
-            timestamp: new Date().toISOString(),
+        this.contextProvider
+          .watch((nodeId, action) => {
+            this.broadcast('stores.changed', {
+              changed_roots: [nodeId],
+              action,
+              timestamp: new Date().toISOString()
+            });
+          })
+          .catch((err) => {
+            log.error('Failed to start file watcher', { error: String(err) });
           });
-        }).catch((err) => {
-          log.error('Failed to start file watcher', { error: String(err) });
-        });
 
         resolve();
       });
@@ -258,12 +256,12 @@ export class DaemonServer extends EventEmitter {
           port: this.config.port,
           pid: process.pid,
           projectRoot: this.config.projectRoot,
-          startedAt: new Date(this.startedAt).toISOString(),
+          startedAt: new Date(this.startedAt).toISOString()
         },
         null,
-        2,
+        2
       ) + '\n',
-      'utf-8',
+      'utf-8'
     );
   }
 
@@ -289,8 +287,8 @@ export class DaemonServer extends EventEmitter {
           status: 'ok',
           version: this.version,
           projectRoot: this.config.projectRoot,
-          uptime_ms: Date.now() - this.startedAt,
-        }),
+          uptime_ms: Date.now() - this.startedAt
+        })
       );
       return;
     }
@@ -320,9 +318,9 @@ export class DaemonServer extends EventEmitter {
             'runs.list',
             'runs.get',
             'runs.diff',
-            'runs.apply',
+            'runs.apply'
           ],
-          uptime_ms: Date.now() - this.startedAt,
+          uptime_ms: Date.now() - this.startedAt
         };
 
       // --- Context ---
@@ -331,14 +329,14 @@ export class DaemonServer extends EventEmitter {
           task: (params.task as string) ?? '',
           maxUnits: (params.maxUnits as number) ?? 10,
           diagnostics: (params.diagnostics as boolean) ?? false,
-          explain: (params.explain as boolean) ?? false,
+          explain: (params.explain as boolean) ?? false
         });
 
       case 'context.search':
       case 'context.semsearch':
         return this.contextProvider.buildPackage({
           task: (params.query as string) ?? '',
-          maxUnits: (params.topK as number) ?? 10,
+          maxUnits: (params.topK as number) ?? 10
         });
 
       // --- Graph ---
@@ -357,7 +355,12 @@ export class DaemonServer extends EventEmitter {
         const graph = await this.contextProvider.getGraph();
         const nodeId = (params.nodeId as string) ?? '';
         const depth = (params.depth as number) ?? 1;
-        return { nodeId, depth, neighbors: graph.searchBy({ nodeId }) };
+        return {
+          nodeId,
+          depth,
+          node: graph.getNode(nodeId) ?? null,
+          neighbors: graph.getNeighbors(nodeId, 'both')
+        };
       }
 
       // --- Runs ---
@@ -418,8 +421,8 @@ export class DaemonServer extends EventEmitter {
       this.startAgentRun(ws, msg.id ?? 0, msg.params as Record<string, unknown>);
       ws.send(
         JSON.stringify(
-          rpcResult(msg.id, { status: 'started', requirement: msg.params.requirement }),
-        ),
+          rpcResult(msg.id, { status: 'started', requirement: msg.params.requirement })
+        )
       );
       return;
     }
@@ -454,15 +457,15 @@ export class DaemonServer extends EventEmitter {
     if (msg.method === 'agent.run' || msg.method === 'agent.local.run') {
       if (!msg.params?.requirement) {
         socket.write(
-          JSON.stringify(rpcError(msg.id, -32602, 'Missing required param: requirement')) + '\n',
+          JSON.stringify(rpcError(msg.id, -32602, 'Missing required param: requirement')) + '\n'
         );
         return;
       }
       this.startAgentRunIpc(socket, msg.id ?? 0, msg.params as Record<string, unknown>);
       socket.write(
         JSON.stringify(
-          rpcResult(msg.id, { status: 'started', requirement: msg.params.requirement }),
-        ) + '\n',
+          rpcResult(msg.id, { status: 'started', requirement: msg.params.requirement })
+        ) + '\n'
       );
       return;
     }
@@ -483,10 +486,18 @@ export class DaemonServer extends EventEmitter {
   private async startAgentRun(
     ws: WebSocket,
     requestId: string | number,
-    params: Record<string, unknown>,
+    params: Record<string, unknown>
   ) {
     try {
-      ws.send(JSON.stringify(rpcNotification('agent.progress', { phase: 'starting', pct: 0, message: 'Agent initializing' })));
+      ws.send(
+        JSON.stringify(
+          rpcNotification('agent.progress', {
+            phase: 'starting',
+            pct: 0,
+            message: 'Agent initializing'
+          })
+        )
+      );
 
       const options: CadAgentRunOptions = {
         projectRoot: this.config.projectRoot,
@@ -496,7 +507,7 @@ export class DaemonServer extends EventEmitter {
         validate: (params.validate as boolean) ?? true,
         progress: (update) => {
           ws.send(JSON.stringify(rpcNotification('agent.progress', update)));
-        },
+        }
       };
 
       const result = await CadAgent.run(options);
@@ -510,11 +521,17 @@ export class DaemonServer extends EventEmitter {
   private async startAgentRunIpc(
     socket: Socket,
     requestId: string | number,
-    params: Record<string, unknown>,
+    params: Record<string, unknown>
   ) {
     try {
       socket.write(
-        JSON.stringify(rpcNotification('agent.progress', { phase: 'starting', pct: 0, message: 'Agent initializing' })) + '\n',
+        JSON.stringify(
+          rpcNotification('agent.progress', {
+            phase: 'starting',
+            pct: 0,
+            message: 'Agent initializing'
+          })
+        ) + '\n'
       );
 
       const options: CadAgentRunOptions = {
@@ -525,7 +542,7 @@ export class DaemonServer extends EventEmitter {
         validate: (params.validate as boolean) ?? true,
         progress: (update) => {
           socket.write(JSON.stringify(rpcNotification('agent.progress', update)) + '\n');
-        },
+        }
       };
 
       const result = await CadAgent.run(options);

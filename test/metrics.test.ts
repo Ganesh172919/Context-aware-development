@@ -10,6 +10,7 @@ import type { InvariantEntry } from '../src/invariant-guardian/invariantSchema.j
 import type { IterationRecord } from '../src/iteration-memory/iterationSchema.js';
 import type { ProductivityEvent, TaskSession } from '../src/runtime/taskSession.js';
 import { computeMetricsSummary } from '../src/analytics/metrics.js';
+import type { AgentRunSummary } from '../src/agent/runSchema.js';
 
 function unit(overrides?: Partial<ContextUnit>): ContextUnit {
   return {
@@ -165,6 +166,96 @@ function productivityEvent(overrides?: Partial<ProductivityEvent>): Productivity
   };
 }
 
+function agentRun(overrides?: Partial<AgentRunSummary>): AgentRunSummary {
+  return {
+    schema_version: 1,
+    id: '00000000-0000-4000-8000-000000000001',
+    requirement: 'Trace token waste in local runs',
+    status: 'completed',
+    created_at: '2026-02-01T10:00:00.000Z',
+    updated_at: '2026-02-01T11:00:00.000Z',
+    started_at: '2026-02-01T10:00:00.000Z',
+    completed_at: '2026-02-01T11:00:00.000Z',
+    llm: {
+      provider: 'mock',
+      model: 'mock.local_agent_smoke_v1',
+      input_tokens: 600,
+      output_tokens: 180
+    },
+    retrieval: {
+      strategy: 'adaptive-v2',
+      selected_units: 6,
+      skipped_units: 2,
+      truncated: false
+    },
+    token_budget: {
+      budget_tokens: 1200,
+      budget_chars: 4800,
+      chars_per_token: 4
+    },
+    token_usage: {
+      system_tokens: 120,
+      requirement_tokens: 40,
+      context_tokens: 260,
+      planning_tokens: 30,
+      validation_tokens: 90,
+      generation_input_tokens: 600,
+      generation_output_tokens: 180,
+      generation_total_tokens: 780,
+      estimated_input_tokens: 450,
+      estimated_output_tokens: 160,
+      estimated_total_tokens: 700,
+      actual_input_tokens: 600,
+      actual_output_tokens: 180,
+      actual_total_tokens: 780
+    },
+    cost_estimate: {
+      provider: 'mock',
+      model: 'mock.local_agent_smoke_v1',
+      input_tokens: 450,
+      output_tokens: 160,
+      total_tokens: 610,
+      input_usd: 0,
+      output_usd: 0,
+      total_usd: 0,
+      estimated: true
+    },
+    cost_actual: {
+      provider: 'mock',
+      model: 'mock.local_agent_smoke_v1',
+      input_tokens: 600,
+      output_tokens: 180,
+      total_tokens: 780,
+      input_usd: 0,
+      output_usd: 0,
+      total_usd: 0,
+      estimated: false
+    },
+    cache_effectiveness: {
+      cache_enabled: true,
+      retrieval_corpus_hit: true,
+      context_index_hit: false,
+      reuse_ratio: 0.5
+    },
+    waste_drivers: [
+      {
+        category: 'context',
+        label: 'Retrieved context',
+        tokens: 260,
+        share: 0.5
+      }
+    ],
+    optimization: {
+      recommended_profile: 'balanced',
+      risk_level: 'medium',
+      recommendation_count: 2,
+      savings_tokens: 140,
+      savings_usd: 0
+    },
+    ...overrides
+  };
+}
+
 describe('computeMetricsSummary', () => {
   it('counts overdue context reviews and missing goal context', () => {
     const context_units: ContextUnit[] = [
@@ -305,5 +396,45 @@ describe('computeMetricsSummary', () => {
     expect(summary.warnings).toContain('No iteration records found');
     expect(summary.warnings).toContain('No task sessions recorded');
     expect(summary.warnings).toContain('No retrieval feedback events recorded');
+  });
+
+  it('aggregates local agent cost and value scoreboard signals', () => {
+    const summary = computeMetricsSummary({
+      today: '2026-02-11',
+      context_units: [unit()],
+      goals: [goal({ related_context: ['CTX-001'] })],
+      decisions: [decision()],
+      invariants: [invariant()],
+      components: [component()],
+      iterations: [iteration()],
+      agent_runs: [
+        agentRun(),
+        agentRun({
+          id: '00000000-0000-4000-8000-000000000002',
+          status: 'failed',
+          optimization: {
+            recommended_profile: 'safe',
+            risk_level: 'high',
+            recommendation_count: 1,
+            savings_tokens: 60,
+            savings_usd: 0
+          },
+          cache_effectiveness: {
+            cache_enabled: true,
+            retrieval_corpus_hit: false,
+            context_index_hit: false,
+            reuse_ratio: 0
+          }
+        })
+      ]
+    });
+
+    expect(summary.agent_cost?.total_runs).toBe(2);
+    expect(summary.agent_cost?.completed_runs).toBe(1);
+    expect(summary.agent_cost?.failed_runs).toBe(1);
+    expect(summary.agent_cost?.total_tokens).toBeGreaterThan(0);
+    expect(summary.agent_cost?.value_scoreboard.tokens_saved).toBe(200);
+    expect(summary.agent_cost?.value_scoreboard.cache_reuse_rate).toBeCloseTo(0.25, 6);
+    expect(summary.agent_cost?.value_scoreboard.failure_rate).toBeCloseTo(0.5, 6);
   });
 });

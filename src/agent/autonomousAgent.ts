@@ -164,7 +164,7 @@ const DEFAULT_CONFIG: Required<AgentConfig> = {
   defaultMaxTokens: 50_000,
   defaultMaxTimeMs: 300_000,
   defaultMaxIterations: 5,
-  defaultMinQualityScore: 70,
+  defaultMinQualityScore: 70
 };
 
 // ---------------------------------------------------------------------------
@@ -198,13 +198,14 @@ export class AutonomousAgent {
       codeGenerator?: CodeGenerator;
       architectureGuard?: ArchitectureGuard;
       feedbackLoop?: FeedbackLoop;
-    },
+    }
   ) {
     this.config = {
       defaultMaxTokens: config?.defaultMaxTokens ?? DEFAULT_CONFIG.defaultMaxTokens,
       defaultMaxTimeMs: config?.defaultMaxTimeMs ?? DEFAULT_CONFIG.defaultMaxTimeMs,
       defaultMaxIterations: config?.defaultMaxIterations ?? DEFAULT_CONFIG.defaultMaxIterations,
-      defaultMinQualityScore: config?.defaultMinQualityScore ?? DEFAULT_CONFIG.defaultMinQualityScore,
+      defaultMinQualityScore:
+        config?.defaultMinQualityScore ?? DEFAULT_CONFIG.defaultMinQualityScore
     };
 
     this.decomposer = deps?.decomposer ?? new TaskDecomposer();
@@ -249,7 +250,7 @@ export class AutonomousAgent {
     log.info('Agent execution started', {
       requestId,
       userId: request.userId,
-      requirement: request.requirement.slice(0, 100),
+      requirement: request.requirement.slice(0, 100)
     });
 
     this.emitLifecycleEvent(requestId, request.userId, 'planning', request.requirement);
@@ -266,7 +267,7 @@ export class AutonomousAgent {
         message: 'Analyzing requirement and decomposing into subtasks...',
         tokensUsed,
         timeElapsedMs: performance.now() - startTime,
-        iteration: 0,
+        iteration: 0
       });
 
       const planStart = performance.now();
@@ -299,9 +300,9 @@ export class AutonomousAgent {
         output: {
           taskCount: taskDag.tasks.length,
           phases: taskDag.phases.length,
-          estimatedTokens: taskDag.totalEstimatedTokens,
+          estimatedTokens: taskDag.totalEstimatedTokens
         },
-        durationMs: Math.round(performance.now() - planStart),
+        durationMs: Math.round(performance.now() - planStart)
       });
 
       this.reportProgress(request, {
@@ -311,7 +312,7 @@ export class AutonomousAgent {
         message: `Decomposed into ${taskDag.tasks.length} tasks across ${taskDag.phases.length} phases`,
         tokensUsed,
         timeElapsedMs: performance.now() - startTime,
-        iteration: 0,
+        iteration: 0
       });
 
       // ===================================================================
@@ -353,7 +354,7 @@ export class AutonomousAgent {
           currentTask: task.title,
           tokensUsed,
           timeElapsedMs: performance.now() - startTime,
-          iteration: 0,
+          iteration: 0
         });
 
         // Execute task using appropriate tools
@@ -389,11 +390,11 @@ export class AutonomousAgent {
           input: { taskTitle: task.title },
           output: {
             success: taskResult.success,
-            toolCalls: taskResult.toolCalls,
+            toolCalls: taskResult.toolCalls
           },
           durationMs: taskDuration,
           tokensUsed: taskResult.tokensUsed,
-          ...(taskResult.error !== undefined ? { error: taskResult.error } : {}),
+          ...(taskResult.error !== undefined ? { error: taskResult.error } : {})
         } satisfies AgentTraceEntry;
 
         trace.push(traceEntry);
@@ -411,7 +412,7 @@ export class AutonomousAgent {
           message: 'Running architecture validation...',
           tokensUsed,
           timeElapsedMs: performance.now() - startTime,
-          iteration: 0,
+          iteration: 0
         });
 
         // Architecture validation on generated code
@@ -429,14 +430,20 @@ export class AutonomousAgent {
           output: {
             passed: architectureReport.passed,
             score: architectureReport.score,
-            violations: architectureReport.violations.length,
+            violations: architectureReport.violations.length
           },
-          durationMs: architectureReport.durationMs,
+          durationMs: architectureReport.durationMs
         });
 
         // Auto-fix fixable architecture violations
-        if (!architectureReport.passed && architectureReport.violations.some(v => v.autoFixable)) {
-          const { fixed, appliedFixes } = this.architectureGuard.autoFix(output, architectureReport.violations);
+        if (
+          !architectureReport.passed &&
+          architectureReport.violations.some((v) => v.autoFixable)
+        ) {
+          const { fixed, appliedFixes } = this.architectureGuard.autoFix(
+            output,
+            architectureReport.violations
+          );
           output = fixed;
           log.info('Applied architecture auto-fixes', { fixes: appliedFixes });
         }
@@ -448,14 +455,19 @@ export class AutonomousAgent {
           message: 'Evaluating output quality...',
           tokensUsed,
           timeElapsedMs: performance.now() - startTime,
-          iteration: 0,
+          iteration: 0
         });
 
         // Quality evaluation
-        const evaluationContext: { language?: string; existingFiles?: string[]; requirement: string } = {
-          requirement: request.requirement,
+        const evaluationContext: {
+          language?: string;
+          existingFiles?: string[];
+          requirement: string;
+        } = {
+          requirement: request.requirement
         };
-        if (request.projectContext?.language) evaluationContext.language = request.projectContext.language;
+        if (request.projectContext?.language)
+          evaluationContext.language = request.projectContext.language;
         if (request.projectContext?.existingFiles) {
           evaluationContext.existingFiles = request.projectContext.existingFiles;
         }
@@ -468,9 +480,9 @@ export class AutonomousAgent {
           output: {
             score: evaluation.score,
             accepted: evaluation.accepted,
-            issueCount: evaluation.issues.length,
+            issueCount: evaluation.issues.length
           },
-          durationMs: evaluation.durationMs,
+          durationMs: evaluation.durationMs
         });
 
         // ===============================================================
@@ -495,31 +507,42 @@ export class AutonomousAgent {
             message: `Score ${evaluation.score}/${minScore} — refining (attempt ${iteration + 1}/${maxIterations})...`,
             tokensUsed,
             timeElapsedMs: performance.now() - startTime,
-            iteration,
+            iteration
           });
 
           log.info('Retrying with feedback', {
             requestId,
             iteration,
             previousScore: evaluation.score,
-            recommendations: evaluation.recommendations.slice(0, 3),
+            recommendations: evaluation.recommendations.slice(0, 3)
           });
 
           // Use evaluation feedback to improve output
           const retryContext = new ContextWindowManager({ maxTokens: 8_000 });
-          retryContext.addSegment('system', 'You are an expert code improver. Fix the issues listed.', { priority: 1 });
+          retryContext.addSegment(
+            'system',
+            'You are an expert code improver. Fix the issues listed.',
+            { priority: 1 }
+          );
           retryContext.addSegment('requirement', request.requirement, { priority: 2 });
-          retryContext.addSegment('feedback', evaluation.recommendations.join('\n'), { priority: 3 });
+          retryContext.addSegment('feedback', evaluation.recommendations.join('\n'), {
+            priority: 3
+          });
           retryContext.addSegment('file_context', output, { priority: 5 });
 
           // Simulate improvement by removing known issues
           output = this.applyAutoFixes(output, evaluation);
 
           // Re-evaluate
-          const retryEvaluationContext: { language?: string; existingFiles?: string[]; requirement: string } = {
-            requirement: request.requirement,
+          const retryEvaluationContext: {
+            language?: string;
+            existingFiles?: string[];
+            requirement: string;
+          } = {
+            requirement: request.requirement
           };
-          if (request.projectContext?.language) retryEvaluationContext.language = request.projectContext.language;
+          if (request.projectContext?.language)
+            retryEvaluationContext.language = request.projectContext.language;
           if (request.projectContext?.existingFiles) {
             retryEvaluationContext.existingFiles = request.projectContext.existingFiles;
           }
@@ -531,9 +554,9 @@ export class AutonomousAgent {
             action: `retry_attempt_${iteration}`,
             output: {
               score: evaluation.score,
-              accepted: evaluation.accepted,
+              accepted: evaluation.accepted
             },
-            durationMs: 0,
+            durationMs: 0
           });
         }
 
@@ -547,7 +570,11 @@ export class AutonomousAgent {
         }
 
         // Record outcome in feedback loop
-        const outcomeStatus = evaluation?.accepted ? 'success' : (this.cancelRequested ? 'cancelled' : 'partial');
+        const outcomeStatus = evaluation?.accepted
+          ? 'success'
+          : this.cancelRequested
+            ? 'cancelled'
+            : 'partial';
         adjustments = this.feedbackLoop.recordOutcome({
           generationId: requestId,
           taskTitle: request.requirement.slice(0, 100),
@@ -558,10 +585,10 @@ export class AutonomousAgent {
           revisionCount: trace.filter((t) => t.phase === 'retrying').length,
           totalTokensUsed: tokensUsed,
           durationMs: Math.round(performance.now() - startTime),
-          violations: architectureReport?.violations.map(v => v.message) ?? [],
-          errorPatterns: evaluation?.issues.map(i => i.message ?? i.dimension) ?? [],
+          violations: architectureReport?.violations.map((v) => v.message) ?? [],
+          errorPatterns: evaluation?.issues.map((i) => i.message ?? i.dimension) ?? [],
           successfulPatterns: [],
-          timestamp: new Date().toISOString(),
+          timestamp: new Date().toISOString()
         });
 
         if (adjustments.length > 0) {
@@ -575,7 +602,7 @@ export class AutonomousAgent {
 
       log.error('Agent execution failed', new Error(errMsg), {
         requestId,
-        tokensUsed,
+        tokensUsed
       });
 
       trace.push({
@@ -583,7 +610,7 @@ export class AutonomousAgent {
         phase: 'failed',
         action: 'fatal_error',
         error: errMsg,
-        durationMs: Math.round(performance.now() - startTime),
+        durationMs: Math.round(performance.now() - startTime)
       });
     }
 
@@ -598,13 +625,19 @@ export class AutonomousAgent {
       message: `Agent ${this.status}. Score: ${evaluation?.score ?? 'N/A'}/100`,
       tokensUsed,
       timeElapsedMs: totalTimeMs,
-      iteration: 0,
+      iteration: 0
     });
 
     this.emitLifecycleEvent(requestId, request.userId, this.status);
     this.currentRequestId = null;
 
-    const summary = this.buildSummary(taskDag, evaluation, tokensUsed, totalTimeMs, fileChanges.length);
+    const summary = this.buildSummary(
+      taskDag,
+      evaluation,
+      tokensUsed,
+      totalTimeMs,
+      fileChanges.length
+    );
 
     log.info('Agent execution completed', {
       requestId,
@@ -612,7 +645,7 @@ export class AutonomousAgent {
       score: evaluation?.score,
       tokensUsed,
       totalTimeMs,
-      toolCalls,
+      toolCalls
     });
 
     return {
@@ -629,11 +662,11 @@ export class AutonomousAgent {
         totalTokens: tokensUsed,
         totalTimeMs,
         iterations: trace.filter((t) => t.phase === 'retrying').length + 1,
-        toolCalls,
+        toolCalls
       },
       adjustments,
       summary,
-      completedAt: new Date().toISOString(),
+      completedAt: new Date().toISOString()
     };
   }
 
@@ -667,11 +700,9 @@ export class AutonomousAgent {
       totalExecutions: this.totalExecutions,
       totalSuccessful: this.totalSuccessful,
       totalFailed: this.totalFailed,
-      successRate: this.totalExecutions > 0
-        ? this.totalSuccessful / this.totalExecutions
-        : 0,
+      successRate: this.totalExecutions > 0 ? this.totalSuccessful / this.totalExecutions : 0,
       totalTokensSpent: this.totalTokensSpent,
-      currentStatus: this.status,
+      currentStatus: this.status
     };
   }
 
@@ -681,7 +712,7 @@ export class AutonomousAgent {
 
   private async executeTask(
     task: SubTask,
-    request: AgentRequest,
+    request: AgentRequest
   ): Promise<{
     success: boolean;
     output: string;
@@ -721,17 +752,19 @@ export class AutonomousAgent {
           existingFiles?: string[];
           patterns?: string[];
         } = {};
-        if (request.projectContext?.language) projectContext.language = request.projectContext.language;
+        if (request.projectContext?.language)
+          projectContext.language = request.projectContext.language;
         if (request.projectContext?.existingFiles) {
           projectContext.existingFiles = request.projectContext.existingFiles;
         }
-        if (request.projectContext?.patterns) projectContext.patterns = request.projectContext.patterns;
+        if (request.projectContext?.patterns)
+          projectContext.patterns = request.projectContext.patterns;
 
         const genResult = await this.codeGenerator.generate({
           taskSpec: task,
           strategy: 'scaffold',
           projectContext,
-          generateTests: true,
+          generateTests: true
         });
 
         tokensUsed += task.estimatedTokens;
@@ -741,7 +774,7 @@ export class AutonomousAgent {
           fileChanges.push({
             path: file.path,
             action: file.action,
-            content: file.content,
+            content: file.content
           });
         }
 
@@ -749,7 +782,7 @@ export class AutonomousAgent {
           task: task.title,
           files: genResult.files.length,
           lines: genResult.totalLines,
-          validated: genResult.validated,
+          validated: genResult.validated
         });
       } else if (toolCalls === 0) {
         tokensUsed += task.estimatedTokens;
@@ -765,7 +798,7 @@ export class AutonomousAgent {
         tokensUsed,
         toolCalls,
         fileChanges,
-        error: errMsg,
+        error: errMsg
       };
     }
   }
@@ -773,35 +806,35 @@ export class AutonomousAgent {
   private buildToolInput(
     toolName: string,
     task: SubTask,
-    request: AgentRequest,
+    request: AgentRequest
   ): Record<string, unknown> {
     switch (toolName) {
       case 'file_read':
         return {
-          path: task.affectedFiles[0] ?? '.',
+          path: task.affectedFiles[0] ?? '.'
         };
       case 'file_write':
         return {
           path: task.affectedFiles[0] ?? 'output.ts',
           content: `// Generated for: ${task.title}\n`,
-          createDirs: true,
+          createDirs: true
         };
       case 'file_search':
       case 'search':
         return {
           path: '.',
           query: task.title.split(':').pop()?.trim() ?? request.requirement.slice(0, 50),
-          maxResults: 20,
+          maxResults: 20
         };
       case 'file_list':
         return {
           path: '.',
-          recursive: false,
+          recursive: false
         };
       case 'test_runner':
         return {
           command: 'npm test',
-          cwd: '.',
+          cwd: '.'
         };
       default:
         return { task: task.title };
@@ -821,10 +854,7 @@ export class AutonomousAgent {
     fixed = fixed.replace(/\/\/\s*HACK.*$/gm, '');
 
     // Replace console.log with structured logger
-    fixed = fixed.replace(
-      /console\.(log|warn|error|info)\(/g,
-      'log.$1(',
-    );
+    fixed = fixed.replace(/console\.(log|warn|error|info)\(/g, 'log.$1(');
 
     // Apply code optimization pass
     const { optimized, improvements } = this.codeGenerator.optimizeCode(fixed);
@@ -836,7 +866,10 @@ export class AutonomousAgent {
     // Run architecture guard auto-fix
     const archReport = this.architectureGuard.validate(fixed);
     if (!archReport.passed) {
-      const { fixed: archFixed, appliedFixes } = this.architectureGuard.autoFix(fixed, archReport.violations);
+      const { fixed: archFixed, appliedFixes } = this.architectureGuard.autoFix(
+        fixed,
+        archReport.violations
+      );
       if (appliedFixes.length > 0) {
         fixed = archFixed;
         log.info('Architecture auto-fixes applied', { fixes: appliedFixes });
@@ -869,7 +902,7 @@ export class AutonomousAgent {
     evaluation: EvaluationResult | null,
     tokensUsed: number,
     timeMs: number,
-    fileChangeCount: number,
+    fileChangeCount: number
   ): string {
     const parts: string[] = [];
 
@@ -879,7 +912,9 @@ export class AutonomousAgent {
     }
 
     if (evaluation) {
-      parts.push(`Quality score: ${evaluation.score}/100 (${evaluation.accepted ? 'accepted' : 'below threshold'})`);
+      parts.push(
+        `Quality score: ${evaluation.score}/100 (${evaluation.accepted ? 'accepted' : 'below threshold'})`
+      );
       if (evaluation.issues.length > 0) {
         parts.push(`${evaluation.issues.length} issue(s) found`);
       }
@@ -898,7 +933,7 @@ export class AutonomousAgent {
     requestId: string,
     userId: string,
     status: AgentStatus,
-    requirement?: string,
+    requirement?: string
   ): void {
     try {
       const bus = getEventBus();
@@ -906,7 +941,7 @@ export class AutonomousAgent {
         timestamp: new Date().toISOString(),
         requestId,
         userId,
-        status,
+        status
       };
       if (requirement !== undefined) event.requirement = requirement.slice(0, 100);
       bus.emitSync(`agent.${status}`, event);

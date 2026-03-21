@@ -40,6 +40,7 @@ const BINARY_EXTS = new Set([
 const GROUP_ORDER = [
   '(root)',
   'src',
+  'packages',
   'scripts',
   'docs',
   'agent-cognition-research',
@@ -47,7 +48,10 @@ const GROUP_ORDER = [
   'Iterations',
   'context-ide',
   'cloud',
+  'platform',
+  'infra',
   'schemas',
+  'website',
   '.github',
   '.vscode',
   '.cad',
@@ -92,6 +96,161 @@ function statusFor(relPath) {
   return 'source';
 }
 
+const ROOT_DOC_FILES = new Set([
+  'README.md',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+  'SECURITY.md',
+  'CODE_OF_CONDUCT.md',
+  'LICENSE'
+]);
+
+const EXPERIMENTAL_CORE_PREFIXES = [
+  'src/agent/kernel/',
+  'src/cognition/',
+  'src/daemon/',
+  'src/planning/'
+];
+
+const EXPERIMENTAL_CORE_FILES = new Set([
+  'src/agent/autonomousAgent.ts',
+  'src/cli/daemonCli.ts',
+  'src/cli/graphCommands.ts',
+  'src/cli/planCommands.ts',
+  'src/cli/runnerCommands.ts',
+  'src/cli/workflowCommands.ts'
+]);
+
+function isRootDoc(relPath) {
+  return ROOT_DOC_FILES.has(relPath);
+}
+
+function isExperimentalCore(relPath) {
+  return (
+    EXPERIMENTAL_CORE_FILES.has(relPath) ||
+    EXPERIMENTAL_CORE_PREFIXES.some((prefix) => relPath.startsWith(prefix))
+  );
+}
+
+function laneFor(relPath, status) {
+  if (status === 'local-state') return 'local-state';
+  if (status === 'generated' || status === 'build-output' || status === 'artifact') return 'generated';
+  if (relPath === 'Dockerfile' || relPath.startsWith('infra/') || relPath.startsWith('cloud/')) {
+    return 'cloud-control-plane';
+  }
+  if (relPath.startsWith('context-ide/')) return 'ide';
+  if (relPath.startsWith('website/') || relPath.startsWith('docs/') || isRootDoc(relPath)) {
+    return 'website-docs';
+  }
+  if (relPath.startsWith('agent-cognition-research/')) return 'research';
+  if (relPath.startsWith('platform/')) return 'labs-python';
+  return 'core-cli-sdk';
+}
+
+function maturityFor(relPath, lane) {
+  if (lane === 'core-cli-sdk') return isExperimentalCore(relPath) ? 'experimental' : 'stable';
+  if (lane === 'cloud-control-plane') return 'beta';
+  if (lane === 'ide') {
+    return relPath.includes('/experimental') || relPath.includes('daemon') ? 'experimental' : 'beta';
+  }
+  if (lane === 'website-docs') return 'stable';
+  if (lane === 'research') return 'stable';
+  if (lane === 'labs-python') return 'experimental';
+  if (lane === 'generated') return isExperimentalCore(relPath) ? 'experimental' : 'stable';
+  return 'experimental';
+}
+
+function shipsInFor(relPath, lane) {
+  if (lane === 'local-state') return 'runtime-local';
+  if (lane === 'generated') {
+    if (relPath.startsWith('dist/')) return 'npm-package';
+    if (relPath.startsWith('context-ide/vscode/out/') || relPath.endsWith('.vsix'))
+      return 'vscode-extension';
+    if (relPath.endsWith('.tgz')) return 'release-artifact';
+    if (relPath.startsWith('coverage/') || relPath.startsWith('docs/eval/')) return 'ci-only';
+    return 'derived-artifact';
+  }
+  if (lane === 'cloud-control-plane') {
+    if (relPath.startsWith('cloud/apps/worker/')) return 'cloud-worker';
+    return 'cloud-web';
+  }
+  if (lane === 'ide') return 'vscode-extension';
+  if (lane === 'website-docs') return relPath.startsWith('docs/') ? 'docs-reference' : 'website';
+  if (lane === 'research') return 'research-corpus';
+  if (lane === 'labs-python') return 'labs-runtime';
+  if (
+    relPath.startsWith('src/') ||
+    relPath.startsWith('packages/') ||
+    relPath.startsWith('schemas/') ||
+    relPath === 'package.json'
+  ) {
+    return 'npm-package';
+  }
+  if (relPath.startsWith('scripts/') || relPath.startsWith('test/') || relPath.startsWith('.github/')) {
+    return 'ci-only';
+  }
+  if (relPath.startsWith('Context/') || relPath.startsWith('Iterations/')) return 'runtime-data';
+  return 'core-support';
+}
+
+function ciGateFor(relPath, lane) {
+  if (lane === 'local-state') return 'none';
+  if (lane === 'generated') {
+    if (relPath.startsWith('dist/') || relPath.startsWith('schemas/')) return 'core-cli-sdk';
+    if (relPath.startsWith('context-ide/vscode/out/')) return 'ide';
+    return 'release-deploy';
+  }
+  if (lane === 'cloud-control-plane') {
+    if (relPath.startsWith('cloud/apps/worker/')) return 'cloud-worker';
+    if (relPath === 'Dockerfile' || relPath.startsWith('cloud/apps/web/')) return 'cloud-web';
+    return 'release-deploy';
+  }
+  if (lane === 'ide') return 'ide';
+  if (lane === 'website-docs') return 'website-docs';
+  if (lane === 'research') return 'docs-reference';
+  if (lane === 'labs-python') return 'labs-python';
+  return 'core-cli-sdk';
+}
+
+function ownerFor(lane) {
+  switch (lane) {
+    case 'cloud-control-plane':
+      return 'Cloud Maintainers';
+    case 'ide':
+      return 'IDE Maintainers';
+    case 'website-docs':
+      return 'Docs Maintainers';
+    case 'research':
+      return 'Research Maintainers';
+    case 'labs-python':
+      return 'Labs Maintainers';
+    case 'generated':
+      return 'Derived From Source';
+    case 'local-state':
+      return 'Runtime';
+    default:
+      return 'Core Maintainers';
+  }
+}
+
+function editPolicyFor(status) {
+  if (status === 'source') return 'edit-directly';
+  if (status === 'machine-parsed') return 'edit-carefully-and-validate';
+  if (status === 'generated' || status === 'build-output' || status === 'artifact') return 'regenerate';
+  if (status === 'local-state') return 'runtime-owned';
+  return 'review-before-edit';
+}
+
+function releaseRelevanceFor(lane, status) {
+  if (lane === 'local-state') return 'runtime-only';
+  if (status === 'build-output' || status === 'generated' || status === 'artifact')
+    return 'derived';
+  if (lane === 'core-cli-sdk' || lane === 'cloud-control-plane') return 'release-blocking';
+  if (lane === 'ide' || lane === 'website-docs') return 'release-supporting';
+  if (lane === 'labs-python') return 'optional-lane';
+  return 'reference-only';
+}
+
 function collapseWhitespace(text) {
   return text.replace(/\s+/g, ' ').trim();
 }
@@ -105,6 +264,9 @@ function shorten(text, maxLen) {
 function escapeTableCell(text) {
   return String(text ?? '')
     .replace(/\r?\n/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
     .replace(/\|/g, '\\|')
     .replace(/\{/g, '\\{')
     .replace(/\}/g, '\\}')
@@ -297,11 +459,11 @@ async function listRepoFilesByWalking() {
 
 function renderTable(rows) {
   const lines = [
-    '| Path | Kind | Status | Summary |',
-    '| --- | --- | --- | --- |',
+    '| Path | Kind | Status | Lane | Maturity | Ships In | CI Gate | Owner | Edit Policy | Release Relevance | Summary |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(
       (row) =>
-        `| \`${escapeTableCell(row.path)}\` | \`${escapeTableCell(row.kind)}\` | \`${escapeTableCell(row.status)}\` | ${escapeTableCell(row.summary ?? '')} |`
+        `| \`${escapeTableCell(row.path)}\` | \`${escapeTableCell(row.kind)}\` | \`${escapeTableCell(row.status)}\` | \`${escapeTableCell(row.lane)}\` | \`${escapeTableCell(row.maturity)}\` | \`${escapeTableCell(row.shipsIn)}\` | \`${escapeTableCell(row.ciGate)}\` | ${escapeTableCell(row.owner)} | \`${escapeTableCell(row.editPolicy)}\` | \`${escapeTableCell(row.releaseRelevance)}\` | ${escapeTableCell(row.summary ?? '')} |`
     )
   ];
   return `${lines.join('\n')}\n`;
@@ -326,8 +488,27 @@ export async function generateFileInventory(options = {}) {
   for (const relPath of files) {
     const kind = kindFor(relPath);
     const status = statusFor(relPath);
+    const lane = laneFor(relPath, status);
+    const maturity = maturityFor(relPath, lane);
+    const shipsIn = shipsInFor(relPath, lane);
+    const ciGate = ciGateFor(relPath, lane);
+    const owner = ownerFor(lane);
+    const editPolicy = editPolicyFor(status);
+    const releaseRelevance = releaseRelevanceFor(lane, status);
     const summary = await describeFile(relPath);
-    rows.push({ path: relPath, kind, status, summary });
+    rows.push({
+      path: relPath,
+      kind,
+      status,
+      lane,
+      maturity,
+      shipsIn,
+      ciGate,
+      owner,
+      editPolicy,
+      releaseRelevance,
+      summary
+    });
   }
 
   const groups = new Map();
@@ -351,6 +532,10 @@ export async function generateFileInventory(options = {}) {
   rendered.push('');
   rendered.push(
     '_Note: `node_modules/`, `.git/`, `.cad/`, and `docs/eval/latest/` are intentionally excluded to keep this inventory focused on durable repository intent._'
+  );
+  rendered.push('');
+  rendered.push(
+    '_Columns map each tracked file to a product lane, maturity level, shipped artifact, CI owner, edit policy, and release relevance so the inventory doubles as a productionization map rather than a raw file dump._'
   );
   rendered.push('');
 

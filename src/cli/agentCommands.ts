@@ -8,10 +8,17 @@ import { resolveProjectLayout } from '../runtime/projectLayout.js';
 import { runAgentEvalSuite } from '../agent/eval/agentEval.js';
 import { listLocalRuns, readRunSummary, runLocalAgent } from '../agent/localAgent.js';
 import { CadAgent } from '../agent/agentFacade.js';
-import { appendRunEvent, runDir, writeRunCancelToken } from '../agent/runStore.js';
+import {
+  appendRunEvent,
+  LOCAL_RUN_ARTIFACT_KINDS,
+  runDir,
+  writeRunCancelToken
+} from '../agent/runStore.js';
 import { applyPatchToGitRoot } from '../shared/gitApplyPatch.js';
 import { execShell } from '../local/exec.js';
 import { createGitWorktree, removeGitWorktree } from '../shared/gitWorktree.js';
+import { ContextProvider } from '../cad-sdk/contextProvider.js';
+import { color, renderBar, renderKeyValueRows, severityTone, toneByBudgetStatus } from './tty.js';
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
@@ -58,6 +65,22 @@ async function confirmPrompt(prompt: string): Promise<boolean> {
   } finally {
     rl.close();
   }
+}
+
+function parsePositiveIntOption(value: number | undefined, label: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid ${label}; expected a positive integer`);
+  }
+  return Math.floor(value);
+}
+
+function parsePositiveNumberOption(value: number | undefined, label: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid ${label}; expected a positive number`);
+  }
+  return value;
 }
 
 async function applyLocalRunPatch(options: {
@@ -143,7 +166,7 @@ async function applyLocalRunPatch(options: {
 }
 
 export function createAgentCommands(): Command {
-  const cmd = new Command('agent').description('Autonomous agent run workflows (Cloud v2)');
+  const cmd = new Command('agent').description('Agent run workflows (local-first, Cloud optional)');
 
   cmd
     .command('list')
@@ -186,7 +209,7 @@ export function createAgentCommands(): Command {
     .description('Unified autonomous agent run (auto-selects local or cloud execution)')
     .requiredOption('--requirement <text>', 'High-level requirement')
     .option('--mode <mode>', 'Workspace mode: staged|inplace', 'staged')
-    .option('--use-advanced', 'Use the complex autonomous multi-step agent', false)
+    .option('--use-advanced', '[experimental] Use the complex autonomous multi-step agent', false)
     .option('--apply', 'Apply patch.diff to the project root', false)
     .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
     .option('--model <name>', 'Model name override')
@@ -217,8 +240,10 @@ export function createAgentCommands(): Command {
           mode,
           ...(options.provider !== undefined ? { provider: options.provider } : {}),
           ...(options.model !== undefined ? { model: options.model } : {}),
-          ...(options.modelPreference !== undefined ? { modelPreference: options.modelPreference as any } : {}),
-          validate: true,
+          ...(options.modelPreference !== undefined
+            ? { modelPreference: options.modelPreference as any }
+            : {}),
+          validate: true
         });
 
         if (options.json) {
@@ -263,6 +288,114 @@ export function createAgentCommands(): Command {
     .description('Local autonomous runs (writes artifacts to .cad/runs)');
 
   local
+    .command('profile')
+    .description('Forecast token usage, cost, and optimization guidance before running')
+    .requiredOption('--requirement <text>', 'High-level requirement')
+    .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
+    .option('--model <name>', 'Model name override')
+    .option(
+      '--model-preference <pref>',
+      'Model routing preference: balanced|quality|cost',
+      'balanced'
+    )
+    .option('--budget-tokens <n>', 'Hard token budget', (value) => Number(value))
+    .option('--budget-usd <n>', 'Hard USD budget', (value) => Number(value))
+    .option('--max-context-units <n>', 'Cap context package size', (value) => Number(value))
+    .option('--json', 'Output as JSON')
+    .action(
+      async (options: {
+        requirement: string;
+        provider?: string;
+        model?: string;
+        modelPreference?: string;
+        budgetTokens?: number;
+        budgetUsd?: number;
+        maxContextUnits?: number;
+        json?: boolean;
+      }) => {
+        const layout = await resolveProjectLayout();
+        const providerRaw = options.provider ? options.provider.trim() : null;
+        if (
+          providerRaw &&
+          !['openai', 'anthropic', 'gemini', 'ollama', 'mock'].includes(providerRaw)
+        ) {
+          throw new Error('Invalid --provider, expected openai|anthropic|gemini|ollama|mock');
+        }
+        const provider = new ContextProvider({ projectRoot: layout.projectRoot });
+        const budgetTokens = parsePositiveIntOption(options.budgetTokens, '--budget-tokens');
+        const budgetUsd = parsePositiveNumberOption(options.budgetUsd, '--budget-usd');
+        const maxContextUnits = parsePositiveIntOption(
+          options.maxContextUnits,
+          '--max-context-units'
+        );
+        const profile = await provider.profileLocalRun({
+          task: options.requirement.trim(),
+          ...(providerRaw
+            ? { provider: providerRaw as 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock' }
+            : {}),
+          ...(options.model ? { model: options.model.trim() } : {}),
+          modelPreference: (options.modelPreference ?? 'balanced') as
+            | 'balanced'
+            | 'quality'
+            | 'cost',
+          ...(budgetTokens !== undefined ? { budgetTokens } : {}),
+          ...(budgetUsd !== undefined ? { budgetUsd } : {}),
+          ...(maxContextUnits !== undefined ? { maxUnits: maxContextUnits } : {})
+        });
+
+        if (options.json) {
+          writeJson(profile);
+          return;
+        }
+
+        process.stdout.write(`${color('Local Run Profile', 'bold')}\n`);
+        process.stdout.write(
+          `${renderKeyValueRows([
+            ['model', `${profile.llm.provider ?? 'auto'}:${profile.llm.model}`],
+            ['strategy', profile.retrieval.strategy],
+            ['selected_units', String(profile.retrieval.selected_units)],
+            ['skipped_units', String(profile.retrieval.skipped_units)],
+            ['estimated_tokens', String(profile.prompt.token_usage.estimated_total_tokens)],
+            ['estimated_cost_usd', String(profile.cost.estimated?.total_usd ?? 0)],
+            [
+              'risk',
+              color(
+                profile.optimization.risk_level.toUpperCase(),
+                severityTone(profile.optimization.risk_level)
+              )
+            ],
+            ['recommended_profile', profile.optimization.recommended_profile]
+          ])}\n`
+        );
+        process.stdout.write(
+          `budget ${renderBar({
+            value:
+              profile.prompt.token_usage.actual_total_tokens ??
+              profile.prompt.token_usage.estimated_total_tokens,
+            total: profile.retrieval.tokens_budget,
+            width: 26
+          })} ${color(profile.cost.budget_status, toneByBudgetStatus(profile.cost.budget_status))}\n`
+        );
+        if ((profile.retrieval.supplemental_source_ids?.length ?? 0) > 0) {
+          process.stdout.write(
+            `supplemental_sources: ${profile.retrieval.supplemental_source_ids?.join(', ')}\n`
+          );
+        }
+        if (profile.optimization.recommendations.length > 0) {
+          process.stdout.write('recommendations:\n');
+          for (const recommendation of profile.optimization.recommendations) {
+            process.stdout.write(
+              `- ${recommendation.title} (impact=${recommendation.impact}, token_savings=${recommendation.estimated_token_savings}, cost_savings_usd=${recommendation.estimated_cost_savings_usd})\n`
+            );
+          }
+        }
+        if (profile.optimization.provider_cache_hint) {
+          process.stdout.write(`cache_hint: ${profile.optimization.provider_cache_hint.summary}\n`);
+        }
+      }
+    );
+
+  local
     .command('run')
     .description('Execute a local agent run against the current repository')
     .requiredOption('--requirement <text>', 'High-level requirement')
@@ -276,6 +409,11 @@ export function createAgentCommands(): Command {
       'Validation commands override (replaces defaults). Example: --validation \"npm test\"',
       []
     )
+    .option('--budget-tokens <n>', 'Hard token budget', (value) => Number(value))
+    .option('--budget-usd <n>', 'Hard USD budget', (value) => Number(value))
+    .option('--max-context-units <n>', 'Cap context package size', (value) => Number(value))
+    .option('--emit-trace', 'Include the run trace in JSON output', false)
+    .option('--no-analytics', 'Disable local task session/productivity telemetry')
     .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
     .option('--model <name>', 'Model name override')
     .option(
@@ -293,6 +431,11 @@ export function createAgentCommands(): Command {
         keepWorktree?: boolean;
         validate?: boolean;
         validation: string[];
+        budgetTokens?: number;
+        budgetUsd?: number;
+        maxContextUnits?: number;
+        emitTrace?: boolean;
+        analytics?: boolean;
         provider?: string;
         model?: string;
         modelPreference?: string;
@@ -300,7 +443,10 @@ export function createAgentCommands(): Command {
       }) => {
         const layout = await resolveProjectLayout();
         const providerRaw = options.provider ? options.provider.trim() : null;
-        if (providerRaw && !['openai', 'anthropic', 'gemini', 'ollama', 'mock'].includes(providerRaw)) {
+        if (
+          providerRaw &&
+          !['openai', 'anthropic', 'gemini', 'ollama', 'mock'].includes(providerRaw)
+        ) {
           throw new Error('Invalid --provider, expected openai|anthropic|gemini|ollama|mock');
         }
         const mode = (options.mode ?? 'staged').trim().toLowerCase();
@@ -312,6 +458,14 @@ export function createAgentCommands(): Command {
         const yes = options.yes ?? false;
         const keepWorktree = options.keepWorktree ?? false;
         const validate = options.validate ?? true;
+        const budgetTokens = parsePositiveIntOption(options.budgetTokens, '--budget-tokens');
+        const budgetUsd = parsePositiveNumberOption(options.budgetUsd, '--budget-usd');
+        const maxContextUnits = parsePositiveIntOption(
+          options.maxContextUnits,
+          '--max-context-units'
+        );
+        const emitTrace = options.emitTrace ?? false;
+        const analytics = options.analytics ?? true;
 
         if (mode === 'inplace' && !apply) {
           throw new Error(
@@ -337,7 +491,11 @@ export function createAgentCommands(): Command {
           mode: mode as 'staged' | 'inplace',
           keepWorktree,
           validate,
+          analytics,
           ...(options.validation.length > 0 ? { validation: options.validation } : {}),
+          ...(budgetTokens !== undefined ? { budgetTokens } : {}),
+          ...(budgetUsd !== undefined ? { budgetUsd } : {}),
+          ...(maxContextUnits !== undefined ? { maxContextUnits } : {}),
           ...(providerRaw
             ? { provider: providerRaw as 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock' }
             : {}),
@@ -352,7 +510,8 @@ export function createAgentCommands(): Command {
           ok: result.ok,
           run_id: result.runId,
           run_dir: result.runDir,
-          summary: result.summary
+          summary: result.summary,
+          ...(emitTrace && result.trace ? { trace: result.trace } : {})
         };
 
         if (apply && result.ok) {
@@ -444,41 +603,39 @@ export function createAgentCommands(): Command {
     .command('artifact')
     .description('Read a local run artifact from .cad/runs/<runId>')
     .requiredOption('--id <runId>', 'Local run id')
-    .requiredOption('--kind <kind>', 'Artifact kind: patch.diff|evidence.json|run.json')
+    .requiredOption('--kind <kind>', `Artifact kind: ${LOCAL_RUN_ARTIFACT_KINDS.join('|')}`)
     .option('--out <path>', 'Write artifact to a file instead of stdout')
     .option('--json', 'Output as JSON')
-    .action(
-      async (options: { id: string; kind: string; out?: string; json?: boolean }) => {
-        const layout = await resolveProjectLayout();
-        const runId = options.id.trim();
-        const kind = options.kind.trim();
-        if (!['patch.diff', 'evidence.json', 'run.json'].includes(kind)) {
-          throw new Error('Invalid --kind, expected patch.diff|evidence.json|run.json');
-        }
-        const artifactPath = path.join(runDir(layout.projectRoot, runId), kind);
-        const content = await fs.readFile(artifactPath, 'utf8');
-
-        if (options.out) {
-          const outPath = path.resolve(layout.projectRoot, options.out);
-          await fs.mkdir(path.dirname(outPath), { recursive: true });
-          await fs.writeFile(outPath, content, 'utf8');
-          const payload = { ok: true, run_id: runId, kind, out: outPath };
-          if (options.json) {
-            writeJson(payload);
-            return;
-          }
-          process.stdout.write(`${outPath}\n`);
-          return;
-        }
-
-        if (options.json) {
-          writeJson({ ok: true, run_id: runId, kind, content });
-          return;
-        }
-
-        process.stdout.write(content);
+    .action(async (options: { id: string; kind: string; out?: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const runId = options.id.trim();
+      const kind = options.kind.trim();
+      if (!LOCAL_RUN_ARTIFACT_KINDS.includes(kind as (typeof LOCAL_RUN_ARTIFACT_KINDS)[number])) {
+        throw new Error(`Invalid --kind, expected ${LOCAL_RUN_ARTIFACT_KINDS.join('|')}`);
       }
-    );
+      const artifactPath = path.join(runDir(layout.projectRoot, runId), kind);
+      const content = await fs.readFile(artifactPath, 'utf8');
+
+      if (options.out) {
+        const outPath = path.resolve(layout.projectRoot, options.out);
+        await fs.mkdir(path.dirname(outPath), { recursive: true });
+        await fs.writeFile(outPath, content, 'utf8');
+        const payload = { ok: true, run_id: runId, kind, out: outPath };
+        if (options.json) {
+          writeJson(payload);
+          return;
+        }
+        process.stdout.write(`${outPath}\n`);
+        return;
+      }
+
+      if (options.json) {
+        writeJson({ ok: true, run_id: runId, kind, content });
+        return;
+      }
+
+      process.stdout.write(content);
+    });
 
   local
     .command('diff')
@@ -565,7 +722,12 @@ export function createAgentCommands(): Command {
     .option('--no-validate', 'Skip validations (only apply patch in a fresh worktree)')
     .option('--json', 'Output as JSON')
     .action(
-      async (options: { id: string; keepWorktree?: boolean; validate?: boolean; json?: boolean }) => {
+      async (options: {
+        id: string;
+        keepWorktree?: boolean;
+        validate?: boolean;
+        json?: boolean;
+      }) => {
         const layout = await resolveProjectLayout();
         const runId = options.id.trim();
         const summary = await readRunSummary(layout.projectRoot, runId);
@@ -651,7 +813,11 @@ export function createAgentCommands(): Command {
           type: 'replay',
           ok,
           ...(keepWorktree
-            ? { replay_workspace_root: path.relative(layout.projectRoot, created.workspaceRoot).replaceAll('\\', '/') }
+            ? {
+                replay_workspace_root: path
+                  .relative(layout.projectRoot, created.workspaceRoot)
+                  .replaceAll('\\', '/')
+              }
             : {})
         }).catch(() => undefined);
 
@@ -661,7 +827,11 @@ export function createAgentCommands(): Command {
           replay: {
             keep_worktree: keepWorktree,
             ...(keepWorktree
-              ? { workspace_root: path.relative(layout.projectRoot, created.workspaceRoot).replaceAll('\\', '/') }
+              ? {
+                  workspace_root: path
+                    .relative(layout.projectRoot, created.workspaceRoot)
+                    .replaceAll('\\', '/')
+                }
               : {})
           },
           commands: commandResults

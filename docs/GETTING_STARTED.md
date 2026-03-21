@@ -1,99 +1,155 @@
+---
+doc_id: DOC-GETTING-STARTED
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-03-20
+review_cycle_days: 30
+source_of_truth: hybrid
+depends_on:
+  - README.md
+  - docs/CLI_REFERENCE.md
+  - docs/API_REFERENCE.md
+  - context-ide/vscode/README.md
+---
+
 # Getting Started with ContextOS
 
-Welcome to ContextOS! This 5-minute quickstart will guide you through installing the CLI, initializing a project, running your first context retrieval, and executing an agent run.
+ContextOS is a local-first, CLI-first developer product. The fastest path to useful output is:
 
-## 1. Installation
+1. install or build the `cad` CLI
+2. bootstrap the repository stores with `cad init`
+3. validate the repo with `cad check`
+4. use the `Retrieve -> Run -> Optimize` loop for day-to-day workflows
 
-Install the ContextOS CLI globally using npm:
+## Prerequisites
 
-```bash
+- Node.js 20+
+- npm
+- Git if you want staged local-agent runs
+- Python 3.11+ only if you plan to run the optional Labs smoke test or regenerate the research paper PDF
+
+## Option A: Use the published package
+
+```powershell
 npm install -g context-aware-development
-```
-
-_(Note: Requires Node.js 18+)_
-
-Verify the installation:
-
-```bash
 cad --version
+cad --help
 ```
 
-## 2. Initialize a Project
+## Option B: Work from a repository checkout
 
-Navigate to your project's root directory and run the initialization command to generate the ContextOS scaffolding (`.cad/` directory):
+```powershell
+npm ci
+npm run build
+npm test
+node dist/cli.js check
+```
 
-```bash
-cd my-project
+For a full release-grade verification pass:
+
+```powershell
+npm run release:verify
+```
+
+## Bootstrap a repository
+
+Run `cad init` from the repository root you want ContextOS to manage:
+
+```powershell
+cd C:\path\to\your-repo
 cad init
 ```
 
-This creates:
+`cad init` creates the local-first project scaffold without overwriting existing files. The baseline includes:
 
-- `.cad/config.json`: Configuration for LLM providers and agent settings.
-- `.cad/Context/`: Your project's knowledge graph (goals, invariants, components).
-- `.cad/Iterations/`: History of agent runs and project iterations.
+- `.cad/project.json` for store discovery
+- `.cad/config.yaml` for local configuration defaults
+- `.cad/secrets.example.json` as a non-secret template for provider keys
+- `Context/` for context units
+- `Iterations/` for iteration records
+- `agent-cognition-research/registries/` for goals, decisions, invariants, and component registries
+- generated `Context/index.md` and `Iterations/index.md` unless you pass `--no-index`
 
-## 3. Configure LLM Provider
+## Seed the baseline
 
-You need an API key to use the ContextOS Agent. Let's configure it for Gemini:
+After bootstrap, edit the generated files so retrieval has something meaningful to work with:
 
-1. Create a `.cad/secrets.json` file (ensure this is added to `.gitignore`!):
-   ```json
-   {
-     "CAD_GEMINI_API_KEY": "your-api-key-here"
-   }
-   ```
-2. Update `.cad/config.json` to specify your preferred provider:
-   ```json
-   {
-     "llm": {
-       "provider": "gemini",
-       "model": "gemini-2.5-flash"
-     }
-   }
-   ```
+- `Context/seed_context.md`
+- `agent-cognition-research/registries/goals_registry.md`
+- `agent-cognition-research/registries/invariants_registry.md`
+- `agent-cognition-research/registries/component_registry.md`
 
-_(You can also use environment variables like `CAD_GEMINI_API_KEY` instead of `secrets.json`)_.
+Then verify the repository state:
 
-## 4. Seed Context
-
-During `cad init`, a `seed_context.md` was created in `.cad/Context/`. Open it and define an invariant (a rule your project must follow) and a component description.
-
-Example:
-
-```markdown
-# [INV] TypeScript Strict Mode
-
-All new code must pass `tsc --strict` without suppressing type errors using `any`.
+```powershell
+cad check
 ```
 
-## 5. Retrieve Context (Context Provider API)
+## Core CLI workflows
 
-You can ask ContextOS to retrieve relevant context for a specific task.
+Retrieve context with a token-aware budget:
 
-```bash
-cad context search "How do I add a new API endpoint?"
+```powershell
+cad ctx search "release verification"
+cad ctx package "Trace the local agent execution flow" --budget-tokens 1200 --format summary
 ```
 
-This queries your `.cad/Context/` graph and returns the most relevant goals, invariants, and components to guide development.
+Profile the run before spending tokens:
 
-## 6. Run the ContextOS Agent
-
-Now, let's ask the ContextOS Agent to implement a small change. It will automatically read your context, propose a patch, and validate it.
-
-```bash
-cad agent "Add a new utility function to src/utils.ts that pads a string to a specific length."
+```powershell
+cad agent local profile --requirement "Add a smoke test for install-from-package" --budget-tokens 1200 --json
 ```
 
-The agent will:
+Run the review-first local agent:
 
-1. Search your project for relevant files.
-2. Read the `Context/` graph to understand your project's invariant rules.
-3. Propose a code change (Patch Plan).
-4. Prompt you to approve the change before applying it.
+```powershell
+cad agent local run --requirement "Add a smoke test for install-from-package" --mode staged --budget-tokens 1200 --emit-trace
+cad agent local list
+cad agent local diff --id <run-id>
+cad optimize report --id <run-id>
+cad agent local apply --id <run-id>
+cad metrics --agent-cost --json
+```
 
-## Next Steps
+`staged` mode is the default and uses a git worktree. If the repository is not worktree-capable, use `--mode inplace`.
 
-- **Framework Adapters:** Integrate ContextOS with [LangChain](../packages/adapters/langchain) or [CrewAI](../packages/adapters/crewai).
-- **IDE Extension:** Install the [VS Code Extension](../context-ide/vscode) for proactive context suggestions while you type.
-- **Daemon Server:** Start the daemon (`cad daemon start`) for real-time context streaming.
+## Provider configuration
+
+Provider defaults live in `.cad/config.yaml`. Secrets should come from environment variables or an untracked `.cad/secrets.json` copied from `.cad/secrets.example.json`.
+
+Example environment configuration:
+
+```powershell
+$env:GEMINI_API_KEY = "..."
+$env:OPENAI_API_KEY = "..."
+```
+
+The local agent also supports per-run overrides:
+
+```powershell
+cad agent local run --requirement "Harden the daemon docs" --provider gemini --model gemini-2.5-flash
+```
+
+For the zero-intervention localhost path, Node.js 20 + npm are sufficient. Cloud, VS Code, research generation, and the Python labs runtime remain optional.
+
+## Optional product lanes
+
+- Cloud: `cad cloud ...` adds hosted project sync, artifacts, usage, and billing without replacing the local CLI.
+- VS Code: `context-ide/vscode/` wraps stable CLI commands inside the editor.
+- Daemon: `cad daemon ...` is experimental and mainly supports opt-in IDE workflows.
+- Labs runtime: `platform/` is an experimental Python lane with its own smoke test and HTTP server.
+- Research outputs: `research/` contains the generated paper, diagrams, and measured repository snapshot.
+
+## Recommended reading
+
+- `docs/CLI_REFERENCE.md`
+- `docs/API_REFERENCE.md`
+- `docs/ARCHITECTURE.md`
+- `docs/TOKEN_INTELLIGENCE.md`
+- `docs/LOCAL_AGENT_WALKTHROUGH.md`
+- `docs/TRACE_SCHEMA.md`
+- `docs/DAEMON_PROTOCOL.md`
+- `research/README.md`

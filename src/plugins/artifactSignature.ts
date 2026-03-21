@@ -2,8 +2,12 @@ import { verify } from 'node:crypto';
 
 export type SupportedSigningAlgorithm = 'ed25519';
 
-function normalizeSigningAlgorithm(raw: string | null | undefined): SupportedSigningAlgorithm | null {
-  const value = String(raw ?? '').trim().toLowerCase();
+function normalizeSigningAlgorithm(
+  raw: string | null | undefined
+): SupportedSigningAlgorithm | null {
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase();
   if (!value) return null;
   if (value === 'ed25519') return 'ed25519';
   return null;
@@ -61,7 +65,10 @@ export function verifyArtifactSignature(options: {
       publicKeyDer = decodeBase64Bytes('artifact_signing_public_key', options.publicKeyBase64);
       signatureBytes = decodeBase64Bytes('artifact_signature', options.signatureBase64);
     } catch (error) {
-      return { valid: false, error: error instanceof Error ? error.message : 'Invalid signature encoding' };
+      return {
+        valid: false,
+        error: error instanceof Error ? error.message : 'Invalid signature encoding'
+      };
     }
 
     try {
@@ -73,10 +80,12 @@ export function verifyArtifactSignature(options: {
       );
       return ok ? { valid: true } : { valid: false, error: 'Signature verification failed' };
     } catch (error) {
-      return { valid: false, error: error instanceof Error ? error.message : 'Signature verification failed' };
+      return {
+        valid: false,
+        error: error instanceof Error ? error.message : 'Signature verification failed'
+      };
     }
   }
 
   return { valid: false, error: 'Unsupported signing algorithm' };
 }
-

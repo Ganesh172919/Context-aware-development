@@ -63,4 +63,3 @@ export async function removeGitWorktree(options: {
   }).catch(() => undefined);
   await fs.rm(options.workspaceRoot, { recursive: true, force: true }).catch(() => undefined);
 }
-

@@ -28,4 +28,3 @@ export function compiledIndexUnitToEmbeddingText(entry: ContextCompiledIndexUnit
     ...entry.related
   ].join('\n');
 }
-

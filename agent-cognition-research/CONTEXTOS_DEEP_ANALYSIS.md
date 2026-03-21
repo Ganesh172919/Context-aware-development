@@ -246,8 +246,8 @@ Hypothesis Set C — System Properties
 
 The documented SLOs (from `research_agenda.md`) reveal the scaling targets:
 
-- `cad ctx package` p95 < 900ms at 10k units
-- `cad ctx semsearch` p95 < 300ms at 10k units
+- `cad ctx package` p95 &lt; 900ms at 10k units
+- `cad ctx semsearch` p95 &lt; 300ms at 10k units
 
 The architectural bottleneck is `precomputeRetrievalCorpusCaches()`. This function performs:
 
@@ -429,7 +429,7 @@ _Proof sketch_: Score computation is purely arithmetic over stable-sorted inputs
 
 **Guarantee 2: Monotonic Budget Compliance**
 _Claim_: The selected units always satisfy `Σ cost_chars ≤ budgetChars` AND `|units| ≤ maxUnits`.
-_Proof sketch_: Units are added to the package greedily only when `remaining_budget ≥ unit.cost_chars`. The unit cap check `selected.length < maxUnits` is evaluated before insertion. ✓
+_Proof sketch_: Units are added to the package greedily only when `remaining_budget ≥ unit.cost_chars`. The unit cap check `selected.length &lt; maxUnits` is evaluated before insertion. ✓
 
 **Guarantee 3: Deprecated Unit Exclusion**
 _Claim_: No unit with `validity.state === 'deprecated'` appears in a standard package (when `includeDeprecated = false`).
@@ -577,9 +577,9 @@ Proposed: SQLite with FTS5 (Full-Text Search):
 
 Performance projection at 10k units:
 
-- Index build: one-time 200ms → subsequent partial updates in <10ms (changed units only)
-- `cad ctx package` warm path: <50ms (SQL FTS pre-filter + in-memory scoring of top-100 candidates)
-- `cad ctx semsearch`: <20ms (FTS5 BM25 direct output)
+- Index build: one-time 200ms → subsequent partial updates in &lt;10ms (changed units only)
+- `cad ctx package` warm path: &lt;50ms (SQL FTS pre-filter + in-memory scoring of top-100 candidates)
+- `cad ctx semsearch`: &lt;20ms (FTS5 BM25 direct output)
 
 **Retrieval Redesign**
 
@@ -600,8 +600,8 @@ Performance projection at 10k units:
 
 Benchmark targets (v2.0 SLOs):
 
-- 10k units, warm cache: `package` p95 < 50ms, `semsearch` p95 < 20ms, `check` p95 < 100ms
-- 100k units, warm cache: `package` p95 < 250ms, `semsearch` p95 < 100ms
+- 10k units, warm cache: `package` p95 &lt; 50ms, `semsearch` p95 &lt; 20ms, `check` p95 &lt; 100ms
+- 100k units, warm cache: `package` p95 &lt; 250ms, `semsearch` p95 &lt; 100ms
 - 50 concurrent agents: no write conflicts with optimistic locking; read throughput limited only by disk
 
 **Security Model**

@@ -16,6 +16,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["src/**/*.ts"],
+  "files": ["src/cli.ts", "src/cad-sdk/index.ts"],
   "exclude": ["dist", "node_modules", "test"]
 }

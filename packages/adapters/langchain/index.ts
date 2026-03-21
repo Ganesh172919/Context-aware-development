@@ -9,7 +9,8 @@ import { ContextProvider } from 'context-aware-development';
  */
 export class ContextOSTool extends Tool {
   name = 'contextos_search';
-  description = 'Searches ContextOS and returns a validated context package to help solve a task or answer a query.';
+  description =
+    'Searches ContextOS and returns a validated context package to help solve a task or answer a query.';
 
   constructor(private contextProvider: ContextProvider) {
     super();
@@ -21,7 +22,7 @@ export class ContextOSTool extends Tool {
       if (pkg.units.length === 0) {
         return 'No context found in ContextOS for this query.';
       }
-      return pkg.units.map(u => `[${u.id}]\n${u.statement}`).join('\n\n');
+      return pkg.units.map((u) => `[${u.id}]\n${u.statement}`).join('\n\n');
     } catch (err) {
       return `Error retrieving context: ${err instanceof Error ? err.message : String(err)}`;
     }
@@ -40,19 +41,21 @@ export class ContextOSLoader extends BaseDocumentLoader {
   async load(): Promise<Document[]> {
     const graph = await this.contextProvider.getGraph();
     const documents: Document[] = [];
-    
+
     for (const node of graph.getAllNodes()) {
       if (node.type === 'context') {
         const unit = node.content as any;
-        documents.push(new Document({
-          pageContent: unit.statement,
-          metadata: {
-            id: unit.id,
-            file: unit.__meta?.file,
-            type: unit.type,
-            level: unit.scope?.level
-          }
-        }));
+        documents.push(
+          new Document({
+            pageContent: unit.statement,
+            metadata: {
+              id: unit.id,
+              file: unit.__meta?.file,
+              type: unit.type,
+              level: unit.scope?.level
+            }
+          })
+        );
       }
     }
     return documents;

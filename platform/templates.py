@@ -1,11 +1,11 @@
-"""Server-rendered HTML templates for the dashboard. No React, no npm, no build step."""
+"""Server-rendered HTML templates for the experimental labs dashboard."""
 
 def _base(title: str, content: str, active: str = "") -> str:
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>{title} — CodeForge AI</title>
+<title>{title} - ContextOS Labs</title>
 <style>
 *{{margin:0;padding:0;box-sizing:border-box}}
 :root{{--bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a2e;--fg:#e2e8f0;--fg2:#94a3b8;--accent:#6366f1;--accent2:#8b5cf6;--green:#22c55e;--red:#ef4444;--yellow:#eab308;--border:#1e293b;--radius:10px;--font:system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'SF Mono',SFMono-Regular,ui-monospace,'Cascadia Code',monospace}}
@@ -52,7 +52,7 @@ table{{width:100%;border-collapse:collapse}}th,td{{padding:.5rem .8rem;text-alig
 </head>
 <body>
 <nav class="sidebar">
-<div class="logo">⚡ CodeForge AI</div>
+<div class="logo">ContextOS Labs</div>
 <div class="section-title">Generate</div>
 <a href="/" class="{'active' if active=='home' else ''}">🏠 Dashboard</a>
 <a href="/ui/generate" class="{'active' if active=='generate' else ''}">✨ Code Generation</a>
@@ -150,7 +150,7 @@ def dashboard_page(stats: dict) -> str:
         feature_rows += f'<tr><td>{f["feature"]}</td><td>{f["count"]}</td><td>{f.get("total_tokens_in",0) or 0}</td><td>{f.get("avg_duration",0) or 0:.0f}ms</td><td><span class="badge badge-green">{f.get("successes",0)}</span> <span class="badge badge-red">{f.get("failures",0)}</span></td></tr>'
     totals = stats.get("totals", {})
     return _base("Dashboard", f"""
-<h1>⚡ CodeForge AI Dashboard</h1>
+<h1>ContextOS Labs Dashboard</h1>
 <div class="grid">
 <div class="card stat"><div class="value">{totals.get('requests',0)}</div><div class="label">Total Requests</div></div>
 <div class="card stat"><div class="value">{totals.get('tokens_in',0)+totals.get('tokens_out',0)}</div><div class="label">Total Tokens</div></div>
@@ -325,7 +325,7 @@ def settings_page(prefs: dict) -> str:
 <div class="mt-1"><button class="btn-outline" onclick="exportData()">📥 Export as JSON</button></div></div>
 <script>
 async function saveSettings(){{const b={{default_language:document.getElementById('pref_lang').value,theme:document.getElementById('pref_theme').value}};await fetch('/api/v1/preferences',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}});location.reload()}}
-async function exportData(){{const r=await fetch('/api/v1/export');const d=await r.json();const b=new Blob([JSON.stringify(d,null,2)],{{type:'application/json'}});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='codeforge-export.json';a.click()}}
+async function exportData(){{const r=await fetch('/api/v1/export');const d=await r.json();const b=new Blob([JSON.stringify(d,null,2)],{{type:'application/json'}});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='contextos-labs-export.json';a.click()}}
 </script>""", "settings")
 
 

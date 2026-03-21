@@ -72,4 +72,3 @@ export const UsageEventsListQuerySchema = z
   .strict();
 
 export type UsageEventsListQuery = z.infer<typeof UsageEventsListQuerySchema>;
-

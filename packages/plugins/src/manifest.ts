@@ -72,7 +72,10 @@ export const PluginManifestSchema = z.preprocess(
       .string()
       .min(2)
       .max(80)
-      .regex(/^[a-z0-9][a-z0-9\-_.]*$/, 'Must be lowercase alphanumeric with hyphens, dots, underscores'),
+      .regex(
+        /^[a-z0-9][a-z0-9\-_.]*$/,
+        'Must be lowercase alphanumeric with hyphens, dots, underscores'
+      ),
     version: z.string().max(64).regex(SEMVER_REGEX, 'Must be semver (e.g., 1.0.0 or 1.0.0-beta.1)'),
     displayName: z.string().min(1).max(200).optional(),
     description: z.string().min(10).max(4000),
@@ -143,13 +146,22 @@ export function validatePluginManifest(
 
   const manifest = result.data;
 
-  if (manifest.capabilities.includes('network_http') && manifest.permissions.networkHosts.length === 0) {
+  if (
+    manifest.capabilities.includes('network_http') &&
+    manifest.permissions.networkHosts.length === 0
+  ) {
     warnings.push('Plugin declares network_http capability but no networkHosts in permissions');
   }
-  if (manifest.capabilities.includes('command_execute') && manifest.permissions.commands.length === 0) {
+  if (
+    manifest.capabilities.includes('command_execute') &&
+    manifest.permissions.commands.length === 0
+  ) {
     warnings.push('Plugin declares command_execute capability but no commands in permissions');
   }
-  if (manifest.capabilities.includes('file_write') && manifest.permissions.filePatterns.length === 0) {
+  if (
+    manifest.capabilities.includes('file_write') &&
+    manifest.permissions.filePatterns.length === 0
+  ) {
     warnings.push('Plugin declares file_write capability but no filePatterns in permissions');
   }
 
@@ -177,4 +189,3 @@ export function checkCapabilityPolicy(
   const denied = requestedCapabilities.filter((cap) => !allowedCapabilities.includes(cap));
   return { allowed: denied.length === 0, denied };
 }
-

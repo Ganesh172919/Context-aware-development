@@ -17,6 +17,7 @@
  */
 
 import { createLogger } from '../../core/logging/logger.js';
+import { estimateTextTokens } from '../efficiency/tokens.js';
 
 const log = createLogger('context-window');
 
@@ -81,7 +82,7 @@ export interface ContextWindowConfig {
 // ---------------------------------------------------------------------------
 
 function defaultTokenEstimator(text: string): number {
-  return Math.ceil(text.length / 4);
+  return estimateTextTokens(text);
 }
 
 // ---------------------------------------------------------------------------

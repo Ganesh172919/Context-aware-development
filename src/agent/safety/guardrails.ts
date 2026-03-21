@@ -87,7 +87,7 @@ export class MaxDiffSizeGuardrail implements Guardrail {
         name: this.name,
         verdict: 'block',
         message: `Diff too large: ${totalChanged} lines changed (limit: ${this.maxLines * 2})`,
-        details: { linesAdded: context.linesAdded, linesRemoved: context.linesRemoved },
+        details: { linesAdded: context.linesAdded, linesRemoved: context.linesRemoved }
       };
     }
 
@@ -96,7 +96,7 @@ export class MaxDiffSizeGuardrail implements Guardrail {
         name: this.name,
         verdict: 'warn',
         message: `Large diff: ${totalChanged} lines changed (soft limit: ${this.maxLines})`,
-        details: { linesAdded: context.linesAdded, linesRemoved: context.linesRemoved },
+        details: { linesAdded: context.linesAdded, linesRemoved: context.linesRemoved }
       };
     }
 
@@ -124,13 +124,13 @@ export class FileProtectionGuardrail implements Guardrail {
       /\.kube\//,
       /secrets?\./i,
       /credentials?\./i,
-      /private[_-]?key/i,
+      /private[_-]?key/i
     ];
   }
 
   async evaluate(_output: string, context: GuardrailContext): Promise<GuardrailResult> {
     const violations = context.filesModified.filter((file) =>
-      this.protectedPatterns.some((pattern) => pattern.test(file)),
+      this.protectedPatterns.some((pattern) => pattern.test(file))
     );
 
     if (violations.length > 0) {
@@ -138,7 +138,7 @@ export class FileProtectionGuardrail implements Guardrail {
         name: this.name,
         verdict: 'block',
         message: `Agent attempted to modify protected files: ${violations.join(', ')}`,
-        details: { protectedFiles: violations },
+        details: { protectedFiles: violations }
       };
     }
 
@@ -156,13 +156,13 @@ export class NoSecretsGuardrail implements Guardrail {
   constructor() {
     this.patterns = [
       /(?:api[_-]?key|apikey)\s*[:=]\s*['"][a-zA-Z0-9_\-./+=]{16,}['"]/gi,
-      /sk-[a-zA-Z0-9]{20,}/g,           // OpenAI keys
-      /ghp_[a-zA-Z0-9]{36}/g,            // GitHub PAT
-      /xox[bpors]-[a-zA-Z0-9-]{10,}/g,   // Slack tokens
-      /AKIA[A-Z0-9]{16}/g,               // AWS access key
+      /sk-[a-zA-Z0-9]{20,}/g, // OpenAI keys
+      /ghp_[a-zA-Z0-9]{36}/g, // GitHub PAT
+      /xox[bpors]-[a-zA-Z0-9-]{10,}/g, // Slack tokens
+      /AKIA[A-Z0-9]{16}/g, // AWS access key
       /-----BEGIN (?:RSA |EC )?PRIVATE KEY-----/g,
       /(?:password|passwd|pwd)\s*[:=]\s*['"][^'"]{8,}['"]/gi,
-      /Bearer\s+[a-zA-Z0-9._\-]{20,}/g,
+      /Bearer\s+[a-zA-Z0-9._\-]{20,}/g
     ];
   }
 
@@ -182,7 +182,7 @@ export class NoSecretsGuardrail implements Guardrail {
         name: this.name,
         verdict: 'block',
         message: `Potential secrets detected in output (${found.length} patterns matched)`,
-        details: { patternMatches: found },
+        details: { patternMatches: found }
       };
     }
 
@@ -213,7 +213,7 @@ export class TokenBudgetGuardrail implements Guardrail {
         name: this.name,
         verdict: 'block',
         message: `Token budget exceeded: ${context.totalTokensUsed} / ${context.tokenBudget}`,
-        details: { used: context.totalTokensUsed, budget: context.tokenBudget, ratio },
+        details: { used: context.totalTokensUsed, budget: context.tokenBudget, ratio }
       };
     }
 
@@ -222,7 +222,7 @@ export class TokenBudgetGuardrail implements Guardrail {
         name: this.name,
         verdict: 'warn',
         message: `Approaching token budget: ${Math.round(ratio * 100)}% used`,
-        details: { used: context.totalTokensUsed, budget: context.tokenBudget, ratio },
+        details: { used: context.totalTokensUsed, budget: context.tokenBudget, ratio }
       };
     }
 
@@ -248,7 +248,7 @@ export class TimeBudgetGuardrail implements Guardrail {
         name: this.name,
         verdict: 'block',
         message: `Time budget exceeded: ${context.elapsedMs}ms / ${context.timeBudgetMs}ms`,
-        details: { elapsedMs: context.elapsedMs, budgetMs: context.timeBudgetMs },
+        details: { elapsedMs: context.elapsedMs, budgetMs: context.timeBudgetMs }
       };
     }
 
@@ -257,7 +257,7 @@ export class TimeBudgetGuardrail implements Guardrail {
         name: this.name,
         verdict: 'warn',
         message: `Approaching time budget: ${Math.round(ratio * 100)}% elapsed`,
-        details: { elapsedMs: context.elapsedMs, budgetMs: context.timeBudgetMs },
+        details: { elapsedMs: context.elapsedMs, budgetMs: context.timeBudgetMs }
       };
     }
 
@@ -278,7 +278,7 @@ export class ScopeGuardrail implements Guardrail {
 
   async evaluate(_output: string, context: GuardrailContext): Promise<GuardrailResult> {
     const outOfScope = context.filesModified.filter(
-      (file) => !this.allowedPaths.some((p) => file.startsWith(p) || file.includes(`/${p}`)),
+      (file) => !this.allowedPaths.some((p) => file.startsWith(p) || file.includes(`/${p}`))
     );
 
     if (outOfScope.length > 0) {
@@ -286,7 +286,7 @@ export class ScopeGuardrail implements Guardrail {
         name: this.name,
         verdict: 'warn',
         message: `Files outside allowed scope: ${outOfScope.join(', ')}`,
-        details: { outOfScope, allowedPaths: this.allowedPaths },
+        details: { outOfScope, allowedPaths: this.allowedPaths }
       };
     }
 
@@ -311,7 +311,7 @@ export class MaxFilesGuardrail implements Guardrail {
         name: this.name,
         verdict: 'block',
         message: `Too many files modified: ${context.filesModified.length} (limit: ${this.maxFiles})`,
-        details: { count: context.filesModified.length, limit: this.maxFiles },
+        details: { count: context.filesModified.length, limit: this.maxFiles }
       };
     }
 
@@ -351,12 +351,12 @@ export class GuardrailPipeline {
         results.push(result);
       } catch (err) {
         log.error('Guardrail evaluation failed', err instanceof Error ? err : undefined, {
-          guardrail: guardrail.name,
+          guardrail: guardrail.name
         });
         results.push({
           name: guardrail.name,
           verdict: 'warn',
-          message: `Guardrail evaluation failed: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Guardrail evaluation failed: ${err instanceof Error ? err.message : String(err)}`
         });
       }
     }
@@ -367,7 +367,7 @@ export class GuardrailPipeline {
 
     if (blockers.length > 0) {
       log.warn('Agent output BLOCKED by guardrails', {
-        blockers: blockers.map((b) => b.name),
+        blockers: blockers.map((b) => b.name)
       });
     }
 
@@ -376,7 +376,7 @@ export class GuardrailPipeline {
       results,
       blockers,
       warnings,
-      passed,
+      passed
     };
   }
 
@@ -400,7 +400,7 @@ export function createDefaultGuardrailPipeline(): GuardrailPipeline {
     new TimeBudgetGuardrail(),
     new MaxDiffSizeGuardrail(3000),
     new MaxFilesGuardrail(20),
-    new ScopeGuardrail(),
+    new ScopeGuardrail()
   ]);
 }
 

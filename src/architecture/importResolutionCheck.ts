@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import * as ts from 'typescript';
 
 export interface ImportIssue {
   file: string;
@@ -67,42 +68,49 @@ async function existsAny(pathsToCheck: string[]): Promise<string | null> {
   return null;
 }
 
-function extractImportSpecifiers(source: string): Array<{ specifier: string; index: number }> {
-  const out: Array<{ specifier: string; index: number }> = [];
+function extractImportSpecifiers(
+  source: string,
+  filePath: string
+): Array<{ specifier: string; line: number }> {
+  const out: Array<{ specifier: string; line: number }> = [];
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  );
 
-  const patterns: RegExp[] = [
-    // import ... from 'x' / export ... from 'x'
-    /(?:import|export)\s+[^'"]*?\sfrom\s*['"]([^'"]+)['"]/g,
-    // side-effect import: import 'x'
-    /import\s*['"]([^'"]+)['"]/g,
-    // dynamic import: import('x')
-    /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-    // require('x') (rare in ESM sources but can exist)
-    /require\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-  ];
+  const getLiteralText = (node: ts.Expression | undefined): string | null => {
+    if (!node) return null;
+    return ts.isStringLiteralLike(node) ? node.text : null;
+  };
 
-  for (const re of patterns) {
-    re.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(source)) !== null) {
-      const spec = match[1];
-      if (!spec) continue;
-      out.push({ specifier: spec, index: match.index });
+  const getLine = (node: ts.Node): number =>
+    sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const specifier = getLiteralText(node.moduleSpecifier);
+      if (specifier) {
+        out.push({ specifier, line: getLine(node.moduleSpecifier) });
+      }
+    } else if (ts.isCallExpression(node)) {
+      const firstArg = node.arguments[0];
+      const specifier = getLiteralText(firstArg);
+      const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+      const isRequireCall = ts.isIdentifier(node.expression) && node.expression.text === 'require';
+
+      if (specifier && (isDynamicImport || isRequireCall)) {
+        out.push({ specifier, line: getLine(firstArg) });
+      }
     }
-  }
 
-  // Stable ordering for deterministic results.
-  out.sort((a, b) => a.index - b.index);
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
   return out;
-}
-
-function indexToLine(source: string, index: number): number {
-  // 1-based line number
-  let line = 1;
-  for (let i = 0; i < source.length && i < index; i++) {
-    if (source.charCodeAt(i) === 10) line++;
-  }
-  return line;
 }
 
 async function listSourceFiles(rootDir: string): Promise<string[]> {
@@ -162,7 +170,7 @@ export async function checkImportResolution(rootDir: string): Promise<ImportReso
       continue;
     }
 
-    const imports = extractImportSpecifiers(content);
+    const imports = extractImportSpecifiers(content, file);
     totalImports += imports.length;
 
     for (const imp of imports) {
@@ -175,7 +183,7 @@ export async function checkImportResolution(rootDir: string): Promise<ImportReso
 
       issues.push({
         file,
-        line: indexToLine(content, imp.index),
+        line: imp.line,
         importPath: imp.specifier,
         error: hasExtension(imp.specifier)
           ? 'Import target not found (checked extension variants)'
@@ -191,4 +199,3 @@ export async function checkImportResolution(rootDir: string): Promise<ImportReso
     issues,
   };
 }
-

@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-03-01
+last_verified: 2026-03-21
 review_cycle_days: 30
 source_of_truth: hybrid
 depends_on: []
@@ -44,6 +44,7 @@ Commands:
 - `ops` - maintainer operations and evidence tooling
 - `cloud` - Cloud sync + metrics upload (optional)
 - `agent` - autonomous agent workflows (Cloud + local review-first runs)
+- `optimize` - token-waste and optimization reports for local agent runs
 - `runner` - runner execution daemon and configs (Cloud)
 - `check` - shortcut for `cad inv check`
 
@@ -252,6 +253,7 @@ Options:
 - `--component <id...>` component IDs to anchor retrieval
 - `--layer <n>` retrieval depth 1-4 (default: `3`)
 - `--budget <chars>` character budget, applied to YAML size (default: `6000`)
+- `--budget-tokens <n>` token budget, takes precedence over `--budget`
 - `--max-units <n>` (default: `20`)
 - `--profile <name>` named retrieval profile for package settings
 - `--profile-file <path>` profile document path (default: `docs/eval/profiles/retrieval-profiles.yml`)
@@ -531,6 +533,7 @@ Options:
 - `--sessions-dir <path>` task session directory (default `.cad/task-sessions`)
 - `--analytics-file <path>` productivity events JSONL path (default `.cad/analytics/events.jsonl`)
 - `--feedback-file <path>` retrieval feedback JSONL path (default `.cad/feedback/events.jsonl`)
+- `--agent-cost` include local agent run cost summaries from `.cad/runs`
 - `--include-deprecated-context` include deprecated context units in overdue-review calculation
 - `--load-mode <mode>`: `full|index|auto` (default: `auto`)
 - `--no-cache` disable persistent cache lookup for this run
@@ -542,6 +545,18 @@ JSON output now includes additive adoption sections:
 - `cache.derived_recompute_rate`: fallback recompute ratio for cache-eligible reads
 - `task_sessions`: total/by-status counts, completion rate, and last completed date
 - `productivity`: event counts by type and last recorded event timestamp
+- `agent_cost`: local run counts, token totals, cost totals, and a value scoreboard when `--agent-cost` is enabled
+
+## `cad optimize`
+
+### `cad optimize report`
+
+Read the token-waste and optimization report for a local agent run.
+
+Options:
+
+- `--id <runId>` local run id (defaults to the latest local run)
+- `--json`
 
 ## `cad perf`
 
@@ -655,8 +670,8 @@ Commands:
   bundle|share             Multi-agent sharing: export/import/diff CAD bundles
                            (JSON)
   perf                     Performance tools for local benchmarking
-  graph                    Typed cognition graph tools
-  plan                     Deterministic task planning tools
+  graph                    [experimental] Typed cognition graph tools
+  plan                     [experimental] Deterministic task planning tools
   task                     Task-session workflow automation for productivity
   leases                   Runtime coordination leases
   init [options]           Bootstrap ContextOS scaffolding for a repository
@@ -665,17 +680,29 @@ Commands:
   gate [options]           Run repository governance checks for CI (invariants +
                            optional docs drift)
   cloud                    ContextOS Cloud sync + metrics (optional)
-  agent                    Autonomous agent run workflows (Cloud v2)
+  agent                    Agent run workflows (local-first, Cloud optional)
   runs                     Agent runs (Cloud v3)
   usage                    Cloud usage analytics and metering (v2)
   billing                  Cloud billing and subscription (v2)
   plugins                  Plugin registry + local install/runtime
   admin                    Cloud admin and control-plane snapshots (v2)
   cost                     Cost, usage, and unit-economics snapshots
-  workflow                 Local-first workflow schedules and recurring
-                           autonomous runs
+  optimize                 Analyze local runs and imported sessions for token
+                           waste and optimization opportunities
+  workflow                 [experimental] Local-first workflow schedules and
+                           recurring autonomous runs
   local                    Local-first stack bootstrap (Cloud dev + worker)
-  runner                   Local runner daemon for Cloud agent runs (v3)
+  runner                   [experimental] Local runner daemon for Cloud agent
+                           runs (v3)
+  daemon                   [experimental] Manage the ContextOS local daemon
+                           (real-time IDE backend)
+  doctor [options]         Validate prerequisites, key files, and localhost
+                           readiness
+  demo                     Seed disposable sample data for localhost demos
+  ingest [options]         Import external agent-session telemetry into
+                           .cad/telemetry/
+  ui [options]             Launch a terminal dashboard for budgets, traces,
+                           sessions, and local stack health
   check [options]          Shortcut for `cad inv check`
   help [command]           display help for command
 ```
@@ -822,6 +849,7 @@ Options:
   --layer <n>                     Retrieval depth (1-4) (default: "3")
   --budget <chars>                Character budget (applies to YAML size)
                                   (default: "6000")
+  --budget-tokens <n>             Token budget (takes precedence over --budget)
   --max-units <n>                 Maximum units to include (default: "20")
   --profile <name>                Named retrieval profile for context packaging
   --profile-file <path>           Retrieval profile file path (default:
@@ -1100,7 +1128,7 @@ Command: `cad graph --help`
 ```text
 Usage: cad graph [options] [command]
 
-Typed cognition graph tools
+[experimental] Typed cognition graph tools
 
 Options:
   -h, --help                display help for command
@@ -1120,7 +1148,7 @@ Command: `cad plan --help`
 ```text
 Usage: cad plan [options] [command]
 
-Deterministic task planning tools
+[experimental] Deterministic task planning tools
 
 Options:
   -h, --help      display help for command
@@ -1159,6 +1187,8 @@ Options:
                                   .cad/analytics/events.jsonl)
   --feedback-file <path>          Retrieval feedback JSONL file (default:
                                   .cad/feedback/events.jsonl)
+  --agent-cost                    Include local agent run cost summaries from
+                                  .cad/runs
   --suggestions-dir <path>        Context suggestion directory (default:
                                   .cad/suggestions)
   --include-deprecated-context    Include deprecated context units in
@@ -1481,14 +1511,15 @@ Command: `cad agent --help`
 ```text
 Usage: cad agent [options] [command]
 
-Autonomous agent run workflows (Cloud v2)
+Agent run workflows (local-first, Cloud optional)
 
 Options:
   -h, --help      display help for command
 
 Commands:
   list [options]  List autonomous agent runs
-  run [options]   Create a new autonomous agent run
+  run [options]   Unified autonomous agent run (auto-selects local or cloud
+                  execution)
   get [options]   Get agent run details
   local           Local autonomous runs (writes artifacts to .cad/runs)
   help [command]  display help for command
@@ -1507,6 +1538,8 @@ Options:
   -h, --help          display help for command
 
 Commands:
+  profile [options]   Forecast token usage, cost, and optimization guidance
+                      before running
   run [options]       Execute a local agent run against the current repository
   list [options]      List local agent runs
   get [options]       Get a local run summary
@@ -1518,6 +1551,28 @@ Commands:
   replay [options]    Replay validations for a local run without re-calling the
                       LLM
   help [command]      display help for command
+```
+
+### Help: agent local profile
+
+Command: `cad agent local profile --help`
+
+```text
+Usage: cad agent local profile [options]
+
+Forecast token usage, cost, and optimization guidance before running
+
+Options:
+  --requirement <text>       High-level requirement
+  --provider <name>          LLM provider: openai|anthropic|gemini|ollama|mock
+  --model <name>             Model name override
+  --model-preference <pref>  Model routing preference: balanced|quality|cost
+                             (default: "balanced")
+  --budget-tokens <n>        Hard token budget
+  --budget-usd <n>           Hard USD budget
+  --max-context-units <n>    Cap context package size
+  --json                     Output as JSON
+  -h, --help                 display help for command
 ```
 
 ### Help: agent local run
@@ -1541,12 +1596,36 @@ Options:
   --no-validate              Skip validation commands in the workspace
   --validation <cmd...>      Validation commands override (replaces defaults).
                              Example: --validation "npm test" (default: [])
-  --provider <name>          LLM provider: openai|anthropic|ollama|mock
+  --budget-tokens <n>        Hard token budget
+  --budget-usd <n>           Hard USD budget
+  --max-context-units <n>    Cap context package size
+  --emit-trace               Include the run trace in JSON output (default:
+                             false)
+  --no-analytics             Disable local task session/productivity telemetry
+  --provider <name>          LLM provider: openai|anthropic|gemini|ollama|mock
   --model <name>             Model name override
   --model-preference <pref>  Model routing preference: balanced|quality|cost
                              (default: "balanced")
   --json                     Output as JSON
   -h, --help                 display help for command
+```
+
+### Help: agent local artifact
+
+Command: `cad agent local artifact --help`
+
+```text
+Usage: cad agent local artifact [options]
+
+Read a local run artifact from .cad/runs/<runId>
+
+Options:
+  --id <runId>   Local run id
+  --kind <kind>  Artifact kind:
+                 patch.diff|evidence.json|run.json|trace.json|budget.json|retrieval.json|cache.json|optimization.json
+  --out <path>   Write artifact to a file instead of stdout
+  --json         Output as JSON
+  -h, --help     display help for command
 ```
 
 ### Help: agent local apply
@@ -1582,6 +1661,261 @@ Options:
   -h, --help      display help for command
 ```
 
+### Help: runs
+
+Command: `cad runs --help`
+
+```text
+Usage: cad runs [options] [command]
+
+Agent runs (Cloud v3)
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  list [options]      List agent runs
+  get [options]       Get agent run details
+  artifact [options]  Download a run artifact (patch.diff or evidence.json)
+  help [command]      display help for command
+```
+
+### Help: usage
+
+Command: `cad usage --help`
+
+```text
+Usage: cad usage [options] [command]
+
+Cloud usage analytics and metering (v2)
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  summary [options]  Show usage summary for a month bucket (YYYY-MM-01)
+  events [options]   List metered usage events
+  help [command]     display help for command
+```
+
+### Help: billing
+
+Command: `cad billing --help`
+
+```text
+Usage: cad billing [options] [command]
+
+Cloud billing and subscription (v2)
+
+Options:
+  -h, --help              display help for command
+
+Commands:
+  subscription [options]  Show active subscription and entitlement snapshot
+  usage [options]         Show usage ledger totals for trailing billing window
+  help [command]          display help for command
+```
+
+### Help: plugins
+
+Command: `cad plugins --help`
+
+```text
+Usage: cad plugins [options] [command]
+
+Plugin registry + local install/runtime
+
+Options:
+  -h, --help           display help for command
+
+Commands:
+  list [options]       List available plugins
+  publish [options]    Publish a plugin revision
+  install [options]    Download + install a plugin artifact locally (optionally
+                       records install in Cloud)
+  uninstall [options]  Remove a locally installed marketplace plugin
+  info [options]       Show local install status for a plugin
+  run [options]        Run a local plugin entrypoint (Node permission sandbox)
+  help [command]       display help for command
+```
+
+### Help: admin
+
+Command: `cad admin --help`
+
+```text
+Usage: cad admin [options] [command]
+
+Cloud admin and control-plane snapshots (v2)
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  status [options]  Summarize billing, usage, and recent run health
+  help [command]    display help for command
+```
+
+### Help: cost
+
+Command: `cad cost --help`
+
+```text
+Usage: cad cost [options] [command]
+
+Cost, usage, and unit-economics snapshots
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  report [options]  Generate a cost report from usage + billing ledgers
+  help [command]    display help for command
+```
+
+### Help: optimize
+
+Command: `cad optimize --help`
+
+```text
+Usage: cad optimize [options] [command]
+
+Analyze local runs and imported sessions for token waste and optimization
+opportunities
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  report [options]   Read the optimization report for a local agent run
+  compare [options]  Compare two local runs or imported sessions
+  help [command]     display help for command
+```
+
+### Help: optimize report
+
+Command: `cad optimize report --help`
+
+```text
+Usage: cad optimize report [options]
+
+Read the optimization report for a local agent run
+
+Options:
+  --id <runId>  Local run id (defaults to the latest local run)
+  --json        Output as JSON
+  -h, --help    display help for command
+```
+
+### Help: optimize compare
+
+Command: `cad optimize compare --help`
+
+```text
+Usage: cad optimize compare [options]
+
+Compare two local runs or imported sessions
+
+Options:
+  --before <id>  Baseline run/session id
+  --after <id>   Candidate run/session id
+  --json         Output as JSON
+  -h, --help     display help for command
+```
+
+### Help: workflow
+
+Command: `cad workflow --help`
+
+```text
+Usage: cad workflow [options] [command]
+
+[experimental] Local-first workflow schedules and recurring autonomous runs
+
+Options:
+  -h, --help          display help for command
+
+Commands:
+  schedule [options]  Create a recurring workflow schedule
+  list [options]      List configured workflow schedules
+  disable [options]   Disable an existing schedule
+  run-due [options]   Execute all currently due workflow schedules
+  daemon [options]    Run a long-lived scheduler that executes due workflows on
+                      an interval
+  help [command]      display help for command
+```
+
+### Help: local
+
+Command: `cad local --help`
+
+```text
+Usage: cad local [options] [command]
+
+Local-first stack bootstrap (Cloud dev + worker)
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  up [options]      Start local Cloud dev stack (Supabase + web + worker) and
+                    link this repo
+  down [options]    Stop local Cloud dev processes and Supabase
+  status [options]  Show local stack process status
+  help [command]    display help for command
+```
+
+### Help: local up
+
+Command: `cad local up --help`
+
+```text
+Usage: cad local up [options]
+
+Start local Cloud dev stack (Supabase + web + worker) and link this repo
+
+Options:
+  --port <n>             Port for Cloud web (default: 3000) (default: 3000)
+  --reset-supabase       Run `supabase db reset` after start (destructive)
+                         (default: false)
+  --no-worker            Do not start local worker loop
+  --no-runner            Do not start local runner daemon
+  --no-install-web-deps  Skip npm install in cloud/apps/web
+  --demo                 Seed disposable demo telemetry and usage data after
+                         boot
+  --json                 Output as JSON
+  -h, --help             display help for command
+```
+
+### Help: local down
+
+Command: `cad local down --help`
+
+```text
+Usage: cad local down [options]
+
+Stop local Cloud dev processes and Supabase
+
+Options:
+  --no-supabase  Do not stop Supabase containers
+  --json         Output as JSON
+  -h, --help     display help for command
+```
+
+### Help: local status
+
+Command: `cad local status --help`
+
+```text
+Usage: cad local status [options]
+
+Show local stack process status
+
+Options:
+  --json      Output as JSON
+  -h, --help  display help for command
+```
+
 ### Help: runner
 
 Command: `cad runner --help`
@@ -1589,7 +1923,7 @@ Command: `cad runner --help`
 ```text
 Usage: cad runner [options] [command]
 
-Local runner daemon for Cloud agent runs (v3)
+[experimental] Local runner daemon for Cloud agent runs (v3)
 
 Options:
   -h, --help        display help for command
@@ -1619,6 +1953,108 @@ Options:
   --apply         Auto-apply runner patch to root project (default: false)
   --json          Output as JSON
   -h, --help      display help for command
+```
+
+### Help: daemon
+
+Command: `cad daemon --help`
+
+```text
+Usage: cad daemon [options] [command]
+
+[experimental] Manage the ContextOS local daemon (real-time IDE backend)
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  start [options]   Start the ContextOS daemon server
+  status [options]  Show daemon status
+  stop [options]    Stop the running daemon
+  help [command]    display help for command
+```
+
+### Help: doctor
+
+Command: `cad doctor --help`
+
+```text
+Usage: cad doctor [options]
+
+Validate prerequisites, key files, and localhost readiness
+
+Options:
+  --local-stack  Include Docker and Supabase CLI checks for `cad local up`
+  --no-python    Skip optional Python runtime checks
+  --json         Output as JSON
+  -h, --help     display help for command
+```
+
+### Help: demo
+
+Command: `cad demo --help`
+
+```text
+Usage: cad demo [options] [command]
+
+Seed disposable sample data for localhost demos
+
+Options:
+  -h, --help      display help for command
+
+Commands:
+  seed [options]  Seed imported-session telemetry and optional Cloud usage
+                  samples
+  help [command]  display help for command
+```
+
+### Help: demo seed
+
+Command: `cad demo seed --help`
+
+```text
+Usage: cad demo seed [options]
+
+Seed imported-session telemetry and optional Cloud usage samples
+
+Options:
+  --cloud     Upload demo usage events to the linked Cloud project
+  --json      Output as JSON
+  -h, --help  display help for command
+```
+
+### Help: ingest
+
+Command: `cad ingest --help`
+
+```text
+Usage: cad ingest [options]
+
+Import external agent-session telemetry into .cad/telemetry/
+
+Options:
+  --file <path>    Path to a JSON telemetry file or directory
+  --source <name>  Optional source hint:
+                   claude_code|codex_cli|copilot|cursor|custom
+  --json           Output as JSON
+  -h, --help       display help for command
+```
+
+### Help: ui
+
+Command: `cad ui --help`
+
+```text
+Usage: cad ui [options]
+
+Launch a terminal dashboard for budgets, traces, sessions, and local stack
+health
+
+Options:
+  --id <runId>         Focus on a specific local run id
+  --watch              Refresh until interrupted
+  --refresh <seconds>  Refresh interval when --watch is enabled (default: 2)
+  -h, --help           display help for command
 ```
 
 <!-- END GENERATED:cli-help-snapshots -->

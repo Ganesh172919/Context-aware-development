@@ -15,7 +15,9 @@ function defaultRunnerName(): string {
 }
 
 export function createRunnerCommands(): Command {
-  const cmd = new Command('runner').description('Local runner daemon for Cloud agent runs (v3)');
+  const cmd = new Command('runner').description(
+    '[experimental] Local runner daemon for Cloud agent runs (v3)'
+  );
 
   cmd
     .command('init')

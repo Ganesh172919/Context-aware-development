@@ -1,107 +1,191 @@
-# ContextOS Daemon Protocol v1
+---
+doc_id: DOC-DAEMON-PROTOCOL
+owner: ContextOS Maintainers
+audience:
+  - engineer
+  - maintainer
+status: active
+last_verified: 2026-03-20
+review_cycle_days: 30
+source_of_truth: hybrid
+depends_on:
+  - docs/CLI_REFERENCE.md
+  - context-ide/vscode/README.md
+---
 
-## Overview
+# ContextOS Daemon Protocol
 
-The ContextOS daemon is a long-running local process that maintains warm caches
-(context store snapshots, cognition graph, embedding indexes) and exposes a
-**JSON-RPC 2.0** interface over **WebSocket** for low-latency IDE integration.
+The ContextOS daemon is an experimental local service used primarily by opt-in IDE workflows. It keeps retrieval state warm and exposes a JSON-RPC 2.0 interface over local transports.
 
-## Transport
+The daemon is intentionally not part of the stable v1 contract. Use the CLI for release-grade workflows and treat the daemon as a local performance helper for editor integrations.
 
-- **Protocol:** WebSocket
-- **Default bind:** `127.0.0.1:7483`
-- **Message format:** JSON-RPC 2.0 (text frames)
+## Lifecycle
 
-## Authentication
+CLI entrypoints:
 
-- **Default:** local token file `.cad/daemon/token` (random 64-char hex)
-- **Dev/test:** `--no-auth` flag disables token verification
-- Token must be sent as `Authorization: Bearer <token>` header during the
-  WebSocket upgrade, or as the first `auth` message after connection.
+```powershell
+cad daemon start [--port <number>] [--project <path>] [--no-auth]
+cad daemon status [--json]
+cad daemon stop [--json]
+```
 
-## Runtime Files
+Behavior:
 
-| File                      | Purpose                                 |
-| ------------------------- | --------------------------------------- |
-| `.cad/daemon/daemon.pid`  | PID of the running daemon process       |
-| `.cad/daemon/daemon.json` | `{ port, pid, projectRoot, startedAt }` |
-| `.cad/daemon/token`       | Auth token (hex string)                 |
+- default bind: `127.0.0.1:7483`
+- default mode: foreground process
+- project root: resolved from the current repository unless `--project` is provided
+- status output: human-readable by default, JSON with `--json`
+- stop command: sends `SIGTERM` when possible and cleans stale runtime files
+
+## Transports
+
+The daemon exposes three local endpoints:
+
+- WebSocket JSON-RPC on `ws://127.0.0.1:<port>`
+- newline-delimited JSON-RPC over a project-derived local IPC endpoint
+- HTTP health probe on `http://127.0.0.1:<port>/health`
+
+IPC addressing is platform-specific:
+
+- Windows: named pipe derived from the project root
+- Unix-like systems: a socket path under the OS temp directory
+
+## Runtime files
+
+The daemon persists local state under `.cad/daemon/`:
+
+| File                      | Purpose                                                     |
+| ------------------------- | ----------------------------------------------------------- |
+| `.cad/daemon/daemon.pid`  | PID of the running daemon process                           |
+| `.cad/daemon/daemon.json` | runtime metadata: `port`, `pid`, `projectRoot`, `startedAt` |
+| `.cad/daemon/token`       | generated local token when auth is enabled                  |
+
+## Authentication and safety
+
+When started without `--no-auth`, the daemon generates a local token file at `.cad/daemon/token`.
+
+Current implementation note:
+
+- the token is materialized for local client coordination
+- the daemon binds only to loopback by default
+- request rejection based on the token is not yet enforced in the current server implementation
+
+Do not expose the daemon beyond the local machine or treat it as a hardened remote API.
+
+## JSON-RPC envelope
+
+Request:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "daemon.ping",
+  "params": {}
+}
+```
+
+Response:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "version": "0.5.0"
+  }
+}
+```
+
+Notification:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "stores.changed",
+  "params": {
+    "changed_roots": ["CTX-001"],
+    "action": "updated",
+    "timestamp": "2026-03-20T12:00:00.000Z"
+  }
+}
+```
 
 ## Methods
 
 ### `daemon.ping`
 
-Returns daemon metadata. No parameters.
+Returns daemon metadata and advertised feature names.
 
-**Response:**
+Example result:
 
 ```json
 {
   "version": "0.5.0",
-  "projectRoot": "/path/to/project",
-  "features": ["context.package", "context.semsearch", "graph.get", "agent.local.run"],
+  "projectRoot": "C:/repo",
+  "features": [
+    "context.package",
+    "context.semsearch",
+    "graph.get",
+    "graph.stats",
+    "graph.neighbors",
+    "agent.local.run",
+    "runs.list",
+    "runs.get",
+    "runs.diff",
+    "runs.apply"
+  ],
   "uptime_ms": 12345
 }
 ```
 
 ### `context.package`
 
-Build a context package for a task. Equivalent to `cad ctx package`.
+Builds a budgeted context package for a task, similar to `cad ctx package`.
 
-**Parameters:**
+Parameters:
 
 ```json
 {
-  "task": "implement user login",
-  "format": "summary",
+  "task": "trace the release verification flow",
   "maxUnits": 10,
-  "explain": false,
-  "diagnostics": false
+  "diagnostics": false,
+  "explain": false
 }
 ```
 
-**Response:** A `ContextPackage` object with `units`, `goals`, `metadata`.
+Returns a `ContextPackage` payload.
 
-### `context.semsearch`
+### `context.search` and `context.semsearch`
 
-Semantic search over context units.
+Compatibility aliases that currently delegate to package-building retrieval rather than returning a low-level match list.
 
-**Parameters:**
+Parameters:
 
 ```json
 {
-  "query": "authentication flow",
+  "query": "release verification",
   "topK": 10
 }
 ```
 
-**Response:** Array of ranked results with scores.
+Returns the same package-style retrieval result used by the daemon's current context lookup path.
 
-### `graph.get`
+### `context.getGraph` and `graph.get`
 
-Return the full cognition graph snapshot.
+Aliases for returning the full cognition graph snapshot.
 
-**Parameters:** (optional)
-
-```json
-{
-  "includeRuntime": false
-}
-```
-
-**Response:** `CognitionGraph` object (`nodes`, `edges`, `version`, `generated_at`).
+Parameters: none required.
 
 ### `graph.stats`
 
-Return graph metrics without the full graph payload.
-
-**Response:** `CognitionGraphMetrics` object.
+Returns graph metrics without the full graph payload.
 
 ### `graph.neighbors`
 
-Return neighbors of a node up to a given depth.
+Returns a node, the requested traversal depth, and neighboring graph nodes.
 
-**Parameters:**
+Parameters:
 
 ```json
 {
@@ -110,39 +194,52 @@ Return neighbors of a node up to a given depth.
 }
 ```
 
-**Response:** `GraphNeighborsResult` object.
-
-### `agent.local.run`
-
-Start a local agent run. Returns immediately with a `run_id`; progress is
-streamed via notifications.
-
-**Parameters:**
+Example result:
 
 ```json
 {
-  "requirement": "Add input validation to the login form",
+  "nodeId": "CTX-001",
+  "depth": 2,
+  "node": {
+    "id": "CTX-001"
+  },
+  "neighbors": []
+}
+```
+
+### `agent.run` and `agent.local.run`
+
+Aliases for starting a local agent run through the daemon.
+
+Parameters:
+
+```json
+{
+  "requirement": "Add a smoke test for package install",
   "mode": "staged",
   "validate": true,
+  "useAdvancedAgent": false,
   "provider": "gemini",
   "model": "gemini-2.5-flash"
 }
 ```
 
-**Response:**
+Immediate response:
 
 ```json
 {
-  "run_id": "abc123",
-  "status": "started"
+  "status": "started",
+  "requirement": "Add a smoke test for package install"
 }
 ```
 
+The run id arrives later in the `agent.completed` notification payload.
+
 ### `runs.list`
 
-List recent local agent runs.
+Lists recent local-agent runs.
 
-**Parameters:**
+Parameters:
 
 ```json
 {
@@ -150,89 +247,140 @@ List recent local agent runs.
 }
 ```
 
-### `runs.get`
-
-Get details for a specific run.
-
-**Parameters:**
+Result shape:
 
 ```json
 {
-  "run_id": "abc123"
+  "runs": []
+}
+```
+
+### `runs.get`
+
+Returns the stored run summary for a specific run id.
+
+Parameters:
+
+```json
+{
+  "run_id": "00000000-0000-4000-8000-000000000000"
 }
 ```
 
 ### `runs.diff`
 
-Get the patch diff for a run.
+Returns `patch.diff` for a stored run.
 
-**Parameters:**
+Parameters:
 
 ```json
 {
-  "run_id": "abc123"
+  "run_id": "00000000-0000-4000-8000-000000000000"
+}
+```
+
+Result shape:
+
+```json
+{
+  "run_id": "00000000-0000-4000-8000-000000000000",
+  "patch_diff": "diff --git ..."
 }
 ```
 
 ### `runs.apply`
 
-Apply a run's patch to the project root.
+Placeholder compatibility method. The current daemon implementation does not apply patches directly.
 
-**Parameters:**
+Parameters:
 
 ```json
 {
-  "run_id": "abc123",
-  "validate": true
+  "run_id": "00000000-0000-4000-8000-000000000000"
 }
 ```
 
-## Notifications (server → client)
-
-Notifications have no `id` field and do not expect a response.
-
-### `agent.progress`
+Current result:
 
 ```json
 {
-  "run_id": "abc123",
-  "phase": "planning",
-  "pct": 25,
-  "message": "Analyzing requirements"
+  "ok": false,
+  "run_id": "00000000-0000-4000-8000-000000000000",
+  "error": "Use CLI `cad agent local apply` for safety"
+}
+```
+
+## Notifications
+
+Notifications have no `id` and do not expect a reply.
+
+### `agent.progress`
+
+Emitted during local-agent execution.
+
+Example:
+
+```json
+{
+  "phase": "validation",
+  "pct": 80,
+  "message": "npm test"
 }
 ```
 
 ### `agent.completed`
 
+Emitted when the local agent finishes. The payload is the full `CadAgent.run(...)` result and includes `ok`, `runId`, optional `artifactsDir`, and `summary`.
+
+Example:
+
 ```json
 {
-  "run_id": "abc123",
   "ok": true,
-  "summary": { ... }
+  "runId": "00000000-0000-4000-8000-000000000000",
+  "artifactsDir": "C:/repo/.cad/runs/00000000-0000-4000-8000-000000000000",
+  "summary": {
+    "status": "completed"
+  }
 }
 ```
 
 ### `agent.error`
 
+Emitted when daemon-side agent execution fails before completion.
+
 ```json
 {
-  "run_id": "abc123",
-  "error": "LLM provider returned 429"
+  "error": "LLM call failed"
 }
 ```
 
 ### `stores.changed`
 
-Emitted when watched store files change.
+Emitted by the context-store watcher when a root changes.
 
 ```json
 {
-  "changed_roots": ["Context", "Iterations"],
-  "snapshot_key": "sha256:abc..."
+  "changed_roots": ["CTX-001"],
+  "action": "updated",
+  "timestamp": "2026-03-20T12:00:00.000Z"
 }
 ```
 
-## Error Codes
+## HTTP health endpoint
+
+`GET /health` returns local process status:
+
+```json
+{
+  "status": "ok",
+  "version": "0.5.0",
+  "projectRoot": "C:/repo",
+  "uptime_ms": 12345
+}
+```
+
+## Error codes
 
 | Code   | Meaning          |
 | ------ | ---------------- |
@@ -241,13 +389,3 @@ Emitted when watched store files change.
 | -32601 | Method not found |
 | -32602 | Invalid params   |
 | -32603 | Internal error   |
-| -32000 | Auth required    |
-| -32001 | Auth failed      |
-
-## CLI Commands
-
-```bash
-cad daemon start [--port <n>] [--no-auth]   # Start daemon (foreground or detached)
-cad daemon status                            # Show daemon status
-cad daemon stop                              # Stop running daemon
-```

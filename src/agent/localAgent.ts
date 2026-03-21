@@ -31,11 +31,30 @@ import {
   isRunCanceled,
   listLocalRuns,
   readRunSummary,
+  writeRunBudgetArtifact,
+  writeRunCacheArtifact,
   writeRunEvidence,
+  writeRunOptimizationReport,
   writeRunPatchDiff,
+  writeRunRetrievalArtifact,
+  writeRunTrace,
   writeRunSummary
 } from './runStore.js';
 import { getFeedbackLoop } from './feedbackLoop.js';
+import {
+  buildAgentRunTrace,
+  type AgentCacheEffectiveness,
+  type AgentRunTrace
+} from './efficiency/index.js';
+import {
+  closeTaskSession,
+  recordProductivityEvent,
+  startTaskSession,
+  toTaskSessionStrategy,
+  type ProtocolEventType
+} from '../runtime/taskSession.js';
+import type { ContextPackage } from '../context-engine/retrieval.js';
+import { syncAgentSessionFromLocalRun } from '../telemetry/agentSession.js';
 
 type AgentWorkspace = {
   repoRoot: string;
@@ -336,7 +355,9 @@ function buildUserPrompt(options: {
     `REQUIREMENT:\n${options.requirement}`,
     '',
     `CONTEXT_PACKAGE_SUMMARY:\n${options.contextSummary}`,
-    ...(options.plan ? ['', `DETERMINISTIC_PLAN:\n${renderDeterministicPlanForPrompt(options.plan)}`] : []),
+    ...(options.plan
+      ? ['', `DETERMINISTIC_PLAN:\n${renderDeterministicPlanForPrompt(options.plan)}`]
+      : []),
     '',
     `POLICY:\n${policyText}`,
     ...(options.lastError ? ['', `LAST_ERROR:\n${options.lastError}`] : []),
@@ -346,6 +367,107 @@ function buildUserPrompt(options: {
     '',
     'Return next action JSON now.'
   ].join('\n');
+}
+
+function renderContextPackageSummary(pkg: ContextPackage): string {
+  const lines: string[] = [];
+  if (pkg.task) lines.push(`Task: ${pkg.task}`);
+  if (pkg.goals.length > 0) lines.push(`Goals: ${pkg.goals.map((goal) => goal.id).join(', ')}`);
+  if (pkg.components.length > 0) lines.push(`Components: ${pkg.components.join(', ')}`);
+  lines.push(
+    `Budget: ${pkg.budget.used}/${pkg.budget.chars} chars (YAML), ${pkg.budget.tokens?.used ?? 0}/${pkg.budget.tokens?.requested ?? 0} tokens, Units: ${pkg.units.length}${pkg.truncated ? ' (truncated)' : ''}`
+  );
+  if (pkg.cache) {
+    const cacheValues = [pkg.cache.retrieval_corpus_cache_hit, pkg.cache.context_index_cache_hit]
+      .filter((value) => value !== undefined)
+      .map((value) => value === true);
+    const reuseRatio =
+      cacheValues.length === 0
+        ? 0
+        : cacheValues.filter((value) => value).length / cacheValues.length;
+    lines.push(
+      `Cache: mode=${pkg.cache.load_mode}, enabled=${String(pkg.cache.cache_enabled)}, reuse=${(reuseRatio * 100).toFixed(0)}%`
+    );
+  }
+  if (pkg.diagnostics) {
+    const weights = pkg.diagnostics.weights;
+    lines.push(
+      `Weights: core_type=${weights.core_type}, core_applies=${weights.core_applies}, goal=${weights.goal}, component=${weights.component}, task_token=${weights.task_token}, related=${weights.related}`
+    );
+  }
+  lines.push('Return:');
+  for (const entry of pkg.units) {
+    const why = entry.why.length > 0 ? entry.why.join('; ') : 'matched';
+    lines.push(`- ${entry.unit.id}: ${entry.summary} (${entry.unit.type}) - ${why}`);
+  }
+  if ((pkg.supplemental_sources?.length ?? 0) > 0) {
+    lines.push('Supplemental sources:');
+    for (const source of pkg.supplemental_sources ?? []) {
+      lines.push(
+        `- ${source.title}: ${source.summary}${source.path ? ` [${source.path}]` : ''}`
+      );
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function toCacheEffectiveness(pkg: ContextPackage): AgentCacheEffectiveness {
+  const cacheValues = [
+    pkg.cache?.retrieval_corpus_cache_hit,
+    pkg.cache?.context_index_cache_hit
+  ].filter((value) => value !== undefined);
+  return {
+    cache_enabled: pkg.cache?.cache_enabled ?? true,
+    retrieval_corpus_hit: pkg.cache?.retrieval_corpus_cache_hit ?? null,
+    context_index_hit: pkg.cache?.context_index_cache_hit ?? null,
+    reuse_ratio:
+      cacheValues.length === 0
+        ? 0
+        : cacheValues.filter((value) => value === true).length / cacheValues.length
+  };
+}
+
+function summarizeOptimization(trace: AgentRunTrace | undefined):
+  | {
+      recommended_profile: 'safe' | 'balanced' | 'lean';
+      risk_level: 'low' | 'medium' | 'high';
+      recommendation_count: number;
+      savings_tokens: number;
+      savings_usd: number;
+    }
+  | undefined {
+  if (!trace) return undefined;
+  return {
+    recommended_profile: trace.optimization.recommended_profile,
+    risk_level: trace.optimization.risk_level,
+    recommendation_count: trace.optimization.recommendations.length,
+    savings_tokens: trace.optimization.savings_opportunity.tokens,
+    savings_usd: trace.optimization.savings_opportunity.usd
+  };
+}
+
+async function writeRunIntelligenceArtifacts(options: {
+  projectRoot: string;
+  runId: string;
+  trace?: AgentRunTrace;
+  contextPackage?: ContextPackage;
+  summary?: AgentRunSummary;
+}): Promise<void> {
+  if (!options.trace || !options.contextPackage) return;
+  await Promise.all([
+    writeRunTrace(options.projectRoot, options.runId, options.trace),
+    writeRunBudgetArtifact(options.projectRoot, options.runId, options.trace.budget),
+    writeRunRetrievalArtifact(options.projectRoot, options.runId, options.trace.retrieval),
+    writeRunCacheArtifact(options.projectRoot, options.runId, options.trace.retrieval.cache),
+    writeRunOptimizationReport(options.projectRoot, options.runId, options.trace.optimization)
+  ]);
+  if (options.summary) {
+    await syncAgentSessionFromLocalRun({
+      projectRoot: options.projectRoot,
+      summary: options.summary,
+      trace: options.trace
+    }).catch(() => undefined);
+  }
 }
 
 type AgentAction =
@@ -476,6 +598,11 @@ export type LocalAgentRunOptions = {
   keepWorktree?: boolean;
   validate?: boolean;
   validation?: string[];
+  analytics?: boolean;
+  budgetTokens?: number;
+  budgetUsd?: number;
+  maxContextUnits?: number;
+  emitTrace?: boolean;
   progress?: (update: { phase: string; pct: number; message: string }) => void | Promise<void>;
   provider?: LlmProvider;
   model?: string;
@@ -504,6 +631,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   runId: string;
   runDir: string;
   summary: AgentRunSummary;
+  trace?: AgentRunTrace;
 }> {
   const policy: AgentPolicy = { ...DEFAULT_AGENT_POLICY, ...(options.policy ?? {}) };
   const repoRoot = options.projectRoot;
@@ -518,6 +646,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   const mode = options.mode ?? 'staged';
   const keepWorktree = options.keepWorktree ?? false;
   const validationEnabled = options.validate ?? true;
+  const analyticsEnabled = options.analytics ?? true;
   const validationOverrides = options.validation?.map((cmd) => cmd.trim()).filter(Boolean) ?? [];
 
   const workspaceResult = await resolveAgentWorkspace({
@@ -589,14 +718,23 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   await tryLinkNodeModules(repoRoot, workspace.workspaceRoot);
 
   const contextProvider = new ContextProvider({ projectRoot: repoRoot });
-  let contextSummary = await contextProvider.buildPackageText({
+  const contextPackage = await contextProvider.buildPackage({
     task: options.requirement,
-    format: 'summary',
     strategy: 'adaptive-v2',
-    budgetChars: 6000,
-    diagnostics: true
+    ...(options.budgetTokens !== undefined
+      ? { budgetTokens: options.budgetTokens }
+      : { budgetChars: 6000 }),
+    ...(options.maxContextUnits !== undefined ? { maxUnits: options.maxContextUnits } : {}),
+    diagnostics: true,
+    explain: true
   });
+  let contextSummary = renderContextPackageSummary(contextPackage);
   safeReportProgress(options.progress, { phase: 'context', pct: 10, message: 'context ready' });
+  const validationCommands = validationEnabled
+    ? validationOverrides.length > 0
+      ? validationOverrides
+      : await defaultValidationCommands(workspace.workspaceRoot)
+    : [];
 
   const snapshots = new Map<string, FileSnapshot>();
   const evidenceSteps: Array<Record<string, unknown>> = [];
@@ -618,7 +756,8 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   let deterministicPlan: ReturnType<typeof planTask> | null = null;
   let activeGoalsStr: string[] = [];
   let activeInvariantsStr: string[] = [];
-  
+  let taskSessionId: string | undefined;
+
   try {
     const snapshotResult = await loadStoreSnapshot({ projectRoot: repoRoot });
     const snapshot = snapshotResult.snapshot;
@@ -627,19 +766,24 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     const selectedGoals = payload.goals
       .filter((goal) => goal.status === 'active')
       .map((goal) => ({ id: goal.id, statement: goal.statement }));
-      
-    activeGoalsStr = selectedGoals.map(g => `[${g.id}] ${g.statement}`);
+
+    activeGoalsStr = selectedGoals.map((g) => `[${g.id}] ${g.statement}`);
 
     const selectedComponents = payload.components.map((component) => ({
       id: component.id,
       status: component.status,
       dependencies: component.relationships.dependencies
     }));
-    
-    activeInvariantsStr = payload.invariants.map(inv => `[${inv.id}] (${inv.category} - ${inv.violation.severity}) ${inv.statement.informal}`);
+
+    activeInvariantsStr = payload.invariants.map(
+      (inv) => `[${inv.id}] (${inv.category} - ${inv.violation.severity}) ${inv.statement.informal}`
+    );
 
     let graphMetrics: ReturnType<typeof buildCognitionState>['metrics'];
-    const graphCache = await loadGraphCache({ key: snapshot.fingerprint_key, projectRoot: repoRoot });
+    const graphCache = await loadGraphCache({
+      key: snapshot.fingerprint_key,
+      projectRoot: repoRoot
+    });
     if (graphCache.cacheHit) {
       graphMetrics = graphCache.metrics;
     } else {
@@ -705,7 +849,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     requirement: options.requirement,
     contextSummary,
     activatedGoals: activeGoalsStr,
-    activatedInvariants: activeInvariantsStr,
+    activatedInvariants: activeInvariantsStr
   });
   safeReportProgress(options.progress, {
     phase: 'memory',
@@ -713,6 +857,38 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
     message: `lessons=${memPrep.lessonsLoaded} similar_tasks=${memPrep.similarEpisodesFound}`
   });
   contextSummary = memoryManager.buildContextWindow();
+  const planningText = deterministicPlan ? renderDeterministicPlanForPrompt(deterministicPlan) : '';
+
+  try {
+    const taskSession = await startTaskSession(
+      {
+        task: options.requirement,
+        strategy: toTaskSessionStrategy(contextPackage.strategy),
+        active_goal_ids: contextPackage.goals.map((goal) => goal.id),
+        context_package_ids: contextPackage.units.map((entry) => entry.unit.id),
+        ...(deterministicPlan ? { plan_summary: deterministicPlan.summary } : {}),
+        protocol_events: ['invariants_checked', 'success_criteria_defined']
+      },
+      { projectRoot: repoRoot }
+    );
+    taskSessionId = taskSession.id;
+    await recordProductivityEvent(
+      {
+        type: 'task_start',
+        session_id: taskSession.id,
+        task: options.requirement,
+        ...(validationCommands.length > 0 ? { command_count: validationCommands.length } : {}),
+        metadata: {
+          run_id: runId,
+          mode: workspace.mode,
+          strategy: contextPackage.strategy
+        }
+      },
+      { projectRoot: repoRoot, enabled: analyticsEnabled }
+    );
+  } catch {
+    // Local telemetry is additive and must not block the run.
+  }
 
   let llmProvider: string | undefined;
   let llmModel: string | undefined;
@@ -728,16 +904,56 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   let step = 0;
 
   let patchStats: { filesChanged: number; bytesWritten: number } | null = null;
+  const buildTrace = (): AgentRunTrace =>
+    buildAgentRunTrace({
+      mode: 'run',
+      runId,
+      requirement: options.requirement,
+      contextPackage,
+      strategy: contextPackage.strategy,
+      ...((llmProvider ?? options.provider)
+        ? { provider: (llmProvider ?? options.provider)! }
+        : {}),
+      ...((llmModel ?? options.model) ? { model: llmModel ?? options.model } : {}),
+      ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
+      ...(options.budgetTokens !== undefined ? { budgetTokens: options.budgetTokens } : {}),
+      ...(options.budgetUsd !== undefined ? { budgetUsd: options.budgetUsd } : {}),
+      ...(options.maxContextUnits !== undefined
+        ? { maxContextUnits: options.maxContextUnits }
+        : {}),
+      subagentCount: 0,
+      importSource: 'contextos-local-run',
+      systemPrompt,
+      planningText,
+      validationCommands,
+      ...(totalIn !== undefined ? { actualInputTokens: totalIn } : {}),
+      ...(totalOut !== undefined ? { actualOutputTokens: totalOut } : {}),
+      cache: toCacheEffectiveness(contextPackage)
+    });
 
   try {
     while (true) {
       if (await isRunCanceled(repoRoot, runId)) {
+        const trace = buildTrace();
         const canceled: AgentRunSummary = {
           ...baseSummary,
           status: 'canceled',
           updated_at: nowIso(),
           completed_at: nowIso(),
           ...(workspace.branch ? { branch: workspace.branch } : {}),
+          ...(taskSessionId ? { task_session_id: taskSessionId } : {}),
+          retrieval: {
+            strategy: trace.retrieval.strategy,
+            selected_units: trace.retrieval.selected_units,
+            skipped_units: trace.retrieval.skipped_units,
+            truncated: trace.retrieval.truncated
+          },
+          token_budget: trace.budget,
+          token_usage: trace.prompt.token_usage,
+          ...(trace.cost.estimated ? { cost_estimate: trace.cost.estimated } : {}),
+          cache_effectiveness: trace.retrieval.cache,
+          waste_drivers: trace.optimization.waste_drivers,
+          optimization: summarizeOptimization(trace),
           error: 'Canceled'
         };
         await writeRunSummary(repoRoot, canceled);
@@ -746,19 +962,58 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           ...(deterministicPlan ? { plan: deterministicPlan } : {}),
           steps: evidenceSteps
         });
-        await writeRunPatchDiff(repoRoot, runId, await gitDiffWithUntracked(workspace.workspaceRoot));
+        await writeRunIntelligenceArtifacts({
+          projectRoot: repoRoot,
+          runId,
+          trace,
+          contextPackage,
+          summary: canceled
+        });
+        await writeRunPatchDiff(
+          repoRoot,
+          runId,
+          await gitDiffWithUntracked(workspace.workspaceRoot)
+        );
+        if (taskSessionId) {
+          await closeTaskSession(
+            {
+              id: taskSessionId,
+              success: false,
+              protocol_events: ['changes_executed'],
+              notes: 'Canceled local agent run.'
+            },
+            { projectRoot: repoRoot }
+          ).catch(() => undefined);
+          await recordProductivityEvent(
+            {
+              type: 'task_close',
+              session_id: taskSessionId,
+              task: options.requirement,
+              ...(validationCommands.length > 0
+                ? { command_count: validationCommands.length }
+                : {}),
+              metadata: {
+                run_id: runId,
+                status: 'canceled'
+              }
+            },
+            { projectRoot: repoRoot, enabled: analyticsEnabled }
+          ).catch(() => undefined);
+        }
         await appendRunEvent(repoRoot, runId, { type: 'run_canceled' });
         safeReportProgress(options.progress, { phase: 'canceled', pct: 100, message: 'canceled' });
-        return { ok: false, runId, runDir: dir, summary: canceled };
+        return { ok: false, runId, runDir: dir, summary: canceled, trace };
       }
 
       if (step >= maxSteps) {
+        const trace = buildTrace();
         const failed: AgentRunSummary = {
           ...baseSummary,
           status: 'failed',
           updated_at: nowIso(),
           completed_at: nowIso(),
           ...(workspace.branch ? { branch: workspace.branch } : {}),
+          ...(taskSessionId ? { task_session_id: taskSessionId } : {}),
           ...(llmProvider && llmModel
             ? {
                 llm: {
@@ -769,6 +1024,19 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
                 }
               }
             : {}),
+          retrieval: {
+            strategy: trace.retrieval.strategy,
+            selected_units: trace.retrieval.selected_units,
+            skipped_units: trace.retrieval.skipped_units,
+            truncated: trace.retrieval.truncated
+          },
+          token_budget: trace.budget,
+          token_usage: trace.prompt.token_usage,
+          ...(trace.cost.estimated ? { cost_estimate: trace.cost.estimated } : {}),
+          ...(trace.cost.actual ? { cost_actual: trace.cost.actual } : {}),
+          cache_effectiveness: trace.retrieval.cache,
+          waste_drivers: trace.optimization.waste_drivers,
+          optimization: summarizeOptimization(trace),
           error: lastError ?? 'Exceeded model step budget.'
         };
         await memoryManager.recordOutcome({
@@ -779,7 +1047,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           llmCalls: step,
           durationMs: Date.now() - Date.parse(createdAt),
           errors: [failed.error!],
-          lessons: ['Agent got stuck in a loop or exceeded budget.'],
+          lessons: ['Agent got stuck in a loop or exceeded budget.']
         });
         await writeRunSummary(repoRoot, failed);
         await writeRunEvidence(repoRoot, runId, {
@@ -787,368 +1055,523 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           ...(deterministicPlan ? { plan: deterministicPlan } : {}),
           steps: evidenceSteps
         });
-        await writeRunPatchDiff(repoRoot, runId, await gitDiffWithUntracked(workspace.workspaceRoot));
+        await writeRunIntelligenceArtifacts({
+          projectRoot: repoRoot,
+          runId,
+          trace,
+          contextPackage,
+          summary: failed
+        });
+        await writeRunPatchDiff(
+          repoRoot,
+          runId,
+          await gitDiffWithUntracked(workspace.workspaceRoot)
+        );
+        if (taskSessionId) {
+          await closeTaskSession(
+            {
+              id: taskSessionId,
+              success: false,
+              protocol_events: ['changes_executed'],
+              notes: failed.error
+            },
+            { projectRoot: repoRoot }
+          ).catch(() => undefined);
+          await recordProductivityEvent(
+            {
+              type: 'task_close',
+              session_id: taskSessionId,
+              task: options.requirement,
+              ...(validationCommands.length > 0
+                ? { command_count: validationCommands.length }
+                : {}),
+              metadata: {
+                run_id: runId,
+                status: 'failed'
+              }
+            },
+            { projectRoot: repoRoot, enabled: analyticsEnabled }
+          ).catch(() => undefined);
+        }
         await appendRunEvent(repoRoot, runId, { type: 'run_failed', error: failed.error });
         safeReportProgress(options.progress, {
           phase: 'failed',
           pct: 100,
           message: failed.error ?? 'failed'
         });
-        return { ok: false, runId, runDir: dir, summary: failed };
+        return { ok: false, runId, runDir: dir, summary: failed, trace };
       }
 
-    const stepPct = 10 + Math.floor(((step + 1) / maxSteps) * 40);
-    safeReportProgress(options.progress, {
-      phase: phase === 'implement' ? 'planning' : 'repair_planning',
-      pct: Math.min(50, Math.max(10, stepPct)),
-      message: `model_step=${step + 1}/${maxSteps}`
-    });
-
-    const userPrompt = buildUserPrompt({
-      requirement: options.requirement,
-      contextSummary,
-      fileSnapshots: [...snapshots.values()],
-      policy,
-      phase,
-      attempt: step + 1,
-      ...(deterministicPlan ? { plan: deterministicPlan } : {}),
-      ...(lastError ? { lastError } : {})
-    });
-
-    const llmStarted = Date.now();
-    const response = await callLlm({
-      ...(options.provider ? { provider: options.provider } : {}),
-      ...(options.model ? { model: options.model } : {}),
-      ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
-      jsonOnly: true,
-      temperature: 0.2,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ]
-    });
-    evidenceSteps.push({
-      kind: 'llm',
-      name: 'call_llm',
-      ok: response.ok,
-      started_at: new Date(llmStarted).toISOString(),
-      elapsed_ms: Date.now() - llmStarted,
-      details: {
-        provider: response.provider,
-        model: response.model,
-        request_id: response.requestId,
-        input_tokens: response.inputTokens,
-        output_tokens: response.outputTokens,
-        phase
-      }
-    });
-
-    if (!response.ok) {
-      lastError = response.error ?? 'LLM call failed';
-      step += 1;
-      continue;
-    }
-
-    llmProvider = response.provider;
-    llmModel = response.model;
-    if (typeof response.inputTokens === 'number') totalIn = (totalIn ?? 0) + response.inputTokens;
-    if (typeof response.outputTokens === 'number')
-      totalOut = (totalOut ?? 0) + response.outputTokens;
-
-    let action: AgentAction;
-    try {
-      action = parseAgentAction(response.content);
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
-      step += 1;
-      continue;
-    }
-
-    if (action.action === 'read_files') {
-      safeReportProgress(options.progress, { phase: 'read_files', pct: 55, message: action.reason ?? 'reading files' });
-      for (const p of action.paths) {
-        const rel = toPosixPath(p);
-        if (isProtectedPath(rel, policy)) {
-          lastError = `Refusing to read protected path: ${rel}`;
-          break;
-        }
-        try {
-          const snap = await readTextFile(workspace.workspaceRoot, rel);
-          snapshots.set(rel, snap);
-          await appendRunEvent(repoRoot, runId, {
-            type: 'file_read',
-            path: rel,
-            sha256: snap.sha256
-          });
-        } catch (error) {
-          lastError = error instanceof Error ? error.message : String(error);
-          break;
-        }
-      }
-      step += 1;
-      continue;
-    }
-
-    if (action.action === 'done') {
-      lastError = 'Model ended without proposing a patch.';
-      step += 1;
-      continue;
-    }
-
-    // propose_patch
-    try {
-      safeReportProgress(options.progress, { phase: 'apply_patch', pct: 60, message: action.patch.summary });
-      patchStats = await applyPatchPlan({
-        projectRoot: workspace.workspaceRoot,
-        policy,
-        patch: action.patch,
-        snapshots
-      });
-      await appendRunEvent(repoRoot, runId, {
-        type: 'patch_applied',
-        summary: action.patch.summary,
-        files_changed: patchStats.filesChanged,
-        bytes_written: patchStats.bytesWritten,
-        phase
-      });
+      const stepPct = 10 + Math.floor(((step + 1) / maxSteps) * 40);
       safeReportProgress(options.progress, {
-        phase: 'patch_applied',
-        pct: 70,
-        message: `files_changed=${patchStats.filesChanged} bytes_written=${patchStats.bytesWritten}`
+        phase: phase === 'implement' ? 'planning' : 'repair_planning',
+        pct: Math.min(50, Math.max(10, stepPct)),
+        message: `model_step=${step + 1}/${maxSteps}`
       });
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
-      step += 1;
-      continue;
-    }
 
-    const diffText = await gitDiffWithUntracked(workspace.workspaceRoot);
-    await writeRunPatchDiff(repoRoot, runId, diffText);
-
-    // --- Safety pipeline check (post-patch, pre-validation) ---
-    const safetyPipeline = getSafetyPipeline();
-    const patchedFilesList = action.patch.operations.map((op) => toPosixPath(op.path));
-    const patchedContents = action.patch.operations
-      .filter((op) => op.op === 'create' || op.op === 'update')
-      .map((op) => (op as { content?: string }).content ?? '')
-      .join('\n');
-    const safetyResult = await safetyPipeline.check({
-      output: patchedContents,
-      guardrailContext: {
-        projectRoot: workspace.workspaceRoot,
+      const userPrompt = buildUserPrompt({
         requirement: options.requirement,
-        iteration: step,
-        totalTokensUsed: totalIn ?? 0,
-        tokenBudget: 100_000,
-        elapsedMs: Date.now() - Date.parse(createdAt),
-        timeBudgetMs: 30 * 60 * 1000,
-        filesModified: patchedFilesList,
-        linesAdded: patchStats.bytesWritten,
-        linesRemoved: 0,
-      },
-      validationContext: {
-        knownFiles: [...snapshots.keys()],
-      },
-    });
-    await appendRunEvent(repoRoot, runId, {
-      type: 'safety_check',
-      safe: safetyResult.safe,
-      duration_ms: safetyResult.durationMs,
-      summary: safetyResult.summary,
-    });
-    safeReportProgress(options.progress, {
-      phase: 'safety_check',
-      pct: 72,
-      message: safetyResult.safe ? 'safety checks passed' : 'safety issue detected',
-    });
-    if (!safetyResult.safe) {
-      lastError = `Safety check failed:\n${safetyResult.summary}`;
-      step += 1;
-      continue;
-    }
-
-    const validationCommands = validationOverrides.length
-      ? validationOverrides
-      : await defaultValidationCommands(workspace.workspaceRoot);
-    const commandEvidence: CommandEvidence[] = [];
-    let validationOk = true;
-    let failedCommand: CommandEvidence | null = null;
-    if (validationEnabled) {
-      safeReportProgress(options.progress, {
-        phase: 'validation',
-        pct: 75,
-        message: `commands=${validationCommands.length}`
+        contextSummary,
+        fileSnapshots: [...snapshots.values()],
+        policy,
+        phase,
+        attempt: step + 1,
+        ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+        ...(lastError ? { lastError } : {})
       });
-      for (const command of validationCommands) {
-        const started = Date.now();
+
+      const llmStarted = Date.now();
+      const response = await callLlm({
+        ...(options.provider ? { provider: options.provider } : {}),
+        ...(options.model ? { model: options.model } : {}),
+        ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
+        jsonOnly: true,
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      });
+      evidenceSteps.push({
+        kind: 'llm',
+        name: 'call_llm',
+        ok: response.ok,
+        started_at: new Date(llmStarted).toISOString(),
+        elapsed_ms: Date.now() - llmStarted,
+        details: {
+          provider: response.provider,
+          model: response.model,
+          request_id: response.requestId,
+          input_tokens: response.inputTokens,
+          output_tokens: response.outputTokens,
+          phase
+        }
+      });
+
+      if (!response.ok) {
+        lastError = response.error ?? 'LLM call failed';
+        step += 1;
+        continue;
+      }
+
+      llmProvider = response.provider;
+      llmModel = response.model;
+      if (typeof response.inputTokens === 'number') totalIn = (totalIn ?? 0) + response.inputTokens;
+      if (typeof response.outputTokens === 'number')
+        totalOut = (totalOut ?? 0) + response.outputTokens;
+
+      let action: AgentAction;
+      try {
+        action = parseAgentAction(response.content);
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        step += 1;
+        continue;
+      }
+
+      if (action.action === 'read_files') {
         safeReportProgress(options.progress, {
-          phase: 'validation_command',
-          pct: 80,
-          message: command
+          phase: 'read_files',
+          pct: 55,
+          message: action.reason ?? 'reading files'
         });
-        const res = await runCommand(workspace.workspaceRoot, command, policy);
-        commandEvidence.push(res);
-        evidenceSteps.push({
-          kind: 'command',
-          name: command,
-          ok: res.ok,
-          started_at: new Date(started).toISOString(),
-          elapsed_ms: Date.now() - started,
-          details: { exit_code: res.exit_code }
+        for (const p of action.paths) {
+          const rel = toPosixPath(p);
+          if (isProtectedPath(rel, policy)) {
+            lastError = `Refusing to read protected path: ${rel}`;
+            break;
+          }
+          try {
+            const snap = await readTextFile(workspace.workspaceRoot, rel);
+            snapshots.set(rel, snap);
+            await appendRunEvent(repoRoot, runId, {
+              type: 'file_read',
+              path: rel,
+              sha256: snap.sha256
+            });
+          } catch (error) {
+            lastError = error instanceof Error ? error.message : String(error);
+            break;
+          }
+        }
+        step += 1;
+        continue;
+      }
+
+      if (action.action === 'done') {
+        lastError = 'Model ended without proposing a patch.';
+        step += 1;
+        continue;
+      }
+
+      // propose_patch
+      try {
+        safeReportProgress(options.progress, {
+          phase: 'apply_patch',
+          pct: 60,
+          message: action.patch.summary
+        });
+        patchStats = await applyPatchPlan({
+          projectRoot: workspace.workspaceRoot,
+          policy,
+          patch: action.patch,
+          snapshots
         });
         await appendRunEvent(repoRoot, runId, {
-          type: 'command_executed',
-          command,
-          ok: res.ok,
-          exit_code: res.exit_code,
-          elapsed_ms: res.elapsed_ms
+          type: 'patch_applied',
+          summary: action.patch.summary,
+          files_changed: patchStats.filesChanged,
+          bytes_written: patchStats.bytesWritten,
+          phase
         });
-        if (!res.ok) {
-          validationOk = false;
-          failedCommand = res;
-          break;
+        safeReportProgress(options.progress, {
+          phase: 'patch_applied',
+          pct: 70,
+          message: `files_changed=${patchStats.filesChanged} bytes_written=${patchStats.bytesWritten}`
+        });
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        step += 1;
+        continue;
+      }
+
+      const diffText = await gitDiffWithUntracked(workspace.workspaceRoot);
+      await writeRunPatchDiff(repoRoot, runId, diffText);
+
+      // --- Safety pipeline check (post-patch, pre-validation) ---
+      const safetyPipeline = getSafetyPipeline();
+      const patchedFilesList = action.patch.operations.map((op) => toPosixPath(op.path));
+      const patchedContents = action.patch.operations
+        .filter((op) => op.op === 'create' || op.op === 'update')
+        .map((op) => (op as { content?: string }).content ?? '')
+        .join('\n');
+      const safetyResult = await safetyPipeline.check({
+        output: patchedContents,
+        guardrailContext: {
+          projectRoot: workspace.workspaceRoot,
+          requirement: options.requirement,
+          iteration: step,
+          totalTokensUsed: totalIn ?? 0,
+          tokenBudget: 100_000,
+          elapsedMs: Date.now() - Date.parse(createdAt),
+          timeBudgetMs: 30 * 60 * 1000,
+          filesModified: patchedFilesList,
+          linesAdded: patchStats.bytesWritten,
+          linesRemoved: 0
+        },
+        validationContext: {
+          knownFiles: [...snapshots.keys()]
+        }
+      });
+      await appendRunEvent(repoRoot, runId, {
+        type: 'safety_check',
+        safe: safetyResult.safe,
+        duration_ms: safetyResult.durationMs,
+        summary: safetyResult.summary
+      });
+      safeReportProgress(options.progress, {
+        phase: 'safety_check',
+        pct: 72,
+        message: safetyResult.safe ? 'safety checks passed' : 'safety issue detected'
+      });
+      if (!safetyResult.safe) {
+        lastError = `Safety check failed:\n${safetyResult.summary}`;
+        step += 1;
+        continue;
+      }
+
+      const commandEvidence: CommandEvidence[] = [];
+      let validationOk = true;
+      let failedCommand: CommandEvidence | null = null;
+      if (validationEnabled) {
+        safeReportProgress(options.progress, {
+          phase: 'validation',
+          pct: 75,
+          message: `commands=${validationCommands.length}`
+        });
+        for (const command of validationCommands) {
+          const started = Date.now();
+          safeReportProgress(options.progress, {
+            phase: 'validation_command',
+            pct: 80,
+            message: command
+          });
+          const res = await runCommand(workspace.workspaceRoot, command, policy);
+          commandEvidence.push(res);
+          evidenceSteps.push({
+            kind: 'command',
+            name: command,
+            ok: res.ok,
+            started_at: new Date(started).toISOString(),
+            elapsed_ms: Date.now() - started,
+            details: { exit_code: res.exit_code }
+          });
+          await appendRunEvent(repoRoot, runId, {
+            type: 'command_executed',
+            command,
+            ok: res.ok,
+            exit_code: res.exit_code,
+            elapsed_ms: res.elapsed_ms
+          });
+          if (!res.ok) {
+            validationOk = false;
+            failedCommand = res;
+            break;
+          }
         }
       }
-    }
 
-    if (validationOk) {
-      const finalSummary: AgentRunSummary = {
-        ...baseSummary,
-        status: 'completed',
-        updated_at: nowIso(),
-        completed_at: nowIso(),
-        ...(workspace.branch ? { branch: workspace.branch } : {}),
-        ...(llmProvider && llmModel
-          ? {
-              llm: {
-                provider: llmProvider,
-                model: llmModel,
-                ...(totalIn !== undefined ? { input_tokens: totalIn } : {}),
-                ...(totalOut !== undefined ? { output_tokens: totalOut } : {})
+      if (validationOk) {
+        const trace = buildTrace();
+        const finalSummary: AgentRunSummary = {
+          ...baseSummary,
+          status: 'completed',
+          updated_at: nowIso(),
+          completed_at: nowIso(),
+          ...(workspace.branch ? { branch: workspace.branch } : {}),
+          ...(taskSessionId ? { task_session_id: taskSessionId } : {}),
+          ...(llmProvider && llmModel
+            ? {
+                llm: {
+                  provider: llmProvider,
+                  model: llmModel,
+                  ...(totalIn !== undefined ? { input_tokens: totalIn } : {}),
+                  ...(totalOut !== undefined ? { output_tokens: totalOut } : {})
+                }
               }
-            }
-          : {}),
-        changes: patchStats
-          ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
-          : undefined,
-        ...(validationEnabled
-          ? {
-              validation: {
-                ok: true,
-                commands: validationCommands
+            : {}),
+          retrieval: {
+            strategy: trace.retrieval.strategy,
+            selected_units: trace.retrieval.selected_units,
+            skipped_units: trace.retrieval.skipped_units,
+            truncated: trace.retrieval.truncated
+          },
+          token_budget: trace.budget,
+          token_usage: trace.prompt.token_usage,
+          ...(trace.cost.estimated ? { cost_estimate: trace.cost.estimated } : {}),
+          ...(trace.cost.actual ? { cost_actual: trace.cost.actual } : {}),
+          cache_effectiveness: trace.retrieval.cache,
+          waste_drivers: trace.optimization.waste_drivers,
+          optimization: summarizeOptimization(trace),
+          changes: patchStats
+            ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
+            : undefined,
+          ...(validationEnabled
+            ? {
+                validation: {
+                  ok: true,
+                  commands: validationCommands
+                }
               }
-            }
-          : {})
-      };
-      await writeRunEvidence(repoRoot, runId, {
-        workspace,
-        ...(deterministicPlan ? { plan: deterministicPlan } : {}),
-        steps: evidenceSteps,
-        commands: commandEvidence
-      });
-      await writeRunSummary(repoRoot, finalSummary);
-      await appendRunEvent(repoRoot, runId, {
-        type: 'run_completed',
-        ...(validationEnabled ? { validation_ok: true } : { validation_skipped: true })
-      });
-      getFeedbackLoop().recordOutcome({
-        generationId: runId,
-        taskTitle: options.requirement.slice(0, 100),
-        strategy: 'other',
-        moduleKind: 'other',
-        status: 'success',
-        qualityScore: 100,
-        revisionCount: repairCount,
-        totalTokensUsed: (totalIn || 0) + (totalOut || 0),
-        durationMs: Date.now() - Date.parse(createdAt),
-        violations: [],
-        errorPatterns: [],
-        successfulPatterns: [],
-        timestamp: nowIso(),
-      });
-      await memoryManager.recordOutcome({
-        requirement: options.requirement,
-        ok: true,
-        summary: `Successfully completed task in ${step + 1} steps.`,
-        filesModified: patchStats ? [...snapshots.keys()] : [],
-        llmCalls: step + 1,
-        durationMs: Date.now() - Date.parse(createdAt),
-        errors: [],
-        lessons: ['Task completed successfully without unrecoverable errors.'],
-      });
-      safeReportProgress(options.progress, { phase: 'completed', pct: 100, message: 'completed' });
-      return { ok: true, runId, runDir: dir, summary: finalSummary };
-    }
+            : {})
+        };
+        await writeRunEvidence(repoRoot, runId, {
+          workspace,
+          ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+          steps: evidenceSteps,
+          commands: commandEvidence
+        });
+        await writeRunIntelligenceArtifacts({
+          projectRoot: repoRoot,
+          runId,
+          trace,
+          contextPackage,
+          summary: finalSummary
+        });
+        await writeRunSummary(repoRoot, finalSummary);
+        await appendRunEvent(repoRoot, runId, {
+          type: 'run_completed',
+          ...(validationEnabled ? { validation_ok: true } : { validation_skipped: true })
+        });
+        if (taskSessionId) {
+          const successProtocolEvents: ProtocolEventType[] = ['changes_executed'];
+          if (validationEnabled) successProtocolEvents.push('tests_run');
+          successProtocolEvents.push('docs_updated');
+          await closeTaskSession(
+            {
+              id: taskSessionId,
+              success: true,
+              context_ids: contextPackage.units.map((entry) => entry.unit.id),
+              protocol_events: successProtocolEvents,
+              notes: `Local agent run ${runId} completed successfully.`
+            },
+            { projectRoot: repoRoot }
+          ).catch(() => undefined);
+          await recordProductivityEvent(
+            {
+              type: 'task_close',
+              session_id: taskSessionId,
+              task: options.requirement,
+              ...(validationCommands.length > 0
+                ? { command_count: validationCommands.length }
+                : {}),
+              metadata: {
+                run_id: runId,
+                status: 'completed',
+                model: llmModel ?? options.model ?? 'unknown'
+              }
+            },
+            { projectRoot: repoRoot, enabled: analyticsEnabled }
+          ).catch(() => undefined);
+        }
+        getFeedbackLoop().recordOutcome({
+          generationId: runId,
+          taskTitle: options.requirement.slice(0, 100),
+          strategy: 'other',
+          moduleKind: 'other',
+          status: 'success',
+          qualityScore: 100,
+          revisionCount: repairCount,
+          totalTokensUsed: (totalIn || 0) + (totalOut || 0),
+          durationMs: Date.now() - Date.parse(createdAt),
+          violations: [],
+          errorPatterns: [],
+          successfulPatterns: [],
+          timestamp: nowIso()
+        });
+        await memoryManager.recordOutcome({
+          requirement: options.requirement,
+          ok: true,
+          summary: `Successfully completed task in ${step + 1} steps.`,
+          filesModified: patchStats ? [...snapshots.keys()] : [],
+          llmCalls: step + 1,
+          durationMs: Date.now() - Date.parse(createdAt),
+          errors: [],
+          lessons: ['Task completed successfully without unrecoverable errors.']
+        });
+        safeReportProgress(options.progress, {
+          phase: 'completed',
+          pct: 100,
+          message: 'completed'
+        });
+        return { ok: true, runId, runDir: dir, summary: finalSummary, trace };
+      }
 
-    if (repairCount >= policy.maxRepairs) {
-      const finalSummary: AgentRunSummary = {
-        ...baseSummary,
-        status: 'failed',
-        updated_at: nowIso(),
-        completed_at: nowIso(),
-        ...(workspace.branch ? { branch: workspace.branch } : {}),
-        ...(llmProvider && llmModel
-          ? {
-              llm: {
-                provider: llmProvider,
-                model: llmModel,
-                ...(totalIn !== undefined ? { input_tokens: totalIn } : {}),
-                ...(totalOut !== undefined ? { output_tokens: totalOut } : {})
+      if (repairCount >= policy.maxRepairs) {
+        const trace = buildTrace();
+        const finalSummary: AgentRunSummary = {
+          ...baseSummary,
+          status: 'failed',
+          updated_at: nowIso(),
+          completed_at: nowIso(),
+          ...(workspace.branch ? { branch: workspace.branch } : {}),
+          ...(taskSessionId ? { task_session_id: taskSessionId } : {}),
+          ...(llmProvider && llmModel
+            ? {
+                llm: {
+                  provider: llmProvider,
+                  model: llmModel,
+                  ...(totalIn !== undefined ? { input_tokens: totalIn } : {}),
+                  ...(totalOut !== undefined ? { output_tokens: totalOut } : {})
+                }
               }
-            }
-          : {}),
-        changes: patchStats
-          ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
-          : undefined,
-        ...(validationEnabled
-          ? {
-              validation: {
-                ok: false,
-                commands: validationCommands
+            : {}),
+          retrieval: {
+            strategy: trace.retrieval.strategy,
+            selected_units: trace.retrieval.selected_units,
+            skipped_units: trace.retrieval.skipped_units,
+            truncated: trace.retrieval.truncated
+          },
+          token_budget: trace.budget,
+          token_usage: trace.prompt.token_usage,
+          ...(trace.cost.estimated ? { cost_estimate: trace.cost.estimated } : {}),
+          ...(trace.cost.actual ? { cost_actual: trace.cost.actual } : {}),
+          cache_effectiveness: trace.retrieval.cache,
+          waste_drivers: trace.optimization.waste_drivers,
+          optimization: summarizeOptimization(trace),
+          changes: patchStats
+            ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
+            : undefined,
+          ...(validationEnabled
+            ? {
+                validation: {
+                  ok: false,
+                  commands: validationCommands
+                }
               }
-            }
-          : {}),
-        error: failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed'
-      };
-      await writeRunEvidence(repoRoot, runId, {
-        workspace,
-        ...(deterministicPlan ? { plan: deterministicPlan } : {}),
-        steps: evidenceSteps,
-        commands: commandEvidence
-      });
-      await writeRunSummary(repoRoot, finalSummary);
-      await appendRunEvent(repoRoot, runId, {
-        type: 'run_failed',
-        ...(validationEnabled ? { validation_ok: false } : { validation_skipped: true })
-      });
-      getFeedbackLoop().recordOutcome({
-        generationId: runId,
-        taskTitle: options.requirement.slice(0, 100),
-        strategy: 'other',
-        moduleKind: 'other',
-        status: 'failure',
-        qualityScore: 0,
-        revisionCount: repairCount,
-        totalTokensUsed: (totalIn || 0) + (totalOut || 0),
-        durationMs: Date.now() - Date.parse(createdAt),
-        violations: [],
-        errorPatterns: [failedCommand?.command || 'Unknown error'],
-        successfulPatterns: [],
-        timestamp: nowIso(),
-      });
-      await memoryManager.recordOutcome({
-        requirement: options.requirement,
-        ok: false,
-        summary: 'Failed validation steps, exceeded max repairs.',
-        filesModified: patchStats ? [...snapshots.keys()] : [],
-        llmCalls: step + 1,
-        durationMs: Date.now() - Date.parse(createdAt),
-        errors: [failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed'],
-        lessons: ['Agent patch failed validation commands.'],
-      });
-      safeReportProgress(options.progress, { phase: 'failed', pct: 100, message: finalSummary.error ?? 'failed' });
-      return { ok: false, runId, runDir: dir, summary: finalSummary };
-    }
+            : {}),
+          error: failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed'
+        };
+        await writeRunEvidence(repoRoot, runId, {
+          workspace,
+          ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+          steps: evidenceSteps,
+          commands: commandEvidence
+        });
+        await writeRunIntelligenceArtifacts({
+          projectRoot: repoRoot,
+          runId,
+          trace,
+          contextPackage,
+          summary: finalSummary
+        });
+        await writeRunSummary(repoRoot, finalSummary);
+        await appendRunEvent(repoRoot, runId, {
+          type: 'run_failed',
+          ...(validationEnabled ? { validation_ok: false } : { validation_skipped: true })
+        });
+        if (taskSessionId) {
+          const failureProtocolEvents: ProtocolEventType[] = ['changes_executed'];
+          if (validationEnabled) failureProtocolEvents.push('tests_run');
+          await closeTaskSession(
+            {
+              id: taskSessionId,
+              success: false,
+              context_ids: contextPackage.units.map((entry) => entry.unit.id),
+              protocol_events: failureProtocolEvents,
+              notes: finalSummary.error
+            },
+            { projectRoot: repoRoot }
+          ).catch(() => undefined);
+          await recordProductivityEvent(
+            {
+              type: 'task_close',
+              session_id: taskSessionId,
+              task: options.requirement,
+              ...(validationCommands.length > 0
+                ? { command_count: validationCommands.length }
+                : {}),
+              metadata: {
+                run_id: runId,
+                status: 'failed',
+                model: llmModel ?? options.model ?? 'unknown'
+              }
+            },
+            { projectRoot: repoRoot, enabled: analyticsEnabled }
+          ).catch(() => undefined);
+        }
+        getFeedbackLoop().recordOutcome({
+          generationId: runId,
+          taskTitle: options.requirement.slice(0, 100),
+          strategy: 'other',
+          moduleKind: 'other',
+          status: 'failure',
+          qualityScore: 0,
+          revisionCount: repairCount,
+          totalTokensUsed: (totalIn || 0) + (totalOut || 0),
+          durationMs: Date.now() - Date.parse(createdAt),
+          violations: [],
+          errorPatterns: [failedCommand?.command || 'Unknown error'],
+          successfulPatterns: [],
+          timestamp: nowIso()
+        });
+        await memoryManager.recordOutcome({
+          requirement: options.requirement,
+          ok: false,
+          summary: 'Failed validation steps, exceeded max repairs.',
+          filesModified: patchStats ? [...snapshots.keys()] : [],
+          llmCalls: step + 1,
+          durationMs: Date.now() - Date.parse(createdAt),
+          errors: [failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed'],
+          lessons: ['Agent patch failed validation commands.']
+        });
+        safeReportProgress(options.progress, {
+          phase: 'failed',
+          pct: 100,
+          message: finalSummary.error ?? 'failed'
+        });
+        return { ok: false, runId, runDir: dir, summary: finalSummary, trace };
+      }
 
       // Repair cycle.
       repairCount += 1;

@@ -1,91 +1,86 @@
-# Context-Aware Development (ContextOS)
+# ContextOS
 
-Local-first research + tooling for **persistent, validated, context-aware software development** with AI agents.
+ContextOS is a local-first, CLI-first developer product for AI-assisted coding workflows.
 
-This repository contains:
+The core promise is explicit: ContextOS helps solo developers cut agent token waste through context selection, prompt compression, cache reuse, run tracing, and budget enforcement.
 
-- **Research infrastructure** (`agent-cognition-research/`) describing theory, protocols, registries, and experimental framing.
-- A working **MVP product surface**: the `cad` CLI + a minimal VS Code extension scaffold + a small SDK.
+The flagship surface is the `cad` CLI plus the TypeScript SDK. The VS Code extension, Cloud control plane, research corpus, and Python labs runtime remain active in this repository, but they are treated as secondary lanes instead of the first-run definition of product health.
 
-> Core problem: agents forget why things exist, what they already built, and what success means.
+## Product Pillars
 
-## Table of Contents
+- `Retrieve`: deterministic context packaging with token-aware budgets, retrieval diagnostics, cache reuse, and feedback-driven tuning.
+- `Run`: review-first local agent execution with staged worktrees, validation, task sessions, and versioned run artifacts under `.cad/runs/`.
+- `Optimize`: token/cost profiling, waste attribution, optimization recommendations, and local value scoreboards.
 
-- [What This Project Is](#what-this-project-is)
-- [Repository Layout](#repository-layout)
-- [Quickstart](#quickstart)
-- [The “Data” in This Repo](#the-data-in-this-repo)
-- [`cad` CLI (MVP)](#cad-cli-mvp)
-- [VS Code Extension (Scaffold)](#vs-code-extension-scaffold)
-- [Agent SDK (`cad-sdk`)](#agent-sdk-cad-sdk)
-- [Reproducibility](#reproducibility)
-- [Documentation](#documentation)
-- [Project Status](#project-status)
-- [License](#license)
+## Secondary Lanes
 
-## What This Project Is
+- `cloud-control-plane`: optional hosted control plane for project sync, runners, artifacts, usage, and billing.
+- `ide`: VS Code wrapper over stable CLI commands.
+- `website-docs`: product docs, architecture, references, and marketing site.
+- `research`: theory, protocols, registries, and reproducibility corpus under `agent-cognition-research/`, plus generated case-study artifacts under `research/`.
+- `labs-python`: separate experimental Python runtime lane under `platform/`.
 
-ContextOS treats **context as a managed asset**:
+## Stable v1 Contracts
 
-- **Context units** are atomic, scoped, sourced, decision-shaping statements stored as YAML documents.
-- **Goals** are “control signals” for agent behavior, stored as a validated registry.
-- **Decisions** preserve rationale and alternatives so work compounds instead of resetting.
-- **Invariants** constrain agent actions and prevent regressions.
-- **Components** provide a living architecture map for discovery and dependency discipline.
-- **Iterations** capture work units and state transitions for long-horizon continuity.
+- `cad` command groups and JSON envelopes
+- SDK exports from `context-aware-development`
+- Local run artifacts for staged local-agent runs
+- Cloud v3 request/response contracts for new feature work
 
-This is not a machine-learning training repository. There is **no model training pipeline** here. The “inference-like” workflows are retrieval and ranking of stored context (e.g., `cad ctx package`, `cad ctx semsearch`).
+## Experimental v1 Contracts
 
-## Repository Layout
-
-| Path                        | Purpose                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `agent-cognition-research/` | Theory + protocols + registries + research agenda (cognitive infrastructure) |
-| `Context/`                  | Live, file-backed context unit store (YAML docs in `.md` files)              |
-| `Iterations/`               | Iteration memory store (YAML records + generated index)                      |
-| `src/`                      | TypeScript source for CLI, stores, retrieval, analytics, bundling, SDK       |
-| `schemas/`                  | JSON Schema artifacts (currently: context unit schema)                       |
-| `test/`                     | `vitest` test suite for stores + retrieval + metrics                         |
-| `context-ide/vscode/`       | VS Code extension scaffold that shells out to `cad`                          |
+- kernel orchestration path in `src/agent/kernel/`
+- advanced autonomous agent path
+- daemon-driven IDE behaviors and proactive panels
+- Python labs runtime APIs under `platform/`
 
 ## Quickstart
 
-Prereqs:
+Core localhost prerequisites:
 
-- Node.js (**>= 20**; CI runs Node **20** and **22**)
+- Node.js 20+
 - npm
+- Git for staged local-agent runs
+
+Optional prerequisites:
+
+- Python 3.11+ for the labs smoke test
+- Docker Desktop running, plus either a global Supabase CLI or the ability to resolve `npx supabase`, for `cad local up`
 
 ```powershell
 npm ci
 npm run build
-
-# Sanity checks (schema + indexes + registry consistency)
-node dist/cli.js check
-
-# Run test suite
 npm test
-
-# Run full local quality gate (format, lint, build, checks, tests, coverage, eval, pack)
-npm run local:verify
+node dist/cli.js doctor --json
+node dist/cli.js check
 ```
 
-## The “Data” in This Repo
+Canonical localhost flow:
 
-This repo’s primary “dataset” is its **structured Markdown/YAML stores**:
+```powershell
+node dist/cli.js demo seed --json
+node dist/cli.js ctx package --task "Trace token hotspots in local agent runs and imported sessions" --budget-tokens 1200 --format summary
+node dist/cli.js agent local profile --requirement "Add a smoke test for package install" --budget-tokens 1200 --json
+node dist/cli.js agent local run --requirement "Add a smoke test for package install" --budget-tokens 1200 --emit-trace --json
+node dist/cli.js optimize report --id <run-id>
+node dist/cli.js optimize compare --before demo_codex_prefix --after <run-id>
+node dist/cli.js ui --id <run-id>
+node dist/cli.js metrics --agent-cost --json
+```
 
-- Context units in `Context/` (validated against `src/context-engine/contextUnitSchema.ts`)
-- Registries in `agent-cognition-research/registries/` (YAML code fences with strict parsing rules)
-- Iteration records in `Iterations/units/` (YAML docs validated by `src/iteration-memory/iterationSchema.ts`)
+Secondary lane verification:
 
-Treat these files as first-class source code: they are versioned, validated, and consumed by tooling.
+```powershell
+npm run vscode:package
+npm run website:build
+npm run cloud:web:typecheck
+npm run cloud:worker:test
+npm run labs:python:smoke
+```
 
-## `cad` CLI (MVP)
+## Install And Use
 
-`cad` is the ContextOS CLI. It provides CRUD + validation + indexing + retrieval over the core stores.
-
-### Install & Run
-
-For production usage, install the published package and run `cad`:
+For packaged usage:
 
 ```powershell
 npm i -g context-aware-development
@@ -93,287 +88,99 @@ cad --help
 cad check
 ```
 
-For development, the CLI is built from TypeScript into `dist/`:
-
-```powershell
-npm run build
-node dist/cli.js --help
-```
-
-There is also a dev-mode runner:
-
-```powershell
-npx tsx src/cli.ts --help
-```
-
-### Important npm flag note
-
-On some npm versions, `npm run` may treat `--flag` arguments as npm config and strip them.
-If you need CLI flags (e.g., `--json`, `ctx package --task`, `--format`), prefer:
-
-- `npx tsx src/cli.ts ...` (dev), or
-- `node dist/cli.js ...` (after `npm run build`)
-
-Or use an extra `--` before flags:
-
-- `npm run cad -- ctx list -- --json`
-- `npm run cad -- ctx package -- --task "..." --goal GOAL-001 --format summary`
-
-### Common commands
-
-If you installed globally, use `cad ...`. If you're running from a repo checkout, replace `cad` with `node dist/cli.js` (after `npm run build`).
-
-```powershell
-# context (Context/)
-cad ctx list
-cad ctx validate
-cad ctx index
-cad ctx package --task "Add invariant check" --format summary
-cad ctx package --task "Tune retrieval" --diagnostics --json
-cad ctx semsearch "goal alignment" --limit 10
-cad ctx semsearch "goal alignment" --backend embedding --embed-provider openai --embed-model text-embedding-3-small --limit 10
-cad ctx embed warm --provider openai --model text-embedding-3-small
-cad ctx eval --suite docs/eval/suites/retrieval-core.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.json
-cad ctx eval --suite docs/eval/suites/retrieval-solo-workflows.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.solo.json
-cad ctx eval --suite docs/eval/suites/retrieval-productivity.yml --mode package --top-k 10 --out docs/eval/latest/retrieval-report.productivity.json
-cad ctx tune --suite docs/eval/suites/retrieval-core.yml docs/eval/suites/retrieval-solo-workflows.yml docs/eval/suites/retrieval-productivity.yml --mode package --objective worst_suite_recall --top-k 10 --out docs/eval/latest/retrieval-tune.multi.json
-cad ctx suggest --from-diff
-cad ctx suggest list --status open
-cad ctx feedback add --task "Refactor retrieval" --accepted CTX-012 --rejected CTX-004 --strategy hybrid-v2
-cad ctx doctor --json
-
-# local agent (review-first; writes artifacts to .cad/runs/<runId>/, does not apply by default)
-cad agent local run --requirement "Make local agent runs review-first by default"
-cad agent local list --limit 10
-cad agent local diff --id <runId>
-cad agent local apply --id <runId>
-cad agent local eval --suite docs/eval/suites/agent-local-smoke.yml --json
-
-# goals / decisions / invariants / components
-cad goal validate
-cad dec validate
-cad inv check
-cad comp validate
-cad comp audit
-cad comp graph --format mermaid --out docs/component-graph.mmd
-
-# analytics
-cad metrics
-
-# sharing (multi-agent bundle)
-cad bundle export --out cad-bundle.json
-cad bundle import --from cad-bundle.json --dry-run
-```
-
-See `docs/CLI_REFERENCE.md` for the full command reference.
-
-## VS Code Extension (Scaffold)
-
-The repo includes a minimal VS Code extension scaffold in `context-ide/vscode/` that shells out to the local `cad` CLI.
-
-```powershell
-npm run vscode:build
-```
-
-To run/debug:
-
-- Open this repo in VS Code
-- Run **Run ContextOS VS Code Extension** from the Run & Debug panel (uses `.vscode/launch.json`)
-
-Extension commands:
-
-- ContextOS: Run Invariant Check
-- ContextOS: Run Local Agent (Staged)
-- ContextOS: List Local Runs
-- ContextOS: Show Run Diff
-- ContextOS: Apply Run Patch
-- ContextOS: Search Context Units
-- ContextOS: Show Metrics
-- ContextOS: Build Context Package
-- ContextOS: Build Context Package for Active File
-- ContextOS: Open Context Index
-- ContextOS: Generate Context Suggestions
-- ContextOS: Apply Context Suggestion
-- ContextOS: Record Retrieval Feedback
-
-Configuration:
-
-- `contextos.cadCommand`: optional path to `cad` (otherwise uses `dist/cli.js` or `node_modules/.bin/cad` in the workspace).
-
-## Agent SDK (`cad-sdk`)
-
-`src/cad-sdk/` is a minimal, dependency-light SDK intended for integrating ContextOS into agent runtimes.
-
-Key type:
-
-- `ContextProvider` (mirrors `cad ctx package` retrieval logic programmatically)
-
-Example (TypeScript):
+For programmatic usage:
 
 ```ts
 import { ContextProvider } from 'context-aware-development';
 
 const provider = new ContextProvider({ projectRoot: process.cwd() });
-const text = await provider.buildPackageText({ task: 'goal alignment', format: 'summary' });
-console.log(text);
+const profile = await provider.profileLocalRun({
+  task: 'Trace the local agent execution flow',
+  budgetTokens: 1200,
+  modelPreference: 'balanced'
+});
+
+console.log(profile.optimization.recommendations);
 ```
 
-See `docs/API_REFERENCE.md` for the full SDK surface.
+## Provider Secrets
 
-## Reproducibility
+The core CLI/SDK lane resolves secrets in this order:
 
-This project is designed to be local-first and deterministic:
+1. environment variables
+2. `.cad/secrets.json`
+3. provider-specific defaults only when a provider does not require credentials
 
-- registries are plain Markdown + YAML,
-- validation is strict (`zod` schemas),
-- “semantic” search uses deterministic feature hashing (no remote embedding calls).
+Start from the checked-in template:
 
-Recommended reproducibility checks:
+- `.cad/secrets.example.json`
 
-```powershell
-npm ci
-npm run build
-node dist/cli.js check
-npm test
-```
+Copy it to `.cad/secrets.json`, fill only the provider keys you actually use, and keep that file untracked.
 
-See `docs/REPRODUCIBILITY.md` for a complete report and step-by-step procedure.
+## Shipping Boundaries
+
+The root npm package intentionally ships the CLI and SDK entrypoints built from:
+
+- `src/cli.ts`
+- `src/cad-sdk/index.ts`
+
+Other active surfaces are kept in their own app/package boundaries:
+
+- `cloud/apps/web/`
+- `cloud/apps/worker/`
+- `context-ide/vscode/`
+- `website/`
+- `platform/`
+
+If code is active and not part of the root shipped artifact, it should live behind one of those explicit boundaries and carry its own CI gate.
+
+## Repository Map
+
+| Path                        | Role                                                       |
+| --------------------------- | ---------------------------------------------------------- |
+| `src/`                      | core CLI, SDK, retrieval, local agent, runtime support     |
+| `packages/`                 | internal TypeScript packages bundled into the root release |
+| `cloud/`                    | optional Cloud control plane and OpenAPI contracts         |
+| `context-ide/vscode/`       | VS Code wrapper for stable CLI workflows                   |
+| `website/`                  | docs site and landing page                                 |
+| `agent-cognition-research/` | theory and reproducibility corpus                          |
+| `research/`                 | generated paper, diagrams, and measured release results    |
+| `platform/`                 | experimental Python labs/runtime lane                      |
+| `docs/`                     | architecture, API reference, operations, release evidence  |
+| `scripts/`                  | generation, verification, release, and docs tooling        |
+
+## Release Discipline
+
+The repository now carries one CI workflow and one release/deploy workflow. The release bar covers:
+
+- root format, lint, typecheck, build, tests, and coverage
+- docs generation and docs tests by default
+- `npm pack` verification plus install-from-package smoke
+- VS Code extension packaging smoke
+- website typecheck/build smoke
+- cloud web and worker typecheck/tests
+- dependency audit and license metadata checks
+- Python labs smoke test
+- cloud container build and health probes during release
 
 ## Documentation
 
-Start here:
+Start with:
 
-- `docs/README.md`
-
-Most used:
-
+- `docs/GETTING_STARTED.md`
 - `docs/ARCHITECTURE.md`
+- `docs/TOKEN_INTELLIGENCE.md`
+- `docs/LOCAL_AGENT_WALKTHROUGH.md`
+- `docs/TRACE_SCHEMA.md`
 - `docs/CLI_REFERENCE.md`
-- `docs/SCHEMA_REFERENCE.md`
-- `docs/DEVELOPER_GUIDE.md`
-- `docs/BOOTSTRAP.md`
-- `docs/ROADMAP.md`
-
-Navigation / learning:
-
-- `docs/REPO_TOUR.md`
-- `docs/FILE_CATALOG.md`
+- `docs/API_REFERENCE.md`
+- `docs/DAEMON_PROTOCOL.md`
 - `docs/FILE_INVENTORY.md`
-- `docs/LEARNING_PATH.md`
-- `docs/TROUBLESHOOTING.md`
-
-## Project Status
-
-- The CLI + stores + validations + local retrieval are implemented and tested.
-- Proactive context suggestion workflows (`cad ctx suggest ...`) are implemented with explicit apply/dismiss lifecycle.
-- Retrieval feedback capture and feedback-aware tuning are implemented (`cad ctx feedback ...`, `cad ctx tune --feedback-file ...`).
-- Context quality guardrails are implemented (`cad ctx doctor`).
-- Iteration memory includes committed, validated records under `Iterations/units/` for deterministic adoption and release evidence workflows.
-- VS Code extension is a scaffold and shells out to `cad` (thin wrapper; logic stays in CLI/stores).
+- `cloud/README.md`
+- `context-ide/vscode/README.md`
+- `platform/README.md`
+- `research/README.md`
 
 ## License
 
-MIT (see `LICENSE`).
-
-## Legacy README (Archive)
-
-The repository’s original short-form root README (prior to the CLI/tooling expansion) is preserved in:
-
-- `docs/archive/README_legacy_2026-01-30.md`
-
----
-
-## Learning Notes (Added)
-
-### A mental model that matches the implementation
-
-ContextOS is easiest to understand if you separate three layers:
-
-1. **Stores (machine-parsed)**: the “memory” the tooling operates on (YAML-in-`.md`).
-2. **Tooling (CLI + SDK)**: deterministic operations over those stores.
-3. **Governance (checks + evals + evidence)**: automated gates that prevent drift and regressions.
-
-```text
-                (1) Stores (authoritative)
-  ┌──────────────────────────────────────────────┐
-  │ Context/                agent-cognition-...  │
-  │ - seed_context.md       - registries/*.md    │
-  │ - units/CTX-###.md      Iterations/units/*   │
-  └───────────────┬──────────────────────────────┘
-                  │ validate/index/retrieve
-                  v
-        (2) Tooling (deterministic)
-  ┌──────────────────────────────────────────────┐
-  │ cad CLI (dist/cli.js)    cad-sdk (ContextProvider) │
-  └───────────────┬──────────────────────────────┘
-                  │ verify/eval/evidence
-                  v
-          (3) Governance (gates)
-  ┌──────────────────────────────────────────────┐
-  │ cad check, npm test, docs:verify, eval gates │
-  └──────────────────────────────────────────────┘
-```
-
-Practical implication: when something “feels inconsistent”, ask which layer is out of date:
-
-- a store entry is wrong/stale,
-- the CLI/SDK behavior doesnâ€™t match the intended store contract,
-- a governance check is missing or too weak.
-
-### A concrete end-to-end workflow (what to do on a real task)
-
-Example scenario: you want to implement “prevent accidental edits to generated indexes”.
-
-1. **Start by retrieving context** (so you donâ€™t re-derive constraints):
-
-```powershell
-node dist/cli.js ctx package --task "Prevent accidental edits to generated indexes" --format summary
-```
-
-2. **Run the health gate** (so you start from a known-good baseline):
-
-```powershell
-node dist/cli.js check
-```
-
-3. **Do the code change**, then update memory artifacts as needed:
-
-- if your change introduces a new long-lived constraint: add an invariant (`cad inv ...` workflow),
-- if it explains a “why”: record a decision entry (decision history registry),
-- if itâ€™s a scoped “fact that enables future decisions”: add/update a context unit.
-
-4. **Regenerate what is designed to drift**:
-
-```powershell
-node dist/cli.js ctx index
-node dist/cli.js iter index
-```
-
-5. **Close the loop**:
-
-```powershell
-npm test
-node dist/cli.js check
-```
-
-### Common edge cases (these bite new contributors)
-
-- **Generated indexes are strict**: `Context/index.md` and `Iterations/index.md` must match deterministic generator output exactly; any hand edits will fail `cad check`.
-- **Some `.md` files are YAML-only**: `Context/units/*.md` and `Iterations/units/*.md` are parsed as YAML documents even though they have a Markdown extension; do not add Markdown prose.
-- **Registries are format-sensitive**: registry parsing uses marker/heading anchors and “first YAML fence after anchor” rules; adding a second `yaml` fence in the wrong place can break parsing.
-- **Budgets are in characters**: `cad ctx package --budget` applies to YAML size, which is not the same as “LLM tokens”; keep units concise and use links (`related:`) instead of duplication.
-
-### Learning exercise (10 minutes)
-
-1. Pick one context unit ID from `Context/index.md`.
-2. Run:
-
-```powershell
-node dist/cli.js ctx get CTX-007
-node dist/cli.js ctx package --task "What does this unit constrain?" --format summary --budget 2000
-```
-
-3. Answer (in your own notes):
-
-- what decision would be worse without this unit?
-- how would you know itâ€™s stale (what evidence/reference would drift)?
+MIT. See `LICENSE`.

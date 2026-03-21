@@ -86,6 +86,11 @@ describe('cad agent local run (mock provider)', () => {
     await fs.access(path.join(parsed.run_dir, 'events.jsonl'));
     await fs.access(path.join(parsed.run_dir, 'evidence.json'));
     await fs.access(path.join(parsed.run_dir, 'patch.diff'));
+    await fs.access(path.join(parsed.run_dir, 'trace.json'));
+    await fs.access(path.join(parsed.run_dir, 'budget.json'));
+    await fs.access(path.join(parsed.run_dir, 'retrieval.json'));
+    await fs.access(path.join(parsed.run_dir, 'cache.json'));
+    await fs.access(path.join(parsed.run_dir, 'optimization.json'));
 
     const indexNext = await fs.readFile(path.join(tmpRoot, 'src', 'index.ts'), 'utf8');
     expect(indexNext).toBe('export const meaning = 42;\n');
@@ -93,6 +98,30 @@ describe('cad agent local run (mock provider)', () => {
 
     const patchDiff = await fs.readFile(path.join(parsed.run_dir, 'patch.diff'), 'utf8');
     expect(patchDiff).toContain("export { hello } from './hello.js';");
+    const trace = JSON.parse(
+      await fs.readFile(path.join(parsed.run_dir, 'trace.json'), 'utf8')
+    ) as {
+      mode: string;
+      retrieval: { selected_units: number };
+      optimization: { recommendations: Array<{ title: string }> };
+    };
+    expect(trace.mode).toBe('run');
+    expect(trace.retrieval.selected_units).toBeGreaterThan(0);
+    expect(trace.optimization.recommendations.length).toBeGreaterThan(0);
+
+    const optimizeReport = JSON.parse(
+      (
+        await runNode([cli, 'optimize', 'report', '--id', parsed.run_id, '--json'], {
+          cwd: tmpRoot,
+          timeoutMs: 120_000
+        })
+      ).stdout
+    ) as {
+      run_id: string;
+      report: { recommended_profile: string };
+    };
+    expect(optimizeReport.run_id).toBe(parsed.run_id);
+    expect(optimizeReport.report.recommended_profile).toMatch(/safe|balanced|lean/);
 
     await runNode([cli, 'agent', 'local', 'apply', '--id', parsed.run_id, '--yes'], {
       cwd: tmpRoot,

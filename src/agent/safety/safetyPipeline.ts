@@ -15,12 +15,12 @@
 import {
   createDefaultGuardrailPipeline,
   type GuardrailContext,
-  type PipelineResult,
+  type PipelineResult
 } from './guardrails.js';
 import {
   HallucinationDetector,
   type HallucinationReport,
-  type ValidationContext,
+  type ValidationContext
 } from './hallucinationDetector.js';
 
 // ---------------------------------------------------------------------------
@@ -77,7 +77,7 @@ function fillGuardrailContext(partial: Partial<GuardrailContext>): GuardrailCont
     filesModified: partial.filesModified ?? [],
     linesAdded: partial.linesAdded ?? 0,
     linesRemoved: partial.linesRemoved ?? 0,
-    agentTier: partial.agentTier ?? 'free',
+    agentTier: partial.agentTier ?? 'free'
   };
 }
 
@@ -92,7 +92,7 @@ export class SafetyPipeline {
     checkImports: true,
     checkSymbols: true,
     checkApiConsistency: true,
-    checkPatterns: true,
+    checkPatterns: true
   });
 
   /**
@@ -129,13 +129,14 @@ export class SafetyPipeline {
     if (runHallucination && input.output.length > 0) {
       hallucinationResult = await this.hallucinationDetector.validate(
         input.output,
-        input.validationContext ?? {},
+        input.validationContext ?? {}
       );
       if (!hallucinationResult.passed) {
         for (const violation of hallucinationResult.violations) {
-          const tag = violation.severity === 'critical' || violation.severity === 'high'
-            ? '[BLOCKED]'
-            : '[WARN]';
+          const tag =
+            violation.severity === 'critical' || violation.severity === 'high'
+              ? '[BLOCKED]'
+              : '[WARN]';
           issues.push(`${tag} hallucination/${violation.type}: ${violation.message}`);
         }
       }
@@ -144,9 +145,10 @@ export class SafetyPipeline {
     const durationMs = Date.now() - start;
     const blocked = guardrailResult?.blocked === true;
     const hallucinationFailed =
-      hallucinationResult !== undefined && !hallucinationResult.passed &&
+      hallucinationResult !== undefined &&
+      !hallucinationResult.passed &&
       hallucinationResult.violations.some(
-        (v) => v.severity === 'critical' || v.severity === 'high',
+        (v) => v.severity === 'critical' || v.severity === 'high'
       );
 
     const safe = !blocked && !hallucinationFailed;
@@ -155,10 +157,8 @@ export class SafetyPipeline {
       safe,
       ...(guardrailResult !== undefined ? { guardrails: guardrailResult } : {}),
       ...(hallucinationResult !== undefined ? { hallucination: hallucinationResult } : {}),
-      summary: issues.length > 0
-        ? issues.join('\n')
-        : 'All safety checks passed.',
-      durationMs,
+      summary: issues.length > 0 ? issues.join('\n') : 'All safety checks passed.',
+      durationMs
     };
   }
 
@@ -166,7 +166,7 @@ export class SafetyPipeline {
    * Quick pre-flight check (guardrails only, no hallucination — faster).
    */
   async preFlightCheck(
-    guardrailContext: Partial<GuardrailContext>,
+    guardrailContext: Partial<GuardrailContext>
   ): Promise<{ safe: boolean; summary: string }> {
     const ctx = fillGuardrailContext(guardrailContext);
     const result = await this.guardrailPipeline.evaluate('', ctx);

@@ -219,7 +219,12 @@ async function writeIndexes(layout: {
   await iterationStore.writeIndex();
 }
 
-async function initializeScaffolding(
+function toManifestStorePath(projectRoot: string, storeRoot: string): string {
+  const relative = path.relative(projectRoot, storeRoot) || '.';
+  return relative.replaceAll('\\', '/');
+}
+
+export async function initializeScaffolding(
   layout: {
     projectRoot: string;
     contextRoot: string;
@@ -235,6 +240,18 @@ async function initializeScaffolding(
   const iterationsRoot = layout.iterationsRoot;
   const registriesRoot = layout.registriesRoot;
 
+  await writeProjectManifestIfMissing({
+    projectRoot,
+    manifest: {
+      schema_version: 1,
+      stores: {
+        context: toManifestStorePath(projectRoot, contextRoot),
+        iterations: toManifestStorePath(projectRoot, iterationsRoot),
+        registries: toManifestStorePath(projectRoot, registriesRoot)
+      }
+    }
+  });
+
   const cadDir = path.join(projectRoot, '.cad');
   const directories = [
     cadDir,
@@ -248,8 +265,8 @@ async function initializeScaffolding(
   await Promise.all(directories.map((dir) => fs.mkdir(dir, { recursive: true })));
 
   const files: FileSeed[] = [
-    { 
-      path: path.join(cadDir, 'config.yaml'), 
+    {
+      path: path.join(cadDir, 'config.yaml'),
       content: [
         '# ContextOS project configuration',
         '# Env vars (CAD_*) override these values. See docs/CLI_REFERENCE.md for details.',
@@ -265,17 +282,23 @@ async function initializeScaffolding(
         '# budgets:',
         '#   maxTokens: 16000',
         '#   maxUnits: 50',
-        '',
+        ''
       ].join('\n')
     },
     {
       path: path.join(cadDir, 'secrets.example.json'),
-      content: JSON.stringify({
-        _comment: 'Copy this file to secrets.json and fill in your API keys. Never commit secrets.json.',
-        OPENAI_API_KEY: '',
-        ANTHROPIC_API_KEY: '',
-        GEMINI_API_KEY: '',
-      }, null, 2) + '\n'
+      content:
+        JSON.stringify(
+          {
+            _comment:
+              'Copy this file to secrets.json and fill in your API keys. Never commit secrets.json.',
+            OPENAI_API_KEY: '',
+            ANTHROPIC_API_KEY: '',
+            GEMINI_API_KEY: ''
+          },
+          null,
+          2
+        ) + '\n'
     },
     { path: path.join(contextRoot, 'seed_context.md'), content: renderSeedContext(date) },
     { path: path.join(contextRoot, 'README.md'), content: renderContextReadme() },

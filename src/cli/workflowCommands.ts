@@ -144,7 +144,7 @@ function sleep(ms: number): Promise<void> {
 
 export function createWorkflowCommands(): Command {
   const cmd = new Command('workflow').description(
-    'Local-first workflow schedules and recurring autonomous runs'
+    '[experimental] Local-first workflow schedules and recurring autonomous runs'
   );
 
   cmd

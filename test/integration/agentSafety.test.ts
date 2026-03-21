@@ -6,11 +6,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-import {
-  AgentGuardrails,
-  getAgentGuardrails,
-  resetAgentGuardrails,
-} from '../../src/agent/safety/guardrails.js';
+import { resetAgentGuardrails } from '../../src/agent/safety/guardrails.js';
 
 describe('Agent Safety Guardrails', () => {
   beforeEach(() => {

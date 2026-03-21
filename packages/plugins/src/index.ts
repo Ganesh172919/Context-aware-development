@@ -11,4 +11,3 @@ export {
   type ValidationResult,
   checkCapabilityPolicy
 } from './manifest.js';
-

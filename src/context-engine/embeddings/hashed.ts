@@ -30,4 +30,3 @@ export function embedHashedNormalized(text: string, dims: number): Float32Array 
   for (let i = 0; i < v.length; i += 1) v[i] = v[i]! / norm;
   return v;
 }
-

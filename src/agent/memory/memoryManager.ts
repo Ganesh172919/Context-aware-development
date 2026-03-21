@@ -13,14 +13,8 @@
  */
 
 import path from 'node:path';
-import {
-  EpisodicMemory,
-  type Episode,
-} from './episodicMemory.js';
-import {
-  WorkingMemory,
-  type MemoryEntry,
-} from './workingMemory.js';
+import { EpisodicMemory, type Episode } from './episodicMemory.js';
+import { WorkingMemory, type MemoryEntry } from './workingMemory.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -67,11 +61,11 @@ export class MemoryManager {
   constructor(options: MemoryManagerOptions) {
     const memoryDir = path.join(options.projectRoot, '.cad', 'memory');
     this.working = new WorkingMemory({
-      maxTokenBudget: options.maxWorkingMemoryTokens ?? 50_000,
+      maxTokenBudget: options.maxWorkingMemoryTokens ?? 50_000
     });
     this.episodic = new EpisodicMemory(
       path.join(memoryDir, 'episodic.json'),
-      options.maxEpisodes ?? 500,
+      options.maxEpisodes ?? 500
     );
   }
 
@@ -103,7 +97,7 @@ export class MemoryManager {
     this.working.add({
       type: 'context',
       content: `REQUIREMENT: ${context.requirement}\n\nCONTEXT SUMMARY:\n${context.contextSummary}`,
-      relevance: 2.0,
+      relevance: 2.0
     });
 
     // Goals and invariants
@@ -111,14 +105,14 @@ export class MemoryManager {
       this.working.add({
         type: 'context',
         content: `ACTIVE GOALS: ${context.activatedGoals.join(', ')}`,
-        relevance: 1.8,
+        relevance: 1.8
       });
     }
     if (context.activatedInvariants?.length) {
       this.working.add({
         type: 'context',
         content: `INVARIANTS TO RESPECT: ${context.activatedInvariants.join(', ')}`,
-        relevance: 1.9,
+        relevance: 1.9
       });
     }
 
@@ -128,7 +122,7 @@ export class MemoryManager {
       this.working.add({
         type: 'context',
         content: `PAST LESSON: ${lesson}`,
-        relevance: 1.3,
+        relevance: 1.3
       });
     }
 
@@ -139,13 +133,13 @@ export class MemoryManager {
       this.working.add({
         type: 'context',
         content: `SIMILAR PAST TASK [${tag}]: ${ep.requirement}\nOUTCOME: ${ep.summary}`,
-        relevance: 1.1,
+        relevance: 1.1
       });
     }
 
     return {
       lessonsLoaded: lessons.length,
-      similarEpisodesFound: similar.length,
+      similarEpisodesFound: similar.length
     };
   }
 
@@ -163,7 +157,7 @@ export class MemoryManager {
     toolName: string,
     params: unknown,
     result: string,
-    success: boolean,
+    success: boolean
   ): MemoryEntry {
     return this.working.addToolResult(toolName, params, result, success);
   }
@@ -171,11 +165,7 @@ export class MemoryManager {
   /**
    * Record a decision into working memory.
    */
-  recordDecision(
-    decision: string,
-    alternatives: string[],
-    chosen: string,
-  ): MemoryEntry {
+  recordDecision(decision: string, alternatives: string[], chosen: string): MemoryEntry {
     return this.working.addDecision(decision, alternatives, chosen);
   }
 
@@ -205,7 +195,7 @@ export class MemoryManager {
       qualityScore: outcome.ok ? 80 : 20,
       errors: outcome.errors,
       lessons: outcome.lessons,
-      tags: outcome.tags ?? [],
+      tags: outcome.tags ?? []
     });
 
     return episode;
@@ -218,7 +208,7 @@ export class MemoryManager {
     return {
       working: this.working.getStats(),
       episodic: this.episodic.getStats(),
-      successRate: this.episodic.getSuccessRate(),
+      successRate: this.episodic.getSuccessRate()
     };
   }
 }

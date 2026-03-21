@@ -106,7 +106,9 @@ export async function runAgentEvalSuite(options: {
         const patchDiff = await fs
           .readFile(path.join(run.runDir, 'patch.diff'), 'utf8')
           .catch(() => '');
-        const missing = expected.expected_patch_contains.filter((needle) => !patchDiff.includes(needle));
+        const missing = expected.expected_patch_contains.filter(
+          (needle) => !patchDiff.includes(needle)
+        );
         checks.expected_patch_contains = { ok: missing.length === 0, missing };
       }
     }
@@ -142,4 +144,3 @@ export async function runAgentEvalSuite(options: {
     cases: results
   };
 }
-

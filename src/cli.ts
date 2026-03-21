@@ -52,10 +52,15 @@ import { createBillingCommands } from './cli/billingCommands.js';
 import { createPluginsCommands } from './cli/pluginsCommands.js';
 import { createAdminCommands } from './cli/adminCommands.js';
 import { createCostCommands } from './cli/costCommands.js';
+import { createOptimizeCommands } from './cli/optimizeCommands.js';
 import { createWorkflowCommands } from './cli/workflowCommands.js';
 import { createLocalCommands } from './cli/localCommands.js';
 import { createRunnerCommands } from './cli/runnerCommands.js';
 import { createDaemonCommands } from './cli/daemonCli.js';
+import { createDoctorCommands } from './cli/doctorCommands.js';
+import { createDemoCommands } from './cli/demoCommands.js';
+import { createIngestCommands } from './cli/ingestCommands.js';
+import { createUiCommands } from './cli/uiCommands.js';
 import { toCliError, writeCliError } from './cli/errorEnvelope.js';
 import { resolveCachePolicy } from './runtime/cachePolicy.js';
 
@@ -93,7 +98,7 @@ export function createProgram(options: { version: string }): Command {
 
   // Minimal CLI bootstrap — no server infrastructure needed for CLI commands.
   // Stores, caches, and providers are already lazy-initialized on first use.
-  program.hook('preAction', async () => {
+  program.hook('preAction', () => {
     const opts = program.opts<{ cachePolicy?: string }>();
     if (opts.cachePolicy !== undefined) {
       process.env.CAD_CACHE_POLICY = resolveCachePolicy(opts.cachePolicy);
@@ -125,10 +130,15 @@ export function createProgram(options: { version: string }): Command {
   program.addCommand(createPluginsCommands());
   program.addCommand(createAdminCommands());
   program.addCommand(createCostCommands());
+  program.addCommand(createOptimizeCommands());
   program.addCommand(createWorkflowCommands());
   program.addCommand(createLocalCommands());
   program.addCommand(createRunnerCommands());
   program.addCommand(createDaemonCommands());
+  program.addCommand(createDoctorCommands());
+  program.addCommand(createDemoCommands());
+  program.addCommand(createIngestCommands());
+  program.addCommand(createUiCommands());
 
   program
     .command('check')
@@ -157,11 +167,9 @@ const isDirectRun =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isDirectRun) {
-  runCli(process.argv)
-    .catch((err) => {
-      const cliError = toCliError(err);
-      writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
-      process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
-    });
+  runCli(process.argv).catch((err) => {
+    const cliError = toCliError(err);
+    writeCliError(cliError, { includeStack: Boolean(process.env.CAD_DEBUG) });
+    process.exitCode = process.exitCode && process.exitCode !== 0 ? process.exitCode : 1;
+  });
 }
-

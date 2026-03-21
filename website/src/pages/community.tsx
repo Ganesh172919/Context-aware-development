@@ -107,7 +107,7 @@ export default function CommunityPage(): ReactNode {
               <a className="cos-btn cos-btn--cta" href="https://github.com/Ganesh172919/Context-aware-development">
                 🐙 Star on GitHub
               </a>
-              <Link className="cos-btn cos-btn--secondary" to="/docs/CONTRIBUTING">
+              <Link className="cos-btn cos-btn--secondary" to="/project/CONTRIBUTING">
                 🤝 Contribute
               </Link>
             </div>
@@ -226,7 +226,7 @@ export default function CommunityPage(): ReactNode {
               <a className="cos-btn cos-btn--cta" href="https://github.com/Ganesh172919/Context-aware-development">
                 🐙 GitHub
               </a>
-              <Link className="cos-btn cos-btn--secondary" to="/docs/CONTRIBUTING">
+              <Link className="cos-btn cos-btn--secondary" to="/project/CONTRIBUTING">
                 📖 Contributing Guide
               </Link>
             </div>

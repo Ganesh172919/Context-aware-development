@@ -103,6 +103,7 @@ async function ensureWebDependencies(webDir: string): Promise<void> {
 
 async function writeWebEnvFile(options: {
   webDir: string;
+  projectRoot: string;
   supabase: SupabaseStatus;
   internalToken: string;
 }): Promise<string> {
@@ -115,6 +116,7 @@ async function writeWebEnvFile(options: {
   lines.push('CONTEXTOS_DEV_MODE=1');
   lines.push('CONTEXTOS_DEV_ORG_ID=00000000-0000-0000-0000-000000000001');
   lines.push('CONTEXTOS_INTERNAL_API_TOKEN=' + options.internalToken);
+  lines.push('CONTEXTOS_PROJECT_ROOT=' + options.projectRoot);
   lines.push('');
   await atomicWriteFile(envPath, `${lines.join('\n')}\n`, { encoding: 'utf8' });
   return envPath;
@@ -185,6 +187,12 @@ async function spawnDetached(options: {
 function defaultRunnerName(): string {
   const host = os.hostname().trim();
   return `cad-local-runner-${host.length > 0 ? host : 'local'}`;
+}
+
+async function verifyProcessStayedAlive(pid: number, graceMs = 2000): Promise<boolean> {
+  if (pid <= 0) return false;
+  await new Promise((resolve) => setTimeout(resolve, graceMs));
+  return isProcessAlive(pid);
 }
 
 async function writeRunnerBackupIfNeeded(options: {
@@ -500,7 +508,12 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
     }
 
     const internalToken = randomToken();
-    await writeWebEnvFile({ webDir, supabase: supabaseResult.status, internalToken });
+    await writeWebEnvFile({
+      webDir,
+      projectRoot,
+      supabase: supabaseResult.status,
+      internalToken
+    });
 
     if (installWebDeps) {
       await ensureWebDependencies(webDir);
@@ -558,6 +571,9 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
       });
       if (worker.pid > 0) processes.push(worker);
       else warnings.push('Failed to start cloud worker loop.');
+      if (worker.pid > 0 && !(await verifyProcessStayedAlive(worker.pid))) {
+        warnings.push('Cloud worker exited during startup. Check .cad/local/cloud-worker.log.');
+      }
     }
 
     if (startRunner && linked.ok) {
@@ -584,6 +600,9 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
         });
         if (runner.pid > 0) processes.push(runner);
         else warnings.push('Failed to start local runner daemon.');
+        if (runner.pid > 0 && !(await verifyProcessStayedAlive(runner.pid))) {
+          warnings.push('Runner exited during startup. Check .cad/local/runner.log.');
+        }
       }
     }
 

@@ -5,7 +5,7 @@
  *   Security → Alerting → SLO Monitoring → Dashboard → DR
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 
 describe('Production Infrastructure', () => {
   describe('Security Hardening', () => {
@@ -20,22 +20,21 @@ describe('Production Infrastructure', () => {
       const result = security.validateRequest({
         ip: '127.0.0.1',
         method: 'GET',
-        url: '/api/v1/health',
+        url: '/api/v1/health'
       });
       expect(result.valid).toBe(true);
     });
 
     it('should detect SQL injection patterns', async () => {
-      const { getSecurityHardening, resetSecurityHardening } = await import(
-        '../../src/security/securityHardening.js'
-      );
+      const { getSecurityHardening, resetSecurityHardening } =
+        await import('../../src/security/securityHardening.js');
       resetSecurityHardening();
       const security = getSecurityHardening();
 
       const result = security.validateRequest({
         ip: '10.0.0.1',
         method: 'GET',
-        url: "/api/v1/users?name=' OR 1=1 --",
+        url: "/api/v1/users?name=' OR 1=1 --"
       });
 
       expect(result.valid).toBe(false);
@@ -43,9 +42,7 @@ describe('Production Infrastructure', () => {
     });
 
     it('should sanitize XSS input', async () => {
-      const { getSecurityHardening } = await import(
-        '../../src/security/securityHardening.js'
-      );
+      const { getSecurityHardening } = await import('../../src/security/securityHardening.js');
       const security = getSecurityHardening();
 
       const sanitized = security.sanitizeInput('<script>alert("xss")</script>Hello');
@@ -56,9 +53,8 @@ describe('Production Infrastructure', () => {
 
   describe('Alert Engine', () => {
     it('should load alert engine with default rules', async () => {
-      const { getAlertEngine, resetAlertEngine, DEFAULT_ALERT_RULES } = await import(
-        '../../src/observability/alertRules.js'
-      );
+      const { getAlertEngine, resetAlertEngine, DEFAULT_ALERT_RULES } =
+        await import('../../src/observability/alertRules.js');
       resetAlertEngine();
       const engine = getAlertEngine();
 
@@ -72,9 +68,8 @@ describe('Production Infrastructure', () => {
     });
 
     it('should register notification handlers', async () => {
-      const { getAlertEngine, resetAlertEngine } = await import(
-        '../../src/observability/alertRules.js'
-      );
+      const { getAlertEngine, resetAlertEngine } =
+        await import('../../src/observability/alertRules.js');
       resetAlertEngine();
       const engine = getAlertEngine();
 
@@ -90,15 +85,14 @@ describe('Production Infrastructure', () => {
 
   describe('SLO Monitor', () => {
     it('should define and evaluate SLOs', async () => {
-      const { getSLOMonitor, resetSLOMonitor, SLO_TEMPLATES } = await import(
-        '../../src/observability/sloMonitor.js'
-      );
+      const { getSLOMonitor, resetSLOMonitor, SLO_TEMPLATES } =
+        await import('../../src/observability/sloMonitor.js');
       resetSLOMonitor();
       const slo = getSLOMonitor();
 
       slo.defineSLO('test-avail', {
         name: 'Test Availability',
-        ...SLO_TEMPLATES.apiAvailability,
+        ...SLO_TEMPLATES.apiAvailability
       });
 
       // Record some successful requests
@@ -113,9 +107,8 @@ describe('Production Infrastructure', () => {
 
   describe('Dashboard API', () => {
     it('should record metrics and produce snapshots', async () => {
-      const { getDashboardApi, resetDashboardApi } = await import(
-        '../../src/observability/dashboardApi.js'
-      );
+      const { getDashboardApi, resetDashboardApi } =
+        await import('../../src/observability/dashboardApi.js');
       resetDashboardApi();
       const dashboard = getDashboardApi();
 
@@ -132,9 +125,8 @@ describe('Production Infrastructure', () => {
 
   describe('Disaster Recovery', () => {
     it('should register backup jobs and check RPO compliance', async () => {
-      const { getDisasterRecovery, resetDisasterRecovery } = await import(
-        '../../src/infra/disasterRecovery.js'
-      );
+      const { getDisasterRecovery, resetDisasterRecovery } =
+        await import('../../src/infra/disasterRecovery.js');
       resetDisasterRecovery();
       const dr = getDisasterRecovery();
 
@@ -145,7 +137,7 @@ describe('Production Infrastructure', () => {
         destinations: ['s3'],
         retentionDays: 30,
         verifyAfter: true,
-        enabled: true,
+        enabled: true
       });
 
       const status = dr.getStatus();
@@ -158,9 +150,8 @@ describe('Production Infrastructure', () => {
     });
 
     it('should schedule and track DR drills', async () => {
-      const { getDisasterRecovery, resetDisasterRecovery } = await import(
-        '../../src/infra/disasterRecovery.js'
-      );
+      const { getDisasterRecovery, resetDisasterRecovery } =
+        await import('../../src/infra/disasterRecovery.js');
       resetDisasterRecovery();
       const dr = getDisasterRecovery();
 
@@ -174,9 +165,8 @@ describe('Production Infrastructure', () => {
 
   describe('Multi-Region', () => {
     it('should register regions and resolve routing', async () => {
-      const { getMultiRegionManager, resetMultiRegionManager } = await import(
-        '../../src/infra/multiRegion.js'
-      );
+      const { getMultiRegionManager, resetMultiRegionManager } =
+        await import('../../src/infra/multiRegion.js');
       resetMultiRegionManager();
       const mrm = getMultiRegionManager();
 
@@ -191,7 +181,7 @@ describe('Production Infrastructure', () => {
         replicationLagMs: 0,
         weight: 100,
         config: {},
-        lastHealthCheck: new Date().toISOString(),
+        lastHealthCheck: new Date().toISOString()
       });
 
       mrm.registerRegion({
@@ -205,7 +195,7 @@ describe('Production Infrastructure', () => {
         replicationLagMs: 150,
         weight: 80,
         config: {},
-        lastHealthCheck: new Date().toISOString(),
+        lastHealthCheck: new Date().toISOString()
       });
 
       expect(mrm.listRegions().length).toBe(2);
@@ -217,9 +207,8 @@ describe('Production Infrastructure', () => {
     });
 
     it('should handle failover', async () => {
-      const { getMultiRegionManager, resetMultiRegionManager } = await import(
-        '../../src/infra/multiRegion.js'
-      );
+      const { getMultiRegionManager, resetMultiRegionManager } =
+        await import('../../src/infra/multiRegion.js');
       resetMultiRegionManager();
       const mrm = getMultiRegionManager();
 
@@ -234,7 +223,7 @@ describe('Production Infrastructure', () => {
         replicationLagMs: 0,
         weight: 100,
         config: {},
-        lastHealthCheck: new Date().toISOString(),
+        lastHealthCheck: new Date().toISOString()
       });
 
       mrm.registerRegion({
@@ -248,7 +237,7 @@ describe('Production Infrastructure', () => {
         replicationLagMs: 100,
         weight: 80,
         config: {},
-        lastHealthCheck: new Date().toISOString(),
+        lastHealthCheck: new Date().toISOString()
       });
 
       // Trigger failover

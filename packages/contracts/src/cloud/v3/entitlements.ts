@@ -13,4 +13,3 @@ export const CloudEntitlementsSnapshotSchema = z
   .strict();
 
 export type CloudEntitlementsSnapshot = z.infer<typeof CloudEntitlementsSnapshotSchema>;
-

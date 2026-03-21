@@ -27,7 +27,7 @@ export const TierLimitsSchema = z.object({
   maxTeamMembers: z.number().int().min(-1).default(1),
   maxStorageMb: z.number().min(-1).default(100),
   auditLogRetentionDays: z.number().int().min(0).default(0),
-  slaPercent: z.number().min(0).max(100).default(0),
+  slaPercent: z.number().min(0).max(100).default(0)
 });
 export type TierLimits = z.infer<typeof TierLimitsSchema>;
 
@@ -40,7 +40,7 @@ export const TIER_DEFAULTS: Record<SubscriptionTier, TierLimits> = {
     maxTeamMembers: 1,
     maxStorageMb: 100,
     auditLogRetentionDays: 0,
-    slaPercent: 0,
+    slaPercent: 0
   },
   pro: {
     maxContextUnits: -1,
@@ -50,7 +50,7 @@ export const TIER_DEFAULTS: Record<SubscriptionTier, TierLimits> = {
     maxTeamMembers: 1,
     maxStorageMb: 5_000,
     auditLogRetentionDays: 7,
-    slaPercent: 0,
+    slaPercent: 0
   },
   team: {
     maxContextUnits: -1,
@@ -60,7 +60,7 @@ export const TIER_DEFAULTS: Record<SubscriptionTier, TierLimits> = {
     maxTeamMembers: -1,
     maxStorageMb: 50_000,
     auditLogRetentionDays: 30,
-    slaPercent: 99.5,
+    slaPercent: 99.5
   },
   enterprise: {
     maxContextUnits: -1,
@@ -70,15 +70,23 @@ export const TIER_DEFAULTS: Record<SubscriptionTier, TierLimits> = {
     maxTeamMembers: -1,
     maxStorageMb: -1,
     auditLogRetentionDays: 365,
-    slaPercent: 99.9,
-  },
+    slaPercent: 99.9
+  }
 };
 
 // ---------------------------------------------------------------------------
 // Logging
 // ---------------------------------------------------------------------------
 
-export const LogLevelSchema = z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']);
+export const LogLevelSchema = z.enum([
+  'trace',
+  'debug',
+  'info',
+  'warn',
+  'error',
+  'fatal',
+  'silent'
+]);
 export type LogLevel = z.infer<typeof LogLevelSchema>;
 
 export const LoggingConfigSchema = z.object({
@@ -88,7 +96,7 @@ export const LoggingConfigSchema = z.object({
   includeTimestamp: z.boolean().default(true),
   includeCorrelationId: z.boolean().default(true),
   redactSecrets: z.boolean().default(true),
-  maxMessageLength: z.number().int().min(100).default(10_000),
+  maxMessageLength: z.number().int().min(100).default(10_000)
 });
 export type LoggingConfig = z.infer<typeof LoggingConfigSchema>;
 
@@ -101,7 +109,7 @@ export const CacheConfigSchema = z.object({
   l1MaxEntries: z.number().int().min(0).default(500),
   l1TtlMs: z.number().int().min(0).default(5_000),
   l2TtlMs: z.number().int().min(0).default(300_000),
-  maxMemoryMb: z.number().min(0).default(80),
+  maxMemoryMb: z.number().min(0).default(80)
 });
 export type CacheConfig = z.infer<typeof CacheConfigSchema>;
 
@@ -119,7 +127,7 @@ export const AgentConfigSchema = z.object({
   enableMemoryPersistence: z.boolean().default(true),
   enableSafetyChecks: z.boolean().default(true),
   sandboxExecution: z.boolean().default(true),
-  maxTokenBudget: z.number().int().min(1000).default(100_000),
+  maxTokenBudget: z.number().int().min(1000).default(100_000)
 });
 export type AgentConfig = z.infer<typeof AgentConfigSchema>;
 
@@ -132,7 +140,7 @@ export const RateLimitConfigSchema = z.object({
   windowMs: z.number().int().min(1000).default(60_000),
   maxRequestsPerWindow: z.number().int().min(1).default(100),
   burstMultiplier: z.number().min(1).default(1.5),
-  keyStrategy: z.enum(['user', 'api-key', 'ip', 'combined']).default('combined'),
+  keyStrategy: z.enum(['user', 'api-key', 'ip', 'combined']).default('combined')
 });
 export type RateLimitConfig = z.infer<typeof RateLimitConfigSchema>;
 
@@ -143,12 +151,24 @@ export type RateLimitConfig = z.infer<typeof RateLimitConfigSchema>;
 export const SecurityConfigSchema = z.object({
   enableAuditLog: z.boolean().default(true),
   enableCsrf: z.boolean().default(true),
-  maxRequestBodyBytes: z.number().int().min(1024).default(10 * 1024 * 1024),
+  maxRequestBodyBytes: z
+    .number()
+    .int()
+    .min(1024)
+    .default(10 * 1024 * 1024),
   allowedOrigins: z.array(z.string()).default(['*']),
   apiKeyHashAlgorithm: z.enum(['sha256', 'sha512']).default('sha256'),
-  sessionTtlMs: z.number().int().min(60_000).default(24 * 60 * 60 * 1000),
+  sessionTtlMs: z
+    .number()
+    .int()
+    .min(60_000)
+    .default(24 * 60 * 60 * 1000),
   maxFailedAuthAttempts: z.number().int().min(1).default(5),
-  lockoutDurationMs: z.number().int().min(60_000).default(15 * 60 * 1000),
+  lockoutDurationMs: z
+    .number()
+    .int()
+    .min(60_000)
+    .default(15 * 60 * 1000)
 });
 export type SecurityConfig = z.infer<typeof SecurityConfigSchema>;
 
@@ -161,7 +181,7 @@ export const ObservabilityConfigSchema = z.object({
   enableMetrics: z.boolean().default(true),
   healthCheckIntervalMs: z.number().int().min(5000).default(30_000),
   metricsFlushIntervalMs: z.number().int().min(1000).default(10_000),
-  traceSamplingRate: z.number().min(0).max(1).default(0.1),
+  traceSamplingRate: z.number().min(0).max(1).default(0.1)
 });
 export type ObservabilityConfig = z.infer<typeof ObservabilityConfigSchema>;
 
@@ -178,7 +198,7 @@ export const QueueConfigSchema = z.object({
   maxRetryBackoffMs: z.number().int().min(1000).default(300_000),
   deadLetterAfterRetries: z.number().int().min(1).default(5),
   pollIntervalMs: z.number().int().min(100).default(5000),
-  jobTimeoutMs: z.number().int().min(5000).default(600_000),
+  jobTimeoutMs: z.number().int().min(5000).default(600_000)
 });
 export type QueueConfig = z.infer<typeof QueueConfigSchema>;
 
@@ -192,7 +212,7 @@ export const PluginConfigSchema = z.object({
   maxPlugins: z.number().int().min(0).default(20),
   timeoutMs: z.number().int().min(1000).default(30_000),
   allowNetworkAccess: z.boolean().default(false),
-  trustedPublishers: z.array(z.string()).default([]),
+  trustedPublishers: z.array(z.string()).default([])
 });
 export type PluginConfig = z.infer<typeof PluginConfigSchema>;
 
@@ -205,7 +225,7 @@ export const ServerConfigSchema = z.object({
   host: z.string().default('0.0.0.0'),
   corsEnabled: z.boolean().default(true),
   trustProxy: z.boolean().default(false),
-  gracefulShutdownMs: z.number().int().min(1000).default(30_000),
+  gracefulShutdownMs: z.number().int().min(1000).default(30_000)
 });
 export type ServerConfig = z.infer<typeof ServerConfigSchema>;
 
@@ -234,7 +254,7 @@ export const AppConfigSchema = z.object({
   observability: ObservabilityConfigSchema.default(DEFAULT_OBSERVABILITY),
   queue: QueueConfigSchema.default(DEFAULT_QUEUE),
   plugins: PluginConfigSchema.default(DEFAULT_PLUGINS),
-  server: ServerConfigSchema.default(DEFAULT_SERVER),
+  server: ServerConfigSchema.default(DEFAULT_SERVER)
 });
 export type AppConfig = z.infer<typeof AppConfigSchema>;
 

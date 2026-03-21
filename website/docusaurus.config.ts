@@ -6,7 +6,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'ContextOS',
-  tagline: 'Local-first cognitive infrastructure for context-aware development.',
+  tagline: 'CLI-first context infrastructure for real AI-assisted coding workflows.',
   favicon: 'img/favicon.ico',
 
   // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future

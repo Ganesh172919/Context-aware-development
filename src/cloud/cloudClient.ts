@@ -268,7 +268,11 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async createProject(name: string) {
-      const body = parseWithSchema(CloudV1.CloudCreateProjectRequestSchema, { name }, { label: 'createProject' });
+      const body = parseWithSchema(
+        CloudV1.CloudCreateProjectRequestSchema,
+        { name },
+        { label: 'createProject' }
+      );
       return await postJsonParsed('/api/v1/projects', body, CloudV1.CloudProjectSchema);
     },
 
@@ -334,12 +338,16 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
         v3Path: '/api/v3/agent/runs',
         version: input.apiVersion
       });
-      const body = parseWithSchema(CloudV3.CreateAgentRunRequestSchema, {
-        project_id: input.projectId,
-        requirement: input.requirement,
-        model_preference: input.modelPreference,
-        metadata: input.metadata
-      }, { label: 'createAgentRun' });
+      const body = parseWithSchema(
+        CloudV3.CreateAgentRunRequestSchema,
+        {
+          project_id: input.projectId,
+          requirement: input.requirement,
+          model_preference: input.modelPreference,
+          metadata: input.metadata
+        },
+        { label: 'createAgentRun' }
+      );
       return await postJsonParsed(runsPath, body, CloudV3.CreateAgentRunResponseSchema);
     },
 
@@ -377,7 +385,11 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async getUsageSummary(month?: string) {
-      return await getJsonWithQueryParsed('/api/v2/usage/summary', { month }, CloudV2.CloudUsageSummarySchema);
+      return await getJsonWithQueryParsed(
+        '/api/v2/usage/summary',
+        { month },
+        CloudV2.CloudUsageSummarySchema
+      );
     },
 
     async listUsageEvents(optionsInput) {
@@ -405,25 +417,32 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
         v3Path: '/api/v3/usage/events',
         version: optionsInput?.apiVersion
       });
-      const body = parseWithSchema(CloudV3.UsageEventIngestRequestSchema, {
-        project_id: input.projectId,
-        endpoint: input.endpoint,
-        idempotency_key: input.idempotencyKey,
-        status_code: input.statusCode,
-        request_count: input.requestCount,
-        input_tokens: input.inputTokens,
-        output_tokens: input.outputTokens,
-        compute_millis: input.computeMillis,
-        storage_bytes: input.storageBytes,
-        plugin_executions: input.pluginExecutions,
-        metadata: input.metadata,
-        occurred_at: input.occurredAt
-      }, { label: 'ingestUsageEvent' });
+      const body = parseWithSchema(
+        CloudV3.UsageEventIngestRequestSchema,
+        {
+          project_id: input.projectId,
+          endpoint: input.endpoint,
+          idempotency_key: input.idempotencyKey,
+          status_code: input.statusCode,
+          request_count: input.requestCount,
+          input_tokens: input.inputTokens,
+          output_tokens: input.outputTokens,
+          compute_millis: input.computeMillis,
+          storage_bytes: input.storageBytes,
+          plugin_executions: input.pluginExecutions,
+          metadata: input.metadata,
+          occurred_at: input.occurredAt
+        },
+        { label: 'ingestUsageEvent' }
+      );
       return await postJsonParsed(eventsPath, body, CloudV3.UsageEventIngestResponseSchema);
     },
 
     async getBillingSubscription() {
-      return await getJsonParsed('/api/v2/billing/subscription', CloudV2.CloudBillingSubscriptionSchema);
+      return await getJsonParsed(
+        '/api/v2/billing/subscription',
+        CloudV2.CloudBillingSubscriptionSchema
+      );
     },
 
     async getBillingUsage(optionsInput) {
@@ -438,7 +457,10 @@ export function createCloudClient(options: CloudClientOptions): CloudClient {
     },
 
     async getEntitlements() {
-      return await getJsonParsed('/api/v3/billing/entitlements', CloudV3.CloudEntitlementsSnapshotSchema);
+      return await getJsonParsed(
+        '/api/v3/billing/entitlements',
+        CloudV3.CloudEntitlementsSnapshotSchema
+      );
     },
 
     async listRecommendations(optionsInput) {

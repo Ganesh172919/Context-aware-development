@@ -36,6 +36,10 @@ export interface CadAgentRunOptions {
   /** Validation configuration. */
   validate?: boolean;
   validation?: string[];
+  analytics?: boolean;
+  budgetTokens?: number;
+  budgetUsd?: number;
+  maxContextUnits?: number;
   /** Progress callback. */
   progress?: (update: { phase: string; pct: number; message: string }) => void | Promise<void>;
 }
@@ -74,10 +78,16 @@ export class CadAgent {
       mode: options.mode ?? 'staged',
       validate: options.validate ?? true,
       validation: options.validation ?? [],
+      ...(options.analytics !== undefined ? { analytics: options.analytics } : {}),
+      ...(options.budgetTokens !== undefined ? { budgetTokens: options.budgetTokens } : {}),
+      ...(options.budgetUsd !== undefined ? { budgetUsd: options.budgetUsd } : {}),
+      ...(options.maxContextUnits !== undefined
+        ? { maxContextUnits: options.maxContextUnits }
+        : {}),
       ...(options.provider ? { provider: options.provider as any } : {}),
       ...(options.model ? { model: options.model } : {}),
       ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
-      ...(options.progress ? { progress: options.progress } : {}),
+      ...(options.progress ? { progress: options.progress } : {})
     };
 
     const result = await runLocalAgent(localOptions);
@@ -86,7 +96,7 @@ export class CadAgent {
       ok: result.ok,
       runId: result.runId,
       artifactsDir: result.runDir,
-      summary: result.summary,
+      summary: result.summary
     };
   }
 
@@ -105,10 +115,10 @@ export class CadAgent {
           options.progress({
             phase: p.phase,
             pct: p.percentage,
-            message: p.message,
+            message: p.message
           });
         }
-      },
+      }
     });
 
     return {
@@ -119,8 +129,8 @@ export class CadAgent {
         totalTokens: result.usage.totalTokens,
         totalTimeMs: result.usage.totalTimeMs,
         iterations: result.usage.iterations,
-        finalMessage: result.summary,
-      },
+        finalMessage: result.summary
+      }
     };
   }
 }

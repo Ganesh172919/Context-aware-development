@@ -15,6 +15,17 @@
     "url": "https://github.com/Ganesh172919/Context-aware-development/issues"
   },
   "homepage": "https://github.com/Ganesh172919/Context-aware-development#readme",
+  "workspaces": [
+    "packages/contracts",
+    "packages/core-engine",
+    "packages/orchestration",
+    "packages/plugins",
+    "packages/adapters/*",
+    "cloud/apps/web",
+    "cloud/apps/worker",
+    "context-ide/vscode",
+    "website"
+  ],
   "bin": {
     "cad": "dist/cli.js"
   },
@@ -29,6 +40,12 @@
     "dist/**",
     "schemas/**"
   ],
+  "bundleDependencies": [
+    "@contextos/contracts",
+    "@contextos/core-engine",
+    "@contextos/orchestration",
+    "@contextos/plugins"
+  ],
   "scripts": {
     "build:contracts": "tsc -p packages/contracts/tsconfig.json",
     "build:plugins": "tsc -p packages/plugins/tsconfig.json",
@@ -38,8 +55,12 @@
     "build": "npm run build:plugins && npm run build:contracts && npm run build:core-engine && npm run build:orchestration && tsc -p tsconfig.json",
     "predev": "npm run build:plugins && npm run build:contracts && npm run build:core-engine && npm run build:orchestration",
     "dev": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepack": "npm run build",
     "pack:verify": "node scripts/verify-pack.mjs",
+    "release:verify": "node scripts/release-verify.mjs",
+    "audit:prod": "node scripts/audit-prod-dependencies.mjs",
+    "licenses:check": "node scripts/check-dependency-licenses.mjs",
     "docs:generate": "node scripts/docs/generate-all.mjs",
     "docs:check": "node scripts/docs/check-all.mjs --phase sprint-a",
     "docs:verify": "npm run docs:generate && node scripts/docs/check-all.mjs --phase sprint-b",
@@ -63,11 +84,11 @@
     "ctx:eval:profile": "node dist/cli.js ctx eval --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --package-profile default --semsearch-profile default --profile-file docs/eval/profiles/retrieval-profiles.yml --json --out docs/eval/latest/retrieval-report.profiled.json",
     "ctx:tune": "node dist/cli.js ctx tune --suite docs/eval/suites/retrieval-core.yml --mode both --top-k 10 --profile-file docs/eval/profiles/retrieval-profiles.yml --out docs/eval/latest/retrieval-tune.json",
     "ctx:tune:all": "node dist/cli.js ctx tune --suite docs/eval/suites/retrieval-core.yml docs/eval/suites/retrieval-solo-workflows.yml docs/eval/suites/retrieval-productivity.yml --mode package --objective worst_suite_recall --top-k 10 --profile-file docs/eval/profiles/retrieval-profiles.yml --out docs/eval/latest/retrieval-tune.multi.json",
-    "retrieval:regression": "node scripts/check-retrieval-regression.mjs --baseline docs/eval/baselines/retrieval-baseline.json --report docs/eval/latest/retrieval-report.json --max-drop 0.03 --scorecard-out docs/eval/latest/retrieval-scorecard.core.json",
-    "retrieval:regression:solo": "node scripts/check-retrieval-regression.mjs --baseline docs/eval/baselines/retrieval-solo-baseline.json --report docs/eval/latest/retrieval-report.solo.json --max-drop 0.03 --enforce-tag-macro --scorecard-out docs/eval/latest/retrieval-scorecard.solo.json",
-    "retrieval:regression:productivity": "node scripts/check-retrieval-regression.mjs --baseline docs/eval/baselines/retrieval-productivity-baseline.json --report docs/eval/latest/retrieval-report.productivity.json --max-drop 0.03 --enforce-tag-macro --scorecard-out docs/eval/latest/retrieval-scorecard.productivity.json",
-    "retrieval:regression:failure": "node scripts/check-retrieval-regression.mjs --baseline docs/eval/baselines/retrieval-failure-baseline.json --report docs/eval/latest/retrieval-report.failure.json --max-drop 0.03 --enforce-tag-macro --scorecard-out docs/eval/latest/retrieval-scorecard.failure.json",
-    "retrieval:gate:recall": "npm run retrieval:regression -- --min-package-recall 0.8 && npm run retrieval:regression:solo -- --min-package-recall 0.8 && npm run retrieval:regression:productivity -- --min-package-recall 0.8 && npm run retrieval:regression:failure -- --min-package-recall 0.8",
+    "retrieval:regression": "node scripts/run-retrieval-regression-suite.mjs --suite core",
+    "retrieval:regression:solo": "node scripts/run-retrieval-regression-suite.mjs --suite solo",
+    "retrieval:regression:productivity": "node scripts/run-retrieval-regression-suite.mjs --suite productivity",
+    "retrieval:regression:failure": "node scripts/run-retrieval-regression-suite.mjs --suite failure",
+    "retrieval:gate:recall": "node scripts/run-retrieval-regression-suite.mjs --suite core --min-package-recall 0.8 && node scripts/run-retrieval-regression-suite.mjs --suite solo --min-package-recall 0.8 && node scripts/run-retrieval-regression-suite.mjs --suite productivity --min-package-recall 0.8 && node scripts/run-retrieval-regression-suite.mjs --suite failure --min-package-recall 0.8",
     "eval:compare": "node scripts/check-retrieval-regression.mjs --baseline docs/eval/baselines/retrieval-baseline.json --report docs/eval/latest/retrieval-report.json --max-drop 0.03",
     "perf:bench": "node dist/cli.js perf bench --iterations 15 --warmup 5 --assert-p95 300 --json --out docs/eval/latest/perf-bench.json",
     "perf:scale": "node scripts/ops/scale-bench.mjs --sizes 1000,5000,10000 --iterations 8 --warmup 2 --with-feedback --workdir .cad/scale --out docs/eval/latest/scale-bench.json",
@@ -80,13 +101,20 @@
     "evidence:refresh": "node scripts/refresh-evidence.mjs",
     "changelog:evidence:check": "node scripts/check-changelog-evidence.mjs",
     "vscode:build": "tsc -p context-ide/vscode/tsconfig.json",
-    "vscode:package": "npm run vscode:build && cd context-ide/vscode && vsce package --out ../../dist/contextos-vscode.vsix",
+    "vscode:package": "npm run vscode:build && cd context-ide/vscode && vsce package --no-dependencies --out ../../dist/contextos-vscode.vsix",
+    "vscode:smoke": "npm run vscode:package",
+    "cloud:web:typecheck": "npm --prefix cloud/apps/web run typecheck",
+    "cloud:web:test": "npm --prefix cloud/apps/web test",
+    "cloud:worker:typecheck": "npm --prefix cloud/apps/worker run typecheck",
+    "cloud:worker:test": "npm --prefix cloud/apps/worker test",
     "website:dev": "npm --prefix website start",
     "website:export": "npm --prefix website run export-data",
+    "website:typecheck": "npm --prefix website run typecheck",
     "website:build": "npm --prefix website run build",
-    "lint": "eslint .",
-    "format": "prettier . --write",
-    "format:check": "prettier . --check"
+    "labs:python:smoke": "python -m unittest discover -s platform/tests -v",
+    "lint": "node scripts/run-quality.mjs eslint",
+    "format": "node scripts/run-quality.mjs prettier --write",
+    "format:check": "node scripts/run-quality.mjs prettier --check"
   },
   "dependencies": {
     "@contextos/contracts": "file:packages/contracts",

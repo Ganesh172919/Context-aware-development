@@ -23,7 +23,14 @@ const log = createLogger('working-memory');
 
 export interface MemoryEntry {
   id: string;
-  type: 'file_snapshot' | 'tool_result' | 'reasoning' | 'decision' | 'context' | 'error' | 'user_input';
+  type:
+    | 'file_snapshot'
+    | 'tool_result'
+    | 'reasoning'
+    | 'decision'
+    | 'context'
+    | 'error'
+    | 'user_input';
   content: string;
   metadata: Record<string, unknown>;
   timestamp: string;
@@ -72,7 +79,7 @@ export class WorkingMemory {
       metadata: input.metadata ?? {},
       timestamp: new Date().toISOString(),
       relevance: input.relevance ?? 1.0,
-      tokenEstimate,
+      tokenEstimate
     };
 
     this.entries.push(entry);
@@ -91,7 +98,7 @@ export class WorkingMemory {
       type: 'file_snapshot',
       content,
       metadata: { filePath, sizeBytes: content.length },
-      relevance: 1.5,
+      relevance: 1.5
     });
   }
 
@@ -103,7 +110,7 @@ export class WorkingMemory {
       type: 'tool_result',
       content: result,
       metadata: { toolName, params, success },
-      relevance: success ? 1.2 : 1.5,
+      relevance: success ? 1.2 : 1.5
     });
   }
 
@@ -114,7 +121,7 @@ export class WorkingMemory {
     return this.add({
       type: 'reasoning',
       content: thought,
-      relevance: 0.8,
+      relevance: 0.8
     });
   }
 
@@ -126,7 +133,7 @@ export class WorkingMemory {
       type: 'decision',
       content: `Decision: ${decision}\nChosen: ${chosen}\nAlternatives: ${alternatives.join(', ')}`,
       metadata: { decision, alternatives, chosen },
-      relevance: 1.8,
+      relevance: 1.8
     });
   }
 
@@ -149,9 +156,7 @@ export class WorkingMemory {
    * Retrieve top-N entries by relevance.
    */
   getByRelevance(limit = 10): MemoryEntry[] {
-    return [...this.entries]
-      .sort((a, b) => b.relevance - a.relevance)
-      .slice(0, limit);
+    return [...this.entries].sort((a, b) => b.relevance - a.relevance).slice(0, limit);
   }
 
   /**
@@ -159,9 +164,7 @@ export class WorkingMemory {
    */
   search(query: string, limit = 10): MemoryEntry[] {
     const lowerQuery = query.toLowerCase();
-    return this.entries
-      .filter((e) => e.content.toLowerCase().includes(lowerQuery))
-      .slice(-limit);
+    return this.entries.filter((e) => e.content.toLowerCase().includes(lowerQuery)).slice(-limit);
   }
 
   /**
@@ -174,7 +177,7 @@ export class WorkingMemory {
       // Score = relevance * recency_weight
       const aRecency = 1 / (1 + (this.entries.length - this.entries.indexOf(a)));
       const bRecency = 1 / (1 + (this.entries.length - this.entries.indexOf(b)));
-      return (b.relevance * bRecency) - (a.relevance * aRecency);
+      return b.relevance * bRecency - a.relevance * aRecency;
     });
 
     const included: MemoryEntry[] = [];
@@ -189,9 +192,7 @@ export class WorkingMemory {
     // Sort included entries by timestamp for chronological presentation
     included.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
-    return included
-      .map((e) => `[${e.type}] ${e.content}`)
-      .join('\n\n---\n\n');
+    return included.map((e) => `[${e.type}] ${e.content}`).join('\n\n---\n\n');
   }
 
   /**
@@ -211,7 +212,7 @@ export class WorkingMemory {
       totalTokenEstimate: totalTokens,
       entriesByType: byType,
       oldestEntry: this.entries[0]?.timestamp ?? null,
-      newestEntry: this.entries[this.entries.length - 1]?.timestamp ?? null,
+      newestEntry: this.entries[this.entries.length - 1]?.timestamp ?? null
     };
   }
 

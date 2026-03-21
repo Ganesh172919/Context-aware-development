@@ -19,6 +19,7 @@
 
 import { createLogger } from '../core/logging/logger.js';
 import { ContextGraph } from '@contextos/core-engine';
+import { estimateTextTokens } from './efficiency/tokens.js';
 
 const log = createLogger('context-window');
 
@@ -44,8 +45,8 @@ export interface ContextSegment {
   type: SegmentType;
   content: string;
   tokenCount: number;
-  priority: number;       // 1 (highest) to 10 (lowest)
-  compressible: boolean;  // Whether this segment can be summarized
+  priority: number; // 1 (highest) to 10 (lowest)
+  compressible: boolean; // Whether this segment can be summarized
   addedAt: number;
   metadata?: Record<string, unknown>;
   /** Compressed version (populated during optimization). */
@@ -98,8 +99,7 @@ export interface ContextWindowConfig {
  * Real implementation should use tiktoken or equivalent.
  */
 function approximateTokenCount(text: string): number {
-  // ~4 chars per token on average for English text
-  return Math.ceil(text.length / 4);
+  return estimateTextTokens(text);
 }
 
 // ---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ const DEFAULT_CONFIG: Required<Omit<ContextWindowConfig, 'tokenCounter'>> = {
   reserveForResponse: 2_000,
   autoCompress: true,
   compressionRatio: 0.3,
-  maxHistoryTurns: 10,
+  maxHistoryTurns: 10
 };
 
 export class ContextWindowManager {
@@ -132,13 +132,13 @@ export class ContextWindowManager {
       reserveForResponse: config?.reserveForResponse ?? DEFAULT_CONFIG.reserveForResponse,
       autoCompress: config?.autoCompress ?? DEFAULT_CONFIG.autoCompress,
       compressionRatio: config?.compressionRatio ?? DEFAULT_CONFIG.compressionRatio,
-      maxHistoryTurns: config?.maxHistoryTurns ?? DEFAULT_CONFIG.maxHistoryTurns,
+      maxHistoryTurns: config?.maxHistoryTurns ?? DEFAULT_CONFIG.maxHistoryTurns
     };
     this.countTokens = config?.tokenCounter ?? approximateTokenCount;
 
     log.info('Context window manager initialized', {
       maxTokens: this.config.maxTokens,
-      reserveForResponse: this.config.reserveForResponse,
+      reserveForResponse: this.config.reserveForResponse
     });
   }
 
@@ -156,7 +156,7 @@ export class ContextWindowManager {
       priority?: number;
       compressible?: boolean;
       metadata?: Record<string, unknown>;
-    },
+    }
   ): string {
     const id = `seg_${++this.segmentCounter}`;
     const tokenCount = this.countTokens(content);
@@ -169,7 +169,7 @@ export class ContextWindowManager {
       priority: options?.priority ?? this.defaultPriority(type),
       compressible: options?.compressible ?? this.isCompressible(type),
       addedAt: Date.now(),
-      ...(options?.metadata !== undefined ? { metadata: options.metadata } : {}),
+      ...(options?.metadata !== undefined ? { metadata: options.metadata } : {})
     };
 
     this.segments.push(segment);
@@ -179,7 +179,7 @@ export class ContextWindowManager {
       type,
       tokenCount,
       priority: segment.priority,
-      totalSegments: this.segments.length,
+      totalSegments: this.segments.length
     });
 
     return id;
@@ -274,23 +274,21 @@ export class ContextWindowManager {
     const systemSegments = included.filter((s) => s.type === 'system');
     const userSegments = included.filter((s) => s.type !== 'system');
 
-    const text = included
-      .map((s) => s.compressed ?? s.content)
-      .join('\n\n');
+    const text = included.map((s) => s.compressed ?? s.content).join('\n\n');
 
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [];
 
     if (systemSegments.length > 0) {
       messages.push({
         role: 'system',
-        content: systemSegments.map((s) => s.compressed ?? s.content).join('\n\n'),
+        content: systemSegments.map((s) => s.compressed ?? s.content).join('\n\n')
       });
     }
 
     if (userSegments.length > 0) {
       messages.push({
         role: 'user',
-        content: userSegments.map((s) => s.compressed ?? s.content).join('\n\n'),
+        content: userSegments.map((s) => s.compressed ?? s.content).join('\n\n')
       });
     }
 
@@ -302,7 +300,7 @@ export class ContextWindowManager {
       wasPruned: prunedCount > 0,
       prunedSegments: prunedCount,
       wasCompressed: compressedCount > 0,
-      compressedSegments: compressedCount,
+      compressedSegments: compressedCount
     };
 
     log.debug('Context built', {
@@ -311,7 +309,7 @@ export class ContextWindowManager {
       usedTokens,
       availableTokens,
       wasPruned: budget.wasPruned,
-      wasCompressed: budget.wasCompressed,
+      wasCompressed: budget.wasCompressed
     });
 
     return { segments: included, totalTokens: usedTokens, budget, text, messages };
@@ -324,7 +322,7 @@ export class ContextWindowManager {
     const currentTokens = this.segments.reduce((sum, s) => sum + s.tokenCount, 0);
     const newTokens = this.countTokens(content);
     const availableTokens = this.config.maxTokens - this.config.reserveForResponse;
-    return (currentTokens + newTokens) > availableTokens;
+    return currentTokens + newTokens > availableTokens;
   }
 
   /**
@@ -352,7 +350,7 @@ export class ContextWindowManager {
       availableTokens,
       utilization: availableTokens > 0 ? totalTokens / availableTokens : 0,
       segmentCount: this.segments.length,
-      byType,
+      byType
     };
   }
 
@@ -369,7 +367,7 @@ export class ContextWindowManager {
       totalBuilds: this.totalBuilds,
       totalPruneEvents: this.totalPruneEvents,
       totalCompressEvents: this.totalCompressEvents,
-      totalTokensSaved: this.totalTokensSaved,
+      totalTokensSaved: this.totalTokensSaved
     };
   }
 
@@ -381,25 +379,29 @@ export class ContextWindowManager {
    * Dynamically query the ContextGraph and add relevant nodes to the context window.
    * This provides "Incremental View" paging to prevent context fragmentation.
    */
-  public queryGraph(graph: ContextGraph, options: { type?: string; tag?: string, maxNodes?: number, priority?: number }): number {
+  public queryGraph(
+    graph: ContextGraph,
+    options: { type?: string; tag?: string; maxNodes?: number; priority?: number }
+  ): number {
     const query: { type?: string; tag?: string } = {};
     if (options.type !== undefined) query.type = options.type;
     if (options.tag !== undefined) query.tag = options.tag;
     const nodes = graph.searchBy(query);
     const limit = options.maxNodes ?? 5;
     let added = 0;
-    
+
     for (const node of nodes.slice(0, limit)) {
-      const contentStr = typeof node.content === 'string' ? node.content : JSON.stringify(node.content);
+      const contentStr =
+        typeof node.content === 'string' ? node.content : JSON.stringify(node.content);
       const segmentContent = `[Graph Node: ${node.id} (${node.title})]\n${contentStr}`;
-      
+
       this.addSegment('memory', segmentContent, {
         priority: options.priority ?? 6,
         metadata: { source: 'ContextGraph', nodeId: node.id }
       });
       added++;
     }
-    
+
     return added;
   }
 
@@ -409,9 +411,10 @@ export class ContextWindowManager {
   public expandGraphNeighbors(graph: ContextGraph, nodeId: string, priority: number = 7): number {
     const neighbors = graph.getNeighbors(nodeId, 'both');
     let added = 0;
-    
+
     for (const node of neighbors) {
-      const contentStr = typeof node.content === 'string' ? node.content : JSON.stringify(node.content);
+      const contentStr =
+        typeof node.content === 'string' ? node.content : JSON.stringify(node.content);
       this.addSegment('memory', `[Related Node: ${node.id}]\n${contentStr}`, {
         priority,
         metadata: { source: 'ContextGraph', relationTo: nodeId }
@@ -437,7 +440,7 @@ export class ContextWindowManager {
       memory: 7,
       conversation: 7,
       examples: 8,
-      summary: 9,
+      summary: 9
     };
     return priorities[type] ?? 5;
   }
@@ -460,7 +463,7 @@ export class ContextWindowManager {
     return {
       ...segment,
       compressed,
-      compressedTokenCount: this.countTokens(compressed),
+      compressedTokenCount: this.countTokens(compressed)
     };
   }
 }

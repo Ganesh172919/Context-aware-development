@@ -6,4 +6,3 @@ export async function gitDiffWithUntracked(projectRoot: string): Promise<string>
   await execShell('git reset', { cwd: projectRoot, timeoutMs: 60_000 }).catch(() => undefined);
   return res.ok ? res.stdout : '';
 }
-

@@ -35,21 +35,21 @@ const log = createLogger('code-generator');
 // ---------------------------------------------------------------------------
 
 export type GenerationStrategy =
-  | 'scaffold'      // New module from template
-  | 'extend'        // Add to existing module
-  | 'refactor'      // Restructure existing code
-  | 'test'          // Generate tests only
-  | 'optimize';     // Performance optimization pass
+  | 'scaffold' // New module from template
+  | 'extend' // Add to existing module
+  | 'refactor' // Restructure existing code
+  | 'test' // Generate tests only
+  | 'optimize'; // Performance optimization pass
 
 export type ModuleKind =
-  | 'service'       // Business logic service
-  | 'middleware'    // Request/response middleware
-  | 'handler'       // Route handler
-  | 'utility'       // Shared utility
-  | 'schema'        // Validation schema
-  | 'worker'        // Background worker
-  | 'store'         // Data store / repository
-  | 'adapter';      // External service adapter
+  | 'service' // Business logic service
+  | 'middleware' // Request/response middleware
+  | 'handler' // Route handler
+  | 'utility' // Shared utility
+  | 'schema' // Validation schema
+  | 'worker' // Background worker
+  | 'store' // Data store / repository
+  | 'adapter'; // External service adapter
 
 export interface GenerationRequest {
   /** The decomposed task spec driving this generation. */
@@ -165,33 +165,33 @@ const DEFAULT_CONFIG: Required<CodeGeneratorConfig> = {
       description: 'Use createLogger from core/logging instead of console.*',
       pattern: "import { createLogger } from '../core/logging/logger.js'",
       severity: 'required',
-      example: "const log = createLogger('module-name');",
+      example: "const log = createLogger('module-name');"
     },
     {
       name: 'error-envelope',
       description: 'Wrap errors in typed error envelopes',
       pattern: 'class.*Error extends Error',
-      severity: 'recommended',
+      severity: 'recommended'
     },
     {
       name: 'event-bus-integration',
       description: 'Emit lifecycle events via the event bus',
       pattern: "import { getEventBus } from '../core/events/eventBus.js'",
-      severity: 'recommended',
+      severity: 'recommended'
     },
     {
       name: 'export-types',
       description: 'Export all public types and interfaces',
       pattern: 'export (interface|type)',
-      severity: 'required',
+      severity: 'required'
     },
     {
       name: 'singleton-pattern',
       description: 'Provide get* singleton accessor for services',
       pattern: 'export function get',
-      severity: 'optional',
-    },
-  ],
+      severity: 'optional'
+    }
+  ]
 };
 
 // ---------------------------------------------------------------------------
@@ -214,7 +214,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
     headerComment: 'Service — Business logic implementation.',
     imports: [
       "import { createLogger } from '../core/logging/logger.js';",
-      "import { getEventBus, type BaseEvent } from '../core/events/eventBus.js';",
+      "import { getEventBus, type BaseEvent } from '../core/events/eventBus.js';"
     ],
     typeTemplate: [
       'export interface {{NAME}}Config {',
@@ -229,7 +229,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
       '  data?: unknown;',
       '  error?: string;',
       '  durationMs: number;',
-      '}',
+      '}'
     ].join('\n'),
     classTemplate: [
       'export class {{NAME}} {',
@@ -283,7 +283,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
       '        : 0,',
       '    };',
       '  }',
-      '}',
+      '}'
     ].join('\n'),
     singletonTemplate: [
       'let _instance: {{NAME}} | null = null;',
@@ -297,7 +297,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
       '',
       'export function reset{{NAME}}(): void {',
       '  _instance = null;',
-      '}',
+      '}'
     ].join('\n'),
     testTemplate: [
       "import { describe, it, expect, beforeEach } from 'vitest';",
@@ -329,15 +329,13 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
       '    expect(metrics.totalOperations).toBe(1);',
       '    expect(metrics.errorRate).toBe(0);',
       '  });',
-      '});',
-    ].join('\n'),
+      '});'
+    ].join('\n')
   },
   middleware: {
     kind: 'middleware',
     headerComment: 'Middleware — Request/response processing pipeline stage.',
-    imports: [
-      "import { createLogger } from '../core/logging/logger.js';",
-    ],
+    imports: ["import { createLogger } from '../core/logging/logger.js';"],
     typeTemplate: [
       'export interface MiddlewareContext {',
       '  requestId: string;',
@@ -354,11 +352,11 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
       '  context: MiddlewareContext;',
       '  error?: string;',
       '  statusCode?: number;',
-      '}',
+      '}'
     ].join('\n'),
     classTemplate: 'export class {{NAME}} {}',
     singletonTemplate: '',
-    testTemplate: '',
+    testTemplate: ''
   },
   handler: {
     kind: 'handler',
@@ -367,7 +365,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
     typeTemplate: '',
     classTemplate: 'export class {{NAME}} {}',
     singletonTemplate: '',
-    testTemplate: '',
+    testTemplate: ''
   },
   utility: {
     kind: 'utility',
@@ -376,7 +374,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
     typeTemplate: '',
     classTemplate: '',
     singletonTemplate: '',
-    testTemplate: '',
+    testTemplate: ''
   },
   schema: {
     kind: 'schema',
@@ -385,19 +383,19 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
     typeTemplate: '',
     classTemplate: '',
     singletonTemplate: '',
-    testTemplate: '',
+    testTemplate: ''
   },
   worker: {
     kind: 'worker',
     headerComment: 'Worker — Background job processor.',
     imports: [
       "import { createLogger } from '../core/logging/logger.js';",
-      "import { getEventBus } from '../core/events/eventBus.js';",
+      "import { getEventBus } from '../core/events/eventBus.js';"
     ],
     typeTemplate: '',
     classTemplate: 'export class {{NAME}} {}',
     singletonTemplate: '',
-    testTemplate: '',
+    testTemplate: ''
   },
   store: {
     kind: 'store',
@@ -406,7 +404,7 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
     typeTemplate: '',
     classTemplate: 'export class {{NAME}} {}',
     singletonTemplate: '',
-    testTemplate: '',
+    testTemplate: ''
   },
   adapter: {
     kind: 'adapter',
@@ -415,8 +413,8 @@ const MODULE_TEMPLATES: Record<ModuleKind, ModuleTemplate> = {
     typeTemplate: '',
     classTemplate: 'export class {{NAME}} {}',
     singletonTemplate: '',
-    testTemplate: '',
-  },
+    testTemplate: ''
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -429,10 +427,7 @@ interface ResolvedImport {
   isTypeOnly: boolean;
 }
 
-function resolveImports(
-  content: string,
-  existingImports: string[],
-): ResolvedImport[] {
+function resolveImports(content: string, existingImports: string[]): ResolvedImport[] {
   const resolved: ResolvedImport[] = [];
   const seen = new Set<string>();
 
@@ -441,7 +436,10 @@ function resolveImports(
   for (const src of [content, ...existingImports]) {
     let match: RegExpExecArray | null;
     while ((match = importRegex.exec(src)) !== null) {
-      const symbols = match[1]!.split(',').map((s) => s.trim()).filter(Boolean);
+      const symbols = match[1]!
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const module = match[2]!;
       const key = `${module}:${symbols.join(',')}`;
       if (!seen.has(key)) {
@@ -449,7 +447,7 @@ function resolveImports(
         resolved.push({
           module,
           symbols,
-          isTypeOnly: src.includes('import type'),
+          isTypeOnly: src.includes('import type')
         });
       }
     }
@@ -499,12 +497,12 @@ export class CodeGenerator {
       generateTests: config?.generateTests ?? DEFAULT_CONFIG.generateTests,
       includeJSDoc: config?.includeJSDoc ?? DEFAULT_CONFIG.includeJSDoc,
       maxFileSize: config?.maxFileSize ?? DEFAULT_CONFIG.maxFileSize,
-      conventions: config?.conventions ?? DEFAULT_CONFIG.conventions,
+      conventions: config?.conventions ?? DEFAULT_CONFIG.conventions
     };
 
     log.info('Code generator initialized', {
       strategy: this.config.defaultStrategy,
-      generateTests: this.config.generateTests,
+      generateTests: this.config.generateTests
     });
   }
 
@@ -529,7 +527,7 @@ export class CodeGenerator {
       id,
       strategy,
       moduleKind,
-      task: request.taskSpec.title,
+      task: request.taskSpec.title
     });
 
     const files: GeneratedFile[] = [];
@@ -554,7 +552,7 @@ export class CodeGenerator {
         task: request.taskSpec,
         ...(request.projectContext ? { context: request.projectContext } : {}),
         includeJSDoc,
-        conventionsApplied,
+        conventionsApplied
       });
 
       // Enforce max file size
@@ -565,7 +563,7 @@ export class CodeGenerator {
         content: truncatedContent,
         action: 'create',
         size: truncatedContent.length,
-        isTest: false,
+        isTest: false
       });
 
       // Step 4: Generate test file
@@ -573,7 +571,7 @@ export class CodeGenerator {
         const testContent = this.generateTestFile({
           className,
           template,
-          importPath: `../${targetPath.replace(/\.ts$/, '.js')}`,
+          importPath: `../${targetPath.replace(/\.ts$/, '.js')}`
         });
 
         const testPath = targetPath.replace(/\.ts$/, '.test.ts').replace('src/', 'test/');
@@ -582,7 +580,7 @@ export class CodeGenerator {
           content: testContent,
           action: 'create',
           size: testContent.length,
-          isTest: true,
+          isTest: true
         });
       }
 
@@ -617,7 +615,14 @@ export class CodeGenerator {
       this.totalLinesGenerated += totalLines;
 
       // Emit event
-      this.emitGenerationEvent(id, strategy, moduleKind, files.length, totalLines, validationIssues.length === 0);
+      this.emitGenerationEvent(
+        id,
+        strategy,
+        moduleKind,
+        files.length,
+        totalLines,
+        validationIssues.length === 0
+      );
 
       const durationMs = Math.round(performance.now() - start);
 
@@ -627,7 +632,7 @@ export class CodeGenerator {
         totalLines,
         conventionsApplied,
         validationIssues: validationIssues.length,
-        durationMs,
+        durationMs
       });
 
       return {
@@ -643,7 +648,7 @@ export class CodeGenerator {
         validated: validationIssues.length === 0,
         validationIssues,
         durationMs,
-        completedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString()
       };
     } catch (error) {
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -662,7 +667,7 @@ export class CodeGenerator {
         validated: false,
         validationIssues: [errMsg],
         durationMs: Math.round(performance.now() - start),
-        completedAt: new Date().toISOString(),
+        completedAt: new Date().toISOString()
       };
     }
   }
@@ -706,10 +711,7 @@ export class CodeGenerator {
 
     // Remove console.log
     if (/console\.(log|warn|error|info)\(/g.test(optimized)) {
-      optimized = optimized.replace(
-        /console\.(log|warn|error|info)\(/g,
-        'log.$1('
-      );
+      optimized = optimized.replace(/console\.(log|warn|error|info)\(/g, 'log.$1(');
       improvements.push('Replaced console.* with structured logger');
     }
 
@@ -729,9 +731,8 @@ export class CodeGenerator {
       totalGenerations: this.totalGenerations,
       totalFilesGenerated: this.totalFilesGenerated,
       totalLinesGenerated: this.totalLinesGenerated,
-      avgLinesPerGeneration: this.totalGenerations > 0
-        ? Math.round(this.totalLinesGenerated / this.totalGenerations)
-        : 0,
+      avgLinesPerGeneration:
+        this.totalGenerations > 0 ? Math.round(this.totalLinesGenerated / this.totalGenerations) : 0
     };
   }
 
@@ -753,18 +754,20 @@ export class CodeGenerator {
 
     // Header comment
     if (includeJSDoc) {
-      sections.push([
-        '/**',
-        ` * ${className} — ${template.headerComment}`,
-        ' *',
-        ` * Generated for task: ${task.title}`,
-        ` * Type: ${task.type}`,
-        ` * Complexity: ${task.complexity}`,
-        ' *',
-        ' * Features:',
-        ...task.tags.map((t) => ` *   - ${t}`),
-        ' */',
-      ].join('\n'));
+      sections.push(
+        [
+          '/**',
+          ` * ${className} — ${template.headerComment}`,
+          ' *',
+          ` * Generated for task: ${task.title}`,
+          ` * Type: ${task.type}`,
+          ` * Complexity: ${task.complexity}`,
+          ' *',
+          ' * Features:',
+          ...task.tags.map((t) => ` *   - ${t}`),
+          ' */'
+        ].join('\n')
+      );
     }
 
     // Imports
@@ -790,9 +793,13 @@ export class CodeGenerator {
     }
 
     // Section separator
-    sections.push('\n// ---------------------------------------------------------------------------');
+    sections.push(
+      '\n// ---------------------------------------------------------------------------'
+    );
     sections.push('// Types');
-    sections.push('// ---------------------------------------------------------------------------\n');
+    sections.push(
+      '// ---------------------------------------------------------------------------\n'
+    );
 
     // Type definitions
     if (template.typeTemplate) {
@@ -801,9 +808,13 @@ export class CodeGenerator {
     }
 
     // Section separator
-    sections.push('\n// ---------------------------------------------------------------------------');
+    sections.push(
+      '\n// ---------------------------------------------------------------------------'
+    );
     sections.push(`// ${className} implementation`);
-    sections.push('// ---------------------------------------------------------------------------\n');
+    sections.push(
+      '// ---------------------------------------------------------------------------\n'
+    );
 
     // Class definition
     if (template.classTemplate) {
@@ -813,9 +824,13 @@ export class CodeGenerator {
 
     // Singleton pattern
     if (template.singletonTemplate) {
-      sections.push('\n// ---------------------------------------------------------------------------');
+      sections.push(
+        '\n// ---------------------------------------------------------------------------'
+      );
       sections.push('// Singleton');
-      sections.push('// ---------------------------------------------------------------------------\n');
+      sections.push(
+        '// ---------------------------------------------------------------------------\n'
+      );
       const singletonContent = this.interpolate(template.singletonTemplate, className, slug);
       sections.push(singletonContent);
       conventionsApplied.push('singleton-pattern');
@@ -840,16 +855,17 @@ export class CodeGenerator {
         `    expect(true).toBe(true);`,
         '  });',
         '});',
-        '',
+        ''
       ].join('\n');
     }
 
-    return this.interpolate(
-      template.testTemplate
-        .replace(/\{\{IMPORT_PATH\}\}/g, importPath),
-      className,
-      toSlug(className),
-    ) + '\n';
+    return (
+      this.interpolate(
+        template.testTemplate.replace(/\{\{IMPORT_PATH\}\}/g, importPath),
+        className,
+        toSlug(className)
+      ) + '\n'
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -872,9 +888,7 @@ export class CodeGenerator {
   }
 
   private interpolate(template: string, className: string, slug: string): string {
-    return template
-      .replace(/\{\{NAME\}\}/g, className)
-      .replace(/\{\{SLUG\}\}/g, slug);
+    return template.replace(/\{\{NAME\}\}/g, className).replace(/\{\{SLUG\}\}/g, slug);
   }
 
   private emitGenerationEvent(
@@ -883,7 +897,7 @@ export class CodeGenerator {
     moduleKind: ModuleKind,
     fileCount: number,
     totalLines: number,
-    validated: boolean,
+    validated: boolean
   ): void {
     try {
       const bus = getEventBus();
@@ -894,7 +908,7 @@ export class CodeGenerator {
         moduleKind,
         fileCount,
         totalLines,
-        validated,
+        validated
       };
       bus.emitSync('code-generator.completed', event);
     } catch {

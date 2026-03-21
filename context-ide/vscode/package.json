@@ -4,6 +4,15 @@
   "description": "Context-aware development workflows powered by the cad CLI (ContextOS).",
   "version": "0.1.0",
   "publisher": "contextos",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ganesh172919/Context-aware-development.git"
+  },
+  "homepage": "https://github.com/Ganesh172919/Context-aware-development#readme",
+  "bugs": {
+    "url": "https://github.com/Ganesh172919/Context-aware-development/issues"
+  },
   "engines": {
     "vscode": "^1.109.0"
   },
@@ -11,7 +20,17 @@
     "Other"
   ],
   "activationEvents": [
-    "workspaceContains:Context/index.md"
+    "workspaceContains:Context/index.md",
+    "onCommand:contextos.runRetrievalEval",
+    "onCommand:contextos.runRetrievalTune",
+    "onCommand:contextos.compareRetrievalReport",
+    "onCommand:contextos.runLocalPerfBench",
+    "onCommand:contextos.contextPackageProfiled",
+    "onCommand:contextos.generateContextSuggestions",
+    "onCommand:contextos.triageContextSuggestions",
+    "onCommand:contextos.applyContextSuggestion",
+    "onCommand:contextos.addRetrievalFeedback",
+    "onCommand:contextos.showProactivePanel"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -139,6 +158,10 @@
       {
         "command": "contextos.applyLocalAgentRunPatch",
         "title": "ContextOS: Apply Run Patch"
+      },
+      {
+        "command": "contextos.showProactivePanel",
+        "title": "ContextOS: [Experimental] Show Proactive Panel"
       }
     ],
     "configuration": {
@@ -163,6 +186,11 @@
           "type": "string",
           "default": "default",
           "description": "Default semsearch profile name for profile-aware eval commands."
+        },
+        "contextos.enableExperimentalFeatures": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable daemon-backed and proactive IDE features that are not part of the stable CLI-driven extension path."
         }
       }
     }

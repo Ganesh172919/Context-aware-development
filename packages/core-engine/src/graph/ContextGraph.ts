@@ -1,7 +1,7 @@
 export interface ContextNode {
   id: string;
   type: 'context' | 'goal' | 'decision' | 'invariant' | 'component';
-  content: any;
+  content: unknown;
   title: string;
   tags: string[];
 }
@@ -17,7 +17,7 @@ export class ContextGraph {
   private edges = new Set<ContextEdge>();
   private indices = {
     byTag: new Map<string, Set<string>>(),
-    byType: new Map<string, Set<string>>(),
+    byType: new Map<string, Set<string>>()
   };
 
   /**
@@ -48,7 +48,7 @@ export class ContextGraph {
     if (!node) return;
 
     this.nodes.delete(id);
-    
+
     // Clean up indices
     this.indices.byType.get(node.type)?.delete(id);
     for (const tag of node.tags) {
@@ -91,7 +91,7 @@ export class ContextGraph {
       const tagMatches = this.indices.byTag.get(options.tag) || new Set();
       if (matches) {
         // Intersect
-        matches = new Set([...matches].filter(id => tagMatches.has(id)));
+        matches = new Set([...matches].filter((id) => tagMatches.has(id)));
       } else {
         matches = tagMatches;
       }
@@ -102,7 +102,7 @@ export class ContextGraph {
     }
 
     return Array.from(matches)
-      .map(id => this.nodes.get(id)!)
+      .map((id) => this.nodes.get(id)!)
       .filter(Boolean);
   }
 
@@ -111,7 +111,7 @@ export class ContextGraph {
    */
   public getNeighbors(id: string, dir: 'out' | 'in' | 'both' = 'both'): ContextNode[] {
     const neighborIds = new Set<string>();
-    
+
     for (const edge of this.edges) {
       if ((dir === 'both' || dir === 'out') && edge.sourceId === id) {
         neighborIds.add(edge.targetId);
@@ -122,7 +122,7 @@ export class ContextGraph {
     }
 
     return Array.from(neighborIds)
-      .map(nId => this.nodes.get(nId)!)
+      .map((nId) => this.nodes.get(nId)!)
       .filter(Boolean);
   }
 
@@ -142,7 +142,7 @@ export class ContextGraph {
   public getStats() {
     return {
       nodes: this.nodes.size,
-      edges: this.edges.size,
+      edges: this.edges.size
     };
   }
 }

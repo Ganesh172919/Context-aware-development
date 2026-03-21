@@ -1,30 +1,33 @@
-name: CD Pipeline — ContextOS
+name: Release And Deploy
+
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Deployment environment'
+        description: Deployment environment
         required: true
-        default: 'staging'
+        default: staging
         type: choice
-        options: ['staging', 'production']
+        options:
+          - staging
+          - production
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   NODE_VERSION: '20'
+  PYTHON_VERSION: '3.11'
   REGISTRY: ghcr.io
   IMAGE_WEB_NAME: ${{ github.repository }}/contextos-cloud-web
   IMAGE_WORKER_NAME: ${{ github.repository }}/contextos-cloud-worker
 
 jobs:
-  # === Build and test ===
-  build:
-    name: Build & Test
+  release-gates:
+    name: Release Gates
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,33 +35,29 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
-      - run: npm run lint
-      - name: Cloud Web (typecheck & tests)
-        run: |
-          cd cloud/apps/web
-          npm ci
-          npm run typecheck
-          npm test
-      - name: Cloud Worker (typecheck & tests)
-        run: |
-          cd cloud/apps/worker
-          npm ci
-          npm run typecheck
-          npm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: dist
-          path: dist/
-          retention-days: 1
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: npm ci
+      - name: Install cloud web dependencies
+        working-directory: cloud/apps/web
+        run: npm ci
+      - name: Install cloud worker dependencies
+        working-directory: cloud/apps/worker
+        run: npm ci
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci
+      - run: npm run release:verify
+      - run: npm run cloud:web:typecheck
+      - run: npm run cloud:web:test
+      - run: npm run cloud:worker:typecheck
+      - run: npm run cloud:worker:test
 
-  # === Docker build ===
-  docker:
-    name: Docker Image
-    needs: build
+  container-smoke:
+    name: Container Smoke
     runs-on: ubuntu-latest
+    needs: release-gates
     permissions:
       contents: read
       packages: write
@@ -69,71 +68,75 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build & push cloud web
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Build & push cloud worker
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: cloud/apps/worker/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Build cloud web image
+        run: docker build -t contextos-cloud-web:${{ github.sha }} -f Dockerfile .
+      - name: Build cloud worker image
+        run: docker build -t contextos-cloud-worker:${{ github.sha }} -f cloud/apps/worker/Dockerfile .
+      - name: Probe cloud web container
+        run: |
+          docker run -d --name contextos-cloud-web-smoke -p 3000:3000 \
+            -e NEXT_TELEMETRY_DISABLED=1 \
+            contextos-cloud-web:${{ github.sha }}
+          sleep 20
+          curl --fail http://127.0.0.1:3000/api/health
+          docker rm -f contextos-cloud-web-smoke
+      - name: Probe cloud worker container
+        run: |
+          docker run -d --name contextos-cloud-worker-smoke -p 3001:3001 \
+            -e CONTEXTOS_WEB_URL=http://127.0.0.1:3000 \
+            -e CONTEXTOS_INTERNAL_API_TOKEN=0123456789abcdef \
+            contextos-cloud-worker:${{ github.sha }}
+          sleep 10
+          curl --fail http://127.0.0.1:3001/health
+          docker rm -f contextos-cloud-worker-smoke
+      - name: Push cloud web image
+        run: |
+          docker tag contextos-cloud-web:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}
+          docker tag contextos-cloud-web:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:latest
+      - name: Push cloud worker image
+        run: |
+          docker tag contextos-cloud-worker:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}
+          docker tag contextos-cloud-worker:${{ github.sha }} ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:latest
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}
+          docker push ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:latest
 
-  # === Deploy to staging ===
   deploy-staging:
-    name: Deploy to Staging
-    needs: docker
+    name: Deploy Staging
+    needs: container-smoke
     runs-on: ubuntu-latest
     environment: staging
+    if: github.event_name == 'push' || github.event.inputs.environment == 'staging' || github.event.inputs.environment == 'production'
     steps:
       - uses: actions/checkout@v4
       - name: Deploy to staging
         run: |
-          echo "Deploying:"
-          echo "  web:    ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}"
-          echo "  worker: ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}"
-          echo "to staging"
-          # Deploy command would go here (e.g., kubectl, terraform, etc.)
-      - name: Smoke test
+          echo "Deploying CLI-first release with optional Cloud control plane"
+          echo "web=${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}"
+          echo "worker=${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}"
+      - name: Staging health summary
         run: |
-          echo "Running smoke tests against staging..."
-          # curl -f https://staging.contextos.dev/health || exit 1
+          echo "Record staging smoke results here."
 
-  # === Deploy to production (tag push only) ===
   deploy-production:
-    name: Deploy to Production
+    name: Deploy Production
     needs: deploy-staging
-    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.environment == 'production'
     runs-on: ubuntu-latest
     environment: production
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.environment == 'production'
     steps:
       - uses: actions/checkout@v4
       - name: Deploy to production
         run: |
-          echo "Deploying:"
-          echo "  web:    ${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}"
-          echo "  worker: ${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}"
-          echo "to production"
-          # Deploy command would go here
-      - name: Health check
+          echo "Deploying CLI-first release with optional Cloud control plane"
+          echo "web=${{ env.REGISTRY }}/${{ env.IMAGE_WEB_NAME }}:${{ github.sha }}"
+          echo "worker=${{ env.REGISTRY }}/${{ env.IMAGE_WORKER_NAME }}:${{ github.sha }}"
+      - name: Production health summary
         run: |
-          echo "Verifying production health..."
-          # curl -f https://api.contextos.dev/health || exit 1
+          echo "Record production health verification here."
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true

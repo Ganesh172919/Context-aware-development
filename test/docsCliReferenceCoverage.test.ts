@@ -4,7 +4,7 @@ import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { runNode } from './helpers/exec.js';
 
-const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
+const describeDocs = process.env.CAD_SKIP_DOCS_TESTS === '1' ? describe.skip : describe;
 
 describeDocs('CLI reference coverage', () => {
   it('includes generated help snapshots for graph and plan command groups', async () => {

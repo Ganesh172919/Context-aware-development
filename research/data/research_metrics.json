@@ -1,0 +1,122 @@
+{
+  "generatedAt": "2026-03-20T17:57:53.853Z",
+  "inventory": {
+    "filesIndexed": 1067,
+    "laneCounts": {
+      "cloud-control-plane": 169,
+      "core-cli-sdk": 632,
+      "generated": 13,
+      "ide": 9,
+      "labs-python": 53,
+      "research": 36,
+      "website-docs": 154
+    },
+    "maturityCounts": {
+      "beta": 177,
+      "experimental": 67,
+      "stable": 822
+    }
+  },
+  "coverage": {
+    "statements": {
+      "pct": 72.7,
+      "fraction": "10927/15029"
+    },
+    "branches": {
+      "pct": 71.81,
+      "fraction": "2420/3370"
+    },
+    "functions": {
+      "pct": 86.89,
+      "fraction": "643/740"
+    },
+    "lines": {
+      "pct": 72.7,
+      "fraction": "10927/15029"
+    }
+  },
+  "cli": {
+    "commandCount": 30,
+    "commands": [
+      "ctx",
+      "goal",
+      "decision|dec",
+      "inv",
+      "comp|component",
+      "iter|iteration",
+      "metrics|stats [options]",
+      "bundle|share",
+      "perf",
+      "graph",
+      "plan",
+      "task",
+      "leases",
+      "init [options]",
+      "ops",
+      "support",
+      "gate [options]",
+      "cloud",
+      "agent",
+      "runs",
+      "usage",
+      "billing",
+      "plugins",
+      "admin",
+      "cost",
+      "workflow",
+      "local",
+      "runner",
+      "daemon",
+      "check [options]"
+    ],
+    "experimentalCount": 5,
+    "experimentalCommands": [
+      "graph",
+      "plan",
+      "workflow",
+      "runner",
+      "daemon"
+    ]
+  },
+  "workspaces": {
+    "patternCount": 9,
+    "concreteCount": 11,
+    "concreteWorkspaces": [
+      "cloud/apps/web",
+      "cloud/apps/worker",
+      "context-ide/vscode",
+      "packages/adapters/autogen",
+      "packages/adapters/crewai",
+      "packages/adapters/langchain",
+      "packages/contracts",
+      "packages/core-engine",
+      "packages/orchestration",
+      "packages/plugins",
+      "website"
+    ]
+  },
+  "workflows": {
+    "ciJobs": 7,
+    "releaseJobs": 4
+  },
+  "bundledPackages": [
+    "@contextos/contracts",
+    "@contextos/core-engine",
+    "@contextos/orchestration",
+    "@contextos/plugins"
+  ],
+  "releaseSnapshot": {
+    "verifiedAt": "2026-03-20",
+    "releaseVerifyPassed": true,
+    "releaseVerifyDurationMs": 567188,
+    "testFilesPassed": 89,
+    "testsPassed": 264,
+    "productionAuditVulnerabilities": 0,
+    "packVerifyPassed": true,
+    "vscodePackagePassed": true,
+    "websiteBuildPassed": true,
+    "labsSmokePassed": true,
+    "openApiV2OperationCount": 11,
+    "openApiV3OperationCount": 21
+  }
+}

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { IsoDateTimeSchema, MonthBucketSchema, UuidSchema } from '../common.js';
-import { EntitlementsSchema, PlanNameSchema, PlanStatusSchema } from '../shared/entitlements.js';
+import { IsoDateTimeSchema, MonthBucketSchema } from '../common.js';
+import { EntitlementsSchema, PlanNameSchema } from '../shared/entitlements.js';
 import { UsageLedgerMetricSchema } from '../shared/usage.js';
 
 export const BillingCustomerSchema = z
@@ -59,4 +59,3 @@ export const CloudBillingUsageWindowSchema = z
   .strict();
 
 export type CloudBillingUsageWindow = z.infer<typeof CloudBillingUsageWindowSchema>;
-

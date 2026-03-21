@@ -53,7 +53,9 @@ describe('embedding cache', () => {
     });
 
     const fingerprint = snapshot.snapshot.fingerprint_key;
-    const units = snapshot.snapshot.payload.context_units.slice().sort((a, b) => a.id.localeCompare(b.id));
+    const units = snapshot.snapshot.payload.context_units
+      .slice()
+      .sort((a, b) => a.id.localeCompare(b.id));
 
     const provider = createMockEmbeddingProvider({ dims: 32, model: 'mock-test' });
     const rows = await provider.embed(units.map((unit) => contextUnitToEmbeddingText(unit)));
@@ -107,7 +109,9 @@ describe('embedding cache', () => {
       forceRefresh: true
     });
     const firstFingerprint = first.snapshot.fingerprint_key;
-    const units = first.snapshot.payload.context_units.slice().sort((a, b) => a.id.localeCompare(b.id));
+    const units = first.snapshot.payload.context_units
+      .slice()
+      .sort((a, b) => a.id.localeCompare(b.id));
     const provider = createMockEmbeddingProvider({ dims: 16, model: 'mock-test' });
     const rows = await provider.embed(units.map((unit) => contextUnitToEmbeddingText(unit)));
 

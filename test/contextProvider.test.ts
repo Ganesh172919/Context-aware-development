@@ -30,6 +30,23 @@ describe('ContextProvider (cad-sdk)', () => {
     expect(pkg.units.length).toBeGreaterThan(0);
   });
 
+  it('profiles local runs with token budgets and optimization guidance', async () => {
+    const provider = new ContextProvider({ projectRoot: process.cwd() });
+    const profile = await provider.profileLocalRun({
+      task: 'Trace token waste in the local agent workflow',
+      provider: 'mock',
+      budgetTokens: 900,
+      budgetUsd: 1,
+      maxUnits: 8
+    });
+
+    expect(profile.mode).toBe('profile');
+    expect(profile.retrieval.tokens_budget).toBe(900);
+    expect(profile.retrieval.selected_units).toBeGreaterThan(0);
+    expect(profile.optimization.risk_level).toMatch(/low|medium|high/);
+    expect(Array.isArray(profile.optimization.recommendations)).toBe(true);
+  });
+
   it('throws when an explicit goal id is not found', async () => {
     const provider = new ContextProvider({ projectRoot: process.cwd() });
     await expect(provider.buildPackage({ goalIds: ['GOAL-999999'] })).rejects.toThrow(

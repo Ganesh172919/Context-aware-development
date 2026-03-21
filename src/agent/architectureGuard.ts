@@ -261,23 +261,26 @@ export class ArchitectureGuard {
     try {
       const store = new InvariantStore();
       const invariants = await store.list();
-      
+
       for (const inv of invariants) {
         // Skip invariants that don't relate to architecture or have no reasonable regex
         // In a real system, we'd use LLM-as-a-judge for natural language invariants.
         if (inv.category !== 'architectural') continue;
-        if (this.rules.some(r => r.id === inv.id)) continue;
-        
-        // We'll add a generic rule based on the invariant id. 
+        if (this.rules.some((r) => r.id === inv.id)) continue;
+
+        // We'll add a generic rule based on the invariant id.
         // This relies on agents annotating violations or the guard doing deeper checks later.
         this.rules.push({
           id: inv.id,
           name: inv.name,
           description: inv.statement.formal,
           category: 'pattern',
-          severity: inv.violation.severity === 'critical' || inv.violation.severity === 'high' ? 'error' : 'warning',
+          severity:
+            inv.violation.severity === 'critical' || inv.violation.severity === 'high'
+              ? 'error'
+              : 'warning',
           // Dummy pattern: check if the code explicitly contains an annotation violating this INV
-          pattern: new RegExp(`//\\s*@violate\\s+${inv.id}`), 
+          pattern: new RegExp(`//\\s*@violate\\s+${inv.id}`),
           expectPresent: false,
           suggestion: inv.violation.recovery,
           autoFixable: false
@@ -285,7 +288,10 @@ export class ArchitectureGuard {
       }
       log.info('Loaded external invariants into ArchitectureGuard', { count: invariants.length });
     } catch (error) {
-      log.error('Failed to load invariants payload', error instanceof Error ? error : new Error(String(error)));
+      log.error(
+        'Failed to load invariants payload',
+        error instanceof Error ? error : new Error(String(error))
+      );
     }
   }
 

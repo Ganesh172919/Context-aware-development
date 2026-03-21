@@ -50,7 +50,7 @@ export class ContextStore {
     this.cache = new IncrementalCache({
       cacheDir,
       enabled: options.enableCache ?? true,
-      maxAge: options.cacheTTL
+      ...(options.cacheTTL !== undefined ? { maxAge: options.cacheTTL } : {})
     });
   }
 
@@ -267,7 +267,9 @@ export class ContextStore {
     for (const entry of entries) {
       const full = path.join(this.rootDir, entry.name);
       if (entry.isDirectory()) {
-        files.push(...(await this.findContextFilesRecursive(full)));
+        if (entry.name === 'units') {
+          files.push(...(await this.findContextFilesRecursive(full)));
+        }
         continue;
       }
       if (!entry.isFile()) continue;

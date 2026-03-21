@@ -21,7 +21,7 @@ export default function WaitlistForm(): React.ReactNode {
       if (!res.ok || !json.ok) throw new Error(json.error ?? 'Unable to submit');
       setStatus('ok');
       setEmail('');
-      setMessage('Thanks — you’re on the list.');
+      setMessage("Thanks - you're on the list.");
     } catch (err) {
       setStatus('error');
       setMessage(err instanceof Error ? err.message : 'Unknown error');
@@ -39,8 +39,8 @@ export default function WaitlistForm(): React.ReactNode {
         type="email"
         style={{ flex: 1, minWidth: 220 }}
       />
-      <button className="btn" disabled={status === 'loading'} type="submit">
-        {status === 'loading' ? 'Submitting…' : 'Join'}
+      <button className="btn btn-primary" disabled={status === 'loading'} type="submit">
+        {status === 'loading' ? 'Submitting...' : 'Join'}
       </button>
       {message ? <div className="muted">{message}</div> : null}
     </form>

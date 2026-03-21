@@ -16,7 +16,7 @@ import { ComponentDraftSchema } from '../src/component-registry/componentSchema.
 import { IterationDraftSchema } from '../src/iteration-memory/iterationSchema.js';
 import { CadBundleSchema } from '../src/bundle/bundleSchema.js';
 
-const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
+const describeDocs = process.env.CAD_SKIP_DOCS_TESTS === '1' ? describe.skip : describe;
 
 async function readText(p: string): Promise<string> {
   return fs.readFile(p, 'utf8');

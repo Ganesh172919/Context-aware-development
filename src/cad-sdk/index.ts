@@ -31,6 +31,7 @@ export type {
   MarkReviewedOptions,
   MarkReviewedResult,
   PortfolioReportOptions,
+  ProfileLocalRunOptions,
   RecordRetrievalFeedbackOptions,
   RunContextDoctorOptions,
   RunGoalDoctorOptions,
@@ -46,6 +47,8 @@ export type {
 export { AgentRunner } from './agentRunner.js';
 export type { AgentRunResult, AgentRunnerOptions } from './agentRunner.js';
 
+// Experimental agent orchestration exports. These remain active but may evolve
+// faster than the stable retrieval, bundle, task-session, and runtime APIs.
 export { CadAgent } from '../agent/agentFacade.js';
 export type { CadAgentRunOptions } from '../agent/agentFacade.js';
 
@@ -70,6 +73,36 @@ export type {
   RetrievalStrategy,
   RetrievalWeights
 } from '../context-engine/retrieval.js';
+export { buildAgentRunTrace } from '../agent/efficiency/index.js';
+export type {
+  AgentBudgetSummary,
+  AgentCacheEffectiveness,
+  AgentCostBreakdown,
+  AgentOptimizationRecommendation,
+  AgentOptimizationReport,
+  AgentProviderCacheHint,
+  AgentRunTrace,
+  AgentTokenUsageSummary,
+  AgentWasteDriver
+} from '../agent/efficiency/index.js';
+export {
+  AgentSessionSchema,
+  AgentSessionSourceTypeSchema,
+  AgentSessionStatusSchema,
+  buildAgentSessionFromLocalRun,
+  createImportedAgentSession,
+  listAgentSessions,
+  readAgentSession,
+  syncAgentSessionFromLocalRun,
+  writeAgentSession
+} from '../telemetry/agentSession.js';
+export type {
+  AgentSession,
+  AgentSessionArtifact,
+  AgentSessionSourceType,
+  AgentSessionStatus,
+  AgentSessionTokenUsage
+} from '../telemetry/agentSession.js';
 export { semanticSearchContextUnits } from '../context-engine/semanticSearch.js';
 export {
   applyContextSuggestion,
@@ -124,6 +157,8 @@ export type {
   ContextValueScoreReport,
   ContextValueUnitScore
 } from '../context-engine/contextValue.js';
+
+// Experimental cognition/planning exports.
 export {
   buildCognitionGraph,
   computeGraphMetrics,

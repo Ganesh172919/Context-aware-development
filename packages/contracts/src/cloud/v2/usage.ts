@@ -47,4 +47,3 @@ export const CloudUsageSummarySchema = z
   .strict();
 
 export type CloudUsageSummary = z.infer<typeof CloudUsageSummarySchema>;
-

@@ -83,28 +83,31 @@ describe('cloud client v2', () => {
         requirement: 'Implement task decomposition',
         model_preference: 'quality'
       });
-      return jsonResponse({
-        run: {
-          id: runId,
-          project_id: body.project_id,
-          requirement: 'Implement task decomposition',
-          status: 'queued',
-          model_provider: 'openai',
-          model_name: 'gpt-4o-mini',
-          model_preference: 'quality',
-          created_at: now,
-          updated_at: now,
-          started_at: null,
-          completed_at: null,
-          error: null,
-          plan_summary: {
-            family: 'general',
-            risk_profile: 'low',
-            task_count: 0
-          }
+      return jsonResponse(
+        {
+          run: {
+            id: runId,
+            project_id: body.project_id,
+            requirement: 'Implement task decomposition',
+            status: 'queued',
+            model_provider: 'openai',
+            model_name: 'gpt-4o-mini',
+            model_preference: 'quality',
+            created_at: now,
+            updated_at: now,
+            started_at: null,
+            completed_at: null,
+            error: null,
+            plan_summary: {
+              family: 'general',
+              risk_profile: 'low',
+              task_count: 0
+            }
+          },
+          tasks: []
         },
-        tasks: []
-      }, 201);
+        201
+      );
     });
     vi.stubGlobal('fetch', fetchMock);
 

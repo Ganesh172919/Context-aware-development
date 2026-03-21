@@ -3,7 +3,7 @@ import { ContextLocking } from './ContextLocking.js';
 export interface AgentTask {
   id: string;
   type: 'planning' | 'coding' | 'review';
-  payload: any;
+  payload: unknown;
   assignedAgentId?: string;
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
 }
@@ -26,7 +26,7 @@ export class AgentDispatcher {
    * Get the next available task for a specific agent role
    */
   public getNextTask(agentType: AgentTask['type'], agentId: string): AgentTask | undefined {
-    const task = this.tasks.find(t => t.status === 'pending' && t.type === agentType);
+    const task = this.tasks.find((t) => t.status === 'pending' && t.type === agentType);
     if (task) {
       task.status = 'in_progress';
       task.assignedAgentId = agentId;
@@ -39,7 +39,7 @@ export class AgentDispatcher {
    * Complete a task
    */
   public completeTask(taskId: string, agentId: string): boolean {
-    const task = this.tasks.find(t => t.id === taskId);
+    const task = this.tasks.find((t) => t.id === taskId);
     if (task && task.assignedAgentId === agentId) {
       task.status = 'completed';
       return true;
@@ -51,7 +51,7 @@ export class AgentDispatcher {
    * Fail a task
    */
   public failTask(taskId: string, agentId: string): boolean {
-    const task = this.tasks.find(t => t.id === taskId);
+    const task = this.tasks.find((t) => t.id === taskId);
     if (task && task.assignedAgentId === agentId) {
       task.status = 'failed';
       return true;

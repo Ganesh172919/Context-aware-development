@@ -12,32 +12,32 @@ type FeatureItem = {
 
 const FeatureList: FeatureItem[] = [
   {
-    title: 'Engineers',
+    title: 'Retrieve',
     Svg: require('@site/static/img/undraw_docusaurus_mountain.svg').default,
     description: (
       <>
-        Architecture, CLI surface, SDK exports, and verification workflows.{' '}
-        <Link to="/docs/hubs/engineers">Open engineer hub</Link>.
+        Build the smallest useful context package with token-aware budgets, diagnostics, and cache
+        reuse. <Link to="/docs/TOKEN_INTELLIGENCE">Read how token reduction works</Link>.
       </>
     ),
   },
   {
-    title: 'Researchers',
+    title: 'Run',
     Svg: require('@site/static/img/undraw_docusaurus_tree.svg').default,
     description: (
       <>
-        Theory, protocols, experiments, and traceability from concepts to runnable tooling.{' '}
-        <Link to="/docs/hubs/researchers">Open researcher hub</Link>.
+        Execute review-first local agent runs with staged worktrees, validation, task sessions, and
+        versioned `.cad/runs/` artifacts. <Link to="/docs/LOCAL_AGENT_WALKTHROUGH">See the walkthrough</Link>.
       </>
     ),
   },
   {
-    title: 'Stakeholders',
+    title: 'Optimize',
     Svg: require('@site/static/img/undraw_docusaurus_react.svg').default,
     description: (
       <>
-        Roadmap, risks, governance, and release readiness signals.{' '}
-        <Link to="/docs/hubs/stakeholders">Open stakeholder hub</Link>.
+        Inspect token/cost traces, waste drivers, and savings recommendations locally before moving to
+        optional Cloud or IDE lanes. <Link to="/docs/TRACE_SCHEMA">Open the trace schema</Link>.
       </>
     ),
   },

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>From Research Repository to CLI-First Developer Platform: A ContextOS Case Study</title>
+  <style>
+    @page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+    :root {
+      --ink: #162132;
+      --muted: #5c6678;
+      --line: #d7dce5;
+      --soft: #f5f7fb;
+      --accent-soft: #eaf1ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--ink);
+      background: white;
+      line-height: 1.5;
+      font-size: 11pt;
+    }
+    main { max-width: 960px; margin: 0 auto; }
+    h1, h2, h3 { break-after: avoid; color: #14213a; margin: 0 0 0.35rem; }
+    h1 { font-size: 26pt; line-height: 1.15; }
+    h2 { font-size: 17pt; margin-top: 1.6rem; padding-top: 0.4rem; border-top: 1px solid var(--line); }
+    h3 { font-size: 13pt; margin-top: 1rem; }
+    p, li { font-size: 11pt; }
+    .hero { padding: 0.4rem 0 1rem; border-bottom: 2px solid #d8e1ef; margin-bottom: 1rem; }
+    .subtitle { color: var(--muted); font-family: Arial, sans-serif; font-size: 11pt; margin: 0.4rem 0 0.75rem; }
+    .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 1rem; }
+    .meta-card { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .meta-card .label { font-family: Arial, sans-serif; font-size: 8.5pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .meta-card .value { font-size: 16pt; margin-top: 4px; font-weight: 700; }
+    .abstract, .callout { background: linear-gradient(180deg, #f8fbff 0%, #f4f6fb 100%); border: 1px solid #d8e1ef; border-radius: 12px; padding: 14px 16px; margin: 1rem 0; }
+    .callout { background: #fcfbf7; border-color: #e7dcc2; }
+    figure { margin: 1rem 0 1.25rem; break-inside: avoid; }
+    figure img { width: 100%; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    figcaption { font-family: Arial, sans-serif; color: var(--muted); font-size: 9.5pt; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 0.8rem 0 1.1rem; font-size: 10pt; break-inside: avoid; }
+    th, td { border: 1px solid var(--line); padding: 8px 9px; vertical-align: top; }
+    th { background: var(--accent-soft); text-align: left; font-family: Arial, sans-serif; font-weight: 700; }
+    .two-col { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+    .refs li { margin-bottom: 0.45rem; word-break: break-word; }
+    code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #f3f5f8; padding: 0.1rem 0.25rem; border-radius: 4px; }
+    .mono { font-family: Consolas, "Courier New", monospace; }
+    .small { font-size: 9.5pt; color: var(--muted); }
+    ul { margin-top: 0.35rem; }
+  </style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <h1>From Research Repository to CLI-First Developer Platform: A ContextOS Case Study</h1>
+    <p class="subtitle">A repository-scale analysis of how ContextOS was restructured into a production-ready, local-first developer product while preserving research and experimentation lanes.</p>
+    <div class="meta">
+      <div class="meta-card"><div class="label">Indexed Files</div><div class="value">1067</div></div>
+      <div class="meta-card"><div class="label">CLI Commands</div><div class="value">30</div></div>
+      <div class="meta-card"><div class="label">Concrete Workspaces</div><div class="value">11</div></div>
+      <div class="meta-card"><div class="label">Passing Tests</div><div class="value">264</div></div>
+    </div>
+  </section>
+
+  <section class="abstract">
+    <h2 style="border-top:none; margin-top:0; padding-top:0;">Abstract</h2>
+    <p>ContextOS began as a high-ambition repository that mixed developer tooling, research artifacts, hosted control-plane code, editor integration, and experimental runtime surfaces in a single tree. Such repositories often accumulate capability faster than product shape, leaving maintainers with a system that is feature-rich but difficult to release, explain, and govern. This paper analyzes ContextOS as a productionization case study and documents the transition to a CLI-first, local-first developer product.</p>
+    <p>The study combines structural audit, interface audit, workflow inspection, and measured verification outputs. The resulting system ships a stable root artifact centered on the <code>cad</code> CLI and TypeScript SDK, while explicitly retaining Cloud, IDE, research, website, and Python labs as distinct maturity lanes. The repository now indexes 1067 files, exposes 30 CLI command groups with 5 explicitly experimental groups, spans 11 concrete workspaces, and passes an end-to-end release gate that includes packaging, coverage, satellite-lane checks, and a production audit of the packaged artifact with zero vulnerabilities observed in that shipped dependency graph. The case suggests that production-readiness in AI developer tooling depends less on reducing scope than on making scope legible, testable, and bounded.</p>
+  </section>
+
+  <h2>1. Introduction</h2>
+  <p>AI-assisted developer tools routinely start as research-heavy systems: they combine orchestration experiments, retrieval methods, prompt infrastructure, safety logic, and user-facing interfaces before a clear product boundary exists. ContextOS is representative of that pattern. It contains persistent developer memory stores, retrieval and context-packaging logic, a review-first local agent, a Cloud control plane, an editor extension, theory documents, and a Python runtime lane.</p>
+  <p>The core productionization challenge was not an absence of functionality. The challenge was that the repository shape obscured what actually shipped, what was experimental, and what release health meant. The main architectural intervention was therefore boundary definition: the CLI and SDK were made canonical, while everything else became an explicitly named lane with its own maturity and CI contract.</p>
+
+  <figure>
+    <img src="assets/figure_topology.svg" alt="ContextOS product topology diagram" />
+    <figcaption>Figure 1. ContextOS after productionization: structured stores feed a core runtime, which exposes the stable CLI and SDK; Cloud and the VS Code extension wrap the core rather than competing with it.</figcaption>
+  </figure>
+
+  <h2>2. Research Questions</h2>
+  <ol>
+    <li>How can a research-oriented monorepo be transformed into a product that real developers can install, validate, and release?</li>
+    <li>What measurable signals indicate that the repository now behaves like a product rather than a loose collection of active experiments?</li>
+    <li>How should experimentation remain visible without destabilizing the stable path?</li>
+  </ol>
+
+  <h2>3. Methodology</h2>
+  <p>The analysis uses four evidence streams. First, a file-by-file inventory classifies every tracked file by lane, maturity, shipped artifact, CI gate, ownership, and edit policy. Second, the stable interface surface is measured by inspecting the CLI help output, workspace layout, and SDK references. Third, release discipline is inspected directly from the CI/CD workflows and release verification scripts. Fourth, empirical results are taken from the current coverage report and a passing release snapshot captured on <span class="mono">2026-03-20</span>.</p>
+  <div class="callout">
+    <strong>Scope note.</strong> This is a repository and release-engineering study, not a user study. The results characterize architecture, releaseability, and interface clarity. They do not claim developer adoption, subjective usability, or model-quality superiority.
+  </div>
+
+  <div class="two-col">
+    <div>
+      <h3>3.1 Structural audit</h3>
+      <p>The generated inventory reports <strong>1067</strong> indexed files. Of those, <strong>632</strong> belong to the flagship core lane, followed by <strong>169</strong> in Cloud and <strong>154</strong> in docs and website surfaces. This matters because it shows the dominant engineering mass now sits inside the surface that defines product health.</p>
+      <h3>3.2 Interface audit</h3>
+      <p>The root package exposes <strong>30</strong> CLI command groups. Only <strong>5</strong> are explicitly marked experimental: <code>graph</code>, <code>plan</code>, <code>workflow</code>, <code>runner</code>, <code>daemon</code>. This is a materially stronger contract than an unlabeled mixed-surface CLI because it gives both users and maintainers a clear notion of what is stable.</p>
+    </div>
+    <div>
+      <h3>3.3 Release audit</h3>
+      <p>The repository is organized as <strong>11</strong> concrete workspaces expanded from <strong>9</strong> workspace patterns. CI exposes <strong>7</strong> explicit jobs and the release workflow exposes <strong>4</strong> jobs. The root package bundles <strong>4</strong> internal packages, reinforcing that the shipped artifact has a narrow, deliberate boundary.</p>
+      <h3>3.4 Empirical artifact audit</h3>
+      <p>Coverage and verification were taken from locally generated artifacts: <strong>72.7%</strong> statement coverage, <strong>71.81%</strong> branch coverage, <strong>86.89%</strong> function coverage, and <strong>0</strong> vulnerabilities in the packaged production dependency audit.</p>
+    </div>
+  </div>
+
+  <figure>
+    <img src="assets/figure_release_pipeline.svg" alt="Release pipeline diagram" />
+    <figcaption>Figure 2. The release gate now verifies the flagship product and the satellite lanes in a single reproducible pipeline, while deployment remains a separate release concern.</figcaption>
+  </figure>
+
+  <h2>4. Findings</h2>
+  <h3>4.1 Product lanes create operational clarity</h3>
+  <p>The lane model is the central organizational improvement. Before productionization, the repository contained strong code but weak product boundaries. After restructuring, the lanes are explicit: <code>core-cli-sdk</code>, <code>cloud-control-plane</code>, <code>ide</code>, <code>website-docs</code>, <code>research</code>, <code>labs-python</code>, and <code>generated</code>. This makes it possible to answer a critical release question immediately: which files define product health and which are parallel surfaces?</p>
+
+  <table>
+    <thead><tr><th>Lane</th><th>Files</th><th>Share</th></tr></thead>
+    <tbody><tr><td>core-cli-sdk</td><td>632</td><td>59.2%</td></tr><tr><td>cloud-control-plane</td><td>169</td><td>15.8%</td></tr><tr><td>website-docs</td><td>154</td><td>14.4%</td></tr><tr><td>labs-python</td><td>53</td><td>5.0%</td></tr><tr><td>research</td><td>36</td><td>3.4%</td></tr><tr><td>generated</td><td>13</td><td>1.2%</td></tr><tr><td>ide</td><td>9</td><td>0.8%</td></tr></tbody>
+  </table>
+
+  <p>The core lane accounts for the majority of repository mass, which is desirable for a CLI-first product. Cloud and website/doc surfaces remain meaningful but secondary. The extension is intentionally small, which supports the architectural decision to keep IDE logic thin and CLI-driven rather than creating an independent execution stack inside the editor.</p>
+
+  <figure>
+    <img src="assets/figure_lane_distribution.svg" alt="Lane distribution chart" />
+    <figcaption>Figure 3. File-distribution evidence supports the claim that ContextOS is now organized around a primary product lane instead of a flat collection of equally weighted surfaces.</figcaption>
+  </figure>
+
+  <h3>4.2 Maturity labels reduce ambiguity without hiding experimentation</h3>
+  <p>The maturity distribution is also instructive. The repository labels <strong>822</strong> files as stable, <strong>177</strong> as beta, and <strong>67</strong> as experimental. The important property is not that experimental code disappears; it is that experimental code becomes visible as experimental. This is especially important in AI tooling, where new orchestration paths and autonomous behaviors are frequently present long before they deserve full support guarantees.</p>
+
+  <table>
+    <thead><tr><th>Maturity</th><th>Files</th><th>Share</th></tr></thead>
+    <tbody><tr><td>stable</td><td>822</td><td>77.0%</td></tr><tr><td>beta</td><td>177</td><td>16.6%</td></tr><tr><td>experimental</td><td>67</td><td>6.3%</td></tr></tbody>
+  </table>
+
+  <p>ContextOS applies this principle directly to the kernel orchestration path, advanced autonomous agent behavior, daemon-backed IDE features, and the Python labs runtime. The stable path remains the local review-first agent and the CLI/SDK surface.</p>
+
+  <h3>4.3 The CLI is now the canonical contract</h3>
+  <p>The interface audit shows that the CLI is broad but bounded. There are <strong>30</strong> command groups covering context management, goals, invariants, bundles, performance, agent workflows, plugins, and optional Cloud operations. The key productionization step was not minimizing this surface; it was labeling and stabilizing it. Five command groups are now overtly experimental instead of being informally unstable.</p>
+  <p>The repo also makes the shipped boundary legible. The published root package intentionally ships <code>src/cli.ts</code> and <code>src/cad-sdk/index.ts</code>, while Cloud, website, the VS Code extension, and Python labs remain behind separate boundaries. This distinction is what allows the root package to be audited as a real product artifact.</p>
+
+  <h3>4.4 Release engineering is a first-class architectural property</h3>
+  <p>A notable result of the productionization is that release engineering is now part of the architecture, not an afterthought. The CI workflow covers core CLI/SDK, Cloud web, Cloud worker, the extension, website/docs, labs Python, and dependency compliance as separate jobs. The release workflow adds packaged release gates, container smoke tests, and staged deployment. This division matches the lane model and creates traceability from file classification to deployment behavior.</p>
+
+  <h2>5. Empirical Results</h2>
+  <table>
+    <thead><tr><th>Metric</th><th>Observed Value</th><th>Interpretation</th></tr></thead>
+    <tbody>
+      <tr><td>Indexed repository files</td><td>1067</td><td>Repository scale is large enough to require explicit lane governance.</td></tr>
+      <tr><td>Concrete workspaces</td><td>11</td><td>Non-core active surfaces now live behind explicit package/app boundaries.</td></tr>
+      <tr><td>CLI command groups</td><td>30</td><td>The public surface is extensive but explicit.</td></tr>
+      <tr><td>Explicitly experimental commands</td><td>5</td><td>Experimental behavior is visible and contained rather than implicit.</td></tr>
+      <tr><td>Passing test files / tests</td><td>89 / 264</td><td>Regression protection exists at repository scale.</td></tr>
+      <tr><td>Coverage</td><td>72.7% statements; 71.81% branches; 86.89% functions</td><td>The core product has meaningful automated coverage, though not exhaustive coverage.</td></tr>
+      <tr><td>Release verification duration</td><td>9.45 minutes</td><td>The full gate is non-trivial but still practical for release snapshots.</td></tr>
+      <tr><td>OpenAPI operation count</td><td>11 in v2; 21 in v3</td><td>Cloud evolution is measurable and version-aware.</td></tr>
+      <tr><td>Packaged production audit</td><td>0 vulnerabilities observed</td><td>The shipped CLI/SDK artifact passed a production dependency audit.</td></tr>
+    </tbody>
+  </table>
+
+  <p>The release gate is especially important as a result, not just as process. The current snapshot shows that the repository can be formatted, linted, typechecked, built, documentation-verified, tested, coverage-checked, packaged, audited, website-built, VSIX-packaged, and Python-smoke-tested in one end-to-end command. For a repository that also contains research and experimental code, that is a strong indicator of operational maturity.</p>
+
+  <h2>6. Discussion</h2>
+  <p>Three design principles appear to matter most in this case.</p>
+  <ul>
+    <li><strong>Boundary honesty.</strong> Separate what ships from what exists. A production product can include experimental code, but it cannot pretend that every directory has the same release status.</li>
+    <li><strong>CLI centrality.</strong> When the editor extension and Cloud layer shell out to or wrap the same core logic, logic drift is reduced and debugging becomes simpler.</li>
+    <li><strong>Artifact-based verification.</strong> Auditing the packed artifact rather than the entire workspace is a better measure of flagship release health in a multi-lane repository.</li>
+  </ul>
+  <p>This pattern is broadly useful for AI developer products. Such systems frequently combine inference-time orchestration, persistent state, retrieval, UI layers, and hosted services. Without an explicit lane model, maintainers face constant ambiguity about what must be stable and what may evolve rapidly.</p>
+
+  <h2>7. Threats to Validity</h2>
+  <ul>
+    <li>The measurements are repository-snapshot metrics, not longitudinal adoption metrics.</li>
+    <li>Coverage measures exercised code, not user value.</li>
+    <li>The release snapshot was captured on a single verified date and should be treated as a dated empirical observation, not a timeless property.</li>
+    <li>No controlled user study was run, so claims about “real developer use” are architectural and release-oriented rather than behavioral.</li>
+  </ul>
+
+  <h2>8. Conclusion</h2>
+  <p>ContextOS demonstrates that a research-oriented AI tooling repository can become production-ready without flattening its ambition. The effective move is not to delete research, Cloud, or labs surfaces; it is to make their status explicit, move active non-core code behind real boundaries, and force release health to be measured against the shipped artifact. In this case, the result is a repository whose dominant lane is the core CLI/SDK, whose interfaces now distinguish stable from experimental behavior, and whose flagship release can be verified end to end with a passing packaged production audit.</p>
+
+  <h2>References</h2>
+  <ol class="refs">
+    <li>[R1] <code>README.md</code>, ContextOS project overview and product lanes.</li>
+    <li>[R2] <code>docs/ARCHITECTURE.md</code>, canonical architecture and shipping boundaries.</li>
+    <li>[R3] <code>docs/API_REFERENCE.md</code>, TypeScript SDK interface documentation.</li>
+    <li>[R4] <code>docs/FILE_INVENTORY.md</code>, generated file-by-file inventory and lane classification.</li>
+    <li>[R5] <code>cloud/README.md</code>, Cloud control-plane scope and API versioning.</li>
+    <li>[R6] <code>.github/workflows/ci.yml</code>, lane-aware CI workflow.</li>
+    <li>[R7] <code>.github/workflows/cd.yml</code>, release and deployment workflow.</li>
+    <li>[R8] <code>coverage/index.html</code>, measured code-coverage report.</li>
+    <li>[R9] Local <code>npm run release:verify</code> snapshot captured on 2026-03-20.</li>
+    <li>[R10] <code>package.json</code>, workspace graph, bundled dependencies, and release scripts.</li>
+  </ol>
+
+  <p class="small">Reproduction: <code>node research/generate_research_paper.mjs</code> followed by <code>python research/render_research_paper.py</code>.</p>
+</main>
+</body>
+</html>

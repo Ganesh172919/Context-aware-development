@@ -153,7 +153,7 @@ async function resolveGraphArtifacts(options: {
 }
 
 export function createGraphCommands(): Command {
-  const cmd = new Command('graph').description('Typed cognition graph tools');
+  const cmd = new Command('graph').description('[experimental] Typed cognition graph tools');
 
   cmd
     .command('build')

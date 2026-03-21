@@ -156,4 +156,3 @@ export const RunnerReportResponseSchema = z
   .strict();
 
 export type RunnerReportResponse = z.infer<typeof RunnerReportResponseSchema>;
-

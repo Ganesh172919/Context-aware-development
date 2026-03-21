@@ -74,7 +74,7 @@ def _request_id() -> str:
 
 
 class RequestHandler(BaseHTTPRequestHandler):
-    server_version = "CodeForgeAI/1.0"
+    server_version = "ContextOSLabs/0.1"
 
     def log_message(self, fmt, *args):
         rid = getattr(self, "_rid", "")
@@ -572,8 +572,8 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _handle_openapi_json(self):
         spec = {
             "openapi": "3.0.3",
-            "info": {"title": "CodeForge AI API", "version": "2.0.0",
-                     "description": "Autonomous AI code generation platform with agent, diagnostics, indexer, and more"},
+            "info": {"title": "ContextOS Labs API", "version": "0.1.0",
+                     "description": "Experimental ContextOS Python runtime with agent, diagnostics, indexer, and local tools"},
             "servers": [{"url": f"http://127.0.0.1:{cfg.get('server', 'port', 8000)}"}],
             "paths": {},
         }

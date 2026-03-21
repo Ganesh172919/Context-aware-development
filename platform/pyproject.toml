@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "contextos-labs-runtime"
+version = "0.1.0"
+description = "Experimental ContextOS Python runtime lane"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "ContextOS Maintainers" }]
+
+[project.scripts]
+contextos-labs = "main:main"
+contextos-labs-cli = "cli:main"
+
+[tool.setuptools]
+py-modules = [
+  "advanced_validation",
+  "agent",
+  "agent_memory",
+  "agent_memory_enhanced",
+  "agent_tools",
+  "ai_engine",
+  "benchmarks",
+  "cache_layer",
+  "cli",
+  "code_validator",
+  "config",
+  "config_manager",
+  "context_manager",
+  "database",
+  "diagnostics",
+  "feature_flags",
+  "indexer",
+  "main",
+  "marketplace",
+  "optimizer",
+  "plugins",
+  "safety",
+  "sdk",
+  "server",
+  "session",
+  "structured_logger",
+  "task_scheduler",
+  "templates",
+  "validation",
+  "workflows"
+]

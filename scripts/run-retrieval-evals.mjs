@@ -213,7 +213,7 @@ async function main() {
 
   const cacheFile = path.resolve(repoRoot, args.cacheFile);
   const currentFingerprint = await fingerprint(repoRoot, [
-    'dist/cli.js',
+    'dist',
     'Context',
     'agent-cognition-research/registries/goals_registry.md',
     ...suites.map((item) => item.suiteFile)

@@ -245,6 +245,44 @@ describe('buildContextPackage', () => {
     expect(pkg.budget.used).toBeLessThanOrEqual(pkg.budget.chars);
   });
 
+  it('supports token-first budgets while preserving char budget metadata', () => {
+    const u1 = makeUnit('CTX-301', {
+      type: 'purpose',
+      scope: {
+        level: 'system',
+        components: ['repository'],
+        applies_to: ['all_work'],
+        temporal: 'always'
+      },
+      statement: 'C'.repeat(160),
+      rationale: 'R'.repeat(160)
+    });
+    const u2 = makeUnit('CTX-302', {
+      type: 'principle',
+      scope: {
+        level: 'system',
+        components: ['agent'],
+        applies_to: ['all_agent_actions'],
+        temporal: 'always'
+      },
+      statement: 'D'.repeat(220),
+      rationale: 'S'.repeat(220)
+    });
+
+    const budgetTokens = Math.ceil(formatContextUnitAsYaml(u1).length / 4);
+    const pkg = buildContextPackage({
+      units: [u1, u2],
+      layer: 1,
+      budgetTokens,
+      maxUnits: 50
+    });
+
+    expect(pkg.units.map((u) => u.unit.id)).toEqual(['CTX-301']);
+    expect(pkg.budget.tokens?.requested).toBe(budgetTokens);
+    expect(pkg.budget.tokens?.used).toBeGreaterThan(0);
+    expect(pkg.budget.chars).toBe(budgetTokens * 4);
+  });
+
   it('supports additive weight overrides without mutating retrieval internals', () => {
     const units: ParsedContextUnit[] = [
       makeUnit('CTX-100', {
@@ -350,6 +388,326 @@ describe('buildContextPackage', () => {
         item.reason.startsWith('hybrid:lexical_rarity')
       )
     ).toBe(true);
+  });
+
+  it('prioritizes rare intent tokens over low-signal task scaffolding', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-350', {
+        statement: 'Goals decisions and component workflow guidance for registry updates',
+        scope: {
+          level: 'system',
+          components: ['COMP-350'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-351', {
+        statement: 'Invariant checks detect architecture drift before registry health degrades',
+        scope: {
+          level: 'system',
+          components: ['COMP-351'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Should I update goals and decisions, or invariants and components, when architecture drift appears?',
+      goals: [
+        {
+          id: 'GOAL-350',
+          statement: 'Maintain reliable validated workflows',
+          related_context: ['CTX-350', 'CTX-351']
+        }
+      ],
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-351');
+    expect(
+      pkg.units[0]?.score_breakdown?.some(
+        (entry) => entry.reason.startsWith('task:') && entry.reason.includes('invariant')
+      )
+    ).toBe(true);
+  });
+
+  it('adds a modest boost for direct task matches in curated metadata', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-352', {
+        statement: 'General workflow notes mentioning local context loading in passing',
+        tags: ['notes'],
+        scope: {
+          level: 'system',
+          components: ['COMP-352'],
+          applies_to: ['general_workflow'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-353', {
+        statement: 'Guidance for local context loading',
+        tags: ['retrieval', 'package'],
+        scope: {
+          level: 'system',
+          components: ['COMP-353'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'package retrieval guidance',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-353');
+    expect(
+      pkg.units[0]?.score_breakdown?.some((entry) => entry.reason.startsWith('task_metadata:'))
+    ).toBe(true);
+  });
+
+  it('prefers authored fields over incidental support-text matches', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-354', {
+        statement: 'Goals and decisions registries should be updated through validated workflows',
+        rationale: 'This keeps architecture drift from corrupting registry state',
+        tags: ['goals', 'decisions'],
+        scope: {
+          level: 'system',
+          components: ['COMP-354'],
+          applies_to: ['goal_tracking', 'decision_recording'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-355', {
+        type: 'workflow',
+        statement: 'Thin editor shell for package commands',
+        rationale: 'Reuse the CLI to keep editor integration lightweight',
+        evidence: {
+          kind: 'paraphrase',
+          details:
+            'The extension can infer a component from the registry and surface active goals and decisions in the workspace'
+        },
+        scope: {
+          level: 'system',
+          components: ['COMP-355'],
+          applies_to: ['ide_integration'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Should I update goals and decisions, or invariants and components, when architecture drift appears?',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-354');
+    expect(
+      pkg.units
+        .find((entry) => entry.unit.id === 'CTX-355')
+        ?.score_breakdown?.some((entry) => entry.reason.startsWith('task_support:'))
+    ).toBe(true);
+  });
+
+  it('ignores low-signal across scaffolding when richer organization intent exists', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-356', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        },
+        statement: 'Repository purpose for agent work',
+        rationale: 'Establishes shared direction across tooling'
+      }),
+      makeUnit('CTX-357', {
+        statement: 'Organize content into core concepts, protocols, and registries',
+        scope: {
+          level: 'system',
+          components: ['COMP-357'],
+          applies_to: ['folder_structure'],
+          temporal: 'always'
+        },
+        tags: ['organization', 'structure']
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'How is content organized across core concepts, protocols, and registries?',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-357');
+    expect(
+      pkg.units
+        .find((entry) => entry.unit.id === 'CTX-356')
+        ?.score_breakdown?.some((entry) => entry.reason.includes('acros'))
+    ).toBe(false);
+  });
+
+  it('penalizes shallow generic core matches for multi-token unanchored tasks', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-358', {
+        type: 'purpose',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        },
+        statement: 'Repository purpose context',
+        tags: ['context']
+      }),
+      makeUnit('CTX-359', {
+        statement:
+          'Provide observability metrics that summarize stale context health and drift warnings',
+        rationale:
+          'Without lightweight observability, stale context and drift accumulate unnoticed',
+        scope: {
+          level: 'system',
+          components: ['COMP-359'],
+          applies_to: ['observability', 'health_summary'],
+          temporal: 'always'
+        },
+        tags: ['observability', 'metrics', 'analytics']
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Find observability guidance for detecting drift and stale context.',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units.map((entry) => entry.unit.id)).toContain('CTX-359');
+    expect(
+      pkg.units
+        .find((entry) => entry.unit.id === 'CTX-358')
+        ?.score_breakdown?.some((entry) => entry.reason === 'penalty:shallow_task_match')
+    ).toBe(true);
+  });
+
+  it('boosts explicit unit-type intent and demotes mismatches', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-360', {
+        type: 'principle',
+        scope: {
+          level: 'system',
+          components: ['docs'],
+          applies_to: ['all_documents'],
+          temporal: 'always'
+        },
+        statement: 'Research documents should stay authoritative',
+        tags: ['documentation', 'research']
+      }),
+      makeUnit('CTX-361', {
+        type: 'decision',
+        scope: {
+          level: 'system',
+          components: ['docs'],
+          applies_to: ['all_documents'],
+          temporal: 'always'
+        },
+        statement: 'Use Markdown format for registry and research documents',
+        tags: ['format', 'documentation']
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Which decision chose Markdown for registries and research documents?',
+      diagnostics: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units[0]?.unit.id).toBe('CTX-361');
+    expect(
+      pkg.units[0]?.score_breakdown?.some((entry) => entry.reason === 'task_type:decision')
+    ).toBe(true);
+    expect(
+      pkg.units
+        .find((entry) => entry.unit.id === 'CTX-360')
+        ?.score_breakdown?.some((entry) => entry.reason === 'penalty:type_mismatch')
+    ).toBe(true);
+  });
+
+  it('prunes weak generic tail units when multiple strong task-focused matches exist', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-370', {
+        type: 'decision',
+        statement: 'SDK provider runtime integration without shelling out for agent workflows',
+        scope: {
+          level: 'system',
+          components: ['COMP-370'],
+          applies_to: ['agent_integration', 'sdk'],
+          temporal: 'always'
+        },
+        tags: ['sdk', 'provider', 'integration']
+      }),
+      makeUnit('CTX-371', {
+        type: 'decision',
+        statement: 'SDK integration release path guidance for provider-based runtimes',
+        scope: {
+          level: 'system',
+          components: ['COMP-371'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        },
+        tags: ['sdk', 'integration', 'release']
+      }),
+      makeUnit('CTX-372', {
+        type: 'purpose',
+        statement: 'General repository purpose for all work',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-373', {
+        type: 'principle',
+        statement: 'Repository principles should preserve durable project memory',
+        scope: {
+          level: 'system',
+          components: ['memory'],
+          applies_to: ['all_documents'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'Prepare sdk integration release path for agent runtime without shelling out',
+      diagnostics: true,
+      explain: true,
+      budgetChars: 10_000,
+      maxUnits: 10
+    });
+
+    expect(pkg.units.map((entry) => entry.unit.id)).toEqual(['CTX-370', 'CTX-371']);
+    expect(pkg.diagnostics?.exclusions.some((item) => item.id === 'CTX-372')).toBe(true);
+    expect(pkg.diagnostics?.exclusions.some((item) => item.id === 'CTX-373')).toBe(true);
   });
 
   it('supports adaptive-v1 strategy with deterministic explain output', () => {
@@ -561,6 +919,42 @@ describe('buildContextPackage', () => {
 
     expect(pkg.units[0]?.unit.id).toBe('CTX-701');
     const coreEntry = pkg.units.find((entry) => entry.unit.id === 'CTX-700');
+    expect(
+      coreEntry?.score_breakdown?.some((entry) => entry.reason === 'penalty:generic_core')
+    ).toBe(true);
+  });
+
+  it('keeps weak common-token overlaps from exempting generic core candidates', () => {
+    const units: ParsedContextUnit[] = [
+      makeUnit('CTX-710', {
+        type: 'purpose',
+        statement: 'Repository purpose and decision support',
+        scope: {
+          level: 'system',
+          components: ['repository'],
+          applies_to: ['all_work'],
+          temporal: 'always'
+        }
+      }),
+      makeUnit('CTX-711', {
+        type: 'decision',
+        statement: 'Invariant drift checks for architecture changes',
+        scope: {
+          level: 'system',
+          components: ['COMP-711'],
+          applies_to: ['context_retrieval'],
+          temporal: 'always'
+        }
+      })
+    ];
+
+    const pkg = buildContextPackage({
+      units,
+      task: 'decision invariants drift',
+      diagnostics: true
+    });
+
+    const coreEntry = pkg.units.find((entry) => entry.unit.id === 'CTX-710');
     expect(
       coreEntry?.score_breakdown?.some((entry) => entry.reason === 'penalty:generic_core')
     ).toBe(true);

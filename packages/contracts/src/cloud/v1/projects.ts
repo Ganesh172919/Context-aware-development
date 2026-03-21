@@ -26,4 +26,3 @@ export const CloudCreateProjectRequestSchema = z
   .strict();
 
 export type CloudCreateProjectRequest = z.infer<typeof CloudCreateProjectRequestSchema>;
-

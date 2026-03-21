@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { estimateTextTokens } from './efficiency/tokens.js';
 
 export type LlmProvider = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock';
 
@@ -106,7 +107,7 @@ function parseKnownFilesFromPrompt(prompt: string): Map<string, KnownFileSnapsho
 let mockCallIndex = 0;
 
 function estimateTokens(text: string): number {
-  return Math.max(1, Math.ceil(text.length / 4));
+  return Math.max(1, estimateTextTokens(text));
 }
 
 function mockLocalAgentSmokeV1(options: { messages: LlmMessage[] }): LlmResponse {

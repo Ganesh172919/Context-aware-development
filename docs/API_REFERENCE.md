@@ -5,7 +5,7 @@ audience:
   - engineer
   - maintainer
 status: active
-last_verified: 2026-02-11
+last_verified: 2026-03-21
 review_cycle_days: 30
 source_of_truth: hybrid
 depends_on: []
@@ -13,7 +13,7 @@ depends_on: []
 
 # API Reference (cad-sdk)
 
-The repository includes a minimal SDK under `src/cad-sdk/` intended for programmatic integration of ContextOS workflows.
+The repository publishes a CLI-first SDK surface under `src/cad-sdk/` for programmatic integration of ContextOS workflows.
 
 Build output:
 
@@ -26,6 +26,23 @@ Source:
 Published entrypoint:
 
 - `import { … } from 'context-aware-development'`
+
+## Contract status
+
+Stable-by-default areas:
+
+- `ContextProvider`
+- `AgentRunner`
+- `PluginRuntime`
+- store APIs
+- retrieval, tuning, and diagnostics APIs
+- task-session, lease, cache, and bundle APIs
+
+Experimental areas:
+
+- `CadAgent`
+- cognition graph exports
+- planning exports
 
 ## Primary API: `ContextProvider`
 
@@ -61,6 +78,7 @@ const pkg = await provider.buildPackage({
   goalIds: ['GOAL-001'],
   components: ['COMP-003'],
   layer: 3,
+  budgetTokens: 1500,
   budgetChars: 6000,
   maxUnits: 20,
   strategy: 'hybrid-v2',
@@ -82,10 +100,12 @@ Returns a `ContextPackage` (same structure as `cad ctx package --json` output).
 Behavior:
 
 - if `goalIds` is omitted or empty, it uses all active goals from the goals registry.
+- if `budgetTokens` and `budgetChars` are both provided, token budget is treated as the primary constraint and the char budget is derived for compatibility.
 - `retrievalWeights` is additive and optional; omitted weights keep defaults.
 - `strategy` supports `legacy|hybrid-v2|adaptive-v1|adaptive-v2` and defaults to `hybrid-v2`.
 - legacy-compatible behavior remains available via explicit `strategy: 'legacy'` or the `legacy-default` profile.
 - diagnostics are opt-in; when enabled, package units include score breakdown and exclusions.
+- packages now expose additive `budget.tokens` metadata and `cache` metadata so SDK consumers can inspect token usage and cache reuse without scraping CLI output.
 
 ### `buildPackageText(options?)`
 
@@ -101,6 +121,55 @@ const text = await provider.buildPackageText({
 - `summary` (default): prints task/goals/components/budget and a bullet list of selected units
 - `ids`: newline-separated CTX IDs
 - `yaml`: concatenated YAML docs, each preceded by `---`
+
+### `profileLocalRun(options)`
+
+Builds the same context package used by the local agent, then returns a preflight `AgentRunTrace` with token, cost, cache, and optimization guidance.
+
+```ts
+const trace = await provider.profileLocalRun({
+  task: 'Reduce agent token waste in repository-wide bugfix runs',
+  provider: 'mock',
+  modelPreference: 'cost',
+  budgetTokens: 1400,
+  budgetUsd: 0.02,
+  maxUnits: 16
+});
+```
+
+Key options:
+
+- all `buildPackage()` options, including `budgetTokens`, `budgetChars`, `maxUnits`, and retrieval strategy settings
+- `provider?: 'openai'|'anthropic'|'gemini'|'ollama'|'mock'`
+- `model?: string`
+- `modelPreference?: 'balanced'|'quality'|'cost'`
+- `budgetUsd?: number`
+- `validation?: string[]`
+
+Returns an `AgentRunTrace` with additive sections for:
+
+- `token_budget`
+- `token_usage`
+- `cost_estimate`
+- `cache_effectiveness`
+- `waste_drivers`
+- `optimization`
+
+### `getRunTrace(runId)`
+
+Reads `.cad/runs/<runId>/trace.json` and returns the stored `AgentRunTrace`, or `null` when the run does not have a trace artifact.
+
+```ts
+const trace = await provider.getRunTrace(runId);
+```
+
+### `getOptimizationReport(runId)`
+
+Reads `.cad/runs/<runId>/optimization.json` and returns the stored `AgentOptimizationReport`, or `null` when the run does not have an optimization artifact.
+
+```ts
+const report = await provider.getOptimizationReport(runId);
+```
 
 ### `suggestContext(options?)`
 
@@ -177,6 +246,7 @@ From `src/cad-sdk/index.ts`:
   - `IterationStore`
 - Retrieval/search:
   - `buildContextPackage`
+  - `buildAgentRunTrace`
   - `DEFAULT_RETRIEVAL_WEIGHTS`
   - `generateContextSuggestionBatch`
   - `applyContextSuggestion`
@@ -193,6 +263,11 @@ From `src/cad-sdk/index.ts`:
 - Retrieval types:
   - `BuildContextPackageOptions`
   - `ContextPackage`
+  - `ContextPackageBudget`
+  - `ContextPackageTokenBudget`
+  - `ContextPackageCacheUsage`
+  - `ContextPackageExplanation`
+  - `ContextPackageExplanationUnit`
   - `ContextPackageUnit`
   - `ContextPackageDiagnostics`
   - `ContextPackageExclusion`
@@ -200,6 +275,19 @@ From `src/cad-sdk/index.ts`:
   - `RetrievalStrategy`
   - `HybridV2Settings`
   - `RetrievalWeights`
+- Agent efficiency + local run intelligence:
+  - `AgentRunTrace`
+  - `AgentBudgetSummary`
+  - `AgentTokenUsageSummary`
+  - `AgentCostBreakdown`
+  - `AgentCacheEffectiveness`
+  - `AgentWasteDriver`
+  - `AgentOptimizationRecommendation`
+  - `AgentOptimizationReport`
+- ContextProvider option types:
+  - `BuildPackageOptions`
+  - `BuildPackageTextOptions`
+  - `ProfileLocalRunOptions`
 - Retrieval evaluation/tuning types:
   - `EvaluateRetrievalSuiteOptions`
   - `RetrievalEvalMode`
@@ -308,7 +396,7 @@ Guidance:
 
 <!-- BEGIN GENERATED:sdk-export-table -->
 
-Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type exports**.
+Export snapshot from `src/cad-sdk/index.ts`: **85 value exports**, **153 type exports**.
 
 | Kind  | Exported Symbol                     | Source Module                                  | Alias                     |
 | ----- | ----------------------------------- | ---------------------------------------------- | ------------------------- |
@@ -320,8 +408,22 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | type  | `AdaptiveTaskFamily`                | `../context-engine/retrieval.js`               | -                         |
 | type  | `AdaptiveV1Diagnostics`             | `../context-engine/retrieval.js`               | -                         |
 | type  | `AdaptiveV2Diagnostics`             | `../context-engine/retrieval.js`               | -                         |
+| type  | `AgentBudgetSummary`                | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentCacheEffectiveness`           | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentCostBreakdown`                | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentOptimizationRecommendation`   | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentOptimizationReport`           | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentProviderCacheHint`            | `../agent/efficiency/index.js`                 | -                         |
 | type  | `AgentRunnerOptions`                | `./agentRunner.js`                             | -                         |
 | type  | `AgentRunResult`                    | `./agentRunner.js`                             | -                         |
+| type  | `AgentRunTrace`                     | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentSession`                      | `../telemetry/agentSession.js`                 | -                         |
+| type  | `AgentSessionArtifact`              | `../telemetry/agentSession.js`                 | -                         |
+| type  | `AgentSessionSourceType`            | `../telemetry/agentSession.js`                 | -                         |
+| type  | `AgentSessionStatus`                | `../telemetry/agentSession.js`                 | -                         |
+| type  | `AgentSessionTokenUsage`            | `../telemetry/agentSession.js`                 | -                         |
+| type  | `AgentTokenUsageSummary`            | `../agent/efficiency/index.js`                 | -                         |
+| type  | `AgentWasteDriver`                  | `../agent/efficiency/index.js`                 | -                         |
 | type  | `ApplySuggestionOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `BuildCognitionGraphInput`          | `../cognition/graph.js`                        | -                         |
 | type  | `BuildContextPackageOptions`        | `../context-engine/retrieval.js`               | -                         |
@@ -332,6 +434,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | type  | `BundleConflictStrategy`            | `../bundle/bundleDiff.js`                      | -                         |
 | type  | `BundleFieldDiff`                   | `../bundle/bundleDiff.js`                      | -                         |
 | type  | `BundleStoreName`                   | `../bundle/bundleDiff.js`                      | -                         |
+| type  | `CadAgentRunOptions`                | `../agent/agentFacade.js`                      | -                         |
 | type  | `CadBundle`                         | `../bundle/bundleSchema.js`                    | -                         |
 | type  | `CadBundleRuntime`                  | `../bundle/bundleSchema.js`                    | -                         |
 | type  | `CheckpointTaskSessionInput`        | `../runtime/taskSession.js`                    | -                         |
@@ -402,6 +505,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | type  | `PortfolioReportOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `ProductivityEvent`                 | `../runtime/taskSession.js`                    | -                         |
 | type  | `ProductivityStoreOptions`          | `../runtime/taskSession.js`                    | -                         |
+| type  | `ProfileLocalRunOptions`            | `./contextProvider.js`                         | -                         |
 | type  | `ProjectLayout`                     | `../runtime/projectLayout.js`                  | -                         |
 | type  | `ProjectRootSource`                 | `../runtime/projectLayout.js`                  | -                         |
 | type  | `ProtocolEventType`                 | `../runtime/taskSession.js`                    | -                         |
@@ -451,11 +555,17 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | type  | `WarmContextCachesResult`           | `./contextProvider.js`                         | -                         |
 | value | `acquireLease`                      | `../runtime/leases.js`                         | -                         |
 | value | `AgentRunner`                       | `./agentRunner.js`                             | -                         |
+| value | `AgentSessionSchema`                | `../telemetry/agentSession.js`                 | -                         |
+| value | `AgentSessionSourceTypeSchema`      | `../telemetry/agentSession.js`                 | -                         |
+| value | `AgentSessionStatusSchema`          | `../telemetry/agentSession.js`                 | -                         |
 | value | `applyContextSuggestion`            | `../context-engine/contextSuggestion.js`       | -                         |
+| value | `buildAgentRunTrace`                | `../agent/efficiency/index.js`                 | -                         |
+| value | `buildAgentSessionFromLocalRun`     | `../telemetry/agentSession.js`                 | -                         |
 | value | `buildBundleConflictEntry`          | `../bundle/bundleDiff.js`                      | -                         |
 | value | `buildBundleConflictReport`         | `../bundle/bundleDiff.js`                      | -                         |
 | value | `buildCognitionGraph`               | `../cognition/graph.js`                        | -                         |
 | value | `buildContextPackage`               | `../context-engine/retrieval.js`               | -                         |
+| value | `CadAgent`                          | `../agent/agentFacade.js`                      | -                         |
 | value | `CadBundleRuntimeSchema`            | `../bundle/bundleSchema.js`                    | -                         |
 | value | `CadBundleSchema`                   | `../bundle/bundleSchema.js`                    | -                         |
 | value | `checkpointTaskSession`             | `../runtime/taskSession.js`                    | -                         |
@@ -468,6 +578,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | value | `CONTEXT_INDEX_CACHE_VERSION`       | `../runtime/contextIndexCache.js`              | -                         |
 | value | `ContextProvider`                   | `./contextProvider.js`                         | -                         |
 | value | `ContextStore`                      | `../context-engine/contextStore.js`            | -                         |
+| value | `createImportedAgentSession`        | `../telemetry/agentSession.js`                 | -                         |
 | value | `DecisionHistoryStore`              | `../decision-recorder/decisionHistoryStore.js` | -                         |
 | value | `DEFAULT_RETRIEVAL_WEIGHTS`         | `../context-engine/retrieval.js`               | -                         |
 | value | `dismissContextSuggestion`          | `../context-engine/contextSuggestion.js`       | -                         |
@@ -485,6 +596,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | value | `IterationStore`                    | `../iteration-memory/iterationStore.js`        | -                         |
 | value | `LeaseResourceTypeSchema`           | `../runtime/leases.js`                         | -                         |
 | value | `LeaseSchema`                       | `../runtime/leases.js`                         | -                         |
+| value | `listAgentSessions`                 | `../telemetry/agentSession.js`                 | -                         |
 | value | `listContextSuggestions`            | `../context-engine/contextSuggestion.js`       | -                         |
 | value | `listLeases`                        | `../runtime/leases.js`                         | -                         |
 | value | `listTaskSessions`                  | `../runtime/taskSession.js`                    | -                         |
@@ -496,6 +608,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | value | `PluginRuntime`                     | `./pluginRuntime.js`                           | -                         |
 | value | `ProductivityEventSchema`           | `../runtime/taskSession.js`                    | -                         |
 | value | `queryGraphNeighbors`               | `../cognition/graph.js`                        | -                         |
+| value | `readAgentSession`                  | `../telemetry/agentSession.js`                 | -                         |
 | value | `readProductivityEvents`            | `../runtime/taskSession.js`                    | -                         |
 | value | `readRetrievalFeedbackEvents`       | `../runtime/feedbackStore.js`                  | -                         |
 | value | `recordProductivityEvent`           | `../runtime/taskSession.js`                    | -                         |
@@ -516,6 +629,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | value | `sortBundleConflictEntries`         | `../bundle/bundleDiff.js`                      | -                         |
 | value | `stableStringify`                   | `../bundle/bundleSchema.js`                    | -                         |
 | value | `startTaskSession`                  | `../runtime/taskSession.js`                    | -                         |
+| value | `syncAgentSessionFromLocalRun`      | `../telemetry/agentSession.js`                 | -                         |
 | value | `TaskSessionSchema`                 | `../runtime/taskSession.js`                    | -                         |
 | value | `TaskSessionStatusSchema`           | `../runtime/taskSession.js`                    | -                         |
 | value | `toTaskSessionStrategy`             | `../runtime/taskSession.js`                    | -                         |
@@ -523,6 +637,7 @@ Export snapshot from `src/cad-sdk/index.ts`: **74 value exports**, **137 type ex
 | value | `warmContextIndexCache`             | `../runtime/contextIndexCache.js`              | -                         |
 | value | `warmRetrievalCorpusCache`          | `../runtime/contextCache.js`                   | -                         |
 | value | `warmSemsearchEmbeddingCache`       | `../runtime/contextCache.js`                   | -                         |
+| value | `writeAgentSession`                 | `../telemetry/agentSession.js`                 | -                         |
 
 <!-- END GENERATED:sdk-export-table -->
 

@@ -19,4 +19,3 @@ export function dot(a: Float32Array, b: Float32Array): number {
   for (let i = 0; i < n; i += 1) sum += a[i]! * b[i]!;
   return sum;
 }
-

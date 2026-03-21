@@ -97,7 +97,9 @@ function extractPluginExecuteConfig(payload: Record<string, unknown>): PluginExe
   const config = (isRecord(direct) ? direct : null) ?? (isRecord(nested) ? nested : null);
   if (!config) return null;
 
-  const pluginId = toString((config as Record<string, unknown>).plugin_id ?? (config as any).pluginId).trim();
+  const pluginId = toString(
+    (config as Record<string, unknown>).plugin_id ?? (config as any).pluginId
+  ).trim();
   if (!pluginId) return null;
 
   const input = (config as Record<string, unknown>).input ?? (config as any).payload ?? {};
@@ -163,24 +165,20 @@ type RunnerPolicyEvidence = {
     applied: boolean;
     error: string | null;
   };
-  allow_write_paths?:
-    | {
-        requested: string[];
-        allow_write_project_root: boolean;
-        resolved: string[];
-        rejected: string[];
-        allow_child_process: boolean;
-      }
-    | null;
-  signature?:
-    | {
-        required: boolean;
-        provided: boolean;
-        verified: boolean | null;
-        trusted_public_key_configured: boolean;
-        algorithm: string | null;
-      }
-    | null;
+  allow_write_paths?: {
+    requested: string[];
+    allow_write_project_root: boolean;
+    resolved: string[];
+    rejected: string[];
+    allow_child_process: boolean;
+  } | null;
+  signature?: {
+    required: boolean;
+    provided: boolean;
+    verified: boolean | null;
+    trusted_public_key_configured: boolean;
+    algorithm: string | null;
+  } | null;
 };
 
 function asPlainRecord(value: unknown): Record<string, unknown> | null {
@@ -212,9 +210,17 @@ async function writeRunnerRunArtifacts(options: {
 }): Promise<void> {
   const runDir = path.join(options.projectRoot, '.cad', 'runs', options.runId);
   await fs.mkdir(runDir, { recursive: true });
-  await fs.writeFile(path.join(runDir, 'run.json'), `${JSON.stringify(options.summary, null, 2)}\n`, 'utf8');
+  await fs.writeFile(
+    path.join(runDir, 'run.json'),
+    `${JSON.stringify(options.summary, null, 2)}\n`,
+    'utf8'
+  );
   await fs.writeFile(path.join(runDir, 'patch.diff'), options.patchDiff ?? '', 'utf8');
-  await fs.writeFile(path.join(runDir, 'evidence.json'), `${JSON.stringify(options.evidence, null, 2)}\n`, 'utf8');
+  await fs.writeFile(
+    path.join(runDir, 'evidence.json'),
+    `${JSON.stringify(options.evidence, null, 2)}\n`,
+    'utf8'
+  );
 }
 
 async function writeRunnerEvidenceArtifact(options: {
@@ -224,7 +230,11 @@ async function writeRunnerEvidenceArtifact(options: {
 }): Promise<void> {
   const runDir = path.join(options.projectRoot, '.cad', 'runs', options.runId);
   await fs.mkdir(runDir, { recursive: true });
-  await fs.writeFile(path.join(runDir, 'evidence.json'), `${JSON.stringify(options.evidence, null, 2)}\n`, 'utf8');
+  await fs.writeFile(
+    path.join(runDir, 'evidence.json'),
+    `${JSON.stringify(options.evidence, null, 2)}\n`,
+    'utf8'
+  );
 }
 
 async function readJsonFile<T>(filePath: string): Promise<T | null> {
@@ -343,9 +353,7 @@ async function runAssignment(options: {
       lastKey = key;
       lastSentAt = now;
 
-      void runnerClient
-        .progress({ runId, attempt, phase, pct, message })
-        .catch(() => undefined);
+      void runnerClient.progress({ runId, attempt, phase, pct, message }).catch(() => undefined);
     };
   })();
 
@@ -416,7 +424,9 @@ async function runAssignment(options: {
         message: `downloading plugin ${pluginExecute.pluginId}`
       });
 
-      const artifact = await runnerClient.downloadPluginArtifact({ pluginId: pluginExecute.pluginId });
+      const artifact = await runnerClient.downloadPluginArtifact({
+        pluginId: pluginExecute.pluginId
+      });
       if (!artifact.version || !artifact.entrypoint) {
         throw new Error('Plugin artifact response missing version/entrypoint headers.');
       }
@@ -493,7 +503,8 @@ async function runAssignment(options: {
       patchDiff = await gitDiffWithUntracked(workspaceRoot);
 
       const statusText = (await gitStatusPorcelain(workspaceRoot)).trim();
-      const filesChanged = statusText.length > 0 ? statusText.split(/\r?\n/).filter(Boolean).length : 0;
+      const filesChanged =
+        statusText.length > 0 ? statusText.split(/\r?\n/).filter(Boolean).length : 0;
       const bytesWritten = Buffer.byteLength(patchDiff, 'utf8');
 
       if (workspaceRoot === options.projectRoot && patchDiff.trim().length > 0) {
@@ -585,7 +596,8 @@ async function runAssignment(options: {
 
       const runDir = path.join(workspaceRoot, '.cad', 'runs', runId);
       summary = await readJsonFile<AgentRunSummary>(path.join(runDir, 'run.json'));
-      patchDiff = (await fs.readFile(path.join(runDir, 'patch.diff'), 'utf8').catch(() => '')) ?? '';
+      patchDiff =
+        (await fs.readFile(path.join(runDir, 'patch.diff'), 'utf8').catch(() => '')) ?? '';
       const evidenceJson = await readJsonFile<{ steps?: unknown }>(
         path.join(runDir, 'evidence.json')
       );
@@ -600,9 +612,11 @@ async function runAssignment(options: {
 
       const mergedEvidence = mergeEvidenceWithRunnerPolicy(evidence, runnerPolicy);
       evidence = mergedEvidence;
-      await writeRunnerEvidenceArtifact({ projectRoot: workspaceRoot, runId, evidence: mergedEvidence }).catch(
-        () => undefined
-      );
+      await writeRunnerEvidenceArtifact({
+        projectRoot: workspaceRoot,
+        runId,
+        evidence: mergedEvidence
+      }).catch(() => undefined);
     }
 
     if (workspaceRoot !== options.projectRoot) {
@@ -612,7 +626,11 @@ async function runAssignment(options: {
     }
 
     if (workspaceRoot !== options.projectRoot && applyPatch && patchDiff.trim().length > 0) {
-      reportProgress({ phase: 'apply_to_root', pct: 92, message: 'applying patch to project root' });
+      reportProgress({
+        phase: 'apply_to_root',
+        pct: 92,
+        message: 'applying patch to project root'
+      });
       const applied = await applyMutex.runExclusive(async () => {
         return await applyPatchToRoot({ projectRoot: options.projectRoot, patchDiff });
       });

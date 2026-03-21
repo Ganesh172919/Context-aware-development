@@ -29,9 +29,7 @@ export function createOpenAiEmbeddingProvider(options?: { model?: string }): Emb
     ...(dims ? { dims } : {}),
     async embed(texts: string[]): Promise<number[][]> {
       if (!apiKey) {
-        throw new Error(
-          'Missing OpenAI API key. Set CAD_OPENAI_API_KEY or OPENAI_API_KEY.'
-        );
+        throw new Error('Missing OpenAI API key. Set CAD_OPENAI_API_KEY or OPENAI_API_KEY.');
       }
       if (!Array.isArray(texts) || texts.length === 0) return [];
 
@@ -50,7 +48,9 @@ export function createOpenAiEmbeddingProvider(options?: { model?: string }): Emb
         const data = (await res.json().catch(() => null)) as any;
         if (!res.ok) {
           const message =
-            data && typeof data === 'object' ? JSON.stringify(data.error ?? data) : `HTTP ${res.status}`;
+            data && typeof data === 'object'
+              ? JSON.stringify(data.error ?? data)
+              : `HTTP ${res.status}`;
           throw new Error(`OpenAI embeddings error: ${message}`);
         }
         const rows: any[] = Array.isArray(data?.data) ? data.data : [];
@@ -61,7 +61,10 @@ export function createOpenAiEmbeddingProvider(options?: { model?: string }): Emb
         }
         for (const row of rows) {
           const embedding = row?.embedding;
-          if (!Array.isArray(embedding) || !embedding.every((n: unknown) => typeof n === 'number')) {
+          if (
+            !Array.isArray(embedding) ||
+            !embedding.every((n: unknown) => typeof n === 'number')
+          ) {
             throw new Error('Invalid OpenAI embedding response.');
           }
           out.push(embedding as number[]);
@@ -71,4 +74,3 @@ export function createOpenAiEmbeddingProvider(options?: { model?: string }): Emb
     }
   };
 }
-

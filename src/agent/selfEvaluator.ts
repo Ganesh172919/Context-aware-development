@@ -132,7 +132,7 @@ function checkSyntax(content: string, context: EvaluationContext): EvaluationIss
             message: `Mismatched bracket: expected '${expected ?? 'none'}', found '${char}'`,
             line: lineIdx + 1,
             confidence: 0.8,
-            suggestion: 'Check bracket matching',
+            suggestion: 'Check bracket matching'
           });
         }
       }
@@ -145,7 +145,7 @@ function checkSyntax(content: string, context: EvaluationContext): EvaluationIss
       severity: 'error',
       message: `${stack.length} unclosed bracket(s) detected`,
       confidence: 0.9,
-      suggestion: 'Ensure all brackets are properly closed',
+      suggestion: 'Ensure all brackets are properly closed'
     });
   }
 
@@ -153,7 +153,12 @@ function checkSyntax(content: string, context: EvaluationContext): EvaluationIss
   if (isTs) {
     for (let i = 0; i < lines.length; i++) {
       const trimmed = lines[i]!.trim();
-      if (trimmed.endsWith(' +') || trimmed.endsWith(' -') || trimmed.endsWith(' &&') || trimmed.endsWith(' ||')) {
+      if (
+        trimmed.endsWith(' +') ||
+        trimmed.endsWith(' -') ||
+        trimmed.endsWith(' &&') ||
+        trimmed.endsWith(' ||')
+      ) {
         // Only flag if next line is empty or doesn't continue
         const nextLine = lines[i + 1]?.trim() ?? '';
         if (nextLine === '' || nextLine.startsWith('//')) {
@@ -162,7 +167,7 @@ function checkSyntax(content: string, context: EvaluationContext): EvaluationIss
             severity: 'warning',
             message: 'Potentially incomplete expression',
             line: i + 1,
-            confidence: 0.6,
+            confidence: 0.6
           });
         }
       }
@@ -189,7 +194,7 @@ function checkCompleteness(content: string, _context: EvaluationContext): Evalua
         message: `Found ${matches[0]} marker — code may be incomplete`,
         line: i + 1,
         confidence: 0.9,
-        suggestion: 'Replace placeholder with actual implementation',
+        suggestion: 'Replace placeholder with actual implementation'
       });
     }
   }
@@ -198,7 +203,7 @@ function checkCompleteness(content: string, _context: EvaluationContext): Evalua
   const placeholderPatterns = [
     /\b(placeholder|your_?api_?key|example\.com|changeme|replace_?this)\b/gi,
     /\.\.\.\s*(implement|add|write|fill|complete)/gi,
-    /throw new Error\(['"]not implemented/gi,
+    /throw new Error\(['"]not implemented/gi
   ];
 
   for (let i = 0; i < lines.length; i++) {
@@ -211,7 +216,7 @@ function checkCompleteness(content: string, _context: EvaluationContext): Evalua
           message: 'Placeholder or stub code detected',
           line: i + 1,
           confidence: 0.85,
-          suggestion: 'Replace with actual implementation',
+          suggestion: 'Replace with actual implementation'
         });
       }
     }
@@ -228,7 +233,7 @@ function checkCompleteness(content: string, _context: EvaluationContext): Evalua
       message: 'Empty code block detected',
       line: lineNum,
       confidence: 0.7,
-      suggestion: 'Implement the function body',
+      suggestion: 'Implement the function body'
     });
   }
 
@@ -254,7 +259,7 @@ function checkArchitecture(content: string, context: EvaluationContext): Evaluat
           severity: 'info',
           message: "Usage of 'any' type — consider using a specific type",
           line: i + 1,
-          confidence: 0.6,
+          confidence: 0.6
         });
       }
     }
@@ -268,7 +273,7 @@ function checkArchitecture(content: string, context: EvaluationContext): Evaluat
           message: 'Direct console usage — use structured logger instead',
           line: i + 1,
           confidence: 0.8,
-          suggestion: "Import and use createLogger from 'core/logging/logger.js'",
+          suggestion: "Import and use createLogger from 'core/logging/logger.js'"
         });
       }
     }
@@ -287,7 +292,7 @@ function checkArchitecture(content: string, context: EvaluationContext): Evaluat
           message: `Deep relative import (${depth} levels up) — may violate module boundaries`,
           line: lineNum,
           confidence: 0.7,
-          suggestion: 'Consider using absolute imports or restructuring module dependencies',
+          suggestion: 'Consider using absolute imports or restructuring module dependencies'
         });
       }
     }
@@ -312,8 +317,8 @@ function checkHallucination(content: string, context: EvaluationContext): Evalua
 
       // Simple existence check
       const resolved = importPath.replace(/\.js$/, '.ts');
-      const exists = context.existingFiles.some((f) =>
-        f.endsWith(resolved) || f.endsWith(importPath),
+      const exists = context.existingFiles.some(
+        (f) => f.endsWith(resolved) || f.endsWith(importPath)
       );
 
       if (!exists) {
@@ -324,7 +329,7 @@ function checkHallucination(content: string, context: EvaluationContext): Evalua
           message: `Import may reference non-existent module: ${importPath}`,
           line: lineNum,
           confidence: 0.5,
-          suggestion: 'Verify the import path exists in the project',
+          suggestion: 'Verify the import path exists in the project'
         });
       }
     }
@@ -336,7 +341,10 @@ function checkHallucination(content: string, context: EvaluationContext): Evalua
     { pattern: /\.toSnakeCase\(\)/g, message: 'String.toSnakeCase is not a standard method' },
     { pattern: /Array\.flatDeep\(/g, message: 'Array.flatDeep is not a standard method' },
     { pattern: /JSON\.parseAsync\(/g, message: 'JSON.parseAsync does not exist' },
-    { pattern: /fs\.readFileAsync\(/g, message: 'fs.readFileAsync is not a standard method — use fs.promises.readFile' },
+    {
+      pattern: /fs\.readFileAsync\(/g,
+      message: 'fs.readFileAsync is not a standard method — use fs.promises.readFile'
+    }
   ];
 
   for (const { pattern, message } of suspiciousPatterns) {
@@ -349,7 +357,7 @@ function checkHallucination(content: string, context: EvaluationContext): Evalua
         message,
         line: lineNum,
         confidence: 0.95,
-        suggestion: 'This API does not exist — use the correct standard method',
+        suggestion: 'This API does not exist — use the correct standard method'
       });
     }
   }
@@ -371,7 +379,7 @@ function checkQuality(content: string, context: EvaluationContext): EvaluationIs
         severity: 'info',
         message: `Very long line (${lines[i]!.length} chars)`,
         line: i + 1,
-        confidence: 0.5,
+        confidence: 0.5
       });
     }
   }
@@ -381,7 +389,10 @@ function checkQuality(content: string, context: EvaluationContext): EvaluationIs
   if (lines.length > blockSize * 2) {
     const blocks = new Map<string, number>();
     for (let i = 0; i <= lines.length - blockSize; i++) {
-      const block = lines.slice(i, i + blockSize).join('\n').trim();
+      const block = lines
+        .slice(i, i + blockSize)
+        .join('\n')
+        .trim();
       if (block.length > 50) {
         const prev = blocks.get(block);
         if (prev !== undefined && i - prev > blockSize) {
@@ -391,7 +402,7 @@ function checkQuality(content: string, context: EvaluationContext): EvaluationIs
             message: `Duplicate code block detected (lines ${prev + 1}-${prev + blockSize} and ${i + 1}-${i + blockSize})`,
             line: i + 1,
             confidence: 0.7,
-            suggestion: 'Extract duplicated code into a shared function',
+            suggestion: 'Extract duplicated code into a shared function'
           });
         }
         blocks.set(block, i);
@@ -420,7 +431,7 @@ function checkQuality(content: string, context: EvaluationContext): EvaluationIs
       severity: 'warning',
       message: `High nesting depth (${maxNesting} levels) — consider refactoring`,
       confidence: 0.8,
-      suggestion: 'Extract nested logic into helper functions',
+      suggestion: 'Extract nested logic into helper functions'
     });
   }
 
@@ -430,7 +441,7 @@ function checkQuality(content: string, context: EvaluationContext): EvaluationIs
       dimension: 'quality',
       severity: 'warning',
       message: `Output exceeds expected length (${content.length} > ${context.maxOutputLength})`,
-      confidence: 0.6,
+      confidence: 0.6
     });
   }
 
@@ -444,12 +455,36 @@ function checkSecurity(content: string, _context: EvaluationContext): Evaluation
   const lines = content.split('\n');
 
   const securityPatterns = [
-    { pattern: /eval\s*\(/g, message: 'eval() usage detected — potential code injection', severity: 'critical' as const },
-    { pattern: /new Function\s*\(/g, message: 'new Function() usage — potential code injection', severity: 'critical' as const },
-    { pattern: /child_process\.exec\(/g, message: 'Unparameterized exec — use execFile instead', severity: 'error' as const },
-    { pattern: /innerHTML\s*=/g, message: 'innerHTML assignment — potential XSS', severity: 'warning' as const },
-    { pattern: /password\s*=\s*['"][^'"]+['"]/g, message: 'Hardcoded password detected', severity: 'critical' as const },
-    { pattern: /api[_-]?key\s*=\s*['"][^'"]+['"]/g, message: 'Hardcoded API key detected', severity: 'critical' as const },
+    {
+      pattern: /eval\s*\(/g,
+      message: 'eval() usage detected — potential code injection',
+      severity: 'critical' as const
+    },
+    {
+      pattern: /new Function\s*\(/g,
+      message: 'new Function() usage — potential code injection',
+      severity: 'critical' as const
+    },
+    {
+      pattern: /child_process\.exec\(/g,
+      message: 'Unparameterized exec — use execFile instead',
+      severity: 'error' as const
+    },
+    {
+      pattern: /innerHTML\s*=/g,
+      message: 'innerHTML assignment — potential XSS',
+      severity: 'warning' as const
+    },
+    {
+      pattern: /password\s*=\s*['"][^'"]+['"]/g,
+      message: 'Hardcoded password detected',
+      severity: 'critical' as const
+    },
+    {
+      pattern: /api[_-]?key\s*=\s*['"][^'"]+['"]/g,
+      message: 'Hardcoded API key detected',
+      severity: 'critical' as const
+    }
   ];
 
   for (let i = 0; i < lines.length; i++) {
@@ -462,7 +497,7 @@ function checkSecurity(content: string, _context: EvaluationContext): Evaluation
           message,
           line: i + 1,
           confidence: 0.9,
-          suggestion: 'Address the security concern before deployment',
+          suggestion: 'Address the security concern before deployment'
         });
       }
     }
@@ -481,16 +516,18 @@ const ALL_CHECKS: DimensionCheck[] = [
   { dimension: 'architecture', run: checkArchitecture },
   { dimension: 'hallucination', run: checkHallucination },
   { dimension: 'quality', run: checkQuality },
-  { dimension: 'security', run: checkSecurity },
+  { dimension: 'security', run: checkSecurity }
 ];
 
 // ---------------------------------------------------------------------------
 // Self Evaluator implementation
 // ---------------------------------------------------------------------------
 
-const DEFAULT_CONFIG: Required<Omit<SelfEvaluatorConfig, 'enabledDimensions' | 'dimensionWeights'>> = {
+const DEFAULT_CONFIG: Required<
+  Omit<SelfEvaluatorConfig, 'enabledDimensions' | 'dimensionWeights'>
+> = {
   acceptThreshold: 60,
-  maxRetries: 3,
+  maxRetries: 3
 };
 
 const DEFAULT_WEIGHTS: Record<EvaluationDimension, number> = {
@@ -500,7 +537,7 @@ const DEFAULT_WEIGHTS: Record<EvaluationDimension, number> = {
   architecture: 10,
   hallucination: 15,
   quality: 10,
-  security: 5,
+  security: 5
 };
 
 export class SelfEvaluator {
@@ -519,14 +556,14 @@ export class SelfEvaluator {
     this.acceptThreshold = config?.acceptThreshold ?? DEFAULT_CONFIG.acceptThreshold;
     this.maxRetries = config?.maxRetries ?? DEFAULT_CONFIG.maxRetries;
     this.enabledDimensions = new Set(
-      config?.enabledDimensions ?? ALL_CHECKS.map((c) => c.dimension),
+      config?.enabledDimensions ?? ALL_CHECKS.map((c) => c.dimension)
     );
     this.weights = { ...DEFAULT_WEIGHTS, ...config?.dimensionWeights };
 
     log.info('Self evaluator initialized', {
       acceptThreshold: this.acceptThreshold,
       maxRetries: this.maxRetries,
-      dimensions: [...this.enabledDimensions],
+      dimensions: [...this.enabledDimensions]
     });
   }
 
@@ -551,7 +588,7 @@ export class SelfEvaluator {
       architecture: 100,
       hallucination: 100,
       quality: 100,
-      security: 100,
+      security: 100
     };
 
     for (const check of ALL_CHECKS) {
@@ -564,10 +601,18 @@ export class SelfEvaluator {
       let deduction = 0;
       for (const issue of issues) {
         switch (issue.severity) {
-          case 'critical': deduction += 30 * issue.confidence; break;
-          case 'error': deduction += 15 * issue.confidence; break;
-          case 'warning': deduction += 5 * issue.confidence; break;
-          case 'info': deduction += 1 * issue.confidence; break;
+          case 'critical':
+            deduction += 30 * issue.confidence;
+            break;
+          case 'error':
+            deduction += 15 * issue.confidence;
+            break;
+          case 'warning':
+            deduction += 5 * issue.confidence;
+            break;
+          case 'info':
+            deduction += 1 * issue.confidence;
+            break;
         }
       }
       dimensionScores[check.dimension] = Math.max(0, 100 - deduction);
@@ -592,7 +637,7 @@ export class SelfEvaluator {
     }
 
     // Update running average
-    this.avgScore = ((this.avgScore * (this.totalEvaluations - 1)) + score) / this.totalEvaluations;
+    this.avgScore = (this.avgScore * (this.totalEvaluations - 1) + score) / this.totalEvaluations;
 
     const criticalCount = allIssues.filter((i) => i.severity === 'critical').length;
     const durationMs = Math.round(performance.now() - startTime);
@@ -614,7 +659,7 @@ export class SelfEvaluator {
       accepted,
       issueCount: allIssues.length,
       criticalCount,
-      durationMs,
+      durationMs
     });
 
     return {
@@ -625,7 +670,7 @@ export class SelfEvaluator {
       summary,
       criticalCount,
       durationMs,
-      recommendations,
+      recommendations
     };
   }
 
@@ -644,7 +689,7 @@ export class SelfEvaluator {
       totalAccepted: this.totalAccepted,
       totalRejected: this.totalRejected,
       acceptRate: this.totalEvaluations > 0 ? this.totalAccepted / this.totalEvaluations : 0,
-      avgScore: Math.round(this.avgScore),
+      avgScore: Math.round(this.avgScore)
     };
   }
 
@@ -675,7 +720,7 @@ export class SelfEvaluator {
   validateCodePipeline(
     content: string,
     context?: EvaluationContext,
-    autoFix = true,
+    autoFix = true
   ): {
     originalResult: EvaluationResult;
     fixedContent: string;
@@ -692,7 +737,7 @@ export class SelfEvaluator {
         fixedContent: content,
         fixedResult: null,
         fixesApplied: [],
-        improvement: 0,
+        improvement: 0
       };
     }
 
@@ -702,7 +747,7 @@ export class SelfEvaluator {
         fixedContent: content,
         fixedResult: null,
         fixesApplied: [],
-        improvement: 0,
+        improvement: 0
       };
     }
 
@@ -711,19 +756,29 @@ export class SelfEvaluator {
     let fixed = content;
 
     // Fix: Remove TODO/FIXME/HACK comments
-    if (originalResult.issues.some((i) => i.dimension === 'completeness' && /TODO|FIXME|HACK/.test(i.message))) {
+    if (
+      originalResult.issues.some(
+        (i) => i.dimension === 'completeness' && /TODO|FIXME|HACK/.test(i.message)
+      )
+    ) {
       fixed = fixed.replace(/\/\/\s*(TODO|FIXME|HACK|XXX).*$/gm, '');
       fixesApplied.push('Removed TODO/FIXME/HACK comments');
     }
 
     // Fix: Replace console.log with structured logger
-    if (originalResult.issues.some((i) => i.dimension === 'architecture' && /console/.test(i.message))) {
+    if (
+      originalResult.issues.some((i) => i.dimension === 'architecture' && /console/.test(i.message))
+    ) {
       fixed = fixed.replace(/console\.(log|warn|error|info)\(/g, 'log.$1(');
       fixesApplied.push('Replaced console.* with structured logger');
     }
 
     // Fix: Remove empty catch blocks
-    if (originalResult.issues.some((i) => i.dimension === 'completeness' && /empty/.test(i.message.toLowerCase()))) {
+    if (
+      originalResult.issues.some(
+        (i) => i.dimension === 'completeness' && /empty/.test(i.message.toLowerCase())
+      )
+    ) {
       fixed = fixed.replace(/catch\s*\(\w*\)\s*\{\s*\}/g, 'catch { /* intentionally empty */ }');
       fixesApplied.push('Added comments to empty catch blocks');
     }
@@ -740,7 +795,7 @@ export class SelfEvaluator {
       originalScore: originalResult.score,
       fixedScore: fixedResult?.score ?? 'N/A',
       improvement,
-      fixesApplied: fixesApplied.length,
+      fixesApplied: fixesApplied.length
     });
 
     return { originalResult, fixedContent: fixed, fixedResult, fixesApplied, improvement };
@@ -751,7 +806,7 @@ export class SelfEvaluator {
    */
   evaluateMultiple(
     items: Array<{ path: string; content: string }>,
-    context?: EvaluationContext,
+    context?: EvaluationContext
   ): {
     results: Array<{ path: string; result: EvaluationResult }>;
     avgScore: number;
@@ -760,12 +815,13 @@ export class SelfEvaluator {
   } {
     const results = items.map((item) => ({
       path: item.path,
-      result: this.evaluate(item.content, context),
+      result: this.evaluate(item.content, context)
     }));
 
-    const avgScore = results.length > 0
-      ? Math.round(results.reduce((sum, r) => sum + r.result.score, 0) / results.length)
-      : 100;
+    const avgScore =
+      results.length > 0
+        ? Math.round(results.reduce((sum, r) => sum + r.result.score, 0) / results.length)
+        : 100;
 
     const worst = results.sort((a, b) => a.result.score - b.result.score)[0];
     const allAccepted = results.every((r) => r.result.accepted);
@@ -774,7 +830,7 @@ export class SelfEvaluator {
       results,
       avgScore,
       worstFile: worst?.path ?? null,
-      allAccepted,
+      allAccepted
     };
   }
 
@@ -797,7 +853,7 @@ export class SelfEvaluator {
       totalEvaluations: metrics.totalEvaluations,
       acceptRate: metrics.acceptRate,
       avgScore: metrics.avgScore,
-      trend,
+      trend
     };
   }
 
@@ -807,7 +863,7 @@ export class SelfEvaluator {
 
   private generateRecommendations(
     issues: EvaluationIssue[],
-    scores: Record<EvaluationDimension, number>,
+    scores: Record<EvaluationDimension, number>
   ): string[] {
     const recs: string[] = [];
 

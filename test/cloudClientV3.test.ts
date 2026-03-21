@@ -31,28 +31,31 @@ describe('cloud client v3 support', () => {
     const runId = '22222222-2222-4222-8222-222222222222';
     const now = '2026-02-17T00:00:00.000Z';
     const fetchMock = vi.fn(() =>
-      jsonResponse({
-        run: {
-          id: runId,
-          project_id: projectId,
-          requirement: 'Create resilient autonomous execution',
-          status: 'queued',
-          model_provider: 'openai',
-          model_name: 'gpt-4o-mini',
-          model_preference: 'balanced',
-          created_at: now,
-          updated_at: now,
-          started_at: null,
-          completed_at: null,
-          error: null,
-          plan_summary: {
-            family: 'general',
-            risk_profile: 'low',
-            task_count: 0
-          }
+      jsonResponse(
+        {
+          run: {
+            id: runId,
+            project_id: projectId,
+            requirement: 'Create resilient autonomous execution',
+            status: 'queued',
+            model_provider: 'openai',
+            model_name: 'gpt-4o-mini',
+            model_preference: 'balanced',
+            created_at: now,
+            updated_at: now,
+            started_at: null,
+            completed_at: null,
+            error: null,
+            plan_summary: {
+              family: 'general',
+              risk_profile: 'low',
+              task_count: 0
+            }
+          },
+          tasks: []
         },
-        tasks: []
-      }, 201)
+        201
+      )
     );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -75,20 +78,23 @@ describe('cloud client v3 support', () => {
     const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
       const body = parseJsonBody(init);
       expect(body.idempotency_key).toBe('evt-123');
-      return jsonResponse({
-        ok: true,
-        id: 55,
-        occurred_at: '2026-02-17T00:00:00.000Z',
-        billing_increments: [
-          {
-            metric: 'requests',
-            quantity: 1,
-            unitCostMicros: 0,
-            estimatedAmountCents: 0
-          }
-        ],
-        idempotent: false
-      }, 201);
+      return jsonResponse(
+        {
+          ok: true,
+          id: 55,
+          occurred_at: '2026-02-17T00:00:00.000Z',
+          billing_increments: [
+            {
+              metric: 'requests',
+              quantity: 1,
+              unitCostMicros: 0,
+              estimatedAmountCents: 0
+            }
+          ],
+          idempotent: false
+        },
+        201
+      );
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -183,25 +189,28 @@ describe('cloud client v3 support', () => {
   it('publishes plugin through v3 endpoint when requested', async () => {
     const pluginId = '55555555-5555-4555-8555-555555555555';
     const fetchMock = vi.fn(() =>
-      jsonResponse({
-        plugin: {
-          id: pluginId,
-          org_id: '11111111-1111-4111-8111-111111111111',
-          name: 'cad-plugin',
-          version: '1.0.0',
-          visibility: 'public',
-          description: '',
-          manifest: {},
-          status: 'active',
-          artifact_path: null,
-          artifact_sha256: null,
-          artifact_size_bytes: null,
-          entrypoint: null,
-          capabilities: {},
-          created_at: '2026-02-17T00:00:00.000Z',
-          updated_at: '2026-02-17T00:00:00.000Z'
-        }
-      }, 201)
+      jsonResponse(
+        {
+          plugin: {
+            id: pluginId,
+            org_id: '11111111-1111-4111-8111-111111111111',
+            name: 'cad-plugin',
+            version: '1.0.0',
+            visibility: 'public',
+            description: '',
+            manifest: {},
+            status: 'active',
+            artifact_path: null,
+            artifact_sha256: null,
+            artifact_size_bytes: null,
+            entrypoint: null,
+            capabilities: {},
+            created_at: '2026-02-17T00:00:00.000Z',
+            updated_at: '2026-02-17T00:00:00.000Z'
+          }
+        },
+        201
+      )
     );
     vi.stubGlobal('fetch', fetchMock);
 

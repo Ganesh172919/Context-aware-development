@@ -27,7 +27,7 @@ const LEVEL_VALUES: Record<LogLevel, number> = {
   warn: 40,
   error: 50,
   fatal: 60,
-  silent: 100,
+  silent: 100
 };
 
 // ---------------------------------------------------------------------------
@@ -69,7 +69,7 @@ const DEFAULT_REDACT_PATTERNS: RegExp[] = [
   /(?:api[_-]?key|apikey|secret|password|token|authorization|bearer|credential)["\s:=]+["']?[\w\-./+=]{8,}/gi,
   /sk-[a-zA-Z0-9]{20,}/g,
   /ghp_[a-zA-Z0-9]{36}/g,
-  /xox[bpors]-[a-zA-Z0-9-]+/g,
+  /xox[bpors]-[a-zA-Z0-9-]+/g
 ];
 
 function redactSecrets(text: string, patterns: RegExp[]): string {
@@ -90,13 +90,13 @@ function redactSecrets(text: string, patterns: RegExp[]): string {
 // ---------------------------------------------------------------------------
 
 const LEVEL_COLORS: Record<LogLevel, string> = {
-  trace: '\x1b[90m',   // gray
-  debug: '\x1b[36m',   // cyan
-  info: '\x1b[32m',    // green
-  warn: '\x1b[33m',    // yellow
-  error: '\x1b[31m',   // red
-  fatal: '\x1b[35m',   // magenta
-  silent: '',
+  trace: '\x1b[90m', // gray
+  debug: '\x1b[36m', // cyan
+  info: '\x1b[32m', // green
+  warn: '\x1b[33m', // yellow
+  error: '\x1b[31m', // red
+  fatal: '\x1b[35m', // magenta
+  silent: ''
 };
 const RESET = '\x1b[0m';
 
@@ -153,15 +153,15 @@ export class Logger {
     this.writeFn =
       options.write ??
       ((entry: LogEntry) => {
-        const text =
-          this.format === 'pretty' ? formatPretty(entry) : formatJson(entry);
+        const text = this.format === 'pretty' ? formatPretty(entry) : formatJson(entry);
         // When emitting machine-readable JSON errors, keep stderr clean so callers can JSON.parse it reliably.
         if (process.env.CAD_ERROR_FORMAT === 'json') return;
-        const forceStderr =
-          process.env.CAD_LOG_STDERR === '1' || process.argv.includes('--json');
+        const forceStderr = process.env.CAD_LOG_STDERR === '1' || process.argv.includes('--json');
         const stream = forceStderr
           ? process.stderr
-          : (LEVEL_VALUES[entry.level] >= LEVEL_VALUES.error ? process.stderr : process.stdout);
+          : LEVEL_VALUES[entry.level] >= LEVEL_VALUES.error
+            ? process.stderr
+            : process.stdout;
         stream.write(text + '\n');
       });
   }
@@ -174,7 +174,7 @@ export class Logger {
       level: overrides.level ?? this.levelName,
       format: overrides.format ?? this.format,
       redactPatterns: overrides.redactPatterns ?? this.redactPatterns,
-      write: overrides.write ?? this.writeFn,
+      write: overrides.write ?? this.writeFn
     };
 
     const moduleName = overrides.module ?? this.module;
@@ -212,7 +212,7 @@ export class Logger {
       durationMs?: number;
       error?: Error;
       data?: Record<string, unknown>;
-    },
+    }
   ): void {
     if (LEVEL_VALUES[level] < this.minLevel) return;
 
@@ -225,7 +225,7 @@ export class Logger {
       timestamp: new Date().toISOString(),
       level,
       levelValue: LEVEL_VALUES[level],
-      message: msg,
+      message: msg
     };
 
     if (this.module) entry.module = this.module;
@@ -236,14 +236,14 @@ export class Logger {
     if (extra?.error) {
       const errorInfo: { name: string; message: string; code?: string; stack?: string } = {
         name: extra.error.name,
-        message: extra.error.message,
+        message: extra.error.message
       };
       const code = (extra.error as NodeJS.ErrnoException).code;
       if (typeof code === 'string') errorInfo.code = code;
       if (extra.error.stack !== undefined) errorInfo.stack = extra.error.stack;
 
       entry.error = {
-        ...errorInfo,
+        ...errorInfo
       };
     }
 
@@ -279,7 +279,7 @@ export class Logger {
   error(
     message: string,
     arg2?: Error | Record<string, unknown>,
-    arg3?: Record<string, unknown>,
+    arg3?: Record<string, unknown>
   ): void {
     if (arg2 instanceof Error) {
       const extra: { error?: Error; data?: Record<string, unknown> } = { error: arg2 };
@@ -299,7 +299,7 @@ export class Logger {
   fatal(
     message: string,
     arg2?: Error | Record<string, unknown>,
-    arg3?: Record<string, unknown>,
+    arg3?: Record<string, unknown>
   ): void {
     if (arg2 instanceof Error) {
       const extra: { error?: Error; data?: Record<string, unknown> } = { error: arg2 };
@@ -321,11 +321,7 @@ export class Logger {
   /**
    * Time an async operation and log its duration.
    */
-  async time<T>(
-    operation: string,
-    fn: () => Promise<T>,
-    level: LogLevel = 'info',
-  ): Promise<T> {
+  async time<T>(operation: string, fn: () => Promise<T>, level: LogLevel = 'info'): Promise<T> {
     const start = performance.now();
     try {
       const result = await fn();
@@ -337,7 +333,7 @@ export class Logger {
       this.log('error', `${operation} failed`, {
         operation,
         durationMs,
-        error: err instanceof Error ? err : new Error(String(err)),
+        error: err instanceof Error ? err : new Error(String(err))
       });
       throw err;
     }
@@ -367,7 +363,7 @@ export function getRootLogger(options?: LoggerOptions): Logger {
     _rootLogger = new Logger({
       level: logLevel,
       format: logFormat,
-      ...options,
+      ...options
     });
   }
   return _rootLogger;

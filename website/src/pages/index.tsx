@@ -24,6 +24,9 @@ function HomepageHeader(): ReactNode {
           <Link className="button button--outline button--secondary button--lg" to="/docs/CLI_REFERENCE">
             View CLI reference
           </Link>
+          <Link className="button button--outline button--secondary button--lg" to="/docs/ARCHITECTURE">
+            Read architecture
+          </Link>
         </div>
       </div>
     </header>
@@ -35,32 +38,35 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title={siteConfig.title}
-      description="ContextOS treats context as a managed, validated asset for long-horizon agentic development.">
+      description="ContextOS is a CLI-first product for local-first AI-assisted coding workflows.">
       <HomepageHeader />
       <main>
         <HomepageFeatures />
 
         <section className={styles.section}>
           <div className="container">
-            <Heading as="h2">What&apos;s in this repo</Heading>
+            <Heading as="h2">Start with the local product</Heading>
             <ul className={styles.list}>
               <li>
-                <code>src/</code> - CLI, stores, retrieval, analytics, and SDK
+                <code>npm i -g context-aware-development</code>
               </li>
               <li>
-                <code>Context/</code> - validated context unit store (YAML-in-Markdown)
+                <code>cad check</code>
               </li>
               <li>
-                <code>agent-cognition-research/</code> - theory, protocols, registries, prompts
+                <code>cad ctx package --task "Trace this repo" --budget-tokens 1200 --format summary</code>
               </li>
               <li>
-                <code>docs/</code> - architecture, references, evals, governance
+                <code>cad agent local profile --requirement "..." --budget-tokens 1200</code>
               </li>
               <li>
-                <code>cloud/</code> - optional Next.js + Supabase Cloud scaffold
+                <code>cad agent local run --requirement "..." --budget-tokens 1200 --emit-trace</code>
               </li>
               <li>
-                <code>context-ide/</code> - VS Code extension scaffold (shells out to <code>cad</code>)
+                <code>cad optimize report --id &lt;run-id&gt;</code>
+              </li>
+              <li>
+                <code>cad cloud login</code> only when you need the optional hosted control plane
               </li>
             </ul>
           </div>
@@ -68,22 +74,21 @@ export default function Home(): ReactNode {
 
         <section className={clsx(styles.section, styles.sectionAlt)}>
           <div className="container">
-            <Heading as="h2">Core primitives</Heading>
+            <Heading as="h2">Secondary lanes</Heading>
             <div className="row">
               {[
-                {title: 'Context Units', to: '/docs/SCHEMA_REFERENCE'},
-                {title: 'Goals', to: '/docs/THEORY_TO_PRACTICE'},
-                {title: 'Decisions', to: '/docs/THEORY_TO_PRACTICE'},
-                {title: 'Invariants', to: '/docs/EDGE_CASES'},
-                {title: 'Components', to: '/docs/ARCHITECTURE'},
-                {title: 'Iterations', to: '/docs/EXPERIMENTS'},
+                {title: 'VS Code Wrapper', to: '/project/context-ide-vscode'},
+                {title: 'Cloud Control Plane', to: '/cloud'},
+                {title: 'Website + Docs', to: '/docs'},
+                {title: 'Research Corpus', to: '/research'},
+                {title: 'Python Labs Runtime', to: '/project/platform-runtime'},
               ].map((item) => (
                 <div key={item.title} className="col col--4 margin-bottom--md">
                   <div className={styles.card}>
                     <Heading as="h3" className={styles.cardTitle}>
                       {item.title}
                     </Heading>
-                    <Link to={item.to}>Learn more</Link>
+                    <Link to={item.to}>Open lane</Link>
                   </div>
                 </div>
               ))}

@@ -43,7 +43,7 @@ function isDaemonRunning(info: DaemonInfo): boolean {
 
 export function createDaemonCommands(): Command {
   const cmd = new Command('daemon').description(
-    'Manage the ContextOS local daemon (real-time IDE backend)',
+    '[experimental] Manage the ContextOS local daemon (real-time IDE backend)'
   );
 
   // -----------------------------------------------------------------------
@@ -55,44 +55,44 @@ export function createDaemonCommands(): Command {
     .option('--port <number>', 'Port to listen on', (val) => parseInt(val, 10), 7483)
     .option('--project <path>', 'Override project root directory')
     .option('--no-auth', 'Disable token authentication (for development)')
-    .action(
-      async (options: { port: number; project?: string; auth?: boolean }) => {
-        const layout = await resolveProjectLayout(
-          options.project ? { cwd: options.project } : undefined,
-        );
+    .action(async (options: { port: number; project?: string; auth?: boolean }) => {
+      const layout = await resolveProjectLayout(
+        options.project ? { cwd: options.project } : undefined
+      );
 
-        // Check if daemon is already running
-        const existing = readDaemonInfo(layout.projectRoot);
-        if (existing && isDaemonRunning(existing)) {
-          process.stdout.write(
-            `Daemon already running (pid=${existing.pid}, port=${existing.port})\n`,
-          );
-          return;
-        }
-
-        const daemon = new DaemonServer({
-          port: options.port,
-          projectRoot: layout.projectRoot,
-          noAuth: options.auth === false,
-        });
-
-        await daemon.start();
-
+      // Check if daemon is already running
+      const existing = readDaemonInfo(layout.projectRoot);
+      if (existing && isDaemonRunning(existing)) {
         process.stdout.write(
-          `ContextOS daemon started on 127.0.0.1:${options.port} (pid=${process.pid})\n`,
+          `Daemon already running (pid=${existing.pid}, port=${existing.port})\n`
         );
+        return;
+      }
 
-        // Keep process alive
-        process.on('SIGINT', async () => {
-          await daemon.stop();
+      const daemon = new DaemonServer({
+        port: options.port,
+        projectRoot: layout.projectRoot,
+        noAuth: options.auth === false
+      });
+
+      await daemon.start();
+
+      process.stdout.write(
+        `ContextOS daemon started on 127.0.0.1:${options.port} (pid=${process.pid})\n`
+      );
+
+      // Keep process alive
+      process.on('SIGINT', () => {
+        void daemon.stop().finally(() => {
           process.exit(0);
         });
-        process.on('SIGTERM', async () => {
-          await daemon.stop();
+      });
+      process.on('SIGTERM', () => {
+        void daemon.stop().finally(() => {
           process.exit(0);
         });
-      },
-    );
+      });
+    });
 
   // -----------------------------------------------------------------------
   // cad daemon status
@@ -119,9 +119,7 @@ export function createDaemonCommands(): Command {
       const hasToken = fs.existsSync(tokenPath);
 
       if (options.json) {
-        process.stdout.write(
-          JSON.stringify({ running, ...info, hasToken }) + '\n',
-        );
+        process.stdout.write(JSON.stringify({ running, ...info, hasToken }) + '\n');
       } else {
         process.stdout.write(
           [
@@ -130,14 +128,14 @@ export function createDaemonCommands(): Command {
             `port: ${info.port}`,
             `projectRoot: ${info.projectRoot}`,
             `startedAt: ${info.startedAt}`,
-            `auth: ${hasToken ? 'token' : 'none'}`,
-          ].join('\n') + '\n',
+            `auth: ${hasToken ? 'token' : 'none'}`
+          ].join('\n') + '\n'
         );
       }
 
       if (!running) {
         process.stdout.write(
-          'Note: Runtime files exist but process is not running. Run `cad daemon stop` to clean up.\n',
+          'Note: Runtime files exist but process is not running. Run `cad daemon stop` to clean up.\n'
         );
       }
     });
@@ -168,7 +166,7 @@ export function createDaemonCommands(): Command {
           process.kill(info.pid, 'SIGTERM');
           killed = true;
         } catch {
-          // Process may have already exited
+          // Process may have already exited.
         }
       }
 
@@ -177,18 +175,18 @@ export function createDaemonCommands(): Command {
       for (const file of ['daemon.pid', 'daemon.json']) {
         try {
           fs.unlinkSync(path.join(daemonDir, file));
-        } catch {}
+        } catch {
+          // Ignore stale file cleanup failures.
+        }
       }
 
       if (options.json) {
-        process.stdout.write(
-          JSON.stringify({ ok: true, pid: info.pid, killed }) + '\n',
-        );
+        process.stdout.write(JSON.stringify({ ok: true, pid: info.pid, killed }) + '\n');
       } else {
         process.stdout.write(
           killed
             ? `Stopped daemon (pid=${info.pid})\n`
-            : `Cleaned up stale daemon files (pid=${info.pid} was not running)\n`,
+            : `Cleaned up stale daemon files (pid=${info.pid} was not running)\n`
         );
       }
     });

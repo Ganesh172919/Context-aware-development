@@ -41,4 +41,3 @@ export const CloudRecommendationsListResponseSchema = z
 export type CloudRecommendationsListResponse = z.infer<
   typeof CloudRecommendationsListResponseSchema
 >;
-

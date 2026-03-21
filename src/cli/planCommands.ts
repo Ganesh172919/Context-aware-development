@@ -37,7 +37,7 @@ function parseFormat(raw: string): 'markdown' | 'json' {
 }
 
 export function createPlanCommands(): Command {
-  const cmd = new Command('plan').description('Deterministic task planning tools');
+  const cmd = new Command('plan').description('[experimental] Deterministic task planning tools');
 
   cmd
     .command('task')

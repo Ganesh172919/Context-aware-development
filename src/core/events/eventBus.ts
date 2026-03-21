@@ -45,14 +45,12 @@ export const EventTopics = {
   WEBHOOK_FAILED: 'webhook.failed',
   PLATFORM_STARTED: 'platform.started',
   SERVER_STARTED: 'server.started',
-  SERVER_STOPPING: 'server.stopping',
+  SERVER_STOPPING: 'server.stopping'
 } as const;
 
 export type EventTopic = (typeof EventTopics)[keyof typeof EventTopics];
 
-export type EventHandler<T = unknown> = (
-  event: EventEnvelope<T>,
-) => void | Promise<void>;
+export type EventHandler<T = unknown> = (event: EventEnvelope<T>) => void | Promise<void>;
 
 export interface EventSubscription {
   id: string;
@@ -145,7 +143,7 @@ export class EventBus {
   on<T = unknown>(
     pattern: string,
     handler: EventHandler<T>,
-    options?: { priority?: number; maxRetries?: number },
+    options?: { priority?: number; maxRetries?: number }
   ): string {
     const id = nextId('sub');
     this.subscriptions.set(id, {
@@ -155,7 +153,7 @@ export class EventBus {
       priority: options?.priority ?? 0,
       maxRetries: options?.maxRetries ?? 3,
       once: false,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString()
     });
     return id;
   }
@@ -163,7 +161,7 @@ export class EventBus {
   once<T = unknown>(
     pattern: string,
     handler: EventHandler<T>,
-    options?: { priority?: number },
+    options?: { priority?: number }
   ): string {
     const id = nextId('sub');
     this.subscriptions.set(id, {
@@ -173,7 +171,7 @@ export class EventBus {
       priority: options?.priority ?? 0,
       maxRetries: 0,
       once: true,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString()
     });
     return id;
   }
@@ -209,7 +207,7 @@ export class EventBus {
       source?: string;
       correlationId?: string;
       metadata?: Record<string, unknown>;
-    },
+    }
   ): Promise<number> {
     const correlationId = options?.correlationId;
 
@@ -221,14 +219,11 @@ export class EventBus {
       source: options?.source ?? 'system',
       metadata: options?.metadata ?? {},
       retryCount: 0,
-      ...(correlationId !== undefined ? { correlationId } : {}),
+      ...(correlationId !== undefined ? { correlationId } : {})
     };
 
     this.totalPublished++;
-    this.eventTypeCounts.set(
-      type,
-      (this.eventTypeCounts.get(type) ?? 0) + 1,
-    );
+    this.eventTypeCounts.set(type, (this.eventTypeCounts.get(type) ?? 0) + 1);
 
     // Run before-middlewares
     for (const mw of this.middlewares) {
@@ -308,7 +303,7 @@ export class EventBus {
       source?: string;
       correlationId?: string;
       metadata?: Record<string, unknown>;
-    },
+    }
   ): void {
     void this.emit(type, payload, options);
   }
@@ -323,7 +318,7 @@ export class EventBus {
       source?: string;
       correlationId?: string;
       metadata?: Record<string, unknown>;
-    },
+    }
   ): void {
     this.fire(type, payload, options);
   }
@@ -332,10 +327,7 @@ export class EventBus {
   // Waiting & Replay
   // -------------------------------------------------------------------------
 
-  waitFor<T = unknown>(
-    pattern: string,
-    timeoutMs = 30_000,
-  ): Promise<EventEnvelope<T>> {
+  waitFor<T = unknown>(pattern: string, timeoutMs = 30_000): Promise<EventEnvelope<T>> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.off(subId);
@@ -352,7 +344,7 @@ export class EventBus {
   replay(
     pattern: string,
     handler: EventHandler,
-    options?: { since?: string; limit?: number },
+    options?: { since?: string; limit?: number }
   ): number {
     let events = this.history.filter((e) => matchPattern(pattern, e.type));
     if (options?.since) {
@@ -395,17 +387,18 @@ export class EventBus {
 
     let reprocessed = 0;
     for (const entry of toProcess) {
-      const options: { source?: string; correlationId?: string; metadata?: Record<string, unknown> } = {
+      const options: {
+        source?: string;
+        correlationId?: string;
+        metadata?: Record<string, unknown>;
+      } = {
         source: entry.event.source,
-        metadata: { ...entry.event.metadata, reprocessed: true },
+        metadata: { ...entry.event.metadata, reprocessed: true }
       };
-      if (entry.event.correlationId !== undefined) options.correlationId = entry.event.correlationId;
+      if (entry.event.correlationId !== undefined)
+        options.correlationId = entry.event.correlationId;
 
-      const delivered = await this.emit(
-        entry.event.type,
-        entry.event.payload,
-        options,
-      );
+      const delivered = await this.emit(entry.event.type, entry.event.payload, options);
       if (delivered > 0) {
         reprocessed++;
         const idx = this.deadLetterQueue.indexOf(entry);
@@ -422,8 +415,7 @@ export class EventBus {
   getMetrics(): EventBusMetrics {
     const avgDeliveryMs =
       this.deliveryTimes.length > 0
-        ? this.deliveryTimes.reduce((a, b) => a + b, 0) /
-          this.deliveryTimes.length
+        ? this.deliveryTimes.reduce((a, b) => a + b, 0) / this.deliveryTimes.length
         : 0;
 
     return {
@@ -434,37 +426,28 @@ export class EventBus {
       activeSubscriptions: this.subscriptions.size,
       deadLetterSize: this.deadLetterQueue.length,
       avgDeliveryMs: Math.round(avgDeliveryMs * 100) / 100,
-      eventTypeBreakdown: new Map(this.eventTypeCounts),
+      eventTypeBreakdown: new Map(this.eventTypeCounts)
     };
   }
 
   getSubscriptionCount(pattern?: string): number {
     if (!pattern) return this.subscriptions.size;
-    return [...this.subscriptions.values()].filter(
-      (s) => s.pattern === pattern,
-    ).length;
+    return [...this.subscriptions.values()].filter((s) => s.pattern === pattern).length;
   }
 
   // -------------------------------------------------------------------------
   // Internals
   // -------------------------------------------------------------------------
 
-  private addDeadLetter(
-    event: EventEnvelope,
-    handlerId: string,
-    error: Error,
-  ): void {
+  private addDeadLetter(event: EventEnvelope, handlerId: string, error: Error): void {
     this.deadLetterQueue.push({
       event,
       error: error.message,
       failedAt: new Date().toISOString(),
-      handlerId,
+      handlerId
     });
     if (this.deadLetterQueue.length > this.maxDeadLetterSize) {
-      this.deadLetterQueue.splice(
-        0,
-        this.deadLetterQueue.length - this.maxDeadLetterSize,
-      );
+      this.deadLetterQueue.splice(0, this.deadLetterQueue.length - this.maxDeadLetterSize);
     }
   }
 }

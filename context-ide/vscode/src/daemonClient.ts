@@ -9,8 +9,6 @@
  * When the daemon IS running, latency-sensitive operations (search, package,
  * graph) are near-instant instead of paying CLI startup cost each time.
  */
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import * as net from 'node:net';
 import * as os from 'node:os';
@@ -19,13 +17,6 @@ import * as vscode from 'vscode';
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-interface DaemonInfo {
-  port: number;
-  pid: number;
-  projectRoot: string;
-  startedAt: string;
-}
 
 interface JsonRpcResponse {
   jsonrpc: '2.0';
@@ -47,7 +38,11 @@ export class DaemonClient implements vscode.Disposable {
   private projectRoot: string;
   private pendingRequests = new Map<
     string,
-    { resolve: (val: any) => void; reject: (err: any) => void; timer: ReturnType<typeof setTimeout> }
+    {
+      resolve: (val: any) => void;
+      reject: (err: any) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
   >();
   private buffer = '';
   private connected = false;
@@ -174,7 +169,7 @@ export class DaemonClient implements vscode.Disposable {
       dispose: () => {
         const idx = this.notificationHandlers.indexOf(handler);
         if (idx >= 0) this.notificationHandlers.splice(idx, 1);
-      },
+      }
     };
   }
 
@@ -218,7 +213,7 @@ export class DaemonClient implements vscode.Disposable {
   async requestOrFallback<T>(
     method: string,
     params: Record<string, unknown> | undefined,
-    cliFallback: () => Promise<T>,
+    cliFallback: () => Promise<T>
   ): Promise<T> {
     if (this.isConnected) {
       try {

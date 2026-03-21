@@ -16,6 +16,7 @@
  * - Experiment logs: `docs/experiment-logs/`
  */
 import type { ComponentEntry } from '../component-registry/componentSchema.js';
+import type { AgentRunSummary } from '../agent/runSchema.js';
 import type { ContextUnit } from '../context-engine/contextUnitSchema.js';
 import type { DecisionEntry } from '../decision-recorder/decisionSchema.js';
 import type { GoalEntry } from '../goal-tracker/goalSchema.js';
@@ -101,6 +102,24 @@ export type MetricsSummary = {
     by_profile: Record<string, number>;
     by_strategy: Record<string, number>;
   };
+  agent_cost?: {
+    total_runs: number;
+    completed_runs: number;
+    failed_runs: number;
+    total_input_tokens: number;
+    total_output_tokens: number;
+    total_tokens: number;
+    estimated_cost_usd: number;
+    actual_cost_usd: number;
+    cache_reuse_rate: number;
+    value_scoreboard: {
+      tokens_saved: number;
+      cost_avoided_usd: number;
+      cache_reuse_rate: number;
+      retrieval_acceptance_rate: number;
+      failure_rate: number;
+    };
+  };
 };
 
 function parseYyyyMmDdToUtcDay(dateString: string): number {
@@ -136,6 +155,7 @@ export function computeMetricsSummary(options: {
   retrieval_feedback_events?: RetrievalFeedbackEvent[];
   task_sessions?: TaskSession[];
   productivity_events?: ProductivityEvent[];
+  agent_runs?: AgentRunSummary[];
   include_deprecated_context?: boolean;
 }): MetricsSummary {
   const today = options.today ?? todayYyyyMmDd();
@@ -344,6 +364,41 @@ export function computeMetricsSummary(options: {
     warnings.push('No retrieval feedback events recorded');
   }
 
+  const agentRuns = options.agent_runs ?? [];
+  const completedAgentRuns = agentRuns.filter((run) => run.status === 'completed');
+  const failedAgentRuns = agentRuns.filter(
+    (run) => run.status === 'failed' || run.status === 'canceled'
+  );
+  const totalInputTokens = agentRuns.reduce(
+    (sum, run) => sum + (run.token_usage?.actual_input_tokens ?? run.llm?.input_tokens ?? 0),
+    0
+  );
+  const totalOutputTokens = agentRuns.reduce(
+    (sum, run) => sum + (run.token_usage?.actual_output_tokens ?? run.llm?.output_tokens ?? 0),
+    0
+  );
+  const estimatedCostUsd = agentRuns.reduce(
+    (sum, run) => sum + (run.cost_estimate?.total_usd ?? 0),
+    0
+  );
+  const actualCostUsd = agentRuns.reduce((sum, run) => sum + (run.cost_actual?.total_usd ?? 0), 0);
+  const cacheReuseRatios = agentRuns
+    .map((run) => run.cache_effectiveness?.reuse_ratio)
+    .filter((ratio): ratio is number => typeof ratio === 'number');
+  const cacheReuseRate =
+    cacheReuseRatios.length === 0
+      ? 0
+      : cacheReuseRatios.reduce((sum, ratio) => sum + ratio, 0) / cacheReuseRatios.length;
+  const tokensSaved = agentRuns.reduce(
+    (sum, run) => sum + (run.optimization?.savings_tokens ?? 0),
+    0
+  );
+  const costAvoidedUsd = agentRuns.reduce(
+    (sum, run) => sum + (run.optimization?.savings_usd ?? 0),
+    0
+  );
+  const failureRate = agentRuns.length === 0 ? 0 : failedAgentRuns.length / agentRuns.length;
+
   return {
     today,
     warnings,
@@ -410,6 +465,28 @@ export function computeMetricsSummary(options: {
       acceptance_rate: acceptanceRate,
       by_profile: byProfile,
       by_strategy: byStrategy
-    }
+    },
+    ...(options.agent_runs
+      ? {
+          agent_cost: {
+            total_runs: agentRuns.length,
+            completed_runs: completedAgentRuns.length,
+            failed_runs: failedAgentRuns.length,
+            total_input_tokens: totalInputTokens,
+            total_output_tokens: totalOutputTokens,
+            total_tokens: totalInputTokens + totalOutputTokens,
+            estimated_cost_usd: Math.round(estimatedCostUsd * 100_000) / 100_000,
+            actual_cost_usd: Math.round(actualCostUsd * 100_000) / 100_000,
+            cache_reuse_rate: Number(cacheReuseRate.toFixed(4)),
+            value_scoreboard: {
+              tokens_saved: tokensSaved,
+              cost_avoided_usd: Math.round(costAvoidedUsd * 100_000) / 100_000,
+              cache_reuse_rate: Number(cacheReuseRate.toFixed(4)),
+              retrieval_acceptance_rate: acceptanceRate,
+              failure_rate: Number(failureRate.toFixed(4))
+            }
+          }
+        }
+      : {})
   };
 }

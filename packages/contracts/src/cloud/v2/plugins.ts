@@ -41,4 +41,3 @@ export const CloudPublishPluginResponseSchema = z
   .strict();
 
 export type CloudPublishPluginResponse = z.infer<typeof CloudPublishPluginResponseSchema>;
-

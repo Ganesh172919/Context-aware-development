@@ -11,7 +11,7 @@ async function runNode(args: string[]): Promise<{ stdout: string; stderr: string
   return runNodeHelper(args, { maxBuffer: 10 * 1024 * 1024, timeoutMs: 30_000 });
 }
 
-const describeDocs = process.env.CAD_RUN_DOCS_TESTS === '1' ? describe : describe.skip;
+const describeDocs = process.env.CAD_SKIP_DOCS_TESTS === '1' ? describe.skip : describe;
 
 describeDocs('documentation integrity checks', () => {
   it('has no broken internal markdown links', async () => {

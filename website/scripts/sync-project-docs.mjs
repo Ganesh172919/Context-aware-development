@@ -11,6 +11,8 @@ const FILES = [
   { src: 'CONTRIBUTING.md', dest: 'CONTRIBUTING.md' },
   { src: 'SECURITY.md', dest: 'SECURITY.md' },
   { src: 'CODE_OF_CONDUCT.md', dest: 'CODE_OF_CONDUCT.md' },
+  { src: 'context-ide/vscode/README.md', dest: 'context-ide-vscode.md' },
+  { src: 'platform/README.md', dest: 'platform-runtime.md' },
   { src: 'LICENSE', dest: 'LICENSE.md', wrapInCodeBlock: true },
 ];
 
