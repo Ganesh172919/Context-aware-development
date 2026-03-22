@@ -175,14 +175,14 @@ npm run docs:verify
 
 ## Learning Notes (Added)
 
-### What “blocking” should mean in practice
+### What "blocking" should mean in practice
 
 ContextOS aims to make key correctness properties mechanical. A blocking CI gate should generally correspond to:
 
-- “stored data is valid and parseable” (schemas + format-sensitive parsing),
-- “generated artifacts are in sync” (indexes, hybrid docs blocks),
-- “retrieval quality did not regress beyond thresholds” (eval + regression scripts),
-- “the repo remains reproducible offline” (no network dependencies for core workflows).
+- "stored data is valid and parseable" (schemas + format-sensitive parsing),
+- "generated artifacts are in sync" (indexes, hybrid docs blocks),
+- "retrieval quality did not regress beyond thresholds" (eval + regression scripts),
+- "the repo remains reproducible offline" (no network dependencies for core workflows).
 
 ### Debugging CI failures (fast map)
 
@@ -194,6 +194,6 @@ ContextOS aims to make key correctness properties mechanical. A blocking CI gate
 
 If you want to introduce a new CI check:
 
-1. Start as advisory (sprint-a) and collect “false positives”.
+1. Start as advisory (sprint-a) and collect "false positives".
 2. Add a clear remediation message (what command fixes it).
 3. Promote to blocking only when it is stable and low-noise.

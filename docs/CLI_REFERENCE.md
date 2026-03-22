@@ -2192,7 +2192,7 @@ node dist/cli.js ctx package --task "..." --json
 cad --project-root C:\\path\\to\\repo ctx list
 ```
 
-- When debugging “why did it pick these units?”, use diagnostics modes (where supported) and compare:
+- When debugging "why did it pick these units?", use diagnostics modes (where supported) and compare:
   lexical search vs semsearch vs package selection.
 
 ### Common CLI gotcha: npm flag stripping

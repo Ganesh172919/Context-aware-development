@@ -104,7 +104,7 @@ For long coding blocks, capture retrieval feedback on a fixed cadence so tuning 
 
 ### How to interpret eval results (practical)
 
-The retrieval eval harness produces multiple metrics; when youâ€™re making a change, it often helps to:
+The retrieval eval harness produces multiple metrics; when you're making a change, it often helps to:
 
 - look at **recall@k** first (did we stop missing expected units?),
 - then inspect the **hardest cases** list (what patterns still fail?),
@@ -112,7 +112,7 @@ The retrieval eval harness produces multiple metrics; when youâ€™re making 
 
 ### Suite design tips (to avoid misleading improvements)
 
-- Include a mix of “easy” and “hard” cases so you donâ€™t overfit to a narrow pattern.
+- Include a mix of "easy" and "hard" cases so you don't overfit to a narrow pattern.
 - Keep the expected IDs honest: if a case expects a unit that has been deprecated or superseded, update the case and record why.
 - Prefer suites that model real tasks (feature work, bugfix, refactor) rather than synthetic keywords.
 
@@ -121,5 +121,5 @@ The retrieval eval harness produces multiple metrics; when youâ€™re making 
 Feedback-aware tuning is only as good as the feedback stream:
 
 - sparse feedback makes tuning noisy,
-- inconsistent “accepted/rejected” semantics make results hard to compare,
+- inconsistent "accepted/rejected" semantics make results hard to compare,
 - recording feedback with stable task descriptions helps future analysis.

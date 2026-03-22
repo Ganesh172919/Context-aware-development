@@ -19,157 +19,254 @@ depends_on:
 
 # System Architecture
 
+## Executive Summary
+
+ContextOS is organized around a local-first product spine:
+
+1. Structured project knowledge lives in repository files and `.cad/` runtime state.
+2. Core retrieval and runtime modules live in `src/`.
+3. Stable public interfaces are the `cad` CLI and the TypeScript SDK.
+4. Secondary surfaces such as the VS Code extension and cloud control plane build on top of those core behaviors.
+
+The architecture is designed so that the most important workflows remain deterministic, inspectable, and usable on a single developer machine.
+
 ## High-Level Topology
 
-ContextOS is organized as a local-first product spine with optional surrounding lanes:
-
-```text
-structured stores and registries
-Context/ + Iterations/ + agent-cognition-research/registries
-                |
-                v
-core runtime and retrieval engine
-src/context-engine + src/runtime + src/shared
-                |
-                v
-stable public interfaces
-cad CLI + TypeScript SDK
-         |                         |
-         v                         v
-VS Code wrapper              optional Cloud control plane
-context-ide/vscode           cloud/apps/web + cloud/apps/worker
+```mermaid
+flowchart TD
+    A["Repository-authored state<br/>Context/, Iterations/, registries"] --> B["Core runtime and retrieval<br/>src/context-engine, src/runtime, src/shared"]
+    H[".cad runtime state<br/>project.json, caches, runs, task-sessions"] --> B
+    B --> C["Stable interfaces<br/>cad CLI, TypeScript SDK"]
+    C --> D["VS Code extension<br/>context-ide/vscode"]
+    C --> E["Optional local/cloud lane<br/>cloud/apps/web, cloud/apps/worker"]
+    C --> F["Docs and website<br/>docs/, website/"]
+    B --> G["Local-agent execution<br/>src/agent"]
+    G --> H
 ```
 
 ## Architectural Principles
 
-- local-first by default
-- file-backed source of truth for core workflows
-- deterministic and inspectable runtime behavior
-- CLI is the primary contract
-- IDE and cloud layers should wrap or extend stable CLI behavior instead of reimplementing it
-- generated or runtime-owned artifacts should be reproducible and clearly separated from authored state
+- Local-first by default. Core product behavior must not require a hosted service.
+- File-backed source of truth. Durable state should be visible on disk.
+- Deterministic execution. The same inputs should produce explainable outputs.
+- Review-first runs. Local-agent execution writes artifacts before the user applies changes.
+- Thin integrations. Editor and cloud surfaces should wrap shared logic rather than fork it.
+- Clear ownership. Authored state, generated state, and runtime-owned state should remain separate.
 
-## Main Architectural Layers
+## Main Layers
 
-### 1. Persistent project state
+### 1. Repository-authored state
 
-These directories represent durable developer or system state:
+This is the durable knowledge authored and reviewed by humans:
 
-- `Context/`: structured context units
-- `Iterations/`: iteration records
-- `agent-cognition-research/registries/`: goals, decisions, invariants, components
-- `.cad/`: local runtime state such as project manifest, caches, task sessions, leases, and run artifacts
+- `Context/`: context units used by retrieval.
+- `Iterations/`: iteration records and evolution history.
+- `agent-cognition-research/registries/`: goals, decisions, invariants, and components.
+- `docs/`: narrative documentation, references, and evaluation assets.
 
-### 2. Core runtime and engines
+This state travels with the repository and is the long-lived memory of the project.
 
-The core runtime is implemented mainly in `src/`:
+### 2. Runtime-owned local state
 
-- `src/context-engine/`: retrieval, search, packaging, suggestions, evaluation
-- `src/runtime/`: project layout, caches, doctor checks, sessions, leases, feedback
-- `src/shared/`: atomic writes, locks, git helpers, tokenization, YAML utilities
-- `src/agent/`: local-agent execution, traces, policies, run persistence
+This is the local operational layer under `.cad/`:
 
-### 3. Public interfaces
+- `.cad/project.json`: project manifest and store location mapping.
+- `.cad/cache/context/`: retrieval, semsearch, and context-index caches.
+- `.cad/runs/<run-id>/`: local-agent run artifacts.
+- `.cad/task-sessions/`: task lifecycle records.
+- `.cad/analytics/events.jsonl`: productivity telemetry.
+- `.cad/leases/`: file-backed coordination primitives.
+- `.cad/local/`: cloud-local bootstrap state and logs.
+
+This data is derived or operational. It is important, but it is not the primary authored product memory.
+
+### 3. Core implementation layer
+
+This layer lives in `src/` and contains the product logic:
+
+- `src/context-engine/`: context loading, retrieval, semsearch, evaluation, tuning, suggestions.
+- `src/runtime/`: project layout, manifest, cache policy, doctor checks, feedback, sessions, leases.
+- `src/shared/`: atomic write helpers, locks, git helpers, YAML utilities, tokenization.
+- `src/agent/`: local-agent execution, provider interaction, safety, run store, traces, optimization.
+- `src/cad-sdk/`: stable programmatic API over the same core behaviors.
+
+### 4. Public interface layer
 
 - CLI entrypoint: `src/cli.ts`
-- SDK export registry: `src/cad-sdk/index.ts`
+- SDK exports: `src/cad-sdk/index.ts`
 
-These are the most important boundaries for downstream compatibility.
+These are the main compatibility boundaries for downstream users.
 
-### 4. Secondary product lanes
+### 5. Secondary application lanes
 
-- `context-ide/vscode/`: editor wrapper
-- `cloud/apps/web/`: hosted dashboard and APIs
-- `cloud/apps/worker/`: scheduler and runner background processing
-- `website/`: documentation and landing page
-- `platform/`: experimental Python lane
+- `cloud/apps/web/`: Next.js control plane and API surface.
+- `cloud/apps/worker/`: scheduler and background worker.
+- `context-ide/vscode/`: thin editor wrapper over CLI and shared workflows.
+- `website/`: Docusaurus docs/marketing site.
+- `platform/`: experimental Python runtime lane.
 
-## Data Flow
+## Request And Data Flow
 
-The typical data flow for a core workflow looks like this:
+### Generic command flow
 
-1. A user invokes a CLI command or an SDK method.
-2. Project layout is resolved through `.cad/project.json`, `CAD_PROJECT_ROOT`, or cwd discovery.
-3. Stores are loaded from `Context/`, `Iterations/`, and registries.
-4. Retrieval/search logic packages relevant context for the task.
-5. The requested action runs:
-   - render docs or metrics
-   - validate stores
-   - create task sessions
-   - execute a local agent run
-6. Artifacts are written back under `.cad/` or generated output paths.
-7. The user inspects results through CLI output, logs, run artifacts, or the terminal UI.
+For most CLI or SDK requests, the path is:
 
-## Runtime State Layout
+1. Accept input through CLI flags or SDK method arguments.
+2. Resolve the effective project root using `--project-root`, `CAD_PROJECT_ROOT`, `.cad/project.json`, or cwd fallback.
+3. Resolve store paths for context, iterations, and registries.
+4. Load authored state and runtime caches.
+5. Execute the requested workflow: validation, retrieval, metrics, task session, agent run, local stack action, and so on.
+6. Persist runtime artifacts or generated output.
+7. Return structured output to stdout, JSON files, or the terminal UI.
 
-Core runtime state under `.cad/` includes:
+### Local-agent run flow
 
-- `.cad/project.json`: workspace/store layout manifest
-- `.cad/runs/<run-id>/`: local-agent run artifacts
-- `.cad/cache/context/`: retrieval and semsearch caches
-- `.cad/task-sessions/`: persistent work sessions
-- `.cad/analytics/events.jsonl`: productivity analytics
-- `.cad/leases/`: local coordination locks
+The local-agent path is the most important end-to-end execution flow:
 
-The key design choice is that the root product does not require a database to operate.
+```mermaid
+sequenceDiagram
+    participant Dev as Developer
+    participant CLI as cad agent local run
+    participant Layout as projectLayout/runtime
+    participant Retrieval as context-engine
+    participant Agent as localAgent
+    participant RunStore as .cad/runs
+    participant Validate as validation commands
+
+    Dev->>CLI: requirement + flags
+    CLI->>Layout: resolve project root and manifest
+    CLI->>Retrieval: build context package
+    Retrieval-->>CLI: package + diagnostics + cache metadata
+    CLI->>Agent: execute staged or inplace run
+    Agent->>RunStore: create run dir and summary
+    Agent->>Agent: read files, call provider, apply patch plan
+    Agent->>Validate: run validation profile commands
+    Validate-->>Agent: pass or fail
+    Agent->>RunStore: write evidence, diff, trace, retrieval, cache, optimization
+    Agent-->>CLI: summary + run id
+    CLI-->>Dev: JSON or terminal output
+```
+
+## Storage Model
+
+### Authoritative storage
+
 The default source of truth is the repository plus local runtime files.
+The stable product spine does not require a database.
 
-## Component Interaction
+### Runtime artifact boundaries
+
+The system separates long-lived authored content from runtime output:
+
+- author and review `Context/`, `Iterations/`, registries, docs
+- inspect but generally do not hand-edit `.cad/cache/` or `.cad/runs/`
+- regenerate generated docs or manifests instead of editing generated regions
+
+## Component Responsibilities
 
 ### CLI layer
 
-`src/cli.ts` composes command groups and root options.
-Each command module translates CLI input into calls into domain modules.
+`src/cli.ts` registers command families and root options.
+Each command module translates user intent into calls into domain modules.
+The CLI should remain thin; business logic should stay in reusable modules.
 
 ### Retrieval layer
 
 `src/context-engine/retrieval.ts` is the main selection engine.
-It scores context units, applies budgets, and returns structured packages and explanations.
+It scores context units using:
+
+- task text
+- active or explicit goals
+- component anchors
+- related-unit proximity
+- budget and max-unit caps
+- optional adaptive and feedback-aware strategies
+
+Its outputs are packages, diagnostics, exclusions, and explanations that downstream workflows can inspect.
 
 ### Runtime layer
 
-`src/runtime/` handles project discovery, cache policy, state files, diagnostics, sessions, and leases.
+`src/runtime/` handles operational concerns:
+
+- project discovery
+- cache policy and cache warming
+- task sessions and analytics
+- leases and coordination
+- doctor checks and environment readiness
+- feedback capture
+
+This layer keeps the rest of the product from having to reinvent filesystem concerns.
 
 ### Agent layer
 
-`src/agent/` runs local-agent flows, stores run summaries, writes artifacts, and builds trace/optimization outputs.
+`src/agent/` handles provider-driven execution and run observability:
+
+- workspace resolution and optional git worktrees
+- safety checks and policy enforcement
+- provider calls through `llmClient`
+- validation command execution
+- trace, evidence, and optimization persistence
+
+The review-first design is implemented here, not in the CLI layer.
 
 ### SDK layer
 
-`src/cad-sdk/contextProvider.ts` and related files expose the same core logic without requiring shell execution.
+`src/cad-sdk/contextProvider.ts` and `src/cad-sdk/agentRunner.ts` expose the core workflows without shelling out.
+The SDK is intended to mirror stable CLI behavior while remaining easier to embed in Node/TypeScript tools.
 
-## Technologies Used
+## Technologies By Layer
 
-- TypeScript for the main implementation
-- Node.js 20+ as the runtime baseline
-- Commander for CLI construction
-- Zod for schema validation
-- YAML for structured author-facing data files
-- Vitest for tests and coverage
-- Next.js in the cloud web application
-- Supabase for cloud local development and data services
-- Docker for cloud-local stack orchestration
+| Layer | Technologies | Why They Matter |
+| --- | --- | --- |
+| Core runtime | TypeScript, Node.js 20+ | Main implementation language and runtime baseline. |
+| CLI | Commander | Structured multi-command CLI composition. |
+| Validation/contracts | Zod | Runtime schema validation at file and API boundaries. |
+| Structured content | YAML, Markdown, JSON | Human-authorable stores plus machine-readable artifacts. |
+| Testing | Vitest | Fast TypeScript-native tests and coverage. |
+| Cloud web | Next.js, React, Supabase, Stripe | Hosted control plane and billing-capable app surface. |
+| Docs website | Docusaurus | Publishable documentation site from the repo docs corpus. |
+| Local cloud bootstrap | Docker, Supabase CLI | Optional local orchestration of the cloud lane. |
 
-## Stable And Experimental Surfaces
+## Stability Boundaries
 
-Stable root contracts:
+### Stable by intent
 
-- `cad` command groups and machine-readable output contracts
+- `cad` command families and JSON output envelopes
 - SDK exports from `src/cad-sdk/index.ts`
-- local run artifacts under `.cad/runs/`
+- core runtime behavior around project discovery, retrieval, task sessions, and run artifacts
+- run artifact names under `.cad/runs/<run-id>/`
 
-Experimental or faster-moving surfaces:
+### Active but faster-moving
+
+- cloud app routes and surrounding product workflows
+- plugin and adapter ecosystem
+- optimization heuristics and recommendation logic
+
+### Experimental
 
 - `src/agent/kernel/`
-- advanced autonomous agent path
-- daemon-backed IDE behavior
-- runner daemon
-- workflow scheduling surface
-- Python runtime lane under `platform/`
+- advanced autonomous agent paths
+- daemon-driven IDE behavior
+- selected planning/cognition helpers
+- Python labs runtime in `platform/`
 
-## Architecture Decisions That Matter For Contributors
+## Design Tradeoffs
 
-- if a feature already exists in the CLI, other surfaces should usually call the CLI or shared modules, not reimplement it
-- if a file is runtime-owned or generated, regenerate or inspect it instead of hand-editing it
-- if a change affects public CLI or SDK behavior, update docs and tests at the same time
-- if a feature is experimental, isolate it and label it clearly
+The architecture makes a few intentional tradeoffs:
+
+- It prefers transparent file-backed state over opaque service state.
+- It accepts some filesystem complexity in exchange for inspectability and portability.
+- It keeps the CLI as the canonical contract even when richer UX surfaces exist.
+- It isolates optional hosted capabilities rather than making them part of the minimum product path.
+
+Those tradeoffs make the repository larger, but they preserve clarity about what the stable product really is.
+
+## Contributor Implications
+
+If you are changing the system, these architectural rules matter:
+
+- Keep business logic in shared modules, not in the CLI registration layer.
+- Treat `.cad/` as runtime-owned unless a specific file is documented as user-editable.
+- If behavior changes are public, update tests and docs in the same change.
+- If a feature is experimental, keep it isolated and label it clearly.
+- If a secondary surface can call the CLI or shared module, prefer that over a parallel reimplementation.

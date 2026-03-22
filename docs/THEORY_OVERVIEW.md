@@ -13,7 +13,7 @@ depends_on: []
 
 # Theory Overview (Agent Cognition Research Infrastructure)
 
-This repository’s theoretical foundation is implemented as living documents under `agent-cognition-research/`.
+This repository's theoretical foundation is implemented as living documents under `agent-cognition-research/`.
 This file provides an engineering-friendly overview and map of that content.
 
 > Important: the research folder is treated as **cognition infrastructure**, not narrative documentation. It is intended to be loaded and used by agents.
@@ -24,30 +24,30 @@ This file provides an engineering-friendly overview and map of that content.
 
 ### A practical rule: keep theory traceable
 
-In this repository, a “useful” theory statement is one you can trace to at least one of:
+In this repository, a "useful" theory statement is one you can trace to at least one of:
 
 - a **store artifact** (context unit / goal / invariant / decision / iteration),
 - an **operation** (CLI/SDK command),
 - and an **observable** (eval report, benchmark output, docs/ops scorecard).
 
-If you canâ€™t point to an operation that produces an artifact, the statement is still hypothesis-stage (which is fine), but should be labeled as such.
+If you can't point to an operation that produces an artifact, the statement is still hypothesis-stage (which is fine), but should be labeled as such.
 
 ### Example: turning an idea into an experiment
 
-Idea: “Increasing `cad ctx package` budget improves recall, but may increase overload.”
+Idea: "Increasing `cad ctx package` budget improves recall, but may increase overload."
 
 Concrete experiment loop:
 
 1. run a suite at a baseline budget,
 2. run it again at a higher budget,
-3. compare recall@k and note any “noise” indicators (longer packages, more low-signal units).
+3. compare recall@k and note any "noise" indicators (longer packages, more low-signal units).
 
 Artifacts to look for:
 
 - `docs/eval/latest/retrieval-report*.json`
 - `docs/eval/latest/context-budget-curve.json` (if generated via budget-curve tooling)
 
-### Recommended “first proof” commands
+### Recommended "first proof" commands
 
 ```powershell
 node dist/cli.js check
@@ -66,9 +66,9 @@ In this repository, **context** is defined as:
 - compressed,
 - high-signal,
 - decision-shaping memory
-  that reduces the need to “re-derive” system understanding on every session.
+  that reduces the need to "re-derive" system understanding on every session.
 
-The “six pillars” described in the repo provide a conceptual checklist:
+The "six pillars" described in the repo provide a conceptual checklist:
 
 - system purpose,
 - stable invariants,
@@ -97,7 +97,7 @@ This framing emphasizes:
 
 Source: `agent-cognition-research/core-concepts/goal_context_interaction.md`
 
-The repo’s stated relationship:
+The repo's stated relationship:
 
 - context defines **how** to act safely and consistently,
 - goals define **why** to act (direction).
@@ -132,7 +132,7 @@ Key operational patterns described:
 - **Self-tracking**:
   - consult registries before building,
   - track assumptions and stability classification,
-  - avoid the “blank slate fallacy”.
+  - avoid the "blank slate fallacy".
 
 ## Iterative memory (long-horizon continuity)
 
@@ -157,7 +157,7 @@ The agenda defines themes and example metrics such as:
 - goal alignment and drift rate,
 - redundancy and regression rates.
 
-The implemented “instrumentation” in this repo today is:
+The implemented "instrumentation" in this repo today is:
 
 - strict schema validation,
 - `cad check` (consistency gate),

@@ -130,14 +130,14 @@ Available schema artifacts:
 
 ### Configuration precedence (practical)
 
-When youâ€™re trying to understand “why did it use that path/profile?”, check in this order:
+When you're trying to understand "why did it use that path/profile?", check in this order:
 
 1. explicit CLI flags (e.g., `--project-root`, `--profile`, `--profile-file`)
 2. environment variables (e.g., `CAD_PROJECT_ROOT` where applicable)
 3. `.cad/project.json` defaults
 4. fallback defaults (often `cwd`)
 
-If something behaves differently in CI vs local, itâ€™s usually because the working directory differs.
+If something behaves differently in CI vs local, it's usually because the working directory differs.
 
 ### Real-world setup examples
 

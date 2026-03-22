@@ -21,21 +21,24 @@ depends_on:
 
 ## Deployment Model
 
-ContextOS has two distinct deployment modes:
+ContextOS has two distinct release surfaces:
 
-- root package deployment: CLI and SDK shipped as the npm package
-- cloud deployment: optional web and worker applications deployed as separate services
+1. The root npm package, which ships the stable CLI and TypeScript SDK.
+2. The optional cloud control plane, which ships the web and worker applications as separate services.
 
-The core local product does not require the cloud deployment to function.
+These surfaces are related, but they are not the same product lane.
+The CLI/SDK must remain releasable even when the cloud lane is not in use.
 
-## Root Package Release Path
+## Surface 1: Root Package Deployment
 
-The root package ships:
+### What ships
+
+The root package intentionally publishes:
 
 - `dist/**`
 - `schemas/**`
 
-Release-sensitive steps:
+### Baseline release sequence
 
 ```powershell
 npm run build
@@ -44,7 +47,7 @@ npm run docs:verify
 npm run pack:verify
 ```
 
-Practical packaged smoke path:
+### Package smoke verification
 
 ```powershell
 npm pack
@@ -53,38 +56,44 @@ cad --help
 cad check
 ```
 
-## Cloud Web Deployment
+This step matters because a repository-local build can succeed while the packaged install path is still broken.
 
-The web control plane lives in:
+## Surface 2: Cloud Control Plane Deployment
+
+### Cloud web app
+
+Primary location:
 
 - `cloud/apps/web/`
 
-The repository Dockerfile builds the Next.js web app using:
+The top-level `Dockerfile` builds the web app using a multi-stage flow:
 
-- Node 20 Alpine
-- dependency install stage
-- build stage
-- runtime stage with a non-root user and healthcheck
+- Node 20 Alpine dependency stage
+- builder stage with `next build`
+- runtime stage with a non-root user
+- healthcheck against `/api/health?check=ready`
 
-Production concerns:
+Required production concerns:
 
-- supply valid Supabase and Stripe environment variables
-- keep the health probe enabled
-- set `NEXT_PUBLIC_APP_URL` correctly
+- valid Supabase environment values
+- valid Stripe secrets if billing paths are used
+- correct `NEXT_PUBLIC_APP_URL`
+- a shared `CONTEXTOS_INTERNAL_API_TOKEN` with the worker
 
-## Cloud Worker Deployment
+### Cloud worker
 
-The worker process lives in:
+Primary location:
 
 - `cloud/apps/worker/`
 
-It depends on:
+The worker Dockerfile:
 
-- the web service being healthy
-- a shared internal API token
-- suitable interval and concurrency settings
+- builds the TypeScript worker
+- runs as a non-root user
+- exposes health on port `3001`
+- uses `/ready` for container health checks
 
-Key environment variables in `docker-compose.yml`:
+Important worker configuration:
 
 - `CONTEXTOS_WEB_URL`
 - `CONTEXTOS_INTERNAL_API_TOKEN`
@@ -93,20 +102,26 @@ Key environment variables in `docker-compose.yml`:
 - `SCHEDULER_INTERVAL_MS`
 - `WORKER_LIMIT`
 
-## Docker Compose Path
+## Docker Compose Reference Deployment
 
-The provided `docker-compose.yml` is the easiest reference deployment for the optional cloud lane.
+The checked-in `docker-compose.yml` is the easiest reference deployment for the cloud lane.
 
 High-level behavior:
 
-- starts `cloud-web`
-- waits for health
-- starts `cloud-worker`
-- exposes ports `3000` and `3001`
+1. build and start `cloud-web`
+2. wait for the web health check to pass
+3. build and start `cloud-worker`
+4. expose ports `3000` and `3001`
 
-## Local Deployment-Like Validation
+This compose file expects:
 
-Before shipping:
+- a Supabase service to be available externally or locally
+- environment variables for Supabase and optional Stripe keys
+- a shared internal API token
+
+## Local Production-Like Validation
+
+Before shipping a release or a significant deployment change, run the release-oriented gates:
 
 ```powershell
 npm run release:verify
@@ -118,23 +133,83 @@ npm run website:build
 npm run vscode:package
 ```
 
-## Release Discipline
+Add `npm run labs:python:smoke` when you changed the experimental Python lane and need confidence there too.
 
-Current release expectations include:
+## Environment And Secrets Checklist
 
-- core build and tests
-- docs generation and checks
-- package verification
-- VS Code package smoke
-- website build smoke
-- cloud typecheck and tests
-- dependency and license checks
-- Python smoke where relevant
+### Root package lane
 
-## Deployment Best Practices
+- Node 20+ runtime
+- packaged `dist/` output
+- any provider keys required by the workflows you expect users to run
 
-- keep the root CLI/SDK lane releasable independently of the cloud lane
-- treat cloud deployment health as additive, not substitutive
-- use health probes and structured verification scripts
-- keep versioned contracts explicit when changing cloud APIs
-- do not let deployment-only logic leak into the core local product flow
+### Cloud lane
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `NEXT_PUBLIC_APP_URL`
+- `CONTEXTOS_INTERNAL_API_TOKEN`
+- optional Stripe variables if billing is enabled
+
+## Health Checks And Operational Signals
+
+### Cloud web
+
+- container healthcheck probes `http://localhost:3000/api/health?check=ready`
+- the service should not be considered ready until that endpoint is healthy
+
+### Cloud worker
+
+- container healthcheck probes `http://localhost:3001/ready`
+- the worker should share the internal API token used by the web app
+
+### Local stack
+
+When using `cad local up`, operational logs are written under `.cad/local/`.
+Those logs are the first place to look during startup failures:
+
+- `.cad/local/cloud-web.log`
+- `.cad/local/cloud-worker.log`
+- `.cad/local/runner.log`
+
+## Rollout Strategy
+
+### Stable root product
+
+The safest release strategy for the core product is:
+
+1. run build/test/docs/package verification
+2. verify `npm pack`
+3. smoke the installed `cad` binary
+4. publish the npm package only after those checks pass
+
+### Cloud lane
+
+The safest rollout strategy for the cloud lane is:
+
+1. typecheck and test the web and worker apps
+2. build the containers
+3. validate health probes locally or in a staging environment
+4. deploy the web app first
+5. deploy the worker after the web health endpoint is stable
+
+## Operational Best Practices
+
+- Keep the root CLI/SDK lane independently releasable.
+- Treat cloud deployment as additive, not mandatory.
+- Keep health probes enabled in all environments.
+- Use explicit environment configuration rather than hidden runtime defaults.
+- Keep versioned API contracts explicit when cloud behavior changes.
+- Preserve the local-first architecture even when adding hosted features.
+
+## What Deployment Does Not Mean Here
+
+Deployment in this repository does not mean "everything in the repo ships together as one service."
+It means:
+
+- the CLI/SDK package can ship on its own
+- the cloud lane can ship as a pair of services
+- the docs site and VS Code extension have their own build/release workflows
+
+That separation is deliberate and should be preserved.

@@ -17,7 +17,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Heading not found: …” (registry parsing)
+## "Heading not found: ..." (registry parsing)
 
 **Meaning:** The CLI could not find the exact anchor heading in a registry file.
 
@@ -32,7 +32,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Code fence not found after heading …” (registry parsing)
+## "Code fence not found after heading ..." (registry parsing)
 
 **Meaning:** The CLI found the heading but could not find a matching code fence like ```yaml after it.
 
@@ -50,7 +50,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Invalid context unit …” (Context Store schema validation)
+## "Invalid context unit ..." (Context Store schema validation)
 
 **Meaning:** A `Context/` YAML document failed schema validation.
 
@@ -67,7 +67,7 @@ This guide lists common problems you may hit while working with this repo, what 
 
 ---
 
-## “Context index out of date” (index drift)
+## "Context index out of date" (index drift)
 
 **Meaning:** `Context/index.md` does not match current context units.
 
@@ -82,7 +82,7 @@ Do not manually edit `Context/index.md` (it is generated).
 
 ---
 
-## “Iteration index out of date” (index drift)
+## "Iteration index out of date" (index drift)
 
 **Fix:**
 
@@ -93,13 +93,13 @@ node dist/cli.js check
 
 ---
 
-## “At most one in_progress iteration …” (iteration invariant)
+## "At most one in_progress iteration ..." (iteration invariant)
 
 **Meaning:** You have multiple iteration records marked `in_progress`.
 
 **Fix:**
 
-- End the previous iteration (or manually update one record’s `status` to a terminal state), then rerun:
+- End the previous iteration (or manually update one record's `status` to a terminal state), then rerun:
 
 ```powershell
 node dist/cli.js iter validate
@@ -107,7 +107,7 @@ node dist/cli.js iter validate
 
 ---
 
-## CLI flags “disappear” when using `npm run`
+## CLI flags "disappear" when using `npm run`
 
 Some npm versions interpret `--flag` as npm config and strip it from the underlying command.
 
@@ -153,7 +153,7 @@ The repository files are intended to be UTF‑8.
 
 ---
 
-## VS Code extension can’t find `cad`
+## VS Code extension can't find `cad`
 
 **Fix:**
 
@@ -176,7 +176,7 @@ Because stores are plain text and tooling is deterministic, a reliable strategy 
 3. Validate that store directly (goal/dec/comp/inv/iter commands each have `validate`).
 4. Regenerate drift-checked artifacts (indexes, hybrid docs blocks) rather than editing outputs.
 
-### When opening an issue, include these “minimal facts”
+### When opening an issue, include these "minimal facts"
 
 - OS + Node version
 - exact command and flags

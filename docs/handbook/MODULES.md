@@ -20,36 +20,72 @@ depends_on:
 
 # Module Documentation
 
-This section breaks the repository into practical modules so contributors can understand where code belongs and what each area is responsible for.
+This section breaks the repository into the modules that matter when you are reading, debugging, or extending the system.
+
+## Repository Map At A Glance
+
+| Area | Primary paths | Responsibility | Main consumers |
+| --- | --- | --- | --- |
+| Public CLI | `src/cli.ts`, `src/cli/*` | User-facing command surface and argument parsing. | Developers, VS Code extension, automation wrappers. |
+| Retrieval | `src/context-engine/` | Context loading, retrieval, semsearch, eval, tuning, suggestions. | CLI, SDK, local-agent runs. |
+| Runtime | `src/runtime/` | Project discovery, caches, task sessions, leases, doctor, feedback. | CLI, SDK, local stack, tests. |
+| Local agent | `src/agent/` | Review-first agent execution, provider calls, safety, run artifacts. | `cad agent`, `AgentRunner`, optimization workflows. |
+| SDK | `src/cad-sdk/` | Stable programmatic API over core features. | Node/TypeScript integrators. |
+| Domain stores | `src/goal-tracker/`, `src/decision-recorder/`, `src/invariant-guardian/`, `src/component-registry/`, `src/iteration-memory/` | Structured project memory outside the core context store. | Retrieval, governance, analytics, planning. |
+| Internal workspaces | `packages/*` | Reusable contracts, engines, orchestration, plugins, adapters. | Root package, cloud apps, future integrations. |
+| Local stack and cloud | `src/local/`, `src/cloud/`, `src/runner/`, `cloud/apps/*` | Optional web/worker/runner orchestration and hosted control plane. | Cloud workflows and local stack users. |
+| Tooling and docs | `scripts/`, `docs/`, `test/`, `website/` | Verification, docs generation, release support, published docs site. | Contributors and maintainers. |
+| Experimental lanes | `platform/`, `src/agent/kernel/`, selected cognition/planning modules | Research and experimental product directions. | Advanced contributors and researchers. |
 
 ## 1. CLI Composition
 
-Primary files:
+### Primary paths
 
 - `src/cli.ts`
 - `src/cli/*Commands.ts`
+- `src/cli/errorEnvelope.ts`
+- `src/cli/tty.ts`
 
-Responsibility:
+### Responsibility
 
-- define the public command surface
-- parse flags and arguments
-- delegate real work into domain modules
-- normalize CLI output and error envelopes
+The CLI defines the public command surface of ContextOS.
+It should:
 
-Internal logic:
+- register command families
+- parse arguments and flags
+- normalize JSON and human-readable output
+- delegate business logic into reusable modules
 
-- Commander builds the root program
-- command families are registered from per-domain modules
-- global options such as project-root override and cache policy are applied before command execution
+### Internal logic
 
-Connection to the rest of the system:
+`src/cli.ts` builds the Commander program and registers command groups such as:
 
-- calls runtime, store, retrieval, agent, and cloud modules
-- is the main contract consumed by the VS Code wrapper
+- `ctx`
+- `goal`, `dec`, `inv`, `comp`, `iter`
+- `agent`
+- `task`
+- `metrics`
+- `optimize`
+- `local`
+- `doctor`
+- `ui`
+
+The root CLI also sets process-level defaults such as log routing and cache-policy handling.
+
+### How it connects to the rest of the system
+
+- Calls retrieval and store modules for package-building and validation workflows.
+- Calls runtime modules for layout resolution, sessions, caches, and doctor checks.
+- Calls agent modules for local-agent profile and run flows.
+- Acts as the contract that the VS Code extension prefers to wrap.
+
+### Contributor guidance
+
+If you are adding new behavior, keep command registration in `src/cli/*`, but move the actual logic into domain modules that can also be reused by the SDK or tests.
 
 ## 2. Context Engine
 
-Primary files:
+### Primary paths
 
 - `src/context-engine/contextStore.ts`
 - `src/context-engine/retrieval.ts`
@@ -57,115 +93,188 @@ Primary files:
 - `src/context-engine/evaluation.ts`
 - `src/context-engine/retrievalTuning.ts`
 - `src/context-engine/contextSuggestion.ts`
+- `src/context-engine/contextDoctor.ts`
+- `src/context-engine/contextValue.ts`
 
-Responsibility:
+### Responsibility
 
-- load and validate context units
-- package budgeted context for tasks
-- perform lexical and semantic-style matching
-- evaluate and tune retrieval behavior
-- suggest new context based on diffs or sessions
+This is the core of the `Retrieve` pillar.
+It is responsible for:
 
-Internal logic:
+- loading and validating context units
+- building budgeted context packages
+- explaining why units were selected or excluded
+- evaluating retrieval quality
+- tuning profile parameters
+- generating context suggestions from repository changes or sessions
 
-- retrieval scores units using goals, components, task tokens, relationships, and strategy-specific weighting
-- semantic search uses local embedding-style or hashed-vector support
-- tuning and eval suites compare retrieval behavior against fixture-based expectations
+### Internal logic
 
-Connections:
+The main retrieval primitive is `buildContextPackage()`.
+It combines:
 
-- used by `cad ctx ...`
-- used by the SDK `ContextProvider`
-- feeds local-agent runs and optimization workflows
+- task tokens and phrase matching
+- goals and component anchors
+- related-unit proximity
+- adaptive weighting strategies
+- budget and max-unit enforcement
+- cache-assisted corpus precomputation
+
+This area is performance-sensitive and quality-sensitive, which is why it has dedicated eval suites and tuning tools.
+
+### How it connects to the rest of the system
+
+- Powers `cad ctx ...`
+- Powers `ContextProvider.buildPackage()`
+- Feeds local-agent context preparation
+- Supplies diagnostics for optimization and explain-style workflows
+
+### Contributor guidance
+
+Changes here must be validated with both tests and retrieval eval workflows.
+A retrieval change that "seems reasonable" is not enough without measurable evidence.
 
 ## 3. Runtime State And Services
 
-Primary files:
+### Primary paths
 
 - `src/runtime/projectManifest.ts`
 - `src/runtime/projectLayout.ts`
 - `src/runtime/contextCache.ts`
 - `src/runtime/contextIndexCache.ts`
+- `src/runtime/storeCache.ts`
 - `src/runtime/taskSession.ts`
 - `src/runtime/leases.ts`
 - `src/runtime/doctor.ts`
 - `src/runtime/feedbackStore.ts`
+- `src/runtime/cloudConfig.ts`
 
-Responsibility:
+### Responsibility
 
-- discover the effective workspace
-- manage caches and runtime-owned files under `.cad/`
-- persist task sessions and productivity events
-- persist retrieval feedback
-- perform prerequisite and setup diagnosis
-- provide small coordination primitives such as leases
+This module family owns the local operating system of ContextOS.
+It handles:
 
-Internal logic:
+- project-root resolution
+- runtime manifest loading
+- cache lifecycle
+- task sessions and analytics
+- retrieval feedback
+- simple coordination via leases
+- machine-readiness diagnostics
 
-- file-backed state with atomic writes and locks
-- project-root resolution independent of current directory
-- cache mutation controlled by explicit policy
+### Internal logic
 
-Connections:
+Most of this layer is file-backed and uses atomic writes or locks where correctness matters.
+This is one of the main reasons ContextOS remains inspectable and robust on a single machine.
 
-- shared by CLI, SDK, local stack, and tests
+### How it connects to the rest of the system
 
-## 4. Agent Execution
+- the CLI depends on it for almost every non-trivial command
+- the SDK reuses it directly
+- the local stack writes state and logs through it
+- tests rely on it for deterministic artifact handling
 
-Primary files:
+### Contributor guidance
+
+If you introduce a new kind of runtime artifact, define:
+
+- where it lives
+- whether it is authored or runtime-owned
+- how it is written atomically
+- how readers discover it
+
+## 4. Local-Agent Execution
+
+### Primary paths
 
 - `src/agent/localAgent.ts`
 - `src/agent/runStore.ts`
 - `src/agent/runSchema.ts`
-- `src/agent/efficiency/index.ts`
 - `src/agent/llmClient.ts`
+- `src/agent/policy.ts`
+- `src/agent/efficiency/index.ts`
+- `src/agent/safety/`
 
-Responsibility:
+### Responsibility
 
-- run local-agent workflows
-- stage patches and evidence before apply
-- persist traces, summaries, and optimization outputs
-- expose provider/model and budget-related execution behavior
+This is the core of the `Run` and `Optimize` pillars.
+It is responsible for:
 
-Internal logic:
+- preparing a run workspace
+- choosing staged or inplace execution mode
+- reading files for the provider
+- validating provider responses as patch plans
+- applying or rejecting changes under policy
+- running validation commands
+- writing evidence, traces, and optimization artifacts
 
-- run ids and artifact directories are generated under `.cad/runs/<id>/`
-- execution artifacts are written as discrete files rather than opaque blobs
-- stale runs and cancellation are tracked at the file-backed run-store level
+### Internal logic
 
-Connections:
+The run store persists discrete artifacts instead of one opaque blob:
 
-- called by `cad agent ...`
-- used indirectly by SDK `AgentRunner`
-- optimization and UI commands read run artifacts later
+- `run.json`
+- `evidence.json`
+- `patch.diff`
+- `trace.json`
+- `budget.json`
+- `retrieval.json`
+- `cache.json`
+- `optimization.json`
+
+This structure makes post-run analysis possible from the filesystem alone.
+
+### How it connects to the rest of the system
+
+- invoked by `cad agent local profile` and `cad agent local run`
+- wrapped by `AgentRunner` in the SDK
+- feeds UI, optimization, telemetry, and recommendation workflows
+
+### Contributor guidance
+
+The local-agent path is high risk because it touches provider behavior, files, validation, and safety.
+Changes here should be small, explicit, and artifact-aware.
 
 ## 5. SDK Surface
 
-Primary files:
+### Primary paths
 
 - `src/cad-sdk/index.ts`
 - `src/cad-sdk/contextProvider.ts`
 - `src/cad-sdk/agentRunner.ts`
 - `src/cad-sdk/pluginRuntime.ts`
 
-Responsibility:
+### Responsibility
 
-- expose a programmatic API for retrieval, sessions, suggestions, caches, and local-agent workflows
-- mirror stable CLI behavior without shelling out
+The SDK is the in-process counterpart to the CLI.
+It exposes stable programmatic access to:
 
-Internal logic:
+- context packaging
+- task sessions
+- cache warming and status
+- feedback and review workflows
+- local-agent execution
+- selected store and utility primitives
 
-- `ContextProvider` loads stores, builds packages, warms caches, records feedback, and manages task sessions
-- `AgentRunner` wraps the local-agent entrypoints
+### Internal logic
 
-Connections:
+`ContextProvider` is the main class for retrieval-centric workflows.
+It wraps project-layout resolution, store loading, retrieval, doctor-like utilities, sessions, and feedback.
 
-- intended for other TypeScript applications, services, or tools
-- should remain semver-conscious because it is part of the exported package surface
+`AgentRunner` wraps the local-agent flow for programmatic use.
+
+### How it connects to the rest of the system
+
+- reuses the same domain modules as the CLI
+- serves as the stable integration point for Node/TypeScript tools
+- exports some experimental cognition and planning helpers alongside stable APIs
+
+### Contributor guidance
+
+Anything exported from `src/cad-sdk/index.ts` should be treated as a compatibility-sensitive surface.
 
 ## 6. Domain Stores
 
-Primary files:
+### Primary paths
 
 - `src/goal-tracker/`
 - `src/decision-recorder/`
@@ -173,96 +282,178 @@ Primary files:
 - `src/component-registry/`
 - `src/iteration-memory/`
 
-Responsibility:
+### Responsibility
 
-- parse and validate structured project memory beyond context units
-- provide stable access patterns for goals, decisions, invariants, components, and iterations
+These modules parse and manage structured project memory outside the core context-unit store:
 
-Connections:
+- goals
+- decisions
+- invariants
+- components
+- iterations
 
-- retrieval uses goals and components as anchors
-- checks and maintenance workflows validate registries
-- task planning and governance features depend on these stores
+### Why they matter
 
-## 7. Local Stack And Cloud Integration
+These stores are not decorative metadata.
+They directly improve retrieval quality, planning context, governance checks, and maintainability.
 
-Primary files:
+### Contributor guidance
 
-- `src/local/localStack.ts`
-- `src/local/stackState.ts`
-- `src/cloud/cloudClient.ts`
-- `src/runner/*`
-- `cloud/apps/web/`
-- `cloud/apps/worker/`
+If you add a new memory primitive, it should look and behave like these stores:
 
-Responsibility:
+- schema-backed
+- parseable and testable
+- easy to inspect in the repository
+- usable from both CLI and SDK
 
-- boot a local cloud-style stack
-- wire the web app, worker, runner, and Supabase state together
-- manage local process orchestration and health checks
+## 7. Internal Packages Workspace
 
-Internal logic:
-
-- detached process management for web, worker, and runner
-- local state persisted under `.cad/local`
-- environment generation for the cloud web app
-
-Connections:
-
-- optional for core local CLI use
-- required for broader local cloud-control-plane workflows
-
-## 8. Shared Utilities
-
-Primary files:
-
-- `src/shared/atomicWrite.ts`
-- `src/shared/fileLock.ts`
-- `src/shared/tokenization.ts`
-- `src/shared/yamlFile.ts`
-- `src/shared/gitWorktree.ts`
-
-Responsibility:
-
-- provide safe low-level helpers used across multiple modules
-
-Why this matters:
-
-- a large amount of ContextOS correctness depends on predictable filesystem writes, locking, parsing, and tokenization
-
-## 9. Packages Workspace
-
-Primary package groups:
+### Primary paths
 
 - `packages/contracts`
 - `packages/core-engine`
 - `packages/orchestration`
 - `packages/plugins`
-- `packages/adapters/*`
+- `packages/adapters/langchain`
+- `packages/adapters/crewai`
+- `packages/adapters/autogen`
 
-Responsibility:
+### Responsibility
 
-- hold reusable library-style logic that is bundled into or used by the root release
+These packages hold reusable pieces that are broader than one root CLI command or one app surface.
 
-Contributor rule:
+High-level roles:
 
-- when functionality is broadly reusable and not tied to one CLI command, a package may be the right home
-- when functionality is specific to the root local workflow, keep it in `src/` unless there is a clear reuse case
+- `contracts`: shared schemas and types
+- `core-engine`: reusable graph and engine primitives
+- `orchestration`: agent-dispatch and coordination helpers
+- `plugins`: plugin manifests and plugin-oriented helpers
+- adapters: integration edges for external ecosystems
+
+### Contributor guidance
+
+Move code into a workspace package when it is genuinely reusable across boundaries.
+If the logic is tightly coupled to the root local workflow, keep it in `src/`.
+
+## 8. Local Stack, Cloud Integration, And Runner
+
+### Primary paths
+
+- `src/local/localStack.ts`
+- `src/local/stackState.ts`
+- `src/cloud/cloudClient.ts`
+- `src/runner/`
+- `cloud/apps/web/`
+- `cloud/apps/worker/`
+- `cloud/openapi/`
+- `cloud/supabase/`
+
+### Responsibility
+
+This area extends the local-first spine with optional application surfaces:
+
+- local bootstrap of the cloud control plane
+- cloud web UI and APIs
+- background worker processing
+- runner registration and polling
+- cloud project linking
+
+### Internal logic
+
+`src/local/localStack.ts` is the key orchestration entrypoint.
+It can:
+
+- ensure web dependencies exist
+- generate `.env.local`
+- start detached processes
+- check health endpoints
+- initialize a local runner
+- record state under `.cad/local/`
+
+### Contributor guidance
+
+Keep cloud-only logic and local-core logic clearly separated.
+The root CLI must remain usable without this lane.
+
+## 9. VS Code Extension
+
+### Primary paths
+
+- `context-ide/vscode/package.json`
+- `context-ide/vscode/src/`
+
+### Responsibility
+
+The extension exposes ContextOS workflows inside VS Code.
+Its design goal is thinness:
+
+- call stable CLI commands where practical
+- surface results in the editor
+- avoid reimplementing retrieval or validation logic in the extension host
+
+### Contributor guidance
+
+If you are tempted to duplicate CLI logic in the extension, stop and look for a shared module or a CLI command contract first.
 
 ## 10. Documentation, Scripts, And Quality Gates
 
-Primary areas:
+### Primary paths
 
 - `docs/`
 - `scripts/`
 - `test/`
+- `website/`
 
-Responsibility:
+### Responsibility
+
+These areas turn repository behavior into maintainable product documentation and enforce quality gates:
 
 - generate reference docs
-- verify link integrity, frontmatter, traceability, and determinism
-- run unit, integration, CLI, and docs tests
+- verify docs structure and determinism
+- run tests and coverage
+- package release evidence
+- publish the docs site
 
-Contributor rule:
+### Contributor guidance
 
-- code changes that alter behavior should usually also alter tests and at least one relevant doc
+In this repo, docs are part of the product.
+A feature change that alters behavior usually needs:
+
+- tests
+- docs
+- often an update to generated references or evaluation artifacts
+
+## 11. Experimental And Research Lanes
+
+### Primary paths
+
+- `platform/`
+- `agent-cognition-research/`
+- `research/`
+- selected modules under `src/agent/kernel/`, `src/cognition/`, and `src/planning/`
+
+### Responsibility
+
+These areas let the repository evolve beyond the stable product spine:
+
+- the Python labs runtime explores an alternate execution surface
+- the research corpus captures theory, registries, protocols, and reproducibility material
+- cognition and planning modules explore richer future workflows
+
+### Contributor guidance
+
+These modules are valuable, but do not treat them as stable contracts unless they are explicitly promoted into the stable CLI/SDK surface.
+
+## Where To Put New Code
+
+Use this shortcut:
+
+- New CLI-only glue: `src/cli/`
+- Reusable runtime behavior: `src/runtime/`
+- Retrieval or context logic: `src/context-engine/`
+- Provider-backed run logic: `src/agent/`
+- Public programmatic API: `src/cad-sdk/`
+- Reusable cross-surface library: `packages/`
+- Optional hosted or web-only feature: `cloud/` or `website/`
+
+If a change does not have an obvious home, it usually means the abstraction is not clear enough yet.

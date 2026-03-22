@@ -104,13 +104,13 @@ Validated and runnable examples:
 
 ### How to use this docs set effectively
 
-This repo has two “documentation layers”:
+This repo has two "documentation layers":
 
 - `docs/` is narrative onboarding + engineering reference.
 - `agent-cognition-research/` is cognitive infrastructure (protocols/registries/templates) meant to actively shape agent behavior.
 
-If youâ€™re an engineer trying to _change the system_, read `docs/` first and use research infrastructure as a spec/control plane.
-If youâ€™re studying the _theory_, start in `agent-cognition-research/` and then inspect how the CLI implements the ideas.
+If you're an engineer trying to _change the system_, read `docs/` first and use research infrastructure as a spec/control plane.
+If you're studying the _theory_, start in `agent-cognition-research/` and then inspect how the CLI implements the ideas.
 
 ### A fast troubleshooting path
 
@@ -118,7 +118,7 @@ When something fails, these docs typically map to the failure class:
 
 - parse/format breakage: `docs/EDGE_CASES.md`
 - common command errors: `docs/TROUBLESHOOTING.md`
-- “why did `cad check` fail?”: `docs/ARCHITECTURE.md` + `docs/SCHEMA_REFERENCE.md`
+- "why did `cad check` fail?": `docs/ARCHITECTURE.md` + `docs/SCHEMA_REFERENCE.md`
 - unexpected retrieval results: `docs/THEORY_TO_PRACTICE.md` + `docs/eval/README.md`
 
 ### Study exercises (pick one)

@@ -84,7 +84,7 @@ This initiative must not delete or rename existing documentation files. Improvem
 
 ### Why governance is treated as part of architecture
 
-ContextOS relies on “trustworthy memory”. If docs drift from code/stores, humans and agents will both make worse decisions.
+ContextOS relies on "trustworthy memory". If docs drift from code/stores, humans and agents will both make worse decisions.
 The governance system exists to keep documentation:
 
 - **auditable** (traceability mappings),
@@ -96,15 +96,15 @@ The governance system exists to keep documentation:
 
 If you want to change enforcement (e.g., make a check blocking):
 
-1. Explain the failure mode youâ€™re preventing (with an example incident if possible).
+1. Explain the failure mode you're preventing (with an example incident if possible).
 2. Show the remediation path (what command fixes it).
 3. Start as advisory and collect false positives.
 4. Promote to blocking once noise is low and the check is deterministic.
 
 ### Traceability coverage note
 
-Coverage is not “how many docs exist”; it is “how many key concepts/metrics have an explicit mapping to operations and artifacts”.
+Coverage is not "how many docs exist"; it is "how many key concepts/metrics have an explicit mapping to operations and artifacts".
 Low coverage typically means:
 
 - a concept is described but has no operational enforcement yet, or
-- a workflow exists but isnâ€™t documented/traceable.
+- a workflow exists but isn't documented/traceable.

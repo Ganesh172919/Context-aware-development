@@ -68,4 +68,4 @@ If a log corresponds to real work (not just exploratory runs), link it to:
 - the iteration record (`Iterations/units/ITER-###.md`),
 - and any decisions made (`decision_history.md`),
 
-so the repositoryâ€™s “memory graph” remains navigable.
+so the repository's "memory graph" remains navigable.

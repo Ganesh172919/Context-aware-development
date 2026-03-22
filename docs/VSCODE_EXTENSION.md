@@ -90,7 +90,7 @@ Debug it:
 
 The extension resolves a project root first, then finds `cad`:
 
-1. Walk up from the active editor’s workspace folder until `.cad/project.json` is found.
+1. Walk up from the active editor's workspace folder until `.cad/project.json` is found.
    - Fallback: the first workspace folder if no editor is active.
 2. Use that discovered root as command `cwd` and pass `--project-root <root>` explicitly.
 

@@ -68,12 +68,12 @@ Theory mappings: **13 entries**. Research metric mappings: **13 entries**.
 
 ### How to read the matrix
 
-This matrix is intentionally a “bridge” artifact:
+This matrix is intentionally a "bridge" artifact:
 
-- the left columns (“Concept” / “Research References”) are the _theory/spec layer_,
-- the right columns (“CLI Operations” / “Code/Schema/Test/Governance”) are the _enforcement layer_.
+- the left columns ("Concept" / "Research References") are the _theory/spec layer_,
+- the right columns ("CLI Operations" / "Code/Schema/Test/Governance") are the _enforcement layer_.
 
-If a concept has no CLI/code/test links, itâ€™s likely still a research hypothesis and should be labeled or mapped differently.
+If a concept has no CLI/code/test links, it's likely still a research hypothesis and should be labeled or mapped differently.
 
 ### Keeping the matrix healthy
 

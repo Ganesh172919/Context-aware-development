@@ -52,7 +52,7 @@ npm run docs:check
 
 ### What to do first (practical onboarding)
 
-If you are new to the codebase, the fastest path to “productive” is:
+If you are new to the codebase, the fastest path to "productive" is:
 
 1. Run `node dist/cli.js check` once and make sure it passes (baseline).
 2. Skim `src/cli/*.ts` to see the public command surface.
@@ -66,7 +66,7 @@ If you are new to the codebase, the fastest path to “productive” is:
 - Tune retrieval: `src/context-engine/retrieval.ts`, `docs/eval/README.md`, `cad ctx tune`
 - Improve determinism/perf: `cad perf bench`, `docs/BENCHMARKING.md`, perf baseline artifacts
 
-### “Definition of done” for changes
+### "Definition of done" for changes
 
 For most code changes, aim to leave a trail in three places:
 

@@ -22,7 +22,7 @@ production builds.
    - published binary: `cad` (from the npm package `context-aware-development`)
    - built output: `dist/cli.js` (TypeScript build artifact)
 2. **SDK (`cad-sdk`)**
-   - library entrypoint: `import { … } from 'context-aware-development'`
+   - library entrypoint: `import { ... } from 'context-aware-development'`
    - built output: `dist/cad-sdk/index.js` + `dist/cad-sdk/index.d.ts`
 3. **VS Code extension scaffold**
    - built output: `context-ide/vscode/out/extension.js`
@@ -86,7 +86,7 @@ If you want to keep the repo private:
 
 ## Operational readiness checklist
 
-Before calling the project “product-grade”, prioritize:
+Before calling the project "product-grade", prioritize:
 
 - license clarity,
 - stable versioning policy,
@@ -101,9 +101,9 @@ See `docs/QUALITY_REVIEW.md` and `docs/ROADMAP.md`.
 
 ## Learning Notes (Added)
 
-### Validating “what users will actually run”
+### Validating "what users will actually run"
 
-Because the published package exposes `cad` via `dist/cli.js`, itâ€™s useful to test the artifact surface, not only the repo checkout.
+Because the published package exposes `cad` via `dist/cli.js`, it's useful to test the artifact surface, not only the repo checkout.
 
 Practical approach:
 
@@ -123,7 +123,7 @@ If/when the extension is published, one of the highest-impact product decisions 
 
 > Does the extension bundle a CLI, or require the user to install it?
 
-Bundling improves “it just works” but introduces:
+Bundling improves "it just works" but introduces:
 
 - larger downloads,
 - more complex cross-platform packaging,

@@ -17,112 +17,133 @@ depends_on:
 
 # Project Overview
 
-## Purpose
+## What ContextOS Is
 
-ContextOS is a local-first developer system for AI-assisted software delivery.
-Its purpose is to reduce context waste, improve run reproducibility, and make agent-assisted coding workflows easier to inspect, validate, and optimize.
+ContextOS is a local-first system for context-aware software development with AI agents.
+Its stable product spine is a CLI called `cad` plus a TypeScript SDK published as `context-aware-development`.
+
+The project treats developer context as a managed asset instead of a one-off prompt.
+That means context is stored, validated, retrieved, reused, traced, and optimized with explicit rules rather than hidden inside chat history.
 
 ## The Problem It Solves
 
-Most AI coding workflows break down in the same places:
+Most agent-assisted coding workflows fail for predictable reasons:
 
-- too much irrelevant context is sent to the model
-- useful context is missing or inconsistently reused
-- agent runs are hard to inspect after the fact
-- costs and token waste are visible only after money and time are already lost
-- IDE integrations and hosted surfaces drift away from the actual core logic
+- Too much irrelevant repository content is sent to the model.
+- The important project knowledge is scattered across docs, memory, code, and developer habits.
+- Agent runs are hard to review after the fact.
+- Cost and token waste are discovered too late.
+- Secondary surfaces such as IDE plugins or hosted dashboards drift away from the actual product logic.
 
-ContextOS addresses that by treating developer context as a managed system rather than an ad hoc prompt.
+ContextOS addresses those issues by combining structured project memory, deterministic retrieval, review-first execution, and run observability.
 
-## Core Design Idea
+## Core Product Idea
 
-The central design idea is simple:
+The system is built around three connected ideas:
 
-- store important context as structured, reviewable local data
-- retrieve only the context needed for the current task
-- execute agent work in a review-first, artifact-backed flow
-- capture enough trace and optimization data to improve the next run
+1. Store project knowledge in durable, reviewable local files.
+2. Retrieve only the subset of context required for the current task.
+3. Persist enough artifacts from each run to make the next run cheaper, safer, and easier to debug.
 
-That leads to three product pillars:
+That shows up in three product pillars:
 
-- `Retrieve`: package the smallest useful context bundle for a task
-- `Run`: execute a local-first agent workflow with budgets, evidence, and staged output
-- `Optimize`: inspect waste, cache reuse, and opportunities to lower cost or improve relevance
+- `Retrieve`: select relevant context under explicit budget constraints.
+- `Run`: execute local-agent workflows with staging, evidence, validation, and artifacts.
+- `Optimize`: expose waste drivers, cache reuse, and follow-up recommendations.
 
 ## Target Audience
 
-Primary audience:
+### Primary audience
 
-- individual developers using AI agents in local repositories
-- contributors building or extending ContextOS itself
-- teams experimenting with reproducible local-plus-cloud agent workflows
+- Individual developers using AI coding agents inside local repositories.
+- Contributors extending ContextOS itself.
+- Engineering teams experimenting with reproducible local-plus-cloud agent workflows.
 
-Secondary audience:
+### Secondary audience
 
-- researchers studying context selection, traceability, and agent memory
-- platform engineers integrating the SDK or CLI into other developer tools
+- Tool builders integrating the SDK or CLI into other applications.
+- Platform engineers creating thin wrappers around stable ContextOS contracts.
+- Researchers studying context selection, traceability, memory, and reproducibility.
 
 ## Key Features
 
-- deterministic context packaging with explicit budget controls
-- file-backed context, goals, decisions, invariants, components, and iteration history
-- CLI-first workflows that remain usable without a hosted backend
-- TypeScript SDK for programmatic integration
-- review-first local agent runs with persisted run artifacts
-- retrieval diagnostics, tuning flows, and feedback-driven improvement loops
-- local runtime caches for retrieval and search acceleration
-- optional cloud control plane, runner, and dashboard surfaces
-- documentation, docs checks, and traceability expectations treated as part of the system
+- Deterministic context packaging with token and character budgets.
+- File-backed context, goals, decisions, invariants, components, and iteration history.
+- CLI-first workflows that work without any hosted service.
+- TypeScript SDK for in-process integration.
+- Review-first local-agent runs with persisted run artifacts under `.cad/runs/`.
+- Retrieval diagnostics, evaluation suites, tuning workflows, and feedback loops.
+- Runtime caches for retrieval corpus, context index, and semsearch data.
+- Optional local cloud stack, hosted dashboard, worker, and runner support.
+- Documentation and docs verification treated as product-quality requirements.
 
 ## Real-World Use Cases
 
-### 1. Local AI-assisted feature delivery
+### Large-repository task scoping
 
-A developer wants to implement a change in a large repo without sending the whole repository to a model.
-ContextOS can package only the relevant context, run a local agent flow, and save a patch plus evidence for review.
+A developer working in a broad monorepo needs only the architecture, invariants, and components relevant to one feature.
+ContextOS can package that subset, preserve the selection rationale, and keep the prompt budget bounded.
 
-### 2. Repository health and governance
+### Review-first AI implementation
 
-A maintainer wants repeatable checks over context, registries, docs, and run artifacts.
-ContextOS provides validation, docs checks, metrics, and release verification commands.
+A developer wants an agent to attempt a change without silently mutating the working tree.
+ContextOS can run the task in a staged workspace, write a patch and evidence, and require an explicit apply step.
 
-### 3. Retrieval experimentation
+### Retrieval quality work
 
-A contributor wants to improve relevance and reduce token waste.
-ContextOS includes retrieval strategies, profiling, evaluation suites, and tuning workflows.
+A contributor wants to improve recall for a certain task family, such as debugging or release work.
+ContextOS provides tuning profiles, evaluation suites, retrieval diagnostics, and feedback capture.
 
-### 4. IDE integration without logic drift
+### Tool integration without contract drift
 
-A VS Code extension or another tool wants to expose project workflows while keeping one source of truth.
-ContextOS keeps the CLI as the contract and uses thin wrappers on top.
+A VS Code extension or automation service wants to expose project features without reimplementing retrieval, validation, or run semantics.
+ContextOS keeps the CLI and shared modules as the source of truth.
 
-### 5. Local-to-cloud coordination
+### Local-first plus optional cloud coordination
 
-A team wants to keep core logic local-first while optionally adding a hosted dashboard, runners, and billing.
-ContextOS separates the cloud control plane from the core CLI/SDK lane instead of making the cloud service mandatory.
+A team wants the core workflow to remain usable offline and locally, but also wants a dashboard, project sync, or runner coordination.
+ContextOS keeps those capabilities in optional secondary lanes instead of making them prerequisites.
 
-## Product Boundaries
+## Repository Lanes And Support Levels
 
-Stable root lane:
+### Stable and primary
 
-- `cad` CLI
-- TypeScript SDK exported by `context-aware-development`
-- local stores and run artifacts that power the core workflows
+- Root CLI in `src/cli.ts`
+- TypeScript SDK in `src/cad-sdk/`
+- Retrieval, runtime, stores, and local-agent execution in `src/`
+- Internal TypeScript workspaces in `packages/`
 
-Active but secondary or optional lanes:
+### Active but secondary
 
-- `cloud/` hosted control plane
-- `context-ide/vscode/` editor wrapper
-- `website/` docs site and marketing surface
-- `platform/` experimental Python lane
-- `agent-cognition-research/` and `research/` research and reproducibility surfaces
+- Cloud control plane in `cloud/apps/web/` and `cloud/apps/worker/`
+- VS Code extension in `context-ide/vscode/`
+- Docs website in `website/`
 
-## What Success Looks Like
+### Experimental or research-oriented
 
-When the system is working well:
+- Python labs runtime in `platform/`
+- Advanced agent/kernel paths under `src/agent/kernel/`
+- Research corpus in `agent-cognition-research/` and generated artifacts in `research/`
 
-- developers can run `cad` commands from a repo and get deterministic, inspectable results
-- retrieval chooses relevant context without bloating prompts
-- local-agent runs produce evidence and staged patches rather than hidden mutations
-- optimization output helps reduce future run cost and waste
-- IDE and cloud surfaces remain wrappers or extensions of the CLI, not forks of it
+## Why The Design Is Local-First
+
+The local-first design is not a convenience feature. It is a control feature.
+It keeps the core workflows auditable and portable:
+
+- the source of truth is the repository plus `.cad/` runtime artifacts
+- retrieval can run without a hosted service
+- run artifacts can be reviewed locally
+- failures can be debugged from files rather than opaque remote state
+
+Cloud services extend the product; they do not define the core behavior.
+
+## What Good Looks Like
+
+ContextOS is working as intended when:
+
+- `cad` commands are deterministic and usable from a plain local shell
+- retrieval chooses focused context instead of broad, generic context
+- local-agent runs write evidence, trace, and diff artifacts that can be inspected later
+- optimization reports identify concrete savings opportunities
+- integrations stay thin and aligned with the CLI or shared modules
+- contributors can extend the system without having to reverse-engineer hidden state

@@ -1,6 +1,6 @@
 # Legacy Root README (Archived)
 
-This file preserves the repository’s original root `README.md` content from git commit `5d2fdbe` (timestamp `2026-01-30`).
+This file preserves the repository's original root `README.md` content from git commit `5d2fdbe` (timestamp `2026-01-30`).
 
 It is intentionally kept verbatim below for historical context.
 
@@ -70,8 +70,8 @@ For researchers:
 
 ### Why this file is archived
 
-This document is preserved as a historical snapshot of the project’s early framing.
-For current onboarding and “what is true today”, prefer:
+This document is preserved as a historical snapshot of the project's early framing.
+For current onboarding and "what is true today", prefer:
 
 - root `README.md` (product surface + quickstart),
 - `docs/README.md` (documentation index),

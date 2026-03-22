@@ -67,10 +67,10 @@ Release confidence is strongest when it is:
 - **coherent** (artifacts refer to the same commit/state),
 - **verifiable** (a command can mechanically validate the set).
 
-The manifest + verifier (`cad ops evidence verify`) turn “I think itâ€™s fine” into “the required artifacts exist and match expected schemas”.
+The manifest + verifier (`cad ops evidence verify`) turn "I think it's fine" into "the required artifacts exist and match expected schemas".
 
 ### Practical troubleshooting
 
 - Missing artifact path: re-run `npm run evidence:refresh` and confirm the command that produces the artifact succeeded.
-- Stale or drifting outputs: ensure youâ€™re on a clean working tree and that generated artifacts were committed in the PR/release branch.
+- Stale or drifting outputs: ensure you're on a clean working tree and that generated artifacts were committed in the PR/release branch.
 - Unexpected verifier failures: inspect the referenced artifact file directly; schema failures often include a precise path to the invalid field.

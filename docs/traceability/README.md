@@ -59,7 +59,7 @@ Policy:
 
 Update mappings when:
 
-- you introduce a new concept that should be “operationalized”,
+- you introduce a new concept that should be "operationalized",
 - you add a new metric or change how a metric is produced,
 - you add a new CLI surface that corresponds to an existing concept,
 - or you add a new governance gate that should be tracked as an observable.

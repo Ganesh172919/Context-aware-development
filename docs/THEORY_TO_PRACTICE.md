@@ -24,7 +24,7 @@ The goal is to make the repo peer-review ready:
 
 ## Concept mapping table
 
-| Concept                                       | Research location                                                        | Implementation surface                              | How you “do it”                            |
+| Concept                                       | Research location                                                        | Implementation surface                              | How you "do it"                            |
 | --------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------ |
 | Context as compressed decision-shaping memory | `agent-cognition-research/core-concepts/context_fundamentals.md`         | Context units + retrieval                           | `cad ctx add/validate/index/package`       |
 | Goals as control signals                      | `agent-cognition-research/core-concepts/goal_system.md`                  | Goals registry + invariants                         | `cad goal validate`                        |
@@ -32,7 +32,7 @@ The goal is to make the repo peer-review ready:
 | Invariants constrain action space             | `agent-cognition-research/registries/invariants_registry.md` + protocols | Invariant Guardian                                  | `cad inv check` / `cad check`              |
 | Decisions prevent re-litigation               | `agent-cognition-research/registries/decision_history.md`                | Decision history store                              | `cad dec validate`                         |
 | Architectural map stays alive                 | `agent-cognition-research/registries/component_registry.md`              | Component store + dependency invariants             | `cad comp validate`                        |
-| Iterative memory for long-horizon continuity  | `agent-cognition-research/protocols/iterative_memory.md`                 | Iteration store + “single in progress” rule         | `cad iter start/end/validate/index`        |
+| Iterative memory for long-horizon continuity  | `agent-cognition-research/protocols/iterative_memory.md`                 | Iteration store + "single in progress" rule         | `cad iter start/end/validate/index`        |
 | Retrieval efficiency                          | `agent-cognition-research/research/context_storage_and_retrieval.md`     | Retrieval algorithm + budget                        | `cad ctx package --budget ... --layer ...` |
 | Typed semantic memory graph                   | knowledge graph / relation-typing concepts                               | Cognition graph layer                               | `cad graph build/stats/neighbors`          |
 | Protocols as executable plans                 | protocol/checklist framing in research + invariants                      | Deterministic HTN planner + task sessions           | `cad plan task`, `cad task start/...`      |
@@ -41,14 +41,14 @@ The goal is to make the repo peer-review ready:
 
 ---
 
-## How “context maintenance” becomes a runnable workflow
+## How "context maintenance" becomes a runnable workflow
 
 The research documents describe maintenance protocols (review cadence, decay, pruning).
 In the MVP implementation, the repo operationalizes this via:
 
 - Schema fields: `validity.reviewed`, `validity.review_interval_days`, `last_reviewed`
 - Tooling: `cad metrics` lists overdue reviews
-- Discipline: treat “overdue context” like “failing tests”
+- Discipline: treat "overdue context" like "failing tests"
 
 Recommended practice:
 
@@ -64,13 +64,13 @@ node dist/cli.js ctx index
 
 ---
 
-## “No hallucinations” principle in this repo
+## "No hallucinations" principle in this repo
 
-This repository is structured to reduce “agent hallucination” risk by:
+This repository is structured to reduce "agent hallucination" risk by:
 
 - making key state explicit (goals, decisions, invariants),
 - validating the state mechanically (schemas + checks),
-- generating indexes (so discovery doesn’t rely on memory),
+- generating indexes (so discovery doesn't rely on memory),
 - forcing retrieval to be explicit and budgeted (`cad ctx package`).
 
 If you want to add a new claim or principle:
@@ -82,11 +82,11 @@ If you want to add a new claim or principle:
 
 ---
 
-## Worked example: “Make retrieval safer”
+## Worked example: "Make retrieval safer"
 
 ### Step 1 — Encode the intended behavior
 
-- Context unit: “Retrieval must prioritize confirmed invariants over speculative assumptions.”
+- Context unit: "Retrieval must prioritize confirmed invariants over speculative assumptions."
 - Decision: record why that ordering exists and what alternatives were considered.
 - Invariant: add a check if it can be mechanically verified (e.g., required fields must be present, index must be up to date).
 
@@ -104,7 +104,7 @@ In CI, add/extend tests under `test/` to lock behavior.
 
 ## Learning Notes (Added)
 
-### A simple “mapping table” mental model
+### A simple "mapping table" mental model
 
 ```text
 Theory primitive     -> Store                 -> CLI/SDK operation            -> Artifact/evidence
@@ -116,7 +116,7 @@ Invariants           -> invariants_registry   -> cad inv check / cad check     -
 Iterations           -> Iterations/           -> cad iter start/end/index      -> iteration records + drift-free index
 ```
 
-### Practical edge case: “theory says X, code does Y”
+### Practical edge case: "theory says X, code does Y"
 
 If you notice a mismatch between conceptual docs and implementation behavior:
 
@@ -124,14 +124,14 @@ If you notice a mismatch between conceptual docs and implementation behavior:
 2. Capture a reference trail (where the claim is stated + where the behavior is observed).
 3. Fix the smaller surface first (often docs), then decide whether behavior should change.
 
-This avoids “silent divergence” where future work compounds on a false assumption.
+This avoids "silent divergence" where future work compounds on a false assumption.
 
 ## If you want ML training in the future (proposal, not present)
 
 This repo currently has no training pipeline. If you want one, a coherent research/product path is:
 
 1. Define an evaluation set of tasks (inputs) and expected actions (outputs).
-2. Use `cad ctx package` as the “retrieval step” in the evaluation loop.
+2. Use `cad ctx package` as the "retrieval step" in the evaluation loop.
 3. Compare:
    - baseline: no context packaging,
    - - full-text search,
@@ -139,4 +139,4 @@ This repo currently has no training pipeline. If you want one, a coherent resear
    - - goal-anchored retrieval.
 4. Track results as experiment logs under `docs/experiment-logs/` and iteration records under `Iterations/`.
 
-This preserves the repo’s “verifiable, local-first” posture while enabling empirical research.
+This preserves the repo's "verifiable, local-first" posture while enabling empirical research.

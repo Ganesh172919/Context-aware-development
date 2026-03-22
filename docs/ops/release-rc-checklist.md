@@ -61,7 +61,7 @@ Use this as the checklist body for each release candidate PR.
 
 ### What to do if a gate fails late in the RC process
 
-If a gate fails after youâ€™ve gathered most evidence, prefer:
+If a gate fails after you've gathered most evidence, prefer:
 
 1. identify the smallest failing artifact/workflow,
 2. fix the underlying issue,
@@ -76,7 +76,7 @@ If a gate fails after youâ€™ve gathered most evidence, prefer:
 
 ### Why this checklist is long
 
-ContextOS treats “release confidence” as a set of independent risk buckets:
+ContextOS treats "release confidence" as a set of independent risk buckets:
 
 - correctness (schemas + invariants),
 - retrieval quality (eval + regression),

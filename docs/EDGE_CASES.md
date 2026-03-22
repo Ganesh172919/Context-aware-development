@@ -37,7 +37,7 @@ Practical implications:
 - Inside marker blocks, do not insert extra `yaml` fences before the registry list.
 - Outside marker blocks, you may add prose and examples safely.
 
-If parsing fails, you’ll see errors such as:
+If parsing fails, you'll see errors such as:
 
 - "Heading not found: ..."
 - "Code fence not found after heading ..."
@@ -79,7 +79,7 @@ Some helpers preserve the detected EOL (`\n` vs `\r\n`) when rewriting code-fenc
 Practical implications:
 
 - running tools on Windows vs Linux may change EOL in touched files,
-- diffs may appear “noisy” if tooling rewrites sections.
+- diffs may appear "noisy" if tooling rewrites sections.
 
 If you care about consistent diffs:
 
@@ -166,7 +166,7 @@ Recommended workflow:
 
 Iteration records enforce:
 
-- “at most one `in_progress` record”.
+- "at most one `in_progress` record".
 
 Edge case:
 
@@ -180,7 +180,7 @@ Mitigation:
 
 ## 9) Windows / sandbox execution may block spawned processes
 
-In some restricted environments (including certain sandboxes), Node’s process spawning (`child_process.spawn`) is blocked.
+In some restricted environments (including certain sandboxes), Node's process spawning (`child_process.spawn`) is blocked.
 That can break tools that rely on helper processes (Vite/esbuild, `tsx`, `vitest`).
 
 Workaround for correctness checks:
@@ -237,4 +237,4 @@ Symptom / error string                           Likely cause                   
 "spawn EPERM" running vitest/tsx                 Restricted sandbox                      Use dist/cli.js + CI for tests
 ```
 
-This table is intentionally “first action only”. For deeper remediation steps, see `docs/TROUBLESHOOTING.md`.
+This table is intentionally "first action only". For deeper remediation steps, see `docs/TROUBLESHOOTING.md`.

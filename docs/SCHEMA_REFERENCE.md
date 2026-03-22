@@ -368,7 +368,7 @@ Schema snapshot: **9 JSON schema artifacts** and **12 source schema modules**.
 - The **artifact** schemas under `schemas/*.schema.json` exist primarily for:
   - editor assistance (autocomplete/validation),
   - external tooling integration,
-  - and stable “contract visibility” without reading TypeScript.
+  - and stable "contract visibility" without reading TypeScript.
 
 If you change a Zod schema, you usually need to regenerate the JSON Schema artifacts so editors and docs stay aligned.
 
@@ -391,5 +391,5 @@ npm test
 ### Edge cases you should internalize
 
 - YAML-only files must not contain Markdown prose (use YAML comments if needed).
-- Registry parsing depends on anchors (marker blocks / headings) and “first YAML fence after anchor”.
-- Generated indexes (`Context/index.md`, `Iterations/index.md`) are drift-checked; regenerate, donâ€™t hand-edit.
+- Registry parsing depends on anchors (marker blocks / headings) and "first YAML fence after anchor".
+- Generated indexes (`Context/index.md`, `Iterations/index.md`) are drift-checked; regenerate, don't hand-edit.

@@ -42,17 +42,17 @@ Use this path for roadmap clarity, risk visibility, governance, and release read
 
 ## Learning Notes (Added)
 
-### How to interpret “health signals” in this repo
+### How to interpret "health signals" in this repo
 
 Stakeholder-relevant confidence is intentionally mechanical:
 
 - If `npm run local:verify` passes, the repo is consistent on schemas, drift checks, tests, docs gates, evals, and packaging.
 - If retrieval regression gates pass, changes did not degrade the committed baselines beyond configured thresholds.
-- If adoption checks pass, the “usage signals” (iterations, task sessions, feedback capture) are being produced as expected.
+- If adoption checks pass, the "usage signals" (iterations, task sessions, feedback capture) are being produced as expected.
 
 ### Practical questions to ask on a release candidate
 
 - What changed in default behavior (especially retrieval strategy defaults)?
 - What evidence artifacts were produced for this PR/release (links in the PR template)?
-- Are there any known “advisory-only” gates that should be promoted to blocking?
+- Are there any known "advisory-only" gates that should be promoted to blocking?
 - What is the rollback plan if a regression is discovered after publish?

@@ -25,7 +25,7 @@ Source:
 
 Published entrypoint:
 
-- `import { … } from 'context-aware-development'`
+- `import { ... } from 'context-aware-development'`
 
 ## Contract status
 
@@ -227,7 +227,7 @@ Deletes all context-cache artifacts for the current fingerprint key under `.cad/
 
 ### `runGoalDoctor(options?)`
 
-Runs goalâ†”context drift diagnostics and returns a `GoalDoctorReport`.
+Runs goal<->context drift diagnostics and returns a `GoalDoctorReport`.
 
 ```ts
 const report = await provider.runGoalDoctor({ includeDeprecatedContext: false });
@@ -659,7 +659,7 @@ Use the **SDK** when you want:
 - programmatic access to package building, suggestion lifecycle, and feedback capture,
 - in-process validation/search without shelling out.
 
-### Minimal “ContextProvider” usage pattern (practical)
+### Minimal "ContextProvider" usage pattern (practical)
 
 ```ts
 import { ContextProvider } from 'context-aware-development';
@@ -676,4 +676,4 @@ console.log(pkg);
 
 - **Project root resolution matters**: when embedding in tools that run from subdirectories, pass `projectRoot`.
 - **Caches are local-state**: caches under `.cad/` are optimizations; correctness should not depend on them.
-- **Determinism is a contract**: avoid injecting “current time” or random values into ranking/selection without a clear opt-in.
+- **Determinism is a contract**: avoid injecting "current time" or random values into ranking/selection without a clear opt-in.

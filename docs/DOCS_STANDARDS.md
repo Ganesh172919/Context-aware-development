@@ -119,11 +119,11 @@ Practical rule:
 ### Common pitfalls that break docs checks
 
 - renaming a heading without updating inbound links (anchor drift),
-- adding a link to a file that doesnâ€™t exist (or moving files without updating links),
+- adding a link to a file that doesn't exist (or moving files without updating links),
 - editing generated blocks by hand (drift check will catch it),
-- using unstable wording like “today” without pinning a date in docs that are meant to be long-lived.
+- using unstable wording like "today" without pinning a date in docs that are meant to be long-lived.
 
-### Writing “high-signal” docs in this repo
+### Writing "high-signal" docs in this repo
 
 Given the project goals (determinism + long-horizon continuity), high-signal docs usually:
 

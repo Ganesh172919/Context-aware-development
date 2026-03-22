@@ -18,7 +18,7 @@ This repository is designed to be read like:
 - a research notebook (`agent-cognition-research/`), and
 - a product prototype (`src/` + CLI workflows).
 
-This document offers a structured way to learn the system by **doing**, while staying aligned with the repo’s actual invariants.
+This document offers a structured way to learn the system by **doing**, while staying aligned with the repo's actual invariants.
 
 ---
 
@@ -46,12 +46,12 @@ node dist/cli.js check
 
 What you learned:
 
-- there is a “health check” for the cognitive infrastructure,
+- there is a "health check" for the cognitive infrastructure,
 - indexes are regeneratable and checked for drift.
 
 ---
 
-## Module 2 — Read the “living state” (20 minutes)
+## Module 2 — Read the "living state" (20 minutes)
 
 Run:
 
@@ -72,7 +72,7 @@ Then open:
 
 What you learned:
 
-- registries are “the current map of intent”,
+- registries are "the current map of intent",
 - they are format-sensitive and validated by tooling.
 
 ---
@@ -101,7 +101,7 @@ node dist/cli.js ctx package --task "Summarize the new context unit" --format su
 What you learned:
 
 - context units are versioned and validated like code,
-- retrieval is an explicit, budgeted packaging step (not “read all docs”).
+- retrieval is an explicit, budgeted packaging step (not "read all docs").
 
 ---
 
@@ -121,7 +121,7 @@ What you learned:
 
 ## Module 5 — Record an iteration (optional, 30–45 minutes)
 
-This repo includes the machinery for “iteration memory”.
+This repo includes the machinery for "iteration memory".
 If `Iterations/units/` is empty, create one record via the CLI.
 
 Suggested flow:
@@ -139,7 +139,7 @@ node dist/cli.js check
 
 What you learned:
 
-- iteration records enforce “only one in progress”,
+- iteration records enforce "only one in progress",
 - index regeneration is part of the workflow.
 
 ---
@@ -167,7 +167,7 @@ npm run vscode:build
 Then in VS Code:
 
 - Run the debug configuration: **Run ContextOS VS Code Extension**
-- Try the commands in the Command Palette: “ContextOS: …”
+- Try the commands in the Command Palette: "ContextOS: ..."
 
 What you learned:
 
@@ -195,7 +195,7 @@ Ideas:
 - add `related:` links to allow targeted expansion,
 - tune `--layer` and `--budget` for your task.
 
-### Exercise C — Bundle as a “handoff artifact”
+### Exercise C — Bundle as a "handoff artifact"
 
 1. Export a bundle.
 2. Pretend a second agent imports it in a clean repo.
@@ -226,11 +226,11 @@ If you are new to the repo, a workable pace is:
 
 - Can you explain why some `.md` files are treated as YAML stores?
 - Can you predict what `cad check` will fail on if you hand-edit a generated index?
-- Can you describe how retrieval is budgeted and why “characters != tokens” matters?
+- Can you describe how retrieval is budgeted and why "characters != tokens" matters?
 - Can you point to where a concept is enforced (schema/store/test), not only described?
 
 ### Common stumbling blocks (and the fix)
 
-- “I edited a registry and now parsing fails” -> re-read `docs/EDGE_CASES.md` and ensure anchors/fences were not disturbed.
-- “My context unit never shows up in packages” -> improve `scope`, `tags`, and `related:`; use diagnostics where available.
-- “Docs drift checks fail” -> regenerate hybrid docs blocks with `npm run docs:generate`.
+- "I edited a registry and now parsing fails" -> re-read `docs/EDGE_CASES.md` and ensure anchors/fences were not disturbed.
+- "My context unit never shows up in packages" -> improve `scope`, `tags`, and `related:`; use diagnostics where available.
+- "Docs drift checks fail" -> regenerate hybrid docs blocks with `npm run docs:generate`.

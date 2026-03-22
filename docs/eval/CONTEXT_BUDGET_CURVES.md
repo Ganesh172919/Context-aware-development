@@ -16,7 +16,7 @@ depends_on:
 
 Context budget curves quantify how retrieval quality changes as the **package character budget** (`budget_chars`) increases. This is useful for:
 
-- Finding a “minimal viable context” budget that achieves near-max recall.
+- Finding a "minimal viable context" budget that achieves near-max recall.
 - Detecting regressions where higher budgets no longer improve recall as expected.
 - Stress-testing retrieval strategies under context overload.
 
@@ -46,7 +46,7 @@ Notes:
 - `suites[]`: per-suite metrics for each budget:
   - macro `precision_at_k`, `recall_at_k`, `mrr_at_k`
   - `zero_hit_cases` count
-  - `knee_point`: first budget where recall is within **2%** of the suite’s max recall.
+  - `knee_point`: first budget where recall is within **2%** of the suite's max recall.
 - `overall.knee_budget_chars`: a conservative knee point across suites (max of suite knee points).
 
 ---

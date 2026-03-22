@@ -89,14 +89,14 @@ Implemented controls:
 
 ### How to use this document (decision support)
 
-This is not only a status report; itâ€™s meant to guide prioritization.
-When evaluating “what to harden next”, ask:
+This is not only a status report; it's meant to guide prioritization.
+When evaluating "what to harden next", ask:
 
 - What failure mode would be most costly (silent corruption vs loud failure)?
 - Is the mitigation mechanical (schema/test/gate), or only social?
 - Can we add a low-noise advisory check first before making it blocking?
 
-### Practical checklist for “release confidence”
+### Practical checklist for "release confidence"
 
 Before calling a release candidate ready:
 

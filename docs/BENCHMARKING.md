@@ -145,14 +145,14 @@ See `docs/ROADMAP.md` for feasible scaling improvements (derived indexes, cachin
 
 ### Benchmark design: what to measure (and what not to)
 
-Try to benchmark “user-visible workflows”, not internal helper functions. Examples:
+Try to benchmark "user-visible workflows", not internal helper functions. Examples:
 
 - `cad check` (full health gate)
 - `cad ctx package` (retrieval + formatting)
 - `cad ctx semsearch` (vector-ish search)
 - `cad ctx eval` (batch evaluation)
 
-Avoid benchmarking commands that depend on external state you canâ€™t pin (network, system-wide caches).
+Avoid benchmarking commands that depend on external state you can't pin (network, system-wide caches).
 
 ### Warm vs cold runs (why it matters here)
 
@@ -161,12 +161,12 @@ If you care about worst-case latency:
 
 - delete `.cad/cache/` before the run (if your methodology allows),
 - or run with flags that disable caches (where supported),
-- and report whether runs were “cold” or “warm”.
+- and report whether runs were "cold" or "warm".
 
 ### Edge cases (Windows specifics)
 
 On Windows, antivirus/indexers and sandbox spawn restrictions can dominate timings.
 If you see huge variance, record:
 
-- whether youâ€™re in a restricted environment,
+- whether you're in a restricted environment,
 - and whether the command path was `node dist/cli.js ...` or `npx tsx ...`.

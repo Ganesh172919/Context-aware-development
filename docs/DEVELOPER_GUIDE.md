@@ -212,7 +212,7 @@ npm run docs:verify
 - Store parsing issues: `src/*/*Store.ts` and `src/shared/*`
 - Format-sensitive Markdown issues: `src/shared/markdownCodeFence.ts` and `docs/EDGE_CASES.md`
 
-### “Docs and traceability” as part of engineering
+### "Docs and traceability" as part of engineering
 
 This repo treats docs as a governed system. If you add a new primitive or workflow:
 

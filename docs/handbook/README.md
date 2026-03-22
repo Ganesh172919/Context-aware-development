@@ -19,51 +19,89 @@ depends_on:
 
 # ContextOS Handbook
 
-This handbook is the comprehensive, structured path through the repository for developers who need one coherent explanation of how ContextOS works, how to run it, and how to extend it safely.
+This handbook is the implementation-backed guide to the repository.
+It is designed to answer four practical questions:
 
-## Reading Order
+1. What is ContextOS and what problem does it solve?
+2. How is the system put together and how does data move through it?
+3. How do I run it locally, integrate it, and extend it safely?
+4. What is stable today, what is still evolving, and what should improve next?
+
+The handbook is intentionally split into focused files so contributors can read linearly or jump straight to the topic they need.
+
+## Handbook Map
+
+| File | Purpose |
+| --- | --- |
+| `docs/handbook/OVERVIEW.md` | Product overview, target audience, key features, and real-world use cases. |
+| `docs/handbook/ARCHITECTURE.md` | System topology, data flow, storage model, and stability boundaries. |
+| `docs/handbook/INSTALLATION.md` | End-to-end local setup, environment preparation, and first-run validation. |
+| `docs/handbook/CONFIGURATION.md` | Project manifest, environment variables, secrets, cache policy, and local stack config. |
+| `docs/handbook/MODULES.md` | Module-by-module repository guide across `src/`, workspaces, cloud apps, and tooling. |
+| `docs/handbook/CLI_SDK_REFERENCE.md` | High-value CLI commands, SDK entrypoints, and integration patterns. |
+| `docs/handbook/WORKFLOW_SIMULATION.md` | Simulated execution flow from developer request to run artifacts and optimization output. |
+| `docs/handbook/DEVELOPER_GUIDE.md` | Customization, extension, coding standards, and safe change patterns. |
+| `docs/handbook/TESTING.md` | Test strategy, quality gates, verification matrix, and contributor expectations. |
+| `docs/handbook/DEPLOYMENT.md` | Release surfaces, container deployment, and operational health checks. |
+| `docs/handbook/DEPENDENCIES.md` | Dependencies, toolchain choices, versions, and compatibility notes. |
+| `docs/handbook/TROUBLESHOOTING.md` | Common setup and runtime failures with concrete fixes. |
+| `docs/handbook/LIMITATIONS_AND_ROADMAP.md` | Known limitations, rough edges, risks, and a forward roadmap. |
+
+## Recommended Reading Paths
+
+### New contributor
+
+Read these first:
 
 1. `docs/handbook/OVERVIEW.md`
-2. `docs/handbook/ARCHITECTURE.md`
-3. `docs/handbook/INSTALLATION.md`
-4. `docs/handbook/CONFIGURATION.md`
-5. `docs/handbook/MODULES.md`
-6. `docs/handbook/CLI_SDK_REFERENCE.md`
-7. `docs/handbook/WORKFLOW_SIMULATION.md`
-8. `docs/handbook/DEVELOPER_GUIDE.md`
-9. `docs/handbook/TESTING.md`
-10. `docs/handbook/DEPLOYMENT.md`
-11. `docs/handbook/DEPENDENCIES.md`
-12. `docs/handbook/TROUBLESHOOTING.md`
-13. `docs/handbook/LIMITATIONS_AND_ROADMAP.md`
+2. `docs/handbook/INSTALLATION.md`
+3. `docs/handbook/WORKFLOW_SIMULATION.md`
+4. `docs/handbook/MODULES.md`
 
-## What This Handbook Covers
+### Feature engineer
 
-- product overview and problem statement
-- target audience, features, and real-world use cases
-- architecture, runtime data flow, and storage model
-- local setup and configuration
-- module-by-module explanation of the codebase
-- CLI and SDK usage
-- step-by-step workflow simulation
-- extension and customization guidance
-- testing, deployment, troubleshooting, and support boundaries
-- limitations, known risks, and roadmap recommendations
+Read these first:
 
-## How This Relates To Existing Docs
+1. `docs/handbook/ARCHITECTURE.md`
+2. `docs/handbook/MODULES.md`
+3. `docs/handbook/DEVELOPER_GUIDE.md`
+4. `docs/handbook/TESTING.md`
 
-Use the handbook as the primary guided path.
-Use the rest of `docs/` as deeper topic references:
+### Integrator
 
-- `docs/CLI_REFERENCE.md` for command-by-command help
-- `docs/API_REFERENCE.md` for export-level SDK reference
-- `docs/SCHEMA_REFERENCE.md` for store and schema details
-- `docs/IMPLEMENTATION_DEEP_DIVE.md` for a code-oriented product spine map
-- `docs/TROUBLESHOOTING.md` for additional issue-specific notes
+Read these first:
 
-## Recommended Entry Points By Role
+1. `docs/handbook/CLI_SDK_REFERENCE.md`
+2. `docs/handbook/CONFIGURATION.md`
+3. `docs/handbook/DEPENDENCIES.md`
+4. `docs/handbook/TROUBLESHOOTING.md`
 
-- new contributor: start with `OVERVIEW`, `INSTALLATION`, `WORKFLOW_SIMULATION`
-- feature engineer: start with `ARCHITECTURE`, `MODULES`, `DEVELOPER_GUIDE`
-- integrator: start with `CLI_SDK_REFERENCE`, `CONFIGURATION`, `DEPENDENCIES`
-- maintainer: read the full set, then use `TESTING`, `DEPLOYMENT`, and `LIMITATIONS_AND_ROADMAP`
+### Maintainer or release owner
+
+Read the full set, then keep these close:
+
+1. `docs/handbook/TESTING.md`
+2. `docs/handbook/DEPLOYMENT.md`
+3. `docs/handbook/LIMITATIONS_AND_ROADMAP.md`
+
+## Relationship To The Rest Of `docs/`
+
+The handbook is the guided narrative.
+The rest of `docs/` remains the deeper reference layer:
+
+- `docs/CLI_REFERENCE.md` is the command-level CLI catalog.
+- `docs/API_REFERENCE.md` is the export-level SDK catalog.
+- `docs/SCHEMA_REFERENCE.md` covers schema and storage formats.
+- `docs/IMPLEMENTATION_DEEP_DIVE.md` is the deeper engineering spine map.
+- `docs/TROUBLESHOOTING.md` contains additional targeted issue notes outside the handbook.
+- `docs/eval/README.md` covers retrieval evaluation assets and baselines.
+
+## Scope
+
+This handbook documents the full repository, but it is explicit about support levels:
+
+- Stable product spine: root `cad` CLI, TypeScript SDK, runtime stores, retrieval engine, local-agent run flow.
+- Optional secondary surfaces: cloud control plane, VS Code extension, documentation website.
+- Experimental surfaces: Python labs runtime, some agent orchestration paths, daemon-driven UX, and selected planning or automation helpers.
+
+That distinction matters because the repo is intentionally broader than the stable public contract.

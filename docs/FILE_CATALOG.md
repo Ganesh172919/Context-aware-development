@@ -18,7 +18,7 @@ It focuses on:
 
 - what each folder/file is for,
 - whether it is **machine-parsed** or **generated**,
-- safe editing rules (so you don’t break `cad check`),
+- safe editing rules (so you don't break `cad check`),
 - where to look for deeper references.
 
 If you want a complete, generated inventory of files (including build outputs and local-state
@@ -66,7 +66,7 @@ If you want a narrative overview, read `docs/REPO_TOUR.md` first.
 
 ### `agent-cognition-research/README.md` (source-of-truth)
 
-Explains that this directory is intended as **cognition infrastructure**, not “docs”.
+Explains that this directory is intended as **cognition infrastructure**, not "docs".
 
 ### Core concepts (`agent-cognition-research/core-concepts/`) (source-of-truth)
 
@@ -91,11 +91,11 @@ Explains that this directory is intended as **cognition infrastructure**, not �
 These files contain **YAML lists inside Markdown code fences**. The CLI parses them using:
 
 - exact heading matching, then
-- “first YAML fence after heading” extraction.
+- "first YAML fence after heading" extraction.
 
 Safe editing rules:
 
-- Do not change the “anchor headings” used by the parser.
+- Do not change the "anchor headings" used by the parser.
 - Do not add a second ```yaml fence between the anchor heading and the real registry fence.
 - Keep YAML valid and schema-compliant.
 
@@ -228,7 +228,7 @@ High-level mapping:
 
 ### Analytics
 
-- `src/analytics/metrics.ts`: computes repository-wide “health” and status metrics.
+- `src/analytics/metrics.ts`: computes repository-wide "health" and status metrics.
 
 ### Sharing
 
@@ -281,7 +281,7 @@ If you are using this repo as a library or publishing it, you may choose to omit
 
 ## Learning Notes (Added)
 
-### “Where do I put this?” decision guide
+### "Where do I put this?" decision guide
 
 When adding information, ask what kind of thing it is:
 

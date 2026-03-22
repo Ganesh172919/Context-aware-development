@@ -172,7 +172,7 @@ If `context-aware-development` cannot be published because the name is already t
 
 ### Release rehearsal (recommended)
 
-Before a “real” publish, do a rehearsal locally:
+Before a "real" publish, do a rehearsal locally:
 
 ```powershell
 npm run local:verify
@@ -195,10 +195,10 @@ This catches packaging mistakes early (missing files, stale dist output, missing
 - publishing without refreshed generated docs blocks (drift check failures later),
 - changing default retrieval behavior without updating baselines/migration notes.
 
-### Evidence blocks are “machine-checkable”
+### Evidence blocks are "machine-checkable"
 
 Treat the changelog evidence block as a contract:
 
 - keys are stable,
 - values should come from artifacts produced by the documented commands,
-- and the check script should remain strict so “release confidence” is reproducible.
+- and the check script should remain strict so "release confidence" is reproducible.
