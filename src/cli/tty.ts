@@ -45,9 +45,7 @@ export function renderBar(options: {
 
 export function renderKeyValueRows(rows: Array<[string, string]>): string {
   const width = rows.reduce((max, [key]) => Math.max(max, key.length), 0);
-  return rows
-    .map(([key, value]) => `${key.padEnd(width)} : ${value}`)
-    .join('\n');
+  return rows.map(([key, value]) => `${key.padEnd(width)} : ${value}`).join('\n');
 }
 
 export function toneByBudgetStatus(

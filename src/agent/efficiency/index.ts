@@ -726,7 +726,10 @@ function buildRecommendations(options: {
     });
   }
 
-  if (options.promptOverheadTokens >= 260 && options.cachedTokens < options.promptOverheadTokens * 0.2) {
+  if (
+    options.promptOverheadTokens >= 260 &&
+    options.cachedTokens < options.promptOverheadTokens * 0.2
+  ) {
     recommendations.push({
       action: 'reuse_prompt_template',
       title: 'Move repeated instructions into a reusable skill/template',
@@ -829,7 +832,12 @@ export function buildAgentRunTrace(options: AgentRunTraceInput): AgentRunTrace {
     options.estimatedOutputTokens ??
     Math.max(200, Math.min(1600, Math.round((usedTokens + requirementTokens) * 0.35)));
   const estimatedInputTokens =
-    systemTokens + requirementTokens + usedTokens + planningTokens + toolDefinitionTokens + mcpOutputTokens;
+    systemTokens +
+    requirementTokens +
+    usedTokens +
+    planningTokens +
+    toolDefinitionTokens +
+    mcpOutputTokens;
   const actualInputTokens = options.actualInputTokens;
   const actualOutputTokens = options.actualOutputTokens;
   const actualTotalTokens =

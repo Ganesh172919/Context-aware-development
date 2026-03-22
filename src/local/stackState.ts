@@ -16,10 +16,18 @@ export const LocalStackProcessSchema = z
 
 export type LocalStackProcess = z.infer<typeof LocalStackProcessSchema>;
 
+export const LocalStackModeSchema = z.enum(['lite', 'full']).default('full');
+export type LocalStackMode = z.infer<typeof LocalStackModeSchema>;
+
+export const LocalStackBackendSchema = z.enum(['lite', 'supabase']).default('supabase');
+export type LocalStackBackend = z.infer<typeof LocalStackBackendSchema>;
+
 export const LocalStackStateSchema = z
   .object({
     schema_version: z.literal(1),
     updated_at: z.string().min(1),
+    mode: LocalStackModeSchema,
+    backend: LocalStackBackendSchema,
     web_url: z.string().min(1).optional(),
     processes: z.array(LocalStackProcessSchema)
   })
@@ -35,8 +43,16 @@ export async function readLocalStackState(projectRoot: string): Promise<LocalSta
   const filePath = localStackStatePath(projectRoot);
   try {
     const raw = await fs.readFile(filePath, 'utf8');
-    const json = JSON.parse(raw) as unknown;
-    const parsed = LocalStackStateSchema.safeParse(json);
+    const json = JSON.parse(raw) as Partial<LocalStackState> | unknown;
+    const normalized =
+      json && typeof json === 'object' && !Array.isArray(json)
+        ? {
+            mode: 'full',
+            backend: 'supabase',
+            ...json
+          }
+        : json;
+    const parsed = LocalStackStateSchema.safeParse(normalized);
     if (!parsed.success) return null;
     return parsed.data;
   } catch {

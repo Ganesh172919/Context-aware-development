@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import WaitlistForm from './waitlistForm';
 import { readLocalControlPlaneData } from '@/lib/local/localTelemetry';
+import { isLocalLiteMode } from '@/lib/local/backend';
 
 export default async function Page(): Promise<React.ReactNode> {
   const local = await readLocalControlPlaneData();
+  const liteMode = isLocalLiteMode();
 
   return (
     <main className="page-shell">
@@ -16,7 +18,7 @@ export default async function Page(): Promise<React.ReactNode> {
           still gives you a Cloud control plane when you want it.
         </p>
         <div className="hero-actions">
-          <Link className="btn btn-primary" href="/login">
+          <Link className="btn btn-primary" href={liteMode ? '/dashboard' : '/login'}>
             Open Dashboard
           </Link>
           <a className="btn" href="/api/v1/ping">
@@ -43,6 +45,15 @@ export default async function Page(): Promise<React.ReactNode> {
               {local
                 ? `across ${local.totals.recent_runs} runs and ${local.totals.imported_sessions} imports`
                 : 'Bring native and external sessions into one control plane'}
+            </div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">Open queue</div>
+            <div className="metric-value">{local?.recommendation_queue.open ?? 0}</div>
+            <div className="metric-detail">
+              {local
+                ? `${local.recommendation_queue.estimated_token_savings.toLocaleString()} tokens ready to recover`
+                : 'Persist optimization advice across runs'}
             </div>
           </div>
         </div>
@@ -110,6 +121,13 @@ export default async function Page(): Promise<React.ReactNode> {
                 {local.provider_mix.map((entry) => `${entry.provider} ${entry.count}`).join(' | ')}
               </div>
             </div>
+            <div className="metric-card">
+              <div className="metric-label">Local mode</div>
+              <div className="metric-value">{local.stack.mode}</div>
+              <div className="metric-detail">
+                backend {local.stack.backend} | processes {local.stack.process_count}
+              </div>
+            </div>
           </div>
         </section>
       ) : null}
@@ -123,8 +141,8 @@ export default async function Page(): Promise<React.ReactNode> {
         </div>
         <div className="code-list">
           <code>cad doctor --local-stack</code>
-          <code>cad local up --demo</code>
-          <code>cad ui --watch</code>
+          <code>cad local up --lite --demo</code>
+          <code>cad ui --interactive</code>
           <code>cad optimize compare --before &lt;run&gt; --after &lt;run&gt;</code>
         </div>
       </section>

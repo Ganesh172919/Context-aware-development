@@ -22,7 +22,7 @@ ContextOS is a local-first, CLI-first developer product. The fastest path to use
 1. install or build the `cad` CLI
 2. bootstrap the repository stores with `cad init`
 3. validate the repo with `cad check`
-4. use the `Retrieve -> Run -> Optimize` loop for day-to-day workflows
+4. use the `Retrieve -> Profile -> Run -> Optimize -> Triage` loop for day-to-day workflows
 
 ## Prerequisites
 
@@ -100,14 +100,17 @@ cad ctx package "Trace the local agent execution flow" --budget-tokens 1200 --fo
 Profile the run before spending tokens:
 
 ```powershell
-cad agent local profile --requirement "Add a smoke test for install-from-package" --budget-tokens 1200 --json
+cad agent local profile --requirement "Add a smoke test for install-from-package" --validation-profile fast --budget-tokens 1200 --json
 ```
 
 Run the review-first local agent:
 
 ```powershell
-cad agent local run --requirement "Add a smoke test for install-from-package" --mode staged --budget-tokens 1200 --emit-trace
+cad local up --lite --demo
+cad ui --once
+cad agent local run --requirement "Add a smoke test for install-from-package" --mode staged --validation-profile fast --budget-tokens 1200 --emit-trace
 cad agent local list
+cad agent local status --id <run-id>
 cad agent local diff --id <run-id>
 cad optimize report --id <run-id>
 cad agent local apply --id <run-id>
@@ -115,6 +118,12 @@ cad metrics --agent-cost --json
 ```
 
 `staged` mode is the default and uses a git worktree. If the repository is not worktree-capable, use `--mode inplace`.
+
+Validation modes:
+
+- `fast`: default interactive path for bounded edits on localhost
+- `standard`: broader validation for normal review-first runs
+- `strict`: release-grade validation, including `local:verify` when available
 
 ## Provider configuration
 
@@ -150,6 +159,7 @@ For the zero-intervention localhost path, Node.js 20 + npm are sufficient. Cloud
 - `docs/ARCHITECTURE.md`
 - `docs/TOKEN_INTELLIGENCE.md`
 - `docs/LOCAL_AGENT_WALKTHROUGH.md`
+- `docs/NEXT_GEN_PRODUCT_PLAN.md`
 - `docs/TRACE_SCHEMA.md`
 - `docs/DAEMON_PROTOCOL.md`
 - `research/README.md`

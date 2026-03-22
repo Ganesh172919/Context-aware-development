@@ -20,13 +20,9 @@ export class ContextGraph {
     byType: new Map<string, Set<string>>()
   };
 
-  /**
-   * Adds or updates a node in the graph.
-   */
   public upsertNode(node: ContextNode) {
     this.nodes.set(node.id, node);
 
-    // Update indices
     if (!this.indices.byType.has(node.type)) {
       this.indices.byType.set(node.type, new Set());
     }
@@ -40,22 +36,16 @@ export class ContextGraph {
     }
   }
 
-  /**
-   * Removes a node and all of its associated edges.
-   */
   public removeNode(id: string) {
     const node = this.nodes.get(id);
     if (!node) return;
 
     this.nodes.delete(id);
-
-    // Clean up indices
     this.indices.byType.get(node.type)?.delete(id);
     for (const tag of node.tags) {
       this.indices.byTag.get(tag)?.delete(id);
     }
 
-    // Clean up edges
     for (const edge of this.edges) {
       if (edge.sourceId === id || edge.targetId === id) {
         this.edges.delete(edge);
@@ -63,23 +53,18 @@ export class ContextGraph {
     }
   }
 
-  /**
-   * Adds an edge pointing from a source to a target.
-   */
   public addEdge(edge: ContextEdge) {
     this.edges.add(edge);
   }
 
-  /**
-   * Fast retrieval by ID
-   */
   public getNode(id: string): ContextNode | undefined {
     return this.nodes.get(id);
   }
 
-  /**
-   * Search nodes by type or tag instantly using the indices
-   */
+  public getAllNodes(): ContextNode[] {
+    return Array.from(this.nodes.values());
+  }
+
   public searchBy(options: { type?: string; tag?: string }): ContextNode[] {
     let matches: Set<string> | undefined;
 
@@ -90,7 +75,6 @@ export class ContextGraph {
     if (options.tag) {
       const tagMatches = this.indices.byTag.get(options.tag) || new Set();
       if (matches) {
-        // Intersect
         matches = new Set([...matches].filter((id) => tagMatches.has(id)));
       } else {
         matches = tagMatches;
@@ -106,9 +90,6 @@ export class ContextGraph {
       .filter(Boolean);
   }
 
-  /**
-   * Retrieve immediate neighbors of a node
-   */
   public getNeighbors(id: string, dir: 'out' | 'in' | 'both' = 'both'): ContextNode[] {
     const neighborIds = new Set<string>();
 
@@ -126,9 +107,6 @@ export class ContextGraph {
       .filter(Boolean);
   }
 
-  /**
-   * Empties the graph
-   */
   public clear() {
     this.nodes.clear();
     this.edges.clear();
@@ -136,9 +114,6 @@ export class ContextGraph {
     this.indices.byType.clear();
   }
 
-  /**
-   * Returns a lightweight summary snapshot of the graph for monitoring
-   */
   public getStats() {
     return {
       nodes: this.nodes.size,

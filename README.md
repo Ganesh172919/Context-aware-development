@@ -6,6 +6,15 @@ The core promise is explicit: ContextOS helps solo developers cut agent token wa
 
 The flagship surface is the `cad` CLI plus the TypeScript SDK. The VS Code extension, Cloud control plane, research corpus, and Python labs runtime remain active in this repository, but they are treated as secondary lanes instead of the first-run definition of product health.
 
+The canonical v1 launch path is CLI-first:
+
+- `cad doctor`
+- `cad local up --lite --demo`
+- `cad ui`
+- `cad agent local profile --validation-profile fast`
+- `cad agent local run --validation-profile fast`
+- `cad optimize queue list`
+
 ## Product Pillars
 
 - `Retrieve`: deterministic context packaging with token-aware budgets, retrieval diagnostics, cache reuse, and feedback-driven tuning.
@@ -58,10 +67,12 @@ node dist/cli.js check
 Canonical localhost flow:
 
 ```powershell
+node dist/cli.js local up --lite --demo --json
+node dist/cli.js ui --once
 node dist/cli.js demo seed --json
 node dist/cli.js ctx package --task "Trace token hotspots in local agent runs and imported sessions" --budget-tokens 1200 --format summary
-node dist/cli.js agent local profile --requirement "Add a smoke test for package install" --budget-tokens 1200 --json
-node dist/cli.js agent local run --requirement "Add a smoke test for package install" --budget-tokens 1200 --emit-trace --json
+node dist/cli.js agent local profile --requirement "Add a smoke test for package install" --validation-profile fast --budget-tokens 1200 --json
+node dist/cli.js agent local run --requirement "Add a smoke test for package install" --validation-profile fast --budget-tokens 1200 --emit-trace --json
 node dist/cli.js optimize report --id <run-id>
 node dist/cli.js optimize compare --before demo_codex_prefix --after <run-id>
 node dist/cli.js ui --id <run-id>
@@ -168,9 +179,12 @@ The repository now carries one CI workflow and one release/deploy workflow. The 
 Start with:
 
 - `docs/GETTING_STARTED.md`
+- `docs/handbook/README.md`
 - `docs/ARCHITECTURE.md`
+- `docs/IMPLEMENTATION_DEEP_DIVE.md`
 - `docs/TOKEN_INTELLIGENCE.md`
 - `docs/LOCAL_AGENT_WALKTHROUGH.md`
+- `docs/NEXT_GEN_PRODUCT_PLAN.md`
 - `docs/TRACE_SCHEMA.md`
 - `docs/CLI_REFERENCE.md`
 - `docs/API_REFERENCE.md`

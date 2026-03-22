@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import fsSync, { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { estimateTextTokens } from './efficiency/tokens.js';
@@ -110,19 +110,168 @@ function estimateTokens(text: string): number {
   return Math.max(1, estimateTextTokens(text));
 }
 
-function mockLocalAgentSmokeV1(options: { messages: LlmMessage[] }): LlmResponse {
+type MockPatchTarget = {
+  updatePath: string | null;
+  helperPath: string;
+  exportLine: string;
+};
+
+function normalizeMockPath(filePath: string): string {
+  return filePath.replaceAll('\\', '/').replace(/^\.\//, '');
+}
+
+function mockProjectRoot(override?: string): string {
+  return override?.trim() || env('CAD_PROJECT_ROOT') || process.cwd();
+}
+
+function readExistingMockSnapshot(relPath: string, projectRoot?: string): KnownFileSnapshot | null {
+  const normalized = normalizeMockPath(relPath);
+  const fullPath = path.join(mockProjectRoot(projectRoot), normalized);
+  try {
+    const content = fsSync.readFileSync(fullPath, 'utf8');
+    return {
+      path: normalized,
+      sha256: sha256Hex(content),
+      content
+    };
+  } catch {
+    return null;
+  }
+}
+
+function chooseExistingMockTarget(projectRoot?: string): string | null {
+  const root = mockProjectRoot(projectRoot);
+  const directCandidates = [
+    'src/index.ts',
+    'src/index.tsx',
+    'src/index.js',
+    'src/main.ts',
+    'src/main.js',
+    'src/cli.ts',
+    'src/cli.js',
+    'index.ts',
+    'index.js'
+  ];
+  for (const candidate of directCandidates) {
+    if (fsSync.existsSync(path.join(root, candidate))) return candidate;
+  }
+
+  const srcDir = path.join(root, 'src');
+  try {
+    const entries = fsSync.readdirSync(srcDir, { withFileTypes: true });
+    const file = entries.find(
+      (entry) =>
+        entry.isFile() &&
+        /\.(ts|tsx|js|jsx)$/.test(entry.name) &&
+        !/(\.test|\.spec)\./.test(entry.name)
+    );
+    if (file) return normalizeMockPath(path.posix.join('src', file.name));
+  } catch {
+    // ignore
+  }
+
+  return null;
+}
+
+function resolveMockPatchTarget(user: string, projectRoot?: string): MockPatchTarget {
+  const known = parseKnownFilesFromPrompt(user);
+  const preferredKnown = [
+    'src/index.ts',
+    'src/index.tsx',
+    'src/index.js',
+    'src/main.ts',
+    'src/main.js',
+    'src/cli.ts',
+    'src/cli.js',
+    'index.ts',
+    'index.js'
+  ].find((candidate) => known.has(candidate));
+  const fallbackKnown = [...known.keys()].find(
+    (candidate) => /\.(ts|tsx|js|jsx)$/.test(candidate) && !/(\.test|\.spec)\./.test(candidate)
+  );
+  const updatePath = preferredKnown ?? fallbackKnown ?? chooseExistingMockTarget(projectRoot);
+
+  if (!updatePath) {
+    return {
+      updatePath: null,
+      helperPath: fsSync.existsSync(path.join(mockProjectRoot(projectRoot), 'src'))
+        ? 'src/hello.ts'
+        : 'hello.ts',
+      exportLine: ''
+    };
+  }
+
+  const normalizedUpdate = normalizeMockPath(updatePath);
+  const dirname = path.posix.dirname(normalizedUpdate);
+  const helperExt =
+    normalizedUpdate.endsWith('.js') || normalizedUpdate.endsWith('.jsx') ? '.js' : '.ts';
+  const helperPath =
+    dirname === '.' ? `hello${helperExt}` : path.posix.join(dirname, `hello${helperExt}`);
+  const helperImportPath = path.posix.relative(dirname, helperPath).replace(/\.(ts|tsx)$/i, '.js');
+  const specifier = helperImportPath.startsWith('.') ? helperImportPath : `./${helperImportPath}`;
+
+  return {
+    updatePath: normalizedUpdate,
+    helperPath: normalizeMockPath(helperPath),
+    exportLine: `export { hello } from '${specifier}';`
+  };
+}
+
+function mockLocalAgentSmokeV1(options: {
+  messages: LlmMessage[];
+  projectRoot?: string;
+}): LlmResponse {
   const user = options.messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
+  const target = resolveMockPatchTarget(user, options.projectRoot);
+  const existingHelper = readExistingMockSnapshot(target.helperPath, options.projectRoot);
 
   if (user.includes('PHASE: implement') && user.includes('ATTEMPT: 1')) {
     mockCallIndex = 0;
   }
 
   if (mockCallIndex === 0) {
+    if (!target.updatePath && !existingHelper) {
+      const helloFile = [
+        'export function hello(name: string): string {',
+        '  return `Hello, ${name}`;',
+        '}',
+        ''
+      ].join('\n');
+      const payload = {
+        action: 'propose_patch',
+        reason:
+          'No entrypoint file was detected, so create a standalone helper as a safe fallback.',
+        patch: {
+          summary: 'Add hello helper',
+          justification:
+            'Provide a minimal helper without assuming a specific project entrypoint layout.',
+          operations: [{ op: 'create', path: target.helperPath, content: helloFile }]
+        }
+      };
+      const content = JSON.stringify(payload);
+      return {
+        ok: true,
+        provider: 'mock',
+        model: 'mock.local_agent_smoke_v1',
+        content,
+        inputTokens: estimateTokens(user),
+        outputTokens: estimateTokens(content)
+      };
+    }
+
     mockCallIndex += 1;
+    const paths = [target.updatePath, existingHelper?.path].filter(
+      (value): value is string => typeof value === 'string' && value.length > 0
+    );
     const payload = {
       action: 'read_files',
-      paths: ['src/index.ts'],
-      reason: 'Need to read the existing exports to update them safely.'
+      paths,
+      reason:
+        existingHelper && target.updatePath
+          ? 'Need to read the current entrypoint and helper so the update is safe and idempotent.'
+          : existingHelper
+            ? 'Need to read the current helper before updating it safely.'
+            : 'Need to read the existing exports to update them safely.'
     };
     const content = JSON.stringify(payload);
     return {
@@ -136,13 +285,15 @@ function mockLocalAgentSmokeV1(options: { messages: LlmMessage[] }): LlmResponse
   }
 
   const known = parseKnownFilesFromPrompt(user);
-  const indexSnap = known.get('src/index.ts');
-  const originalSha = indexSnap?.sha256 ?? '';
-  const priorContent = indexSnap?.content ?? 'export {};\n';
-  let updatedIndex = priorContent;
-  if (!updatedIndex.endsWith('\n')) updatedIndex += '\n';
-  if (!updatedIndex.includes("export { hello } from './hello.js';")) {
-    updatedIndex += "export { hello } from './hello.js';\n";
+  const targetSnap = target.updatePath ? known.get(target.updatePath) : undefined;
+  const helperSnap = known.get(target.helperPath) ?? existingHelper ?? undefined;
+  const originalSha = targetSnap?.sha256 ?? '';
+  const priorContent = targetSnap?.content ?? 'export {};\n';
+  let updatedTarget = priorContent;
+  if (!updatedTarget.endsWith('\n')) updatedTarget += '\n';
+  const needsExport = Boolean(target.exportLine) && !updatedTarget.includes(target.exportLine);
+  if (needsExport && target.exportLine) {
+    updatedTarget += `${target.exportLine}\n`;
   }
 
   const helloFile = [
@@ -153,18 +304,29 @@ function mockLocalAgentSmokeV1(options: { messages: LlmMessage[] }): LlmResponse
   ].join('\n');
 
   mockCallIndex += 1;
+  const operations = [];
+  if (helperSnap) {
+    operations.push({
+      op: 'update' as const,
+      path: target.helperPath,
+      original_sha256: helperSnap.sha256,
+      content: helloFile
+    });
+  } else {
+    operations.push({ op: 'create' as const, path: target.helperPath, content: helloFile });
+  }
+  if (target.updatePath && needsExport) {
+    operations.push({
+      op: 'update' as const,
+      path: target.updatePath,
+      original_sha256: originalSha,
+      content: updatedTarget
+    });
+  }
   const patch = {
     summary: 'Add hello helper and export it',
     justification: 'Provide a minimal, testable helper and surface it from the package entrypoint.',
-    operations: [
-      { op: 'create', path: 'src/hello.ts', content: helloFile },
-      {
-        op: 'update',
-        path: 'src/index.ts',
-        original_sha256: originalSha,
-        content: updatedIndex
-      }
-    ]
+    operations
   };
 
   const payload = {
@@ -314,6 +476,7 @@ export async function callLlm(options: {
   provider?: LlmProvider;
   model?: string;
   temperature?: number;
+  mockProjectRoot?: string;
 }): Promise<LlmResponse> {
   const provider = options.provider ?? inferProvider();
   if (!provider) {
@@ -340,7 +503,10 @@ export async function callLlm(options: {
     }
 
     if (scenario === 'local_agent_smoke_v1') {
-      return mockLocalAgentSmokeV1({ messages: options.messages });
+      return mockLocalAgentSmokeV1({
+        messages: options.messages,
+        ...(options.mockProjectRoot ? { projectRoot: options.mockProjectRoot } : {})
+      });
     }
 
     return {

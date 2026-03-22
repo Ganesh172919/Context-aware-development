@@ -84,6 +84,7 @@ import {
   type FileFingerprint
 } from '../runtime/storeCache.js';
 import { resolveCachePolicy, type CachePolicy } from '../runtime/cachePolicy.js';
+import { resolveCostProfile } from '../runtime/costPolicy.js';
 import { resolveProjectLayout, type ProjectLayout } from '../runtime/projectLayout.js';
 import {
   readRetrievalFeedbackEvents,
@@ -145,6 +146,7 @@ export type ProfileLocalRunOptions = BuildPackageOptions & {
   provider?: 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock';
   model?: string;
   modelPreference?: 'balanced' | 'quality' | 'cost';
+  costProfile?: string;
   budgetUsd?: number;
   validation?: string[];
 };
@@ -991,9 +993,38 @@ export class ContextProvider {
     const task = options.task.trim();
     if (!task) throw new Error('Task must not be empty');
 
+    const resolvedCostProfile = options.costProfile
+      ? await resolveCostProfile(this.projectRoot, options.costProfile)
+      : null;
+    if (options.costProfile && !resolvedCostProfile) {
+      throw new Error(`Unknown cost profile: ${options.costProfile}`);
+    }
+
+    const effectiveProvider = options.provider ?? resolvedCostProfile?.profile.provider;
+    const effectiveModelPreference =
+      options.modelPreference ?? resolvedCostProfile?.profile.model_preference;
+    const effectiveBudgetTokens =
+      options.budgetTokens ?? resolvedCostProfile?.profile.budget_tokens;
+    const effectiveBudgetUsd = options.budgetUsd ?? resolvedCostProfile?.profile.budget_usd;
+    const effectiveMaxUnits = options.maxUnits ?? resolvedCostProfile?.profile.max_context_units;
+
     const contextPackage = await this.buildPackage({
-      ...options,
       task,
+      ...(effectiveBudgetTokens !== undefined ? { budgetTokens: effectiveBudgetTokens } : {}),
+      ...(effectiveBudgetTokens === undefined && options.budgetChars !== undefined
+        ? { budgetChars: options.budgetChars }
+        : {}),
+      ...(effectiveMaxUnits !== undefined ? { maxUnits: effectiveMaxUnits } : {}),
+      ...(options.goalIds ? { goalIds: options.goalIds } : {}),
+      ...(options.components ? { components: options.components } : {}),
+      ...(options.layer !== undefined ? { layer: options.layer } : {}),
+      ...(options.includeDeprecated !== undefined
+        ? { includeDeprecated: options.includeDeprecated }
+        : {}),
+      ...(options.strategy ? { strategy: options.strategy } : {}),
+      ...(options.hybridV2 ? { hybridV2: options.hybridV2 } : {}),
+      ...(options.retrievalWeights ? { retrievalWeights: options.retrievalWeights } : {}),
+      ...(options.cache !== undefined ? { cache: options.cache } : {}),
       diagnostics: true,
       explain: true
     });
@@ -1003,12 +1034,12 @@ export class ContextProvider {
       requirement: task,
       contextPackage,
       strategy: contextPackage.strategy,
-      ...(options.provider ? { provider: options.provider } : {}),
+      ...(effectiveProvider ? { provider: effectiveProvider } : {}),
       ...(options.model ? { model: options.model } : {}),
-      ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
-      ...(options.budgetTokens !== undefined ? { budgetTokens: options.budgetTokens } : {}),
-      ...(options.budgetUsd !== undefined ? { budgetUsd: options.budgetUsd } : {}),
-      ...(options.maxUnits !== undefined ? { maxContextUnits: options.maxUnits } : {}),
+      ...(effectiveModelPreference ? { modelPreference: effectiveModelPreference } : {}),
+      ...(effectiveBudgetTokens !== undefined ? { budgetTokens: effectiveBudgetTokens } : {}),
+      ...(effectiveBudgetUsd !== undefined ? { budgetUsd: effectiveBudgetUsd } : {}),
+      ...(effectiveMaxUnits !== undefined ? { maxContextUnits: effectiveMaxUnits } : {}),
       ...(options.validation ? { validationCommands: options.validation } : {}),
       subagentCount: 0,
       importSource: 'contextos-profile',

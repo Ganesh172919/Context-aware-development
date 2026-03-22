@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-export const AgentRunStatusSchema = z.enum(['running', 'completed', 'failed', 'canceled']);
+export const AgentRunStatusSchema = z.enum([
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'canceled',
+  'stale'
+]);
 export type AgentRunStatus = z.infer<typeof AgentRunStatusSchema>;
 
 export const AgentRunEvidenceStepSchema = z
@@ -88,6 +95,21 @@ const AgentRunOptimizationSummarySchema = z
   })
   .strict();
 
+const AgentRunExecutionSchema = z
+  .object({
+    mode: z.enum(['staged', 'inplace']).optional(),
+    cost_profile: z.string().min(1).optional(),
+    validation_profile: z.enum(['fast', 'standard', 'strict']).optional(),
+    timeout_seconds: z.number().int().positive().optional(),
+    max_model_steps: z.number().int().positive().optional(),
+    retry_of_run_id: z.string().uuid().optional(),
+    stale_after_seconds: z.number().int().positive().optional(),
+    last_heartbeat_at: z.string().min(1).optional(),
+    cancel_requested_at: z.string().min(1).optional(),
+    interruption_reason: z.string().min(1).optional()
+  })
+  .strict();
+
 export const AgentRunSummarySchema = z
   .object({
     schema_version: z.literal(1),
@@ -136,6 +158,7 @@ export const AgentRunSummarySchema = z
     cache_effectiveness: AgentRunCacheEffectivenessSchema.optional(),
     waste_drivers: z.array(AgentRunWasteDriverSchema).optional(),
     optimization: AgentRunOptimizationSummarySchema.optional(),
+    execution: AgentRunExecutionSchema.optional(),
     error: z.string().min(1).optional()
   })
   .strict();

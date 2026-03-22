@@ -3,6 +3,10 @@ import process from 'node:process';
 import { listLocalRuns } from '../agent/localAgent.js';
 import { readRunOptimizationReport, readRunTrace } from '../agent/runStore.js';
 import { resolveProjectLayout } from '../runtime/projectLayout.js';
+import {
+  listRecommendationQueue,
+  updateRecommendationStatus
+} from '../runtime/recommendationQueue.js';
 import { readAgentSession } from '../telemetry/agentSession.js';
 import { writeJson } from './cloudV2Common.js';
 import {
@@ -43,7 +47,8 @@ async function resolveComparableRecord(
       provider: trace.llm.provider ?? 'unknown',
       model: trace.llm.model,
       total_tokens:
-        trace.prompt.token_usage.actual_total_tokens ?? trace.prompt.token_usage.estimated_total_tokens,
+        trace.prompt.token_usage.actual_total_tokens ??
+        trace.prompt.token_usage.estimated_total_tokens,
       cached_tokens: trace.prompt.cached_tokens,
       tool_definition_tokens: trace.prompt.tool_definition_tokens,
       mcp_output_tokens: trace.prompt.mcp_output_tokens,
@@ -80,7 +85,14 @@ function formatDelta(current: number, previous: number): string {
   return `${sign}${delta}`;
 }
 
-function printHumanReport(runId: string, trace: NonNullable<Awaited<ReturnType<typeof readRunTrace>>>, report: NonNullable<Awaited<ReturnType<typeof readRunOptimizationReport>> | NonNullable<Awaited<ReturnType<typeof readRunTrace>>>['optimization']>): void {
+function printHumanReport(
+  runId: string,
+  trace: NonNullable<Awaited<ReturnType<typeof readRunTrace>>>,
+  report: NonNullable<
+    | Awaited<ReturnType<typeof readRunOptimizationReport>>
+    | NonNullable<Awaited<ReturnType<typeof readRunTrace>>>['optimization']
+  >
+): void {
   const totalTokens =
     trace.prompt.token_usage.actual_total_tokens ?? trace.prompt.token_usage.estimated_total_tokens;
   const budgetTokens = Math.max(1, trace.retrieval.tokens_budget);
@@ -89,10 +101,7 @@ function printHumanReport(runId: string, trace: NonNullable<Awaited<ReturnType<t
     `${renderKeyValueRows([
       ['run_id', runId],
       ['model', `${trace.llm.provider ?? 'auto'}:${trace.llm.model}`],
-      [
-        'risk',
-        color(report.risk_level.toUpperCase(), severityTone(report.risk_level))
-      ],
+      ['risk', color(report.risk_level.toUpperCase(), severityTone(report.risk_level))],
       ['recommended_profile', report.recommended_profile],
       ['savings_tokens', String(report.savings_opportunity.tokens)],
       ['savings_usd', String(report.savings_opportunity.usd)]
@@ -217,7 +226,7 @@ export function createOptimizeCommands(): Command {
           subagent_count: after.subagent_count - before.subagent_count,
           savings_tokens: (after.savings_tokens ?? 0) - (before.savings_tokens ?? 0),
           savings_usd: Number(
-            (((after.savings_usd ?? 0) - (before.savings_usd ?? 0)) || 0).toFixed(5)
+            ((after.savings_usd ?? 0) - (before.savings_usd ?? 0) || 0).toFixed(5)
           )
         }
       };
@@ -228,12 +237,22 @@ export function createOptimizeCommands(): Command {
       }
 
       process.stdout.write(`${color('Optimization Compare', 'bold')}\n`);
-      process.stdout.write(`before: ${before.id} (${before.kind}) ${before.provider}:${before.model}\n`);
-      process.stdout.write(`after : ${after.id} (${after.kind}) ${after.provider}:${after.model}\n\n`);
+      process.stdout.write(
+        `before: ${before.id} (${before.kind}) ${before.provider}:${before.model}\n`
+      );
+      process.stdout.write(
+        `after : ${after.id} (${after.kind}) ${after.provider}:${after.model}\n\n`
+      );
       process.stdout.write(
         `${renderKeyValueRows([
-          ['total_tokens', `${before.total_tokens} -> ${after.total_tokens} (${formatDelta(after.total_tokens, before.total_tokens)})`],
-          ['cached_tokens', `${before.cached_tokens} -> ${after.cached_tokens} (${formatDelta(after.cached_tokens, before.cached_tokens)})`],
+          [
+            'total_tokens',
+            `${before.total_tokens} -> ${after.total_tokens} (${formatDelta(after.total_tokens, before.total_tokens)})`
+          ],
+          [
+            'cached_tokens',
+            `${before.cached_tokens} -> ${after.cached_tokens} (${formatDelta(after.cached_tokens, before.cached_tokens)})`
+          ],
           [
             'tool_definition_tokens',
             `${before.tool_definition_tokens} -> ${after.tool_definition_tokens} (${formatDelta(after.tool_definition_tokens, before.tool_definition_tokens)})`
@@ -242,7 +261,10 @@ export function createOptimizeCommands(): Command {
             'mcp_output_tokens',
             `${before.mcp_output_tokens} -> ${after.mcp_output_tokens} (${formatDelta(after.mcp_output_tokens, before.mcp_output_tokens)})`
           ],
-          ['subagent_count', `${before.subagent_count} -> ${after.subagent_count} (${formatDelta(after.subagent_count, before.subagent_count)})`],
+          [
+            'subagent_count',
+            `${before.subagent_count} -> ${after.subagent_count} (${formatDelta(after.subagent_count, before.subagent_count)})`
+          ],
           [
             'savings_tokens',
             `${before.savings_tokens ?? 0} -> ${after.savings_tokens ?? 0} (${formatDelta(after.savings_tokens ?? 0, before.savings_tokens ?? 0)})`
@@ -255,6 +277,78 @@ export function createOptimizeCommands(): Command {
           process.stdout.write(`- ${recommendation}\n`);
         }
       }
+    });
+
+  const queue = cmd
+    .command('queue')
+    .description('Manage persisted token optimization recommendations');
+
+  queue
+    .command('list')
+    .description('List saved recommendations from local runs and imported sessions')
+    .option('--status <status>', 'Filter by status: open|accepted|dismissed')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { status?: 'open' | 'accepted' | 'dismissed'; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const items = await listRecommendationQueue(layout.projectRoot, {
+        ...(options.status ? { status: options.status } : {})
+      });
+
+      if (options.json) {
+        writeJson({ items });
+        return;
+      }
+
+      if (items.length === 0) {
+        process.stdout.write('No recommendations in queue.\n');
+        return;
+      }
+
+      for (const item of items) {
+        process.stdout.write(
+          `${item.id}\t${item.status}\t${item.impact}\t${item.estimated_token_savings}\t${item.title}\n`
+        );
+      }
+    });
+
+  queue
+    .command('accept')
+    .description('Mark a recommendation as accepted')
+    .requiredOption('--id <id>', 'Recommendation id')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { id: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const item = await updateRecommendationStatus({
+        projectRoot: layout.projectRoot,
+        id: options.id.trim(),
+        status: 'accepted'
+      });
+      if (!item) throw new Error(`Recommendation not found: ${options.id.trim()}`);
+      if (options.json) {
+        writeJson({ item });
+        return;
+      }
+      process.stdout.write(`accepted: ${item.id}\n`);
+    });
+
+  queue
+    .command('dismiss')
+    .description('Dismiss a recommendation from the active queue')
+    .requiredOption('--id <id>', 'Recommendation id')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { id: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const item = await updateRecommendationStatus({
+        projectRoot: layout.projectRoot,
+        id: options.id.trim(),
+        status: 'dismissed'
+      });
+      if (!item) throw new Error(`Recommendation not found: ${options.id.trim()}`);
+      if (options.json) {
+        writeJson({ item });
+        return;
+      }
+      process.stdout.write(`dismissed: ${item.id}\n`);
     });
 
   return cmd;

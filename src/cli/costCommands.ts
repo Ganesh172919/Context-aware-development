@@ -1,6 +1,8 @@
 import { Command } from 'commander';
 import process from 'node:process';
 import { resolveCloudClient, writeJson } from './cloudV2Common.js';
+import { resolveProjectLayout } from '../runtime/projectLayout.js';
+import { listCostProfiles, readCostPolicy } from '../runtime/costPolicy.js';
 
 function parseWindowToMonths(rawWindow: string): number {
   const window = rawWindow.trim().toLowerCase();
@@ -100,6 +102,33 @@ export function createCostCommands(): Command {
         `unit_economics: cents_per_request=${payload.current_month.unit_economics.cents_per_request} request_utilization_ratio=${payload.current_month.unit_economics.request_utilization_ratio}\n`
       );
       process.stdout.write(`trailing_total_cents: ${billingUsage.total_cents}\n`);
+    });
+
+  cmd
+    .command('profiles')
+    .description('List local named cost profiles used by agent local profile/run')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const [policy, profiles] = await Promise.all([
+        readCostPolicy(layout.projectRoot),
+        listCostProfiles(layout.projectRoot)
+      ]);
+
+      if (options.json) {
+        writeJson({
+          default_profile: policy.default_profile,
+          profiles
+        });
+        return;
+      }
+
+      process.stdout.write(`default_profile: ${policy.default_profile}\n`);
+      for (const entry of profiles) {
+        process.stdout.write(
+          `${entry.is_default ? '*' : '-'} ${entry.name}\t${entry.profile.model_preference}\tbudget_tokens=${entry.profile.budget_tokens ?? 'n/a'}\tbudget_usd=${entry.profile.budget_usd ?? 'n/a'}\thard_stop=${String(entry.profile.hard_stop)}\n`
+        );
+      }
     });
 
   return cmd;

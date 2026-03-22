@@ -34,7 +34,10 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
-async function checkCommand(command: string, args = '--version'): Promise<{
+async function checkCommand(
+  command: string,
+  args = '--version'
+): Promise<{
   ok: boolean;
   detail: string;
 }> {
@@ -58,7 +61,10 @@ async function checkSupabaseCli(): Promise<{ ok: boolean; detail: string }> {
     };
   }
 
-  const npx = await checkCommand(process.platform === 'win32' ? 'npx.cmd' : 'npx', 'supabase --version');
+  const npx = await checkCommand(
+    process.platform === 'win32' ? 'npx.cmd' : 'npx',
+    'supabase --version'
+  );
   if (npx.ok) {
     return {
       ok: true,
@@ -86,7 +92,8 @@ async function checkDockerReady(): Promise<{ ok: boolean; detail: string }> {
   }
 
   const daemonInfo = await checkCommand('docker', 'info');
-  const daemonDetail = daemonInfo.detail.trim().length > 0 ? daemonInfo.detail : daemonVersion.detail;
+  const daemonDetail =
+    daemonInfo.detail.trim().length > 0 ? daemonInfo.detail : daemonVersion.detail;
 
   return {
     ok: false,
@@ -167,7 +174,8 @@ export async function runDoctor(options: {
     name: 'Secrets template',
     status: (await fileExists(secretsTemplate)) ? 'ok' : 'warn',
     detail: secretsTemplate,
-    remediation: 'Restore `.cad/secrets.example.json` so local providers can be configured consistently.'
+    remediation:
+      'Restore `.cad/secrets.example.json` so local providers can be configured consistently.'
   });
 
   const webEnvExample = path.join(options.projectRoot, 'cloud', 'apps', 'web', '.env.example');
@@ -195,7 +203,8 @@ export async function runDoctor(options: {
       name: 'Docker Desktop / engine',
       status: docker.ok ? 'ok' : 'fail',
       detail: docker.detail,
-      remediation: 'Install Docker Desktop and make sure the Docker engine is running before `cad local up`.'
+      remediation:
+        'Install Docker Desktop and make sure the Docker engine is running before `cad local up`.'
     });
 
     const supabase = await checkSupabaseCli();

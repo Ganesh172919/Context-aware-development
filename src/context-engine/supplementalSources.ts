@@ -47,16 +47,14 @@ const CODE_HOTSPOTS = [
     path: 'src/cad-sdk/contextProvider.ts',
     kind: 'code_file',
     title: 'SDK profiling and retrieval surface',
-    summary:
-      'Shared package-building and local-run profiling logic used by both the SDK and CLI.',
+    summary: 'Shared package-building and local-run profiling logic used by both the SDK and CLI.',
     keywords: ['sdk', 'profile', 'package', 'retrieval', 'trace', 'budget']
   },
   {
     path: 'src/cli/optimizeCommands.ts',
     kind: 'code_file',
     title: 'Optimize CLI workflows',
-    summary:
-      'Human and JSON reporting for run optimization, comparisons, and savings analysis.',
+    summary: 'Human and JSON reporting for run optimization, comparisons, and savings analysis.',
     keywords: ['optimize', 'report', 'compare', 'cli', 'savings']
   },
   {
@@ -68,10 +66,6 @@ const CODE_HOTSPOTS = [
     keywords: ['token', 'cost', 'cache', 'optimization', 'retrieval', 'guide']
   }
 ] as const;
-
-function toPosixPath(p: string): string {
-  return p.replaceAll('\\', '/');
-}
 
 function tokenize(text: string | undefined): string[] {
   if (!text) return [];
@@ -203,7 +197,9 @@ async function collectImportedSessionSources(
 
   for (const session of sessions.filter((item) => item.source_type !== 'contextos').slice(0, 4)) {
     const sessionTaskTokens = new Set(tokenize(session.requirement ?? session.title));
-    const sharedTaskKeywords = [...taskTokens].filter((token) => sessionTaskTokens.has(token)).length;
+    const sharedTaskKeywords = [...taskTokens].filter((token) =>
+      sessionTaskTokens.has(token)
+    ).length;
     const providerLabel = [session.provider, session.model].filter(Boolean).join(':');
     sources.push({
       id: `session:${session.id}`,

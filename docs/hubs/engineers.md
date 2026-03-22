@@ -21,18 +21,19 @@ Use this path for architecture, implementation surfaces, and verification workfl
 ## Primary Path (max 10 links)
 
 1. `docs/ARCHITECTURE.md`
-2. `docs/CLI_REFERENCE.md`
-3. `docs/API_REFERENCE.md`
-4. `docs/SCHEMA_REFERENCE.md`
-5. `docs/CONFIGURATION.md`
-6. `docs/DEVELOPER_GUIDE.md`
-7. `docs/CI_CD.md`
-8. `docs/REPRODUCIBILITY.md`
-9. `docs/VSCODE_EXTENSION.md`
-10. `docs/FILE_CATALOG.md`
+2. `docs/IMPLEMENTATION_DEEP_DIVE.md`
+3. `docs/CLI_REFERENCE.md`
+4. `docs/API_REFERENCE.md`
+5. `docs/SCHEMA_REFERENCE.md`
+6. `docs/CONFIGURATION.md`
+7. `docs/DEVELOPER_GUIDE.md`
+8. `docs/CI_CD.md`
+9. `docs/REPRODUCIBILITY.md`
+10. `docs/VSCODE_EXTENSION.md`
 
 ## Supplemental Navigation
 
+- `docs/handbook/README.md` - structured end-to-end handbook for setup, architecture, extension, testing, and deployment.
 - `docs/FILE_INVENTORY.md` (generated) - complete file index with editability status and summaries.
 
 ## Verification Commands

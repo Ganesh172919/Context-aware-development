@@ -3,7 +3,11 @@ import process from 'node:process';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { createCloudClient } from '../cloud/cloudClient.js';
 import { readCloudConfig, resolveCloudSetting } from '../runtime/cloudConfig.js';
-import { AgentSessionSchema, writeAgentSession, type AgentSession } from '../telemetry/agentSession.js';
+import {
+  AgentSessionSchema,
+  writeAgentSession,
+  type AgentSession
+} from '../telemetry/agentSession.js';
 
 export type DemoSeedResult = {
   ok: boolean;
@@ -85,10 +89,7 @@ function buildDemoSessions(now: string): AgentSession[] {
       savings_tokens: 1_700,
       savings_usd: 0.0068,
       top_waste_driver: 'System and planning overhead',
-      recommendations: [
-        'Stabilize the OpenAI prompt prefix',
-        'Trim oversized tool definitions'
-      ],
+      recommendations: ['Stabilize the OpenAI prompt prefix', 'Trim oversized tool definitions'],
       artifacts: [],
       metadata: { seeded: true }
     })

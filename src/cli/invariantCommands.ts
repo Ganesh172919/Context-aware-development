@@ -568,10 +568,15 @@ export async function collectInvariantCheckResults(options?: {
     const coverage = await auditComponentCoverage(payload.components, { repoRoot: projectRoot });
     const experimentalPrefixes = ['src/agent/kernel', 'src/daemon', 'src/labs', 'src/experimental'];
     const stableUnregistered = coverage.unregistered_modules.filter(
-      (modulePath) => !experimentalPrefixes.some((prefix) => modulePath === prefix || modulePath.startsWith(`${prefix}/`))
+      (modulePath) =>
+        !experimentalPrefixes.some(
+          (prefix) => modulePath === prefix || modulePath.startsWith(`${prefix}/`)
+        )
     );
     const experimentalUnregistered = coverage.unregistered_modules.filter((modulePath) =>
-      experimentalPrefixes.some((prefix) => modulePath === prefix || modulePath.startsWith(`${prefix}/`))
+      experimentalPrefixes.some(
+        (prefix) => modulePath === prefix || modulePath.startsWith(`${prefix}/`)
+      )
     );
     const strictCoverage = process.env.CAD_STRICT_COMPONENT_COVERAGE === '1';
     const hardFailures =

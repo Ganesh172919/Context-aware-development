@@ -402,7 +402,7 @@ export function registerContextPackageCommands(cmd: Command): void {
           throw new Error(`Invalid --layer ${options.layer}; expected 1..4`);
         }
         let budgetChars = parsePositiveIntOrThrow(options.budget, '--budget');
-        let budgetTokens = options.budgetTokens
+        const budgetTokens = options.budgetTokens
           ? parsePositiveIntOrThrow(options.budgetTokens, '--budget-tokens')
           : undefined;
         let maxUnits = parsePositiveIntOrThrow(options.maxUnits, '--max-units');

@@ -23,6 +23,9 @@ import {
   localStackStatePath,
   readLocalStackState,
   writeLocalStackState,
+  LocalStackBackendSchema,
+  type LocalStackBackend,
+  type LocalStackMode,
   type LocalStackProcess,
   type LocalStackState
 } from './stackState.js';
@@ -30,15 +33,19 @@ import { supabaseStart, supabaseStatus, supabaseStop, type SupabaseStatus } from
 
 export type LocalStackUpOptions = {
   projectRoot: string;
+  mode?: 'auto' | LocalStackMode;
   port?: number;
   resetSupabase?: boolean;
   startWorker?: boolean;
   startRunner?: boolean;
   installWebDeps?: boolean;
+  quietForeground?: boolean;
 };
 
 export type LocalStackUpResult = {
   ok: boolean;
+  mode: LocalStackMode;
+  backend: LocalStackBackend;
   web_url?: string;
   supabase?: SupabaseStatus;
   processes: LocalStackProcess[];
@@ -55,6 +62,8 @@ export type LocalStackDownResult = {
 
 export type LocalStackStatusResult = {
   ok: boolean;
+  mode: LocalStackMode;
+  backend: LocalStackBackend;
   web_url?: string;
   processes: Array<LocalStackProcess & { alive: boolean }>;
 };
@@ -71,6 +80,27 @@ function npmCommand(): string {
   return process.platform === 'win32' ? 'npm.cmd' : 'npm';
 }
 
+function resolveNpmInvocation(args: string[]): { command: string; args: string[] } {
+  const npmCli = path.join(
+    path.dirname(process.execPath),
+    'node_modules',
+    'npm',
+    'bin',
+    'npm-cli.js'
+  );
+  if (fsSync.existsSync(npmCli)) {
+    return {
+      command: process.execPath,
+      args: [npmCli, ...args]
+    };
+  }
+
+  return {
+    command: npmCommand(),
+    args
+  };
+}
+
 function randomToken(prefix = 'contextos_internal_'): string {
   return `${prefix}${randomBytes(24).toString('hex')}`;
 }
@@ -79,7 +109,7 @@ function resolveWebDir(projectRoot: string): string {
   return path.join(projectRoot, 'cloud', 'apps', 'web');
 }
 
-async function ensureWebDependencies(webDir: string): Promise<void> {
+async function ensureWebDependencies(webDir: string, quiet = false): Promise<void> {
   const nodeModules = path.join(webDir, 'node_modules');
   try {
     const stat = await fs.stat(nodeModules);
@@ -88,32 +118,100 @@ async function ensureWebDependencies(webDir: string): Promise<void> {
     // Install below.
   }
 
+  const invocation = resolveNpmInvocation(['install']);
+  await runForegroundCommand({
+    command: invocation.command,
+    args: invocation.args,
+    cwd: webDir,
+    label: 'npm install',
+    quiet
+  });
+}
+
+async function runForegroundCommand(options: {
+  command: string;
+  args: string[];
+  cwd: string;
+  env?: NodeJS.ProcessEnv;
+  label: string;
+  quiet?: boolean;
+}): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(npmCommand(), ['install'], {
-      cwd: webDir,
-      stdio: 'inherit',
+    let stdout = '';
+    let stderr = '';
+    const child = spawn(options.command, options.args, {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: options.quiet ? ['ignore', 'pipe', 'pipe'] : 'inherit',
       windowsHide: true
+    });
+    if (options.quiet) {
+      child.stdout?.on('data', (chunk) => {
+        stdout += chunk.toString();
+      });
+      child.stderr?.on('data', (chunk) => {
+        stderr += chunk.toString();
+      });
+    }
+    child.on('error', (error) => {
+      reject(new Error(`${options.label} failed to start: ${error.message}`));
     });
     child.on('close', (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`npm install failed (exit=${String(code ?? 1)})`));
+      else {
+        const captured = `${stderr}${stdout}`.trim();
+        reject(
+          new Error(
+            captured.length > 0
+              ? `${options.label} failed (exit=${String(code ?? 1)}): ${captured}`
+              : `${options.label} failed (exit=${String(code ?? 1)})`
+          )
+        );
+      }
     });
+  });
+}
+
+async function ensureWebPredev(webDir: string, quiet = false): Promise<void> {
+  const packageJsonPath = path.join(webDir, 'package.json');
+  try {
+    const raw = await fs.readFile(packageJsonPath, 'utf8');
+    const parsed = JSON.parse(raw) as { scripts?: Record<string, string> };
+    if (!parsed.scripts || typeof parsed.scripts.predev !== 'string') return;
+  } catch {
+    return;
+  }
+
+  const invocation = resolveNpmInvocation(['run', 'predev']);
+  await runForegroundCommand({
+    command: invocation.command,
+    args: invocation.args,
+    cwd: webDir,
+    label: 'npm run predev',
+    quiet
   });
 }
 
 async function writeWebEnvFile(options: {
   webDir: string;
   projectRoot: string;
-  supabase: SupabaseStatus;
+  backend: LocalStackBackend;
+  supabase?: SupabaseStatus;
+  webUrl: string;
   internalToken: string;
 }): Promise<string> {
   const envPath = path.join(options.webDir, '.env.local');
   const lines: string[] = [];
+  const supabaseUrl = options.supabase?.apiUrl ?? 'http://127.0.0.1:54321';
+  const anonKey = options.supabase?.anonKey ?? 'contextos-lite-anon-key';
+  const serviceRoleKey = options.supabase?.serviceRoleKey ?? 'contextos-lite-service-role-key';
   lines.push(`# Generated by cad local up at ${nowIso()}`);
-  lines.push('NEXT_PUBLIC_SUPABASE_URL=' + options.supabase.apiUrl);
-  lines.push('NEXT_PUBLIC_SUPABASE_ANON_KEY=' + options.supabase.anonKey);
-  lines.push('SUPABASE_SERVICE_ROLE_KEY=' + options.supabase.serviceRoleKey);
+  lines.push('NEXT_PUBLIC_SUPABASE_URL=' + supabaseUrl);
+  lines.push('NEXT_PUBLIC_SUPABASE_ANON_KEY=' + anonKey);
+  lines.push('SUPABASE_SERVICE_ROLE_KEY=' + serviceRoleKey);
+  lines.push('NEXT_PUBLIC_APP_URL=' + options.webUrl);
   lines.push('CONTEXTOS_DEV_MODE=1');
+  lines.push('CONTEXTOS_LOCAL_BACKEND=' + options.backend);
   lines.push('CONTEXTOS_DEV_ORG_ID=00000000-0000-0000-0000-000000000001');
   lines.push('CONTEXTOS_INTERNAL_API_TOKEN=' + options.internalToken);
   lines.push('CONTEXTOS_PROJECT_ROOT=' + options.projectRoot);
@@ -148,6 +246,30 @@ function resolveCadCliInvocation(projectRoot: string): { command: string; args: 
   throw new Error('Unable to resolve cad CLI entrypoint (missing dist build and tsx).');
 }
 
+function resolveWebDevInvocation(
+  projectRoot: string,
+  port: number
+): {
+  command: string;
+  args: string[];
+} {
+  const nextCandidates = [
+    path.join(projectRoot, 'cloud', 'apps', 'web', 'node_modules', 'next', 'dist', 'bin', 'next'),
+    path.join(projectRoot, 'node_modules', 'next', 'dist', 'bin', 'next')
+  ];
+
+  for (const candidate of nextCandidates) {
+    if (fsSync.existsSync(candidate)) {
+      return {
+        command: process.execPath,
+        args: [candidate, 'dev', '--port', String(port)]
+      };
+    }
+  }
+
+  return resolveNpmInvocation(['run', 'dev', '--', '--port', String(port)]);
+}
+
 async function spawnDetached(options: {
   name: string;
   command: string;
@@ -157,31 +279,34 @@ async function spawnDetached(options: {
   logPath: string;
 }): Promise<LocalStackProcess> {
   await fs.mkdir(path.dirname(options.logPath), { recursive: true });
-  const logStream = fsSync.createWriteStream(options.logPath, { flags: 'a' });
+  const logFd = fsSync.openSync(options.logPath, 'a');
+  try {
+    const child = spawn(options.command, options.args, {
+      cwd: options.cwd,
+      env: options.env,
+      detached: true,
+      windowsHide: true,
+      stdio: ['ignore', logFd, logFd]
+    });
 
-  const child = spawn(options.command, options.args, {
-    cwd: options.cwd,
-    env: options.env,
-    detached: true,
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
-  child.stdout?.pipe(logStream);
-  child.stderr?.pipe(logStream);
-  child.on('close', () => {
-    logStream.end();
-  });
+    const pid = await new Promise<number>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('spawn', () => resolve(child.pid ?? -1));
+    });
 
-  child.unref();
+    child.unref();
 
-  return {
-    name: options.name,
-    pid: child.pid ?? -1,
-    cwd: options.cwd,
-    command: [options.command, ...options.args].join(' '),
-    started_at: nowIso(),
-    log_path: options.logPath
-  };
+    return {
+      name: options.name,
+      pid,
+      cwd: options.cwd,
+      command: [options.command, ...options.args].join(' '),
+      started_at: nowIso(),
+      log_path: options.logPath
+    };
+  } finally {
+    fsSync.closeSync(logFd);
+  }
 }
 
 function defaultRunnerName(): string {
@@ -309,6 +434,10 @@ async function ensureCloudProjectLinked(options: {
     }
   }
 
+  if (!projectId) {
+    return { ok: false, error: 'Cloud project id was not returned by the local server.' };
+  }
+
   const current = await readCloudConfig({ projectRoot: options.projectRoot });
   const resolvedCloudUrl = current?.cloud_url?.trim() ?? null;
   const resolvedApiKey = current?.api_key?.trim() ?? null;
@@ -412,6 +541,10 @@ async function resolveSupabaseResetDecision(options: {
   return { reset: false, statePath, migrationsSha };
 }
 
+function backendFromMode(mode: LocalStackMode): LocalStackBackend {
+  return mode === 'lite' ? 'lite' : 'supabase';
+}
+
 export async function localStackUp(options: LocalStackUpOptions): Promise<LocalStackUpResult> {
   const projectRoot = options.projectRoot;
   const webDir = resolveWebDir(projectRoot);
@@ -419,16 +552,21 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
 
   const statePath = localStackStatePath(projectRoot);
   return await withFileLock(statePath, async () => {
+    const requestedMode: LocalStackMode = options.mode === 'lite' ? 'lite' : 'full';
+    const backend = backendFromMode(requestedMode);
     const port = options.port ?? 3000;
     const startWorker = options.startWorker ?? true;
     const startRunner = options.startRunner ?? true;
     const installWebDeps = options.installWebDeps ?? true;
+    const quietForeground = options.quietForeground ?? false;
 
     try {
       await fs.access(webDir);
     } catch {
       return {
         ok: false,
+        mode: requestedMode,
+        backend,
         processes: [],
         warnings,
         error: `Cloud web app not found at ${path.relative(projectRoot, webDir)}`
@@ -445,8 +583,11 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
           timeoutMs: 1500,
           intervalMs: 200
         });
-        if (healthy) {
-          const sb = await supabaseStatus({ projectRoot }).catch(() => null);
+        if (healthy && existing.mode === requestedMode) {
+          const sb =
+            existing.backend === 'supabase'
+              ? await supabaseStatus({ projectRoot }).catch(() => null)
+              : null;
           if (existing.web_url !== desiredWebUrl) {
             warnings.push(
               `Local stack already running at ${existing.web_url} (requested ${desiredWebUrl}).`
@@ -454,6 +595,8 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
           }
           return {
             ok: true,
+            mode: existing.mode,
+            backend: existing.backend,
             web_url: existing.web_url,
             ...(sb && sb.ok ? { supabase: sb.status } : {}),
             processes,
@@ -474,134 +617,201 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
       await writeLocalStackState(projectRoot, {
         schema_version: 1,
         updated_at: nowIso(),
+        mode: stale?.mode ?? requestedMode,
+        backend: stale?.backend ?? backendFromMode(stale?.mode ?? requestedMode),
         ...(stale?.web_url ? { web_url: stale.web_url } : {}),
         processes: []
       });
     }
 
-    const resetDecision = await resolveSupabaseResetDecision({
-      projectRoot,
-      forced: options.resetSupabase === true
-    });
-    const supabaseResult = await supabaseStart({
-      projectRoot,
-      reset: resetDecision.reset
-    });
-    if (!supabaseResult.ok) {
-      return { ok: false, processes: [], warnings, error: supabaseResult.error };
-    }
-    if (supabaseResult.resetApplied) {
-      await writeSupabaseLocalState(resetDecision.statePath, {
-        schema_version: 1,
-        initialized_at: nowIso(),
-        migrations_sha256: resetDecision.migrationsSha
+    let supabaseInfo: SupabaseStatus | undefined;
+    if (requestedMode === 'full') {
+      const resetDecision = await resolveSupabaseResetDecision({
+        projectRoot,
+        forced: options.resetSupabase === true
       });
-    } else {
-      const existing = await readSupabaseLocalState(resetDecision.statePath);
-      if (!existing) {
+      const supabaseResult = await supabaseStart({
+        projectRoot,
+        reset: resetDecision.reset
+      });
+      if (!supabaseResult.ok) {
+        return {
+          ok: false,
+          mode: requestedMode,
+          backend,
+          processes: [],
+          warnings,
+          error: supabaseResult.error
+        };
+      }
+      supabaseInfo = supabaseResult.status;
+      if (supabaseResult.resetApplied) {
         await writeSupabaseLocalState(resetDecision.statePath, {
           schema_version: 1,
           initialized_at: nowIso(),
           migrations_sha256: resetDecision.migrationsSha
         });
+      } else {
+        const existing = await readSupabaseLocalState(resetDecision.statePath);
+        if (!existing) {
+          await writeSupabaseLocalState(resetDecision.statePath, {
+            schema_version: 1,
+            initialized_at: nowIso(),
+            migrations_sha256: resetDecision.migrationsSha
+          });
+        }
       }
     }
 
     const internalToken = randomToken();
+    const webUrl = desiredWebUrl;
     await writeWebEnvFile({
       webDir,
       projectRoot,
-      supabase: supabaseResult.status,
+      backend,
+      ...(supabaseInfo ? { supabase: supabaseInfo } : {}),
+      webUrl,
       internalToken
     });
 
     if (installWebDeps) {
-      await ensureWebDependencies(webDir);
+      await ensureWebDependencies(webDir, quietForeground);
     }
+    await ensureWebPredev(webDir, quietForeground);
 
     const nextLogPath = path.join(projectRoot, '.cad', 'local', 'cloud-web.log');
-    const next = await spawnDetached({
-      name: 'cloud_web',
-      command: npmCommand(),
-      args: ['run', 'dev', '--', '--port', String(port)],
-      cwd: webDir,
-      env: {
-        ...process.env,
-        PORT: String(port),
-        CONTEXTOS_INTERNAL_API_TOKEN: internalToken
-      },
-      logPath: nextLogPath
-    });
+    const webInvocation = resolveWebDevInvocation(projectRoot, port);
+    let next: LocalStackProcess;
+    try {
+      next = await spawnDetached({
+        name: 'cloud_web',
+        command: webInvocation.command,
+        args: webInvocation.args,
+        cwd: webDir,
+        env: {
+          ...process.env,
+          PORT: String(port),
+          CONTEXTOS_INTERNAL_API_TOKEN: internalToken
+        },
+        logPath: nextLogPath
+      });
+    } catch (error) {
+      return {
+        ok: false,
+        mode: requestedMode,
+        backend,
+        processes: [],
+        warnings,
+        error:
+          'Failed to start cloud web process: ' +
+          (error instanceof Error ? error.message : String(error))
+      };
+    }
     if (next.pid <= 0) {
-      return { ok: false, processes: [], warnings, error: 'Failed to start cloud web process.' };
+      return {
+        ok: false,
+        mode: requestedMode,
+        backend,
+        processes: [],
+        warnings,
+        error: 'Failed to start cloud web process.'
+      };
     }
 
-    const webUrl = desiredWebUrl;
     const healthy = await waitForHttpOk(`${webUrl}/api/v1/ping`, { timeoutMs: 45_000 });
     if (!healthy) {
       await killProcessTree(next.pid, { cwd: projectRoot });
       return {
         ok: false,
+        mode: requestedMode,
+        backend,
         processes: [],
         warnings,
         error: `Cloud web did not become healthy at ${webUrl} within timeout.`
       };
     }
 
-    const linked = await ensureCloudProjectLinked({ projectRoot, webUrl });
-    if (!linked.ok) {
-      warnings.push(`Failed to link local Cloud project: ${linked.error}`);
-    }
-
     const processes: LocalStackProcess[] = [next];
-    if (startWorker) {
-      const workerLogPath = path.join(projectRoot, '.cad', 'local', 'cloud-worker.log');
-      const workerInvocation = resolveWorkerInvocation(projectRoot);
-      const worker = await spawnDetached({
-        name: 'cloud_worker',
-        command: workerInvocation.command,
-        args: workerInvocation.args,
-        cwd: projectRoot,
-        env: {
-          ...process.env,
-          CAD_LOCAL_WEB_URL: webUrl,
-          CONTEXTOS_INTERNAL_API_TOKEN: internalToken
-        },
-        logPath: workerLogPath
-      });
-      if (worker.pid > 0) processes.push(worker);
-      else warnings.push('Failed to start cloud worker loop.');
-      if (worker.pid > 0 && !(await verifyProcessStayedAlive(worker.pid))) {
-        warnings.push('Cloud worker exited during startup. Check .cad/local/cloud-worker.log.');
-      }
-    }
 
-    if (startRunner && linked.ok) {
-      const initialized = await ensureLocalRunnerInitialized({
-        projectRoot,
-        webUrl,
-        projectId: linked.projectId
-      });
-      if (!initialized.ok) {
-        warnings.push(`Failed to initialize local runner: ${initialized.error}`);
-      } else {
-        const runnerLogPath = path.join(projectRoot, '.cad', 'local', 'runner.log');
-        const cadInvocation = resolveCadCliInvocation(projectRoot);
-        const runner = await spawnDetached({
-          name: 'runner',
-          command: cadInvocation.command,
-          args: [...cadInvocation.args, 'runner', 'start'],
-          cwd: projectRoot,
-          env: {
-            ...process.env,
-            CAD_PROJECT_ROOT: projectRoot
-          },
-          logPath: runnerLogPath
+    if (requestedMode === 'full') {
+      const linked = await ensureCloudProjectLinked({ projectRoot, webUrl });
+      if (!linked.ok) {
+        warnings.push(`Failed to link local Cloud project: ${linked.error}`);
+      }
+
+      if (startWorker) {
+        const workerLogPath = path.join(projectRoot, '.cad', 'local', 'cloud-worker.log');
+        const workerInvocation = resolveWorkerInvocation(projectRoot);
+        let worker: LocalStackProcess | null = null;
+        try {
+          worker = await spawnDetached({
+            name: 'cloud_worker',
+            command: workerInvocation.command,
+            args: workerInvocation.args,
+            cwd: projectRoot,
+            env: {
+              ...process.env,
+              CAD_LOCAL_WEB_URL: webUrl,
+              CONTEXTOS_INTERNAL_API_TOKEN: internalToken
+            },
+            logPath: workerLogPath
+          });
+        } catch (error) {
+          warnings.push(
+            'Failed to start cloud worker loop: ' +
+              (error instanceof Error ? error.message : String(error))
+          );
+        }
+        if (worker && worker.pid > 0) processes.push(worker);
+        else if (!worker) {
+          // warning already recorded above
+        } else {
+          warnings.push('Failed to start cloud worker loop.');
+        }
+        if (worker && worker.pid > 0 && !(await verifyProcessStayedAlive(worker.pid))) {
+          warnings.push('Cloud worker exited during startup. Check .cad/local/cloud-worker.log.');
+        }
+      }
+
+      if (startRunner && linked.ok) {
+        const initialized = await ensureLocalRunnerInitialized({
+          projectRoot,
+          webUrl,
+          projectId: linked.projectId
         });
-        if (runner.pid > 0) processes.push(runner);
-        else warnings.push('Failed to start local runner daemon.');
-        if (runner.pid > 0 && !(await verifyProcessStayedAlive(runner.pid))) {
-          warnings.push('Runner exited during startup. Check .cad/local/runner.log.');
+        if (!initialized.ok) {
+          warnings.push(`Failed to initialize local runner: ${initialized.error}`);
+        } else {
+          const runnerLogPath = path.join(projectRoot, '.cad', 'local', 'runner.log');
+          const cadInvocation = resolveCadCliInvocation(projectRoot);
+          let runner: LocalStackProcess | null = null;
+          try {
+            runner = await spawnDetached({
+              name: 'runner',
+              command: cadInvocation.command,
+              args: [...cadInvocation.args, 'runner', 'start'],
+              cwd: projectRoot,
+              env: {
+                ...process.env,
+                CAD_PROJECT_ROOT: projectRoot
+              },
+              logPath: runnerLogPath
+            });
+          } catch (error) {
+            warnings.push(
+              'Failed to start local runner daemon: ' +
+                (error instanceof Error ? error.message : String(error))
+            );
+          }
+          if (runner && runner.pid > 0) processes.push(runner);
+          else if (!runner) {
+            // warning already recorded above
+          } else {
+            warnings.push('Failed to start local runner daemon.');
+          }
+          if (runner && runner.pid > 0 && !(await verifyProcessStayedAlive(runner.pid))) {
+            warnings.push('Runner exited during startup. Check .cad/local/runner.log.');
+          }
         }
       }
     }
@@ -609,6 +819,8 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
     const state: LocalStackState = {
       schema_version: 1,
       updated_at: nowIso(),
+      mode: requestedMode,
+      backend,
       web_url: webUrl,
       processes
     };
@@ -616,8 +828,10 @@ export async function localStackUp(options: LocalStackUpOptions): Promise<LocalS
 
     return {
       ok: true,
+      mode: requestedMode,
+      backend,
       web_url: webUrl,
-      supabase: supabaseResult.status,
+      ...(supabaseInfo ? { supabase: supabaseInfo } : {}),
       processes,
       warnings
     };
@@ -646,7 +860,7 @@ export async function localStackDown(options: {
       else warnings.push(`Failed to stop ${proc.name} pid=${proc.pid}`);
     }
 
-    if (options.stopSupabase ?? true) {
+    if ((options.stopSupabase ?? true) && current?.backend === 'supabase') {
       const stop = await supabaseStop({ projectRoot: options.projectRoot });
       if (!stop.ok) warnings.push(stop.error);
       else stopped.push('supabase');
@@ -655,6 +869,8 @@ export async function localStackDown(options: {
     const next: LocalStackState = {
       schema_version: 1,
       updated_at: nowIso(),
+      mode: current?.mode ?? 'full',
+      backend: current?.backend ?? 'supabase',
       web_url: current?.web_url,
       processes: []
     };
@@ -668,12 +884,16 @@ export async function localStackStatus(options: {
   projectRoot: string;
 }): Promise<LocalStackStatusResult> {
   const current = await readLocalStackState(options.projectRoot);
+  const mode = current?.mode ?? 'full';
+  const backend = LocalStackBackendSchema.parse(current?.backend ?? backendFromMode(mode));
   const processes = (current?.processes ?? []).map((entry) => ({
     ...entry,
     alive: isProcessAlive(entry.pid)
   }));
   return {
     ok: true,
+    mode,
+    backend,
     ...(current?.web_url ? { web_url: current.web_url } : {}),
     processes
   };

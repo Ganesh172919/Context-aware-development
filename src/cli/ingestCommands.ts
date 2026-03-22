@@ -9,6 +9,16 @@ import {
   type AgentSession
 } from '../telemetry/agentSession.js';
 
+function stripUtf8Bom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+async function readJsonFile(filePath: string): Promise<unknown> {
+  const raw = await fs.readFile(filePath, 'utf8');
+  return JSON.parse(stripUtf8Bom(raw)) as unknown;
+}
+import { upsertRecommendationsFromSession } from '../runtime/recommendationQueue.js';
+
 async function collectJsonFiles(inputPath: string): Promise<string[]> {
   const stat = await fs.stat(inputPath);
   if (stat.isFile()) return [inputPath];
@@ -32,13 +42,17 @@ export function createIngestCommands(): Command {
       const imported: AgentSession[] = [];
 
       for (const filePath of files) {
-        const raw = JSON.parse(await fs.readFile(filePath, 'utf8')) as unknown;
+        const raw = await readJsonFile(filePath);
         const session = createImportedAgentSession({
           raw,
           filePath,
           ...(options.source ? { sourceHint: options.source } : {})
         });
         await writeAgentSession(layout.projectRoot, session);
+        await upsertRecommendationsFromSession({
+          projectRoot: layout.projectRoot,
+          session
+        });
         imported.push(session);
       }
 

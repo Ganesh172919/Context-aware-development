@@ -11,14 +11,19 @@ import { CadAgent } from '../agent/agentFacade.js';
 import {
   appendRunEvent,
   LOCAL_RUN_ARTIFACT_KINDS,
+  refreshLocalRunStates,
+  refreshRunLifecycle,
   runDir,
-  writeRunCancelToken
+  requestRunCancel
 } from '../agent/runStore.js';
 import { applyPatchToGitRoot } from '../shared/gitApplyPatch.js';
 import { execShell } from '../local/exec.js';
 import { createGitWorktree, removeGitWorktree } from '../shared/gitWorktree.js';
 import { ContextProvider } from '../cad-sdk/contextProvider.js';
+import { resolveCostProfile } from '../runtime/costPolicy.js';
 import { color, renderBar, renderKeyValueRows, severityTone, toneByBudgetStatus } from './tty.js';
+
+type ValidationProfile = 'fast' | 'standard' | 'strict';
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
@@ -29,12 +34,53 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
-async function defaultValidationCommands(projectRoot: string): Promise<string[]> {
+async function readPackageScripts(projectRoot: string): Promise<Record<string, string>> {
+  try {
+    const raw = await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { scripts?: Record<string, string> };
+    return parsed.scripts ?? {};
+  } catch {
+    return {};
+  }
+}
+
+async function defaultValidationCommands(
+  projectRoot: string,
+  profile: ValidationProfile
+): Promise<string[]> {
   const commands: string[] = [];
-  if (await fileExists(path.join(projectRoot, 'package.json'))) commands.push('npm test');
-  if (await fileExists(path.join(projectRoot, 'dist', 'cli.js')))
-    commands.push('node dist/cli.js check');
+  const hasPackageJson = await fileExists(path.join(projectRoot, 'package.json'));
+  const hasDistCli = await fileExists(path.join(projectRoot, 'dist', 'cli.js'));
+  const scripts = hasPackageJson ? await readPackageScripts(projectRoot) : {};
+
+  if (profile === 'fast') {
+    if (hasDistCli) commands.push('node dist/cli.js check');
+    else if (typeof scripts.test === 'string') commands.push('npm test');
+  } else if (profile === 'strict') {
+    if (typeof scripts['local:verify'] === 'string') commands.push('npm run local:verify');
+    else {
+      if (typeof scripts.build === 'string') commands.push('npm run build');
+      if (hasDistCli) {
+        commands.push('node dist/cli.js check');
+        commands.push('node dist/cli.js inv check');
+      }
+      if (typeof scripts.test === 'string') commands.push('npm test');
+    }
+  } else {
+    if (hasDistCli) commands.push('node dist/cli.js check');
+    if (typeof scripts.test === 'string') commands.push('npm test');
+    if (hasDistCli) commands.push('node dist/cli.js inv check');
+  }
+
   return commands.length > 0 ? commands : ['npm test'];
+}
+
+function parseValidationProfile(value: string | undefined): ValidationProfile {
+  const normalized = value?.trim().toLowerCase() ?? 'fast';
+  if (normalized === 'fast' || normalized === 'standard' || normalized === 'strict') {
+    return normalized;
+  }
+  throw new Error('Invalid --validation-profile, expected fast|standard|strict');
 }
 
 async function tryLinkNodeModules(repoRoot: string, workspaceRoot: string): Promise<void> {
@@ -143,7 +189,7 @@ async function applyLocalRunPatch(options: {
   const commands =
     summary?.validation?.commands && summary.validation.commands.length > 0
       ? summary.validation.commands
-      : await defaultValidationCommands(options.projectRoot);
+      : await defaultValidationCommands(options.projectRoot, 'standard');
 
   for (const command of commands) {
     const res = await execShell(command, {
@@ -213,11 +259,7 @@ export function createAgentCommands(): Command {
     .option('--apply', 'Apply patch.diff to the project root', false)
     .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
     .option('--model <name>', 'Model name override')
-    .option(
-      '--model-preference <pref>',
-      'Model routing preference: balanced|quality|cost',
-      'balanced'
-    )
+    .option('--model-preference <pref>', 'Model routing preference: balanced|quality|cost')
     .option('--json', 'Output as JSON')
     .action(
       async (options: {
@@ -291,16 +333,14 @@ export function createAgentCommands(): Command {
     .command('profile')
     .description('Forecast token usage, cost, and optimization guidance before running')
     .requiredOption('--requirement <text>', 'High-level requirement')
+    .option('--validation-profile <profile>', 'Validation profile: fast|standard|strict', 'fast')
     .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
     .option('--model <name>', 'Model name override')
-    .option(
-      '--model-preference <pref>',
-      'Model routing preference: balanced|quality|cost',
-      'balanced'
-    )
+    .option('--model-preference <pref>', 'Model routing preference: balanced|quality|cost')
     .option('--budget-tokens <n>', 'Hard token budget', (value) => Number(value))
     .option('--budget-usd <n>', 'Hard USD budget', (value) => Number(value))
     .option('--max-context-units <n>', 'Cap context package size', (value) => Number(value))
+    .option('--cost-profile <name>', 'Apply a named cost policy profile (safe|balanced|lean)')
     .option('--json', 'Output as JSON')
     .action(
       async (options: {
@@ -308,9 +348,11 @@ export function createAgentCommands(): Command {
         provider?: string;
         model?: string;
         modelPreference?: string;
+        validationProfile?: string;
         budgetTokens?: number;
         budgetUsd?: number;
         maxContextUnits?: number;
+        costProfile?: string;
         json?: boolean;
       }) => {
         const layout = await resolveProjectLayout();
@@ -328,19 +370,29 @@ export function createAgentCommands(): Command {
           options.maxContextUnits,
           '--max-context-units'
         );
+        const validationProfile = parseValidationProfile(options.validationProfile);
+        const resolvedCostProfile = options.costProfile
+          ? await resolveCostProfile(layout.projectRoot, options.costProfile)
+          : null;
+        if (options.costProfile && !resolvedCostProfile) {
+          throw new Error(`Unknown --cost-profile ${options.costProfile}`);
+        }
         const profile = await provider.profileLocalRun({
           task: options.requirement.trim(),
           ...(providerRaw
             ? { provider: providerRaw as 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock' }
             : {}),
           ...(options.model ? { model: options.model.trim() } : {}),
-          modelPreference: (options.modelPreference ?? 'balanced') as
-            | 'balanced'
-            | 'quality'
-            | 'cost',
+          ...(options.modelPreference
+            ? {
+                modelPreference: options.modelPreference as 'balanced' | 'quality' | 'cost'
+              }
+            : {}),
           ...(budgetTokens !== undefined ? { budgetTokens } : {}),
           ...(budgetUsd !== undefined ? { budgetUsd } : {}),
-          ...(maxContextUnits !== undefined ? { maxUnits: maxContextUnits } : {})
+          ...(maxContextUnits !== undefined ? { maxUnits: maxContextUnits } : {}),
+          ...(options.costProfile ? { costProfile: options.costProfile } : {}),
+          validation: await defaultValidationCommands(layout.projectRoot, validationProfile)
         });
 
         if (options.json) {
@@ -351,6 +403,8 @@ export function createAgentCommands(): Command {
         process.stdout.write(`${color('Local Run Profile', 'bold')}\n`);
         process.stdout.write(
           `${renderKeyValueRows([
+            ['cost_profile', resolvedCostProfile?.name ?? '(direct flags/defaults)'],
+            ['validation_profile', validationProfile],
             ['model', `${profile.llm.provider ?? 'auto'}:${profile.llm.model}`],
             ['strategy', profile.retrieval.strategy],
             ['selected_units', String(profile.retrieval.selected_units)],
@@ -400,6 +454,7 @@ export function createAgentCommands(): Command {
     .description('Execute a local agent run against the current repository')
     .requiredOption('--requirement <text>', 'High-level requirement')
     .option('--mode <mode>', 'Workspace mode: staged|inplace', 'staged')
+    .option('--validation-profile <profile>', 'Validation profile: fast|standard|strict', 'fast')
     .option('--apply', 'Apply patch.diff to the project root (requires clean git status)', false)
     .option('--yes', 'Skip apply confirmation prompt (only meaningful with --apply)', false)
     .option('--keep-worktree', 'Keep staged git worktree for debugging', false)
@@ -412,15 +467,15 @@ export function createAgentCommands(): Command {
     .option('--budget-tokens <n>', 'Hard token budget', (value) => Number(value))
     .option('--budget-usd <n>', 'Hard USD budget', (value) => Number(value))
     .option('--max-context-units <n>', 'Cap context package size', (value) => Number(value))
+    .option('--cost-profile <name>', 'Apply a named cost policy profile (safe|balanced|lean)')
+    .option('--timeout-seconds <n>', 'Stop the run if it exceeds the timeout', (value) =>
+      Number(value)
+    )
     .option('--emit-trace', 'Include the run trace in JSON output', false)
     .option('--no-analytics', 'Disable local task session/productivity telemetry')
     .option('--provider <name>', 'LLM provider: openai|anthropic|gemini|ollama|mock')
     .option('--model <name>', 'Model name override')
-    .option(
-      '--model-preference <pref>',
-      'Model routing preference: balanced|quality|cost',
-      'balanced'
-    )
+    .option('--model-preference <pref>', 'Model routing preference: balanced|quality|cost')
     .option('--json', 'Output as JSON')
     .action(
       async (options: {
@@ -430,10 +485,13 @@ export function createAgentCommands(): Command {
         yes?: boolean;
         keepWorktree?: boolean;
         validate?: boolean;
+        validationProfile?: string;
         validation: string[];
         budgetTokens?: number;
         budgetUsd?: number;
         maxContextUnits?: number;
+        costProfile?: string;
+        timeoutSeconds?: number;
         emitTrace?: boolean;
         analytics?: boolean;
         provider?: string;
@@ -458,12 +516,18 @@ export function createAgentCommands(): Command {
         const yes = options.yes ?? false;
         const keepWorktree = options.keepWorktree ?? false;
         const validate = options.validate ?? true;
+        const validationProfile = parseValidationProfile(options.validationProfile);
         const budgetTokens = parsePositiveIntOption(options.budgetTokens, '--budget-tokens');
         const budgetUsd = parsePositiveNumberOption(options.budgetUsd, '--budget-usd');
         const maxContextUnits = parsePositiveIntOption(
           options.maxContextUnits,
           '--max-context-units'
         );
+        const timeoutSeconds = parsePositiveIntOption(options.timeoutSeconds, '--timeout-seconds');
+        if (options.costProfile) {
+          const profile = await resolveCostProfile(layout.projectRoot, options.costProfile);
+          if (!profile) throw new Error(`Unknown --cost-profile ${options.costProfile}`);
+        }
         const emitTrace = options.emitTrace ?? false;
         const analytics = options.analytics ?? true;
 
@@ -491,19 +555,23 @@ export function createAgentCommands(): Command {
           mode: mode as 'staged' | 'inplace',
           keepWorktree,
           validate,
+          validationProfile,
           analytics,
+          ...(timeoutSeconds !== undefined ? { timeoutSeconds } : {}),
           ...(options.validation.length > 0 ? { validation: options.validation } : {}),
           ...(budgetTokens !== undefined ? { budgetTokens } : {}),
           ...(budgetUsd !== undefined ? { budgetUsd } : {}),
           ...(maxContextUnits !== undefined ? { maxContextUnits } : {}),
+          ...(options.costProfile ? { costProfile: options.costProfile } : {}),
           ...(providerRaw
             ? { provider: providerRaw as 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock' }
             : {}),
           ...(options.model ? { model: options.model.trim() } : {}),
-          modelPreference: (options.modelPreference ?? 'balanced') as
-            | 'balanced'
-            | 'quality'
-            | 'cost'
+          ...(options.modelPreference
+            ? {
+                modelPreference: options.modelPreference as 'balanced' | 'quality' | 'cost'
+              }
+            : {})
         });
 
         const payload = {
@@ -550,6 +618,7 @@ export function createAgentCommands(): Command {
     .option('--json', 'Output as JSON')
     .action(async (options: { limit: number; json?: boolean }) => {
       const layout = await resolveProjectLayout();
+      await refreshLocalRunStates(layout.projectRoot);
       const runs = (await listLocalRuns(layout.projectRoot)).slice(0, Math.max(1, options.limit));
       if (options.json) {
         writeJson({ runs });
@@ -569,9 +638,11 @@ export function createAgentCommands(): Command {
     .option('--json', 'Output as JSON')
     .action(async (options: { id: string; json?: boolean }) => {
       const layout = await resolveProjectLayout();
-      const summary = await readRunSummary(layout.projectRoot, options.id.trim());
+      const runId = options.id.trim();
+      await refreshRunLifecycle(layout.projectRoot, runId);
+      const summary = await readRunSummary(layout.projectRoot, runId);
       if (!summary) {
-        throw new Error(`Run not found: ${options.id.trim()}`);
+        throw new Error(`Run not found: ${runId}`);
       }
       if (options.json) {
         writeJson({ run: summary });
@@ -583,6 +654,41 @@ export function createAgentCommands(): Command {
     });
 
   local
+    .command('status')
+    .description('Refresh lifecycle state and show one run or the recent queue')
+    .option('--id <runId>', 'Local run id')
+    .option('--limit <n>', 'Maximum runs when --id is omitted', (value) => Number(value), 10)
+    .option('--json', 'Output as JSON')
+    .action(async (options: { id?: string; limit: number; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      if (options.id) {
+        const runId = options.id.trim();
+        const refreshed = await refreshRunLifecycle(layout.projectRoot, runId);
+        if (!refreshed) throw new Error(`Run not found: ${runId}`);
+        if (options.json) {
+          writeJson({ run: refreshed });
+          return;
+        }
+        process.stdout.write(
+          `id: ${refreshed.id}\nstatus: ${refreshed.status}\nupdated_at: ${refreshed.updated_at}\nvalidation_profile: ${refreshed.execution?.validation_profile ?? 'n/a'}\ntimeout_seconds: ${refreshed.execution?.timeout_seconds ?? 'n/a'}\n`
+        );
+        return;
+      }
+
+      await refreshLocalRunStates(layout.projectRoot);
+      const runs = (await listLocalRuns(layout.projectRoot)).slice(0, Math.max(1, options.limit));
+      if (options.json) {
+        writeJson({ runs });
+        return;
+      }
+      for (const run of runs) {
+        process.stdout.write(
+          `${run.id}\t${run.status}\t${run.execution?.validation_profile ?? 'n/a'}\t${run.updated_at}\t${run.requirement}\n`
+        );
+      }
+    });
+
+  local
     .command('cancel')
     .description('Cancel a local run by writing a cancel token (best-effort)')
     .requiredOption('--id <runId>', 'Local run id')
@@ -590,13 +696,58 @@ export function createAgentCommands(): Command {
     .action(async (options: { id: string; json?: boolean }) => {
       const layout = await resolveProjectLayout();
       const runId = options.id.trim();
-      await writeRunCancelToken(layout.projectRoot, runId);
-      const payload = { ok: true, run_id: runId };
+      const updated = await requestRunCancel(layout.projectRoot, runId);
+      const payload = { ok: true, run_id: runId, ...(updated ? { run: updated } : {}) };
       if (options.json) {
         writeJson(payload);
         return;
       }
       process.stdout.write(`Canceled ${runId}\n`);
+    });
+
+  local
+    .command('retry')
+    .description('Create a fresh run using the prior run configuration')
+    .requiredOption('--id <runId>', 'Local run id to retry')
+    .option('--json', 'Output as JSON')
+    .action(async (options: { id: string; json?: boolean }) => {
+      const layout = await resolveProjectLayout();
+      const prior = await readRunSummary(layout.projectRoot, options.id.trim());
+      if (!prior) throw new Error(`Run not found: ${options.id.trim()}`);
+
+      const provider = prior.llm?.provider;
+      const model = prior.llm?.model;
+      const retried = await runLocalAgent({
+        projectRoot: layout.projectRoot,
+        requirement: prior.requirement,
+        retryOfRunId: prior.id,
+        mode: prior.execution?.mode ?? 'staged',
+        validationProfile: prior.execution?.validation_profile ?? 'fast',
+        ...(prior.execution?.timeout_seconds
+          ? { timeoutSeconds: prior.execution.timeout_seconds }
+          : {}),
+        ...(prior.execution?.cost_profile ? { costProfile: prior.execution.cost_profile } : {}),
+        ...(provider
+          ? { provider: provider as 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'mock' }
+          : {}),
+        ...(model ? { model } : {})
+      });
+      const payload = {
+        ok: retried.ok,
+        run_id: retried.runId,
+        run_dir: retried.runDir,
+        summary: retried.summary,
+        retried_from: prior.id
+      };
+      if (options.json) {
+        writeJson(payload);
+        if (!payload.ok) process.exitCode = 1;
+        return;
+      }
+      process.stdout.write(
+        `run_id: ${payload.run_id}\nstatus: ${payload.summary.status}\nretried_from: ${payload.retried_from}\n`
+      );
+      if (!payload.ok) process.exitCode = 1;
     });
 
   local
@@ -782,7 +933,7 @@ export function createAgentCommands(): Command {
             const commands =
               summary.validation?.commands && summary.validation.commands.length > 0
                 ? summary.validation.commands
-                : await defaultValidationCommands(created.workspaceRoot);
+                : await defaultValidationCommands(created.workspaceRoot, 'standard');
 
             for (const command of commands) {
               const res = await execShell(command, {

@@ -701,8 +701,8 @@ Commands:
   demo                     Seed disposable sample data for localhost demos
   ingest [options]         Import external agent-session telemetry into
                            .cad/telemetry/
-  ui [options]             Launch a terminal dashboard for budgets, traces,
-                           sessions, and local stack health
+  ui [options]             Launch a terminal dashboard for budgets, retrieval,
+                           queue triage, and local stack health
   check [options]          Shortcut for `cad inv check`
   help [command]           display help for command
 ```
@@ -1543,7 +1543,10 @@ Commands:
   run [options]       Execute a local agent run against the current repository
   list [options]      List local agent runs
   get [options]       Get a local run summary
+  status [options]    Refresh lifecycle state and show one run or the recent
+                      queue
   cancel [options]    Cancel a local run by writing a cancel token (best-effort)
+  retry [options]     Create a fresh run using the prior run configuration
   artifact [options]  Read a local run artifact from .cad/runs/<runId>
   diff [options]      Print patch.diff for a local run
   apply [options]     Apply patch.diff from a local run to the project root
@@ -1563,16 +1566,21 @@ Usage: cad agent local profile [options]
 Forecast token usage, cost, and optimization guidance before running
 
 Options:
-  --requirement <text>       High-level requirement
-  --provider <name>          LLM provider: openai|anthropic|gemini|ollama|mock
-  --model <name>             Model name override
-  --model-preference <pref>  Model routing preference: balanced|quality|cost
-                             (default: "balanced")
-  --budget-tokens <n>        Hard token budget
-  --budget-usd <n>           Hard USD budget
-  --max-context-units <n>    Cap context package size
-  --json                     Output as JSON
-  -h, --help                 display help for command
+  --requirement <text>            High-level requirement
+  --validation-profile <profile>  Validation profile: fast|standard|strict
+                                  (default: "fast")
+  --provider <name>               LLM provider:
+                                  openai|anthropic|gemini|ollama|mock
+  --model <name>                  Model name override
+  --model-preference <pref>       Model routing preference:
+                                  balanced|quality|cost
+  --budget-tokens <n>             Hard token budget
+  --budget-usd <n>                Hard USD budget
+  --max-context-units <n>         Cap context package size
+  --cost-profile <name>           Apply a named cost policy profile
+                                  (safe|balanced|lean)
+  --json                          Output as JSON
+  -h, --help                      display help for command
 ```
 
 ### Help: agent local run
@@ -1585,29 +1593,38 @@ Usage: cad agent local run [options]
 Execute a local agent run against the current repository
 
 Options:
-  --requirement <text>       High-level requirement
-  --mode <mode>              Workspace mode: staged|inplace (default: "staged")
-  --apply                    Apply patch.diff to the project root (requires
-                             clean git status) (default: false)
-  --yes                      Skip apply confirmation prompt (only meaningful
-                             with --apply) (default: false)
-  --keep-worktree            Keep staged git worktree for debugging (default:
-                             false)
-  --no-validate              Skip validation commands in the workspace
-  --validation <cmd...>      Validation commands override (replaces defaults).
-                             Example: --validation "npm test" (default: [])
-  --budget-tokens <n>        Hard token budget
-  --budget-usd <n>           Hard USD budget
-  --max-context-units <n>    Cap context package size
-  --emit-trace               Include the run trace in JSON output (default:
-                             false)
-  --no-analytics             Disable local task session/productivity telemetry
-  --provider <name>          LLM provider: openai|anthropic|gemini|ollama|mock
-  --model <name>             Model name override
-  --model-preference <pref>  Model routing preference: balanced|quality|cost
-                             (default: "balanced")
-  --json                     Output as JSON
-  -h, --help                 display help for command
+  --requirement <text>            High-level requirement
+  --mode <mode>                   Workspace mode: staged|inplace (default:
+                                  "staged")
+  --validation-profile <profile>  Validation profile: fast|standard|strict
+                                  (default: "fast")
+  --apply                         Apply patch.diff to the project root (requires
+                                  clean git status) (default: false)
+  --yes                           Skip apply confirmation prompt (only
+                                  meaningful with --apply) (default: false)
+  --keep-worktree                 Keep staged git worktree for debugging
+                                  (default: false)
+  --no-validate                   Skip validation commands in the workspace
+  --validation <cmd...>           Validation commands override (replaces
+                                  defaults). Example: --validation "npm test"
+                                  (default: [])
+  --budget-tokens <n>             Hard token budget
+  --budget-usd <n>                Hard USD budget
+  --max-context-units <n>         Cap context package size
+  --cost-profile <name>           Apply a named cost policy profile
+                                  (safe|balanced|lean)
+  --timeout-seconds <n>           Stop the run if it exceeds the timeout
+  --emit-trace                    Include the run trace in JSON output (default:
+                                  false)
+  --no-analytics                  Disable local task session/productivity
+                                  telemetry
+  --provider <name>               LLM provider:
+                                  openai|anthropic|gemini|ollama|mock
+  --model <name>                  Model name override
+  --model-preference <pref>       Model routing preference:
+                                  balanced|quality|cost
+  --json                          Output as JSON
+  -h, --help                      display help for command
 ```
 
 ### Help: agent local artifact
@@ -1766,11 +1783,27 @@ Usage: cad cost [options] [command]
 Cost, usage, and unit-economics snapshots
 
 Options:
-  -h, --help        display help for command
+  -h, --help          display help for command
 
 Commands:
-  report [options]  Generate a cost report from usage + billing ledgers
-  help [command]    display help for command
+  report [options]    Generate a cost report from usage + billing ledgers
+  profiles [options]  List local named cost profiles used by agent local
+                      profile/run
+  help [command]      display help for command
+```
+
+### Help: cost profiles
+
+Command: `cad cost profiles --help`
+
+```text
+Usage: cad cost profiles [options]
+
+List local named cost profiles used by agent local profile/run
+
+Options:
+  --json      Output as JSON
+  -h, --help  display help for command
 ```
 
 ### Help: optimize
@@ -1789,6 +1822,7 @@ Options:
 Commands:
   report [options]   Read the optimization report for a local agent run
   compare [options]  Compare two local runs or imported sessions
+  queue              Manage persisted token optimization recommendations
   help [command]     display help for command
 ```
 
@@ -1821,6 +1855,71 @@ Options:
   --after <id>   Candidate run/session id
   --json         Output as JSON
   -h, --help     display help for command
+```
+
+### Help: optimize queue
+
+Command: `cad optimize queue --help`
+
+```text
+Usage: cad optimize queue [options] [command]
+
+Manage persisted token optimization recommendations
+
+Options:
+  -h, --help         display help for command
+
+Commands:
+  list [options]     List saved recommendations from local runs and imported
+                     sessions
+  accept [options]   Mark a recommendation as accepted
+  dismiss [options]  Dismiss a recommendation from the active queue
+  help [command]     display help for command
+```
+
+### Help: optimize queue list
+
+Command: `cad optimize queue list --help`
+
+```text
+Usage: cad optimize queue list [options]
+
+List saved recommendations from local runs and imported sessions
+
+Options:
+  --status <status>  Filter by status: open|accepted|dismissed
+  --json             Output as JSON
+  -h, --help         display help for command
+```
+
+### Help: optimize queue accept
+
+Command: `cad optimize queue accept --help`
+
+```text
+Usage: cad optimize queue accept [options]
+
+Mark a recommendation as accepted
+
+Options:
+  --id <id>   Recommendation id
+  --json      Output as JSON
+  -h, --help  display help for command
+```
+
+### Help: optimize queue dismiss
+
+Command: `cad optimize queue dismiss --help`
+
+```text
+Usage: cad optimize queue dismiss [options]
+
+Dismiss a recommendation from the active queue
+
+Options:
+  --id <id>   Recommendation id
+  --json      Output as JSON
+  -h, --help  display help for command
 ```
 
 ### Help: workflow
@@ -1858,8 +1957,8 @@ Options:
   -h, --help        display help for command
 
 Commands:
-  up [options]      Start local Cloud dev stack (Supabase + web + worker) and
-                    link this repo
+  up [options]      Start the local ContextOS stack in lite mode or full Cloud
+                    mode
   down [options]    Stop local Cloud dev processes and Supabase
   status [options]  Show local stack process status
   help [command]    display help for command
@@ -1872,10 +1971,12 @@ Command: `cad local up --help`
 ```text
 Usage: cad local up [options]
 
-Start local Cloud dev stack (Supabase + web + worker) and link this repo
+Start the local ContextOS stack in lite mode or full Cloud mode
 
 Options:
   --port <n>             Port for Cloud web (default: 3000) (default: 3000)
+  --lite                 Force lite mode (web only, no Docker/Supabase)
+  --full                 Force full mode (Supabase + web + worker + runner)
   --reset-supabase       Run `supabase db reset` after start (destructive)
                          (default: false)
   --no-worker            Do not start local worker loop
@@ -2047,11 +2148,15 @@ Command: `cad ui --help`
 ```text
 Usage: cad ui [options]
 
-Launch a terminal dashboard for budgets, traces, sessions, and local stack
-health
+Launch a terminal dashboard for budgets, retrieval, queue triage, and local
+stack health
 
 Options:
   --id <runId>         Focus on a specific local run id
+  --pane <name>        Initial pane:
+                       overview|retrieval|waste|queue|sessions|artifacts|history|stack
+  --interactive        Force interactive terminal mode
+  --once               Render once and exit
   --watch              Refresh until interrupted
   --refresh <seconds>  Refresh interval when --watch is enabled (default: 2)
   -h, --help           display help for command

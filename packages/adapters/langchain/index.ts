@@ -3,10 +3,6 @@ import { BaseDocumentLoader } from '@langchain/core/document_loaders/base';
 import { Document } from '@langchain/core/documents';
 import { ContextProvider } from 'context-aware-development';
 
-/**
- * ContextOSTool
- * Exposes ContextOS `ContextProvider.buildPackage` as a LangChain Tool.
- */
 export class ContextOSTool extends Tool {
   name = 'contextos_search';
   description =
@@ -29,10 +25,6 @@ export class ContextOSTool extends Tool {
   }
 }
 
-/**
- * ContextOSLoader
- * Exposes ContextOS `ContextGraph` as a LangChain DocumentLoader.
- */
 export class ContextOSLoader extends BaseDocumentLoader {
   constructor(private contextProvider: ContextProvider) {
     super();

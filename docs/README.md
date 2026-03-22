@@ -34,12 +34,19 @@ Start here for audience-specific paths:
 ## Read Me First
 
 1. `docs/ARCHITECTURE.md` - system overview, deterministic data flows, module boundaries.
-2. `docs/CLI_REFERENCE.md` - complete `cad` CLI reference with generated help snapshots.
-3. `docs/SCHEMA_REFERENCE.md` - canonical data model and storage formats.
-4. `docs/API_REFERENCE.md` - SDK surface and generated export inventory.
-5. `docs/DEVELOPER_GUIDE.md` - dev setup, workflow, extension development.
-6. `docs/CONFIGURATION.md` - runtime/configuration controls and profile settings.
-7. `docs/THEORY_OVERVIEW.md` - research concepts and protocol framing.
+2. `docs/IMPLEMENTATION_DEEP_DIVE.md` - code-level walkthrough of CLI composition, runtime state, retrieval flow, and local run artifacts.
+3. `docs/CLI_REFERENCE.md` - complete `cad` CLI reference with generated help snapshots.
+4. `docs/SCHEMA_REFERENCE.md` - canonical data model and storage formats.
+5. `docs/API_REFERENCE.md` - SDK surface and generated export inventory.
+6. `docs/DEVELOPER_GUIDE.md` - dev setup, workflow, extension development.
+7. `docs/CONFIGURATION.md` - runtime/configuration controls and profile settings.
+8. `docs/THEORY_OVERVIEW.md` - research concepts and protocol framing.
+
+## Comprehensive Handbook
+
+For a structured, multi-file walkthrough that covers setup, architecture, modules, workflows, testing, deployment, troubleshooting, and roadmap, start with:
+
+- `docs/handbook/README.md`
 
 ## Reproducibility and Research
 
@@ -54,6 +61,7 @@ Start here for audience-specific paths:
 ## Productization and Governance
 
 - `docs/QUALITY_REVIEW.md` - quality assessment and implementation status.
+- `docs/NEXT_GEN_PRODUCT_PLAN.md` - launch-oriented product plan based on the 2026-03-22 repo audit.
 - `docs/ROADMAP.md` - product and research roadmap, risks, ethics, compliance.
 - `docs/BENCHMARKING.md` - benchmarking procedures using `cad perf bench`.
 - `docs/DEPLOYMENT.md` - release surfaces and packaging strategy.
@@ -79,6 +87,8 @@ Validated and runnable examples:
 ## Repository Navigation (Recommended)
 
 - `docs/REPO_TOUR.md` - narrative repo walkthrough.
+- `docs/IMPLEMENTATION_DEEP_DIVE.md` - detailed engineering map of entrypoints, runtime artifacts, and extension points.
+- `docs/handbook/README.md` - guided handbook covering the project end to end for contributors and integrators.
 - `docs/FILE_CATALOG.md` - path-level reference plus safe editing rules.
 - `docs/FILE_INVENTORY.md` - generated repo-wide index of files (editability status + summaries).
 - `docs/THEORY_TO_PRACTICE.md` - research concepts mapped to `cad` workflows.

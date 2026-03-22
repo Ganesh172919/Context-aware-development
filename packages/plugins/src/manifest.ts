@@ -105,8 +105,8 @@ export interface ValidationResult {
   manifest?: PluginManifest;
 }
 
-const MAX_ARTIFACT_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
-const MAX_MANIFEST_SIZE_BYTES = 64 * 1024; // 64 KB
+const MAX_ARTIFACT_SIZE_BYTES = 50 * 1024 * 1024;
+const MAX_MANIFEST_SIZE_BYTES = 64 * 1024;
 
 export function validatePluginManifest(
   rawManifest: unknown,

@@ -7,15 +7,15 @@
     "node": ">=20"
   },
   "scripts": {
-    "predev": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
+    "predev": "node ../../../scripts/run-tsc.mjs -p ../../../packages/plugins/tsconfig.json && node ../../../scripts/run-tsc.mjs -p ../../../packages/contracts/tsconfig.json",
     "dev": "next dev",
-    "prebuild": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
+    "prebuild": "node ../../../scripts/run-tsc.mjs -p ../../../packages/plugins/tsconfig.json && node ../../../scripts/run-tsc.mjs -p ../../../packages/contracts/tsconfig.json",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "pretypecheck": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "npx tsc -p ../../../packages/plugins/tsconfig.json && npx tsc -p ../../../packages/contracts/tsconfig.json",
+    "pretypecheck": "node ../../../scripts/run-tsc.mjs -p ../../../packages/plugins/tsconfig.json && node ../../../scripts/run-tsc.mjs -p ../../../packages/contracts/tsconfig.json",
+    "typecheck": "node ../../../scripts/run-tsc.mjs -p tsconfig.json --noEmit",
+    "pretest": "node ../../../scripts/run-tsc.mjs -p ../../../packages/plugins/tsconfig.json && node ../../../scripts/run-tsc.mjs -p ../../../packages/contracts/tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
@@ -23,7 +23,6 @@
     "@contextos/plugins": "file:../../../packages/plugins",
     "@supabase/ssr": "^0.6.1",
     "@supabase/supabase-js": "^2.56.0",
-    "context-aware-development": "file:../../..",
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -34,6 +33,7 @@
     "@types/node": "^22.13.4",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
+    "eslint-config-next": "^15.5.14",
     "typescript": "^5.8.2",
     "vitest": "^3.2.4"
   }

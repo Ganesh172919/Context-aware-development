@@ -1,5 +1,6 @@
 import { createServerClient, type SetAllCookies } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { getLocalBackendMode } from '@/lib/local/backend';
 
 function newTraceId(): string {
   try {
@@ -41,7 +42,7 @@ export async function middleware(request: NextRequest) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) return response;
+  if (getLocalBackendMode() === 'lite' || !url || !anonKey) return response;
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {

@@ -1,17 +1,11 @@
 import { ContextProvider } from 'context-aware-development';
 
-/**
- * Interface that matches what a typical CrewAI custom tool expects in a JS bridge.
- */
 export interface CrewAITool {
   name: string;
   description: string;
   func: (query: string) => Promise<string>;
 }
 
-/**
- * Creates a CrewAI-compatible tool for ContextOS retrieval.
- */
 export function createContextOSCrewAITool(contextProvider: ContextProvider): CrewAITool {
   return {
     name: 'ContextOS Search',

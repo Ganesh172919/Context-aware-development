@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensurePersonalOrg } from '@/lib/workspace/ensurePersonalOrg';
 import { readLocalControlPlaneData } from '@/lib/local/localTelemetry';
+import { isLocalLiteMode } from '@/lib/local/backend';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,152 @@ function safeNumber(value: unknown): number {
   return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
 }
 
+function renderLiteDashboard(local: Awaited<ReturnType<typeof readLocalControlPlaneData>>) {
+  return (
+    <main className="page-shell">
+      <section className="card card-elevated">
+        <div className="section-head">
+          <div>
+            <div className="section-kicker">Lite Dashboard</div>
+            <h1 style={{ margin: 0 }}>Local token intelligence without Supabase</h1>
+          </div>
+          <div className="hero-actions">
+            <Link className="btn" href="/">
+              Home
+            </Link>
+            <a className="btn btn-primary" href="/api/v1/ping">
+              API ping
+            </a>
+          </div>
+        </div>
+
+        <div className="metric-grid">
+          <div className="metric-card">
+            <div className="metric-label">Recent runs</div>
+            <div className="metric-value">{local?.totals.recent_runs ?? 0}</div>
+            <div className="metric-detail">runtime traces loaded from .cad/runs</div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">Recoverable tokens</div>
+            <div className="metric-value">
+              {(local?.recommendation_queue.estimated_token_savings ?? 0).toLocaleString()}
+            </div>
+            <div className="metric-detail">open queue items waiting for action</div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">Imported sessions</div>
+            <div className="metric-value">{local?.totals.imported_sessions ?? 0}</div>
+            <div className="metric-detail">Claude, Codex, Copilot, Cursor, or custom JSON</div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">Local stack</div>
+            <div className="metric-value">{local?.stack.mode ?? 'lite'}</div>
+            <div className="metric-detail">
+              backend {local?.stack.backend ?? 'lite'} | processes {local?.stack.process_count ?? 0}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <div>
+            <div className="section-kicker">Recommendation Queue</div>
+            <h2>What to do next</h2>
+          </div>
+        </div>
+        {!local || local.recommendation_queue.items.length === 0 ? (
+          <p className="muted">No open recommendations yet. Run `cad agent local run` or `cad ingest`.</p>
+        ) : (
+          <div className="stack-list">
+            {local.recommendation_queue.items.map((item) => (
+              <div className="stack-item" key={item.id}>
+                <div className="stack-title-row">
+                  <strong>{item.title}</strong>
+                  <span className="pill">{item.impact}</span>
+                </div>
+                <div className="muted">
+                  {item.source_kind}:{item.source_id}
+                </div>
+                <div className="stack-meta">
+                  {item.estimated_token_savings.toLocaleString()} tokens | $
+                  {item.estimated_cost_savings_usd.toFixed(4)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <div>
+            <div className="section-kicker">Cost Profiles</div>
+            <h2>Execution defaults</h2>
+          </div>
+        </div>
+        {!local ? (
+          <p className="muted">No local project root configured.</p>
+        ) : (
+          <div className="stack-list">
+            {local.cost_policy.profiles.map((profile) => (
+              <div className="stack-item" key={profile.name}>
+                <div className="stack-title-row">
+                  <strong>{profile.name}</strong>
+                  <span className="pill">
+                    {profile.name === local.cost_policy.default_profile ? 'default' : 'profile'}
+                  </span>
+                </div>
+                <div className="muted">{profile.description}</div>
+                <div className="stack-meta">
+                  {profile.model_preference} | tokens {profile.budget_tokens ?? 'n/a'} | usd{' '}
+                  {profile.budget_usd ?? 'n/a'} | hard_stop {String(profile.hard_stop)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <div>
+            <div className="section-kicker">Recent Runs</div>
+            <h2>Native local execution</h2>
+          </div>
+        </div>
+        {!local || local.recent_runs.length === 0 ? (
+          <p className="muted">No local runs yet.</p>
+        ) : (
+          <div className="stack-list">
+            {local.recent_runs.map((run) => (
+              <div className="stack-item" key={run.id}>
+                <div className="stack-title-row">
+                  <strong>{run.requirement}</strong>
+                  <span className="pill">{run.status}</span>
+                </div>
+                <div className="muted">
+                  {run.provider}:{run.model}
+                </div>
+                <div className="stack-meta">
+                  {run.total_tokens.toLocaleString()} tokens | savings {run.savings_tokens.toLocaleString()} |{' '}
+                  {new Date(run.created_at).toLocaleString()}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
 export default async function Page(): Promise<React.ReactNode> {
+  const local = await readLocalControlPlaneData();
+  if (isLocalLiteMode()) {
+    return renderLiteDashboard(local);
+  }
+
   const supabase = await createSupabaseServerClient();
   const {
     data: { user }
@@ -25,7 +171,6 @@ export default async function Page(): Promise<React.ReactNode> {
   if (!user) redirect('/login');
 
   const org = await ensurePersonalOrg({ supabase, userId: user.id });
-  const local = await readLocalControlPlaneData();
   const monthBucket = monthBucketUtc(new Date());
 
   const [
@@ -110,6 +255,15 @@ export default async function Page(): Promise<React.ReactNode> {
             <div className="metric-detail">
               {local?.provider_mix.map((entry) => `${entry.provider} ${entry.count}`).join(' | ') ??
                 'No local telemetry yet'}
+            </div>
+          </div>
+          <div className="metric-card">
+            <div className="metric-label">Open queue</div>
+            <div className="metric-value">{local?.recommendation_queue.open ?? 0}</div>
+            <div className="metric-detail">
+              {local
+                ? `${local.recommendation_queue.estimated_token_savings.toLocaleString()} tokens recoverable`
+                : 'No local telemetry yet'}
             </div>
           </div>
         </div>

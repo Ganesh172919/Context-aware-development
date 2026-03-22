@@ -13,8 +13,8 @@ import { z } from 'zod';
 const EnvSchema = z.object({
   // Supabase
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().default('http://localhost:54321'),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
 
   // Stripe
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
@@ -30,6 +30,7 @@ const EnvSchema = z.object({
 
   // App
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
+  CONTEXTOS_LOCAL_BACKEND: z.enum(['supabase', 'lite']).default('supabase'),
   CONTEXTOS_INTERNAL_API_TOKEN: z.string().min(16).optional(),
 
   // Plugin artifact signing (optional; enables signed marketplace artifacts)
@@ -55,7 +56,15 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development')
 });
 
-export type EnvConfig = z.infer<typeof EnvSchema>;
+type ParsedEnvConfig = z.infer<typeof EnvSchema>;
+
+export type EnvConfig = Omit<
+  ParsedEnvConfig,
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY' | 'SUPABASE_SERVICE_ROLE_KEY'
+> & {
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: string;
+  SUPABASE_SERVICE_ROLE_KEY: string;
+};
 
 // ---------------------------------------------------------------------------
 // Singleton
@@ -77,8 +86,13 @@ function assertProductionConfig(config: EnvConfig): void {
   if (config.NODE_ENV !== 'production') return;
 
   assertProdNonPlaceholder('NEXT_PUBLIC_SUPABASE_URL', config.NEXT_PUBLIC_SUPABASE_URL);
-  assertProdNonPlaceholder('NEXT_PUBLIC_SUPABASE_ANON_KEY', config.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-  assertProdNonPlaceholder('SUPABASE_SERVICE_ROLE_KEY', config.SUPABASE_SERVICE_ROLE_KEY);
+  if (config.CONTEXTOS_LOCAL_BACKEND !== 'lite') {
+    assertProdNonPlaceholder(
+      'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+      config.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    );
+    assertProdNonPlaceholder('SUPABASE_SERVICE_ROLE_KEY', config.SUPABASE_SERVICE_ROLE_KEY);
+  }
   assertProdNonPlaceholder('CONTEXTOS_INTERNAL_API_TOKEN', config.CONTEXTOS_INTERNAL_API_TOKEN);
 
   // Stripe may be intentionally disabled in some deployments; if any Stripe vars are set, enforce completeness.
@@ -125,8 +139,28 @@ export function getEnvConfig(): EnvConfig {
     throw new Error(`Environment configuration validation failed:\n${issues}`);
   }
 
-  assertProductionConfig(result.data);
-  _config = result.data;
+  const liteMode = result.data.CONTEXTOS_LOCAL_BACKEND === 'lite';
+  const resolved: EnvConfig = {
+    ...result.data,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY:
+      result.data.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+      (liteMode ? 'contextos-lite-anon-key' : ''),
+    SUPABASE_SERVICE_ROLE_KEY:
+      result.data.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+      (liteMode ? 'contextos-lite-service-role-key' : '')
+  };
+
+  if (!liteMode) {
+    if (!resolved.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      throw new Error('Environment configuration validation failed:\n  NEXT_PUBLIC_SUPABASE_ANON_KEY: Required');
+    }
+    if (!resolved.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error('Environment configuration validation failed:\n  SUPABASE_SERVICE_ROLE_KEY: Required');
+    }
+  }
+
+  assertProductionConfig(resolved);
+  _config = resolved;
   return _config;
 }
 

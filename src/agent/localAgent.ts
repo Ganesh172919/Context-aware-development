@@ -7,7 +7,9 @@ import { buildCognitionState } from '../cognition/kernel.js';
 import { execShell } from '../local/exec.js';
 import { planTask } from '../planning/htnPlanner.js';
 import { resolveCachePolicy } from '../runtime/cachePolicy.js';
+import { resolveCostProfile } from '../runtime/costPolicy.js';
 import { loadGraphCache, warmGraphCache } from '../runtime/graphCache.js';
+import { upsertRecommendationsFromRun } from '../runtime/recommendationQueue.js';
 import { loadStoreSnapshot } from '../runtime/storeCache.js';
 import { atomicWriteFile } from '../shared/atomicWrite.js';
 import { gitDiffWithUntracked } from '../shared/gitDiff.js';
@@ -26,11 +28,15 @@ import { MemoryManager } from './memory/memoryManager.js';
 import type { AgentRunSummary } from './runSchema.js';
 import {
   appendRunEvent,
+  clearRunCancelToken,
   createRunId,
   ensureRunDir,
   isRunCanceled,
   listLocalRuns,
+  readRunCancelRequestedAt,
   readRunSummary,
+  requestRunCancel,
+  touchRunHeartbeat,
   writeRunBudgetArtifact,
   writeRunCacheArtifact,
   writeRunEvidence,
@@ -79,6 +85,8 @@ type CommandEvidence = {
   stdout: string;
   stderr: string;
 };
+
+type ValidationProfile = 'fast' | 'standard' | 'strict';
 
 function sha256Hex(text: string): string {
   return createHash('sha256').update(text).digest('hex');
@@ -275,12 +283,47 @@ async function runCommand(
 }
 
 async function defaultValidationCommands(projectRoot: string): Promise<string[]> {
-  const commands: string[] = [];
-  if (await fileExists(path.join(projectRoot, 'package.json'))) commands.push('npm test');
-  if (await fileExists(path.join(projectRoot, 'dist', 'cli.js'))) {
-    commands.push('node dist/cli.js check');
-    commands.push('node dist/cli.js inv check');
+  return resolveValidationCommands(projectRoot, 'standard');
+}
+
+async function readPackageScripts(projectRoot: string): Promise<Record<string, string>> {
+  try {
+    const raw = await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { scripts?: Record<string, string> };
+    return parsed.scripts ?? {};
+  } catch {
+    return {};
   }
+}
+
+async function resolveValidationCommands(
+  projectRoot: string,
+  profile: ValidationProfile
+): Promise<string[]> {
+  const commands: string[] = [];
+  const hasPackageJson = await fileExists(path.join(projectRoot, 'package.json'));
+  const hasDistCli = await fileExists(path.join(projectRoot, 'dist', 'cli.js'));
+  const scripts = hasPackageJson ? await readPackageScripts(projectRoot) : {};
+
+  if (profile === 'fast') {
+    if (hasDistCli) commands.push('node dist/cli.js check');
+    else if (hasPackageJson) commands.push('npm test');
+  } else if (profile === 'strict') {
+    if (typeof scripts['local:verify'] === 'string') commands.push('npm run local:verify');
+    else {
+      if (typeof scripts.build === 'string') commands.push('npm run build');
+      if (hasDistCli) {
+        commands.push('node dist/cli.js check');
+        commands.push('node dist/cli.js inv check');
+      }
+      if (typeof scripts.test === 'string') commands.push('npm test');
+    }
+  } else {
+    if (hasDistCli) commands.push('node dist/cli.js check');
+    if (typeof scripts.test === 'string') commands.push('npm test');
+    if (hasDistCli) commands.push('node dist/cli.js inv check');
+  }
+
   return commands.length > 0 ? commands : ['npm test'];
 }
 
@@ -403,9 +446,7 @@ function renderContextPackageSummary(pkg: ContextPackage): string {
   if ((pkg.supplemental_sources?.length ?? 0) > 0) {
     lines.push('Supplemental sources:');
     for (const source of pkg.supplemental_sources ?? []) {
-      lines.push(
-        `- ${source.title}: ${source.summary}${source.path ? ` [${source.path}]` : ''}`
-      );
+      lines.push(`- ${source.title}: ${source.summary}${source.path ? ` [${source.path}]` : ''}`);
     }
   }
   return `${lines.join('\n')}\n`;
@@ -466,6 +507,13 @@ async function writeRunIntelligenceArtifacts(options: {
       projectRoot: options.projectRoot,
       summary: options.summary,
       trace: options.trace
+    }).catch(() => undefined);
+    await upsertRecommendationsFromRun({
+      projectRoot: options.projectRoot,
+      runId: options.runId,
+      ...(options.trace.llm.provider ? { provider: options.trace.llm.provider } : {}),
+      ...(options.trace.llm.model ? { model: options.trace.llm.model } : {}),
+      recommendations: options.trace.optimization.recommendations
     }).catch(() => undefined);
   }
 }
@@ -594,14 +642,18 @@ export type LocalAgentRunOptions = {
   projectRoot: string;
   requirement: string;
   runId?: string;
+  retryOfRunId?: string;
   mode?: 'staged' | 'inplace';
   keepWorktree?: boolean;
   validate?: boolean;
+  validationProfile?: ValidationProfile;
   validation?: string[];
   analytics?: boolean;
   budgetTokens?: number;
   budgetUsd?: number;
   maxContextUnits?: number;
+  costProfile?: string;
+  timeoutSeconds?: number;
   emitTrace?: boolean;
   progress?: (update: { phase: string; pct: number; message: string }) => void | Promise<void>;
   provider?: LlmProvider;
@@ -646,8 +698,48 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   const mode = options.mode ?? 'staged';
   const keepWorktree = options.keepWorktree ?? false;
   const validationEnabled = options.validate ?? true;
+  const validationProfile = options.validationProfile ?? 'standard';
   const analyticsEnabled = options.analytics ?? true;
   const validationOverrides = options.validation?.map((cmd) => cmd.trim()).filter(Boolean) ?? [];
+  const timeoutSeconds = Math.max(30, Math.min(7200, Math.floor(options.timeoutSeconds ?? 900)));
+  const resolvedCostProfile = options.costProfile
+    ? await resolveCostProfile(repoRoot, options.costProfile)
+    : null;
+  if (options.costProfile && !resolvedCostProfile) {
+    throw new Error(`Unknown cost profile: ${options.costProfile}`);
+  }
+  const effectiveProvider = options.provider ?? resolvedCostProfile?.profile.provider;
+  const effectiveModelPreference =
+    options.modelPreference ?? resolvedCostProfile?.profile.model_preference;
+  const effectiveBudgetTokens = options.budgetTokens ?? resolvedCostProfile?.profile.budget_tokens;
+  const effectiveBudgetUsd = options.budgetUsd ?? resolvedCostProfile?.profile.budget_usd;
+  const effectiveMaxContextUnits =
+    options.maxContextUnits ?? resolvedCostProfile?.profile.max_context_units;
+
+  const queuedSummary: AgentRunSummary = {
+    schema_version: 1,
+    id: runId,
+    requirement: options.requirement,
+    status: 'queued',
+    created_at: createdAt,
+    updated_at: createdAt,
+    execution: {
+      mode,
+      ...(options.costProfile ? { cost_profile: options.costProfile } : {}),
+      validation_profile: validationProfile,
+      timeout_seconds: timeoutSeconds,
+      max_model_steps: Math.max(2, Math.min(24, options.maxModelSteps ?? 10)),
+      stale_after_seconds: timeoutSeconds,
+      ...(options.retryOfRunId ? { retry_of_run_id: options.retryOfRunId } : {})
+    }
+  };
+  await clearRunCancelToken(repoRoot, runId).catch(() => undefined);
+  await writeRunSummary(repoRoot, queuedSummary);
+  await appendRunEvent(repoRoot, runId, {
+    type: 'run_queued',
+    requirement: options.requirement,
+    execution: queuedSummary.execution
+  });
 
   const workspaceResult = await resolveAgentWorkspace({
     repoRoot,
@@ -657,14 +749,15 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   });
   if (!workspaceResult.ok) {
     const failed: AgentRunSummary = {
-      schema_version: 1,
-      id: runId,
-      requirement: options.requirement,
+      ...queuedSummary,
       status: 'failed',
-      created_at: createdAt,
-      updated_at: createdAt,
+      updated_at: nowIso(),
       started_at: createdAt,
-      completed_at: createdAt,
+      completed_at: nowIso(),
+      execution: {
+        ...(queuedSummary.execution ?? {}),
+        interruption_reason: 'workspace_resolution_failed'
+      },
       error: workspaceResult.error
     };
     await writeRunSummary(repoRoot, failed);
@@ -689,14 +782,15 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   const workspaceCleanup = workspaceResult.cleanup;
 
   const baseSummary: AgentRunSummary = {
-    schema_version: 1,
-    id: runId,
-    requirement: options.requirement,
+    ...queuedSummary,
     status: 'running',
-    created_at: createdAt,
     updated_at: createdAt,
     started_at: createdAt,
-    ...(workspace.branch ? { branch: workspace.branch } : {})
+    ...(workspace.branch ? { branch: workspace.branch } : {}),
+    execution: {
+      ...(queuedSummary.execution ?? {}),
+      last_heartbeat_at: createdAt
+    }
   };
   await writeRunSummary(repoRoot, baseSummary);
   await appendRunEvent(repoRoot, runId, {
@@ -721,10 +815,10 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   const contextPackage = await contextProvider.buildPackage({
     task: options.requirement,
     strategy: 'adaptive-v2',
-    ...(options.budgetTokens !== undefined
-      ? { budgetTokens: options.budgetTokens }
+    ...(effectiveBudgetTokens !== undefined
+      ? { budgetTokens: effectiveBudgetTokens }
       : { budgetChars: 6000 }),
-    ...(options.maxContextUnits !== undefined ? { maxUnits: options.maxContextUnits } : {}),
+    ...(effectiveMaxContextUnits !== undefined ? { maxUnits: effectiveMaxContextUnits } : {}),
     diagnostics: true,
     explain: true
   });
@@ -733,7 +827,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   const validationCommands = validationEnabled
     ? validationOverrides.length > 0
       ? validationOverrides
-      : await defaultValidationCommands(workspace.workspaceRoot)
+      : await resolveValidationCommands(workspace.workspaceRoot, validationProfile)
     : [];
 
   const snapshots = new Map<string, FileSnapshot>();
@@ -900,8 +994,9 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
   let lastError: string | undefined;
 
   const systemPrompt = buildSystemPrompt();
-  const maxSteps = Math.max(2, Math.min(24, options.maxModelSteps ?? 10));
+  const maxSteps = queuedSummary.execution?.max_model_steps ?? 10;
   let step = 0;
+  const deadlineAtMs = Date.parse(createdAt) + timeoutSeconds * 1000;
 
   let patchStats: { filesChanged: number; bytesWritten: number } | null = null;
   const buildTrace = (): AgentRunTrace =>
@@ -911,15 +1006,15 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       requirement: options.requirement,
       contextPackage,
       strategy: contextPackage.strategy,
-      ...((llmProvider ?? options.provider)
-        ? { provider: (llmProvider ?? options.provider)! }
+      ...((llmProvider ?? effectiveProvider)
+        ? { provider: (llmProvider ?? effectiveProvider)! }
         : {}),
       ...((llmModel ?? options.model) ? { model: llmModel ?? options.model } : {}),
-      ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
-      ...(options.budgetTokens !== undefined ? { budgetTokens: options.budgetTokens } : {}),
-      ...(options.budgetUsd !== undefined ? { budgetUsd: options.budgetUsd } : {}),
-      ...(options.maxContextUnits !== undefined
-        ? { maxContextUnits: options.maxContextUnits }
+      ...(effectiveModelPreference ? { modelPreference: effectiveModelPreference } : {}),
+      ...(effectiveBudgetTokens !== undefined ? { budgetTokens: effectiveBudgetTokens } : {}),
+      ...(effectiveBudgetUsd !== undefined ? { budgetUsd: effectiveBudgetUsd } : {}),
+      ...(effectiveMaxContextUnits !== undefined
+        ? { maxContextUnits: effectiveMaxContextUnits }
         : {}),
       subagentCount: 0,
       importSource: 'contextos-local-run',
@@ -931,8 +1026,108 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       cache: toCacheEffectiveness(contextPackage)
     });
 
+  const heartbeat = async (phase: string, message: string): Promise<void> => {
+    await touchRunHeartbeat(repoRoot, runId).catch(() => undefined);
+    safeReportProgress(options.progress, {
+      phase,
+      pct: Math.max(1, Math.min(99, step * 10)),
+      message
+    });
+  };
+
+  const finalizeTimeout = async (): Promise<{
+    ok: boolean;
+    runId: string;
+    runDir: string;
+    summary: AgentRunSummary;
+    trace: AgentRunTrace;
+  }> => {
+    const trace = buildTrace();
+    const timedOut: AgentRunSummary = {
+      ...baseSummary,
+      status: 'failed',
+      updated_at: nowIso(),
+      completed_at: nowIso(),
+      ...(taskSessionId ? { task_session_id: taskSessionId } : {}),
+      retrieval: {
+        strategy: trace.retrieval.strategy,
+        selected_units: trace.retrieval.selected_units,
+        skipped_units: trace.retrieval.skipped_units,
+        truncated: trace.retrieval.truncated
+      },
+      token_budget: trace.budget,
+      token_usage: trace.prompt.token_usage,
+      ...(trace.cost.estimated ? { cost_estimate: trace.cost.estimated } : {}),
+      cache_effectiveness: trace.retrieval.cache,
+      waste_drivers: trace.optimization.waste_drivers,
+      optimization: summarizeOptimization(trace),
+      execution: {
+        ...(baseSummary.execution ?? {}),
+        last_heartbeat_at: nowIso(),
+        interruption_reason: 'timeout'
+      },
+      error: `Run timed out after ${timeoutSeconds} seconds.`
+    };
+    await writeRunSummary(repoRoot, timedOut);
+    await writeRunEvidence(repoRoot, runId, {
+      workspace,
+      ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+      steps: evidenceSteps
+    });
+    await writeRunIntelligenceArtifacts({
+      projectRoot: repoRoot,
+      runId,
+      trace,
+      contextPackage,
+      summary: timedOut
+    });
+    await writeRunPatchDiff(repoRoot, runId, await gitDiffWithUntracked(workspace.workspaceRoot));
+    await appendRunEvent(repoRoot, runId, {
+      type: 'run_timed_out',
+      timeout_seconds: timeoutSeconds
+    });
+    await requestRunCancel(repoRoot, runId).catch(() => undefined);
+    safeReportProgress(options.progress, {
+      phase: 'failed',
+      pct: 100,
+      message: timedOut.error ?? `Run timed out after ${timeoutSeconds} seconds.`
+    });
+    return { ok: false, runId, runDir: dir, summary: timedOut, trace };
+  };
+
+  if (resolvedCostProfile?.profile.hard_stop) {
+    const preflightTrace = buildTrace();
+    if (preflightTrace.cost.budget_status === 'over_budget') {
+      const failed: AgentRunSummary = {
+        ...baseSummary,
+        status: 'failed',
+        updated_at: nowIso(),
+        completed_at: nowIso(),
+        error: `Cost profile ${resolvedCostProfile.name} blocked the run before execution.`
+      };
+      await writeRunSummary(repoRoot, failed);
+      await writeRunIntelligenceArtifacts({
+        projectRoot: repoRoot,
+        runId,
+        trace: preflightTrace,
+        contextPackage,
+        summary: failed
+      });
+      await appendRunEvent(repoRoot, runId, {
+        type: 'run_blocked',
+        reason: 'cost_profile_hard_stop',
+        profile: resolvedCostProfile.name
+      });
+      return { ok: false, runId, runDir: dir, summary: failed, trace: preflightTrace };
+    }
+  }
+
   try {
     while (true) {
+      await touchRunHeartbeat(repoRoot, runId).catch(() => undefined);
+      if (Date.now() >= deadlineAtMs) {
+        return await finalizeTimeout();
+      }
       if (await isRunCanceled(repoRoot, runId)) {
         const trace = buildTrace();
         const canceled: AgentRunSummary = {
@@ -954,6 +1149,13 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           cache_effectiveness: trace.retrieval.cache,
           waste_drivers: trace.optimization.waste_drivers,
           optimization: summarizeOptimization(trace),
+          execution: {
+            ...(baseSummary.execution ?? {}),
+            last_heartbeat_at: nowIso(),
+            cancel_requested_at:
+              (await readRunCancelRequestedAt(repoRoot, runId).catch(() => null)) ?? nowIso(),
+            interruption_reason: 'canceled'
+          },
           error: 'Canceled'
         };
         await writeRunSummary(repoRoot, canceled);
@@ -1037,6 +1239,11 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           cache_effectiveness: trace.retrieval.cache,
           waste_drivers: trace.optimization.waste_drivers,
           optimization: summarizeOptimization(trace),
+          execution: {
+            ...(baseSummary.execution ?? {}),
+            last_heartbeat_at: nowIso(),
+            interruption_reason: 'step_budget_exceeded'
+          },
           error: lastError ?? 'Exceeded model step budget.'
         };
         await memoryManager.recordOutcome({
@@ -1103,6 +1310,10 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       }
 
       const stepPct = 10 + Math.floor(((step + 1) / maxSteps) * 40);
+      await heartbeat(
+        phase === 'implement' ? 'planning' : 'repair_planning',
+        `model_step=${step + 1}/${maxSteps}`
+      );
       safeReportProgress(options.progress, {
         phase: phase === 'implement' ? 'planning' : 'repair_planning',
         pct: Math.min(50, Math.max(10, stepPct)),
@@ -1122,9 +1333,10 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
 
       const llmStarted = Date.now();
       const response = await callLlm({
-        ...(options.provider ? { provider: options.provider } : {}),
+        ...(effectiveProvider ? { provider: effectiveProvider } : {}),
         ...(options.model ? { model: options.model } : {}),
-        ...(options.modelPreference ? { modelPreference: options.modelPreference } : {}),
+        ...(effectiveModelPreference ? { modelPreference: effectiveModelPreference } : {}),
+        mockProjectRoot: workspace.workspaceRoot,
         jsonOnly: true,
         temperature: 0.2,
         messages: [
@@ -1170,6 +1382,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       }
 
       if (action.action === 'read_files') {
+        await touchRunHeartbeat(repoRoot, runId).catch(() => undefined);
         safeReportProgress(options.progress, {
           phase: 'read_files',
           pct: 55,
@@ -1206,6 +1419,7 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
 
       // propose_patch
       try {
+        await touchRunHeartbeat(repoRoot, runId).catch(() => undefined);
         safeReportProgress(options.progress, {
           phase: 'apply_patch',
           pct: 60,
@@ -1284,12 +1498,16 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       let validationOk = true;
       let failedCommand: CommandEvidence | null = null;
       if (validationEnabled) {
+        await touchRunHeartbeat(repoRoot, runId).catch(() => undefined);
         safeReportProgress(options.progress, {
           phase: 'validation',
           pct: 75,
           message: `commands=${validationCommands.length}`
         });
         for (const command of validationCommands) {
+          if (Date.now() >= deadlineAtMs) {
+            return await finalizeTimeout();
+          }
           const started = Date.now();
           safeReportProgress(options.progress, {
             phase: 'validation_command',
@@ -1353,6 +1571,10 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           cache_effectiveness: trace.retrieval.cache,
           waste_drivers: trace.optimization.waste_drivers,
           optimization: summarizeOptimization(trace),
+          execution: {
+            ...(baseSummary.execution ?? {}),
+            last_heartbeat_at: nowIso()
+          },
           changes: patchStats
             ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
             : undefined,
@@ -1479,6 +1701,11 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
           cache_effectiveness: trace.retrieval.cache,
           waste_drivers: trace.optimization.waste_drivers,
           optimization: summarizeOptimization(trace),
+          execution: {
+            ...(baseSummary.execution ?? {}),
+            last_heartbeat_at: nowIso(),
+            interruption_reason: 'validation_failed'
+          },
           changes: patchStats
             ? { files: patchStats.filesChanged, bytes_written: patchStats.bytesWritten }
             : undefined,
@@ -1579,6 +1806,59 @@ export async function runLocalAgent(options: LocalAgentRunOptions): Promise<{
       lastError = failedCommand ? summarizeCommandFailure(failedCommand) : 'Validation failed';
       step += 1;
     }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const trace = buildTrace();
+    const failed: AgentRunSummary = {
+      ...baseSummary,
+      status: 'failed',
+      updated_at: nowIso(),
+      completed_at: nowIso(),
+      ...(taskSessionId ? { task_session_id: taskSessionId } : {}),
+      retrieval: {
+        strategy: trace.retrieval.strategy,
+        selected_units: trace.retrieval.selected_units,
+        skipped_units: trace.retrieval.skipped_units,
+        truncated: trace.retrieval.truncated
+      },
+      token_budget: trace.budget,
+      token_usage: trace.prompt.token_usage,
+      ...(trace.cost.estimated ? { cost_estimate: trace.cost.estimated } : {}),
+      cache_effectiveness: trace.retrieval.cache,
+      waste_drivers: trace.optimization.waste_drivers,
+      optimization: summarizeOptimization(trace),
+      execution: {
+        ...(baseSummary.execution ?? {}),
+        last_heartbeat_at: nowIso(),
+        interruption_reason: 'unexpected_error'
+      },
+      error: message
+    };
+    await writeRunSummary(repoRoot, failed).catch(() => undefined);
+    await writeRunEvidence(repoRoot, runId, {
+      workspace,
+      ...(deterministicPlan ? { plan: deterministicPlan } : {}),
+      steps: evidenceSteps
+    }).catch(() => undefined);
+    await writeRunIntelligenceArtifacts({
+      projectRoot: repoRoot,
+      runId,
+      trace,
+      contextPackage,
+      summary: failed
+    }).catch(() => undefined);
+    await writeRunPatchDiff(
+      repoRoot,
+      runId,
+      await gitDiffWithUntracked(workspace.workspaceRoot)
+    ).catch(() => undefined);
+    await appendRunEvent(repoRoot, runId, {
+      type: 'run_failed',
+      error: message,
+      failure_kind: 'unexpected_error'
+    }).catch(() => undefined);
+    safeReportProgress(options.progress, { phase: 'failed', pct: 100, message });
+    return { ok: false, runId, runDir: dir, summary: failed, trace };
   } finally {
     if (workspaceCleanup) {
       safeReportProgress(options.progress, {

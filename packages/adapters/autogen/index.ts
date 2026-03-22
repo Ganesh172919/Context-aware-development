@@ -1,6 +1,5 @@
 import { ContextProvider } from 'context-aware-development';
 
-// Define the interface for an AutoGen compatible tool
 export interface AutoGenTool {
   name: string;
   description: string;
@@ -12,9 +11,6 @@ export interface AutoGenTool {
   execute: (args: { query: string }) => Promise<string>;
 }
 
-/**
- * Creates an AutoGen-compatible tool for ContextOS retrieval.
- */
 export function createContextOSAutoGenTool(contextProvider: ContextProvider): AutoGenTool {
   return {
     name: 'search_context_os',

@@ -52,6 +52,16 @@ export const AgentSessionArtifactSchema = z
 
 export type AgentSessionArtifact = z.infer<typeof AgentSessionArtifactSchema>;
 
+export const AgentSessionWasteEntrySchema = z
+  .object({
+    category: z.string().min(1),
+    label: z.string().min(1),
+    tokens: z.number().int().nonnegative().optional()
+  })
+  .strict();
+
+export type AgentSessionWasteEntry = z.infer<typeof AgentSessionWasteEntrySchema>;
+
 export const AgentSessionSchema = z
   .object({
     schema_version: z.literal('agent-session.v1'),
@@ -75,6 +85,7 @@ export const AgentSessionSchema = z
     savings_tokens: z.number().int().nonnegative().optional(),
     savings_usd: z.number().nonnegative().optional(),
     top_waste_driver: z.string().min(1).optional(),
+    waste_taxonomy: z.array(AgentSessionWasteEntrySchema).default([]),
     recommendations: z.array(z.string().min(1)).default([]),
     artifacts: z.array(AgentSessionArtifactSchema).default([]),
     metadata: z.record(z.string(), z.unknown()).default({})
@@ -110,10 +121,7 @@ function getObject(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-function pickString(
-  record: Record<string, unknown>,
-  keys: readonly string[]
-): string | undefined {
+function pickString(record: Record<string, unknown>, keys: readonly string[]): string | undefined {
   for (const key of keys) {
     const value = getString(record[key]);
     if (value) return value;
@@ -141,6 +149,19 @@ function detectSourceType(value: string): AgentSessionSourceType {
   if (normalized.includes('cursor')) return 'cursor_cli';
   if (normalized.includes('contextos')) return 'contextos';
   return 'custom';
+}
+
+function normalizeWasteCategory(label: string | undefined): string | undefined {
+  const normalized = label?.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized.includes('context')) return 'context';
+  if (normalized.includes('planning') || normalized.includes('system')) return 'prompt_overhead';
+  if (normalized.includes('cache')) return 'cached_tokens';
+  if (normalized.includes('tool')) return 'tool_definition';
+  if (normalized.includes('mcp')) return 'mcp_output';
+  if (normalized.includes('subagent') || normalized.includes('delegate')) return 'subagent_fanout';
+  if (normalized.includes('output') || normalized.includes('completion')) return 'output';
+  return 'other';
 }
 
 function agentSessionsDir(projectRoot: string): string {
@@ -197,7 +218,8 @@ export async function listAgentSessions(projectRoot: string): Promise<AgentSessi
   }
 
   return sessions.sort(
-    (left, right) => right.updated_at.localeCompare(left.updated_at) || left.id.localeCompare(right.id)
+    (left, right) =>
+      right.updated_at.localeCompare(left.updated_at) || left.id.localeCompare(right.id)
   );
 }
 
@@ -252,11 +274,7 @@ export function createImportedAgentSession(options: {
     0
   );
   const cachedTokens = pickNumber(usage, ['cached_tokens', 'cache_tokens'], 0);
-  const toolDefinitionTokens = pickNumber(
-    usage,
-    ['tool_definition_tokens', 'tool_tokens'],
-    0
-  );
+  const toolDefinitionTokens = pickNumber(usage, ['tool_definition_tokens', 'tool_tokens'], 0);
   const mcpOutputTokens = pickNumber(usage, ['mcp_output_tokens', 'mcp_tokens'], 0);
   const totalTokens =
     pickNumber(usage, ['total_tokens', 'tokens_total'], inputTokens + outputTokens) ||
@@ -269,6 +287,15 @@ export function createImportedAgentSession(options: {
   const id = `session_${sha256Hex(idSeed).slice(0, 16)}`;
   const importSource = toPosixPath(path.resolve(options.filePath));
   const now = options.now ?? new Date().toISOString();
+  const topWasteDriver = pickString(record, ['top_waste_driver']);
+  const wasteTaxonomy = topWasteDriver
+    ? [
+        {
+          category: normalizeWasteCategory(topWasteDriver) ?? 'other',
+          label: topWasteDriver
+        }
+      ]
+    : [];
 
   return AgentSessionSchema.parse({
     schema_version: 'agent-session.v1',
@@ -289,7 +316,9 @@ export function createImportedAgentSession(options: {
       pickString(record, ['updated_at', 'completed_at', 'timestamp']) ??
       pickString(sourceMeta, ['updated_at']) ??
       now,
-    ...(pickString(record, ['started_at']) ? { started_at: pickString(record, ['started_at']) } : {}),
+    ...(pickString(record, ['started_at'])
+      ? { started_at: pickString(record, ['started_at']) }
+      : {}),
     ...(pickString(record, ['completed_at'])
       ? { completed_at: pickString(record, ['completed_at']) }
       : {}),
@@ -320,9 +349,8 @@ export function createImportedAgentSession(options: {
     ...(getFiniteNumber(record.savings_usd) !== undefined
       ? { savings_usd: Math.max(0, getFiniteNumber(record.savings_usd) ?? 0) }
       : {}),
-    ...(pickString(record, ['top_waste_driver'])
-      ? { top_waste_driver: pickString(record, ['top_waste_driver']) }
-      : {}),
+    ...(topWasteDriver ? { top_waste_driver: topWasteDriver } : {}),
+    waste_taxonomy: wasteTaxonomy,
     recommendations: Array.isArray(record.recommendations)
       ? record.recommendations
           .map((item) => getString(item))
@@ -380,12 +408,15 @@ export function buildAgentSessionFromLocalRun(options: {
       mcp_output_tokens: options.trace.prompt.mcp_output_tokens
     },
     cost_usd:
-      options.trace.cost.actual?.total_usd ??
-      options.trace.cost.estimated?.total_usd ??
-      undefined,
+      options.trace.cost.actual?.total_usd ?? options.trace.cost.estimated?.total_usd ?? undefined,
     savings_tokens: options.trace.optimization.savings_opportunity.tokens,
     savings_usd: options.trace.optimization.savings_opportunity.usd,
     top_waste_driver: options.trace.optimization.waste_drivers[0]?.label,
+    waste_taxonomy: options.trace.optimization.waste_drivers.map((driver) => ({
+      category: driver.category,
+      label: driver.label,
+      tokens: driver.tokens
+    })),
     recommendations: options.trace.optimization.recommendations.map((item) => item.title),
     artifacts: [
       {

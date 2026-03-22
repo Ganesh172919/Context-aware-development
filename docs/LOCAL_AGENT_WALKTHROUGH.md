@@ -45,18 +45,19 @@ cad ctx package --task "Add a smoke test for package install" --budget-tokens 12
 4. Profile the run before spending tokens.
 
 ```powershell
-cad agent local profile --requirement "Add a smoke test for package install" --budget-tokens 1200 --json
+cad agent local profile --requirement "Add a smoke test for package install" --validation-profile fast --budget-tokens 1200 --json
 ```
 
 5. Run the local agent with trace emission enabled.
 
 ```powershell
-cad agent local run --requirement "Add a smoke test for package install" --budget-tokens 1200 --emit-trace --json
+cad agent local run --requirement "Add a smoke test for package install" --validation-profile fast --budget-tokens 1200 --emit-trace --json
 ```
 
-6. Inspect the optimization report, compare it with another session, and review the patch.
+6. Inspect lifecycle state, compare with another session, and review the patch.
 
 ```powershell
+cad agent local status --id <run-id>
 cad optimize report --id <run-id>
 cad optimize compare --before demo_codex_prefix --after <run-id>
 cad agent local diff --id <run-id>
@@ -77,6 +78,7 @@ cad metrics --agent-cost --json
 
 - a staged patch under `.cad/runs/<run-id>/patch.diff`
 - trace artifacts under `.cad/runs/<run-id>/trace.json` and `optimization.json`
+- lifecycle metadata in `.cad/runs/<run-id>/run.json`, including validation profile, timeout, and stale/cancel state when relevant
 - a synced native session record under `.cad/telemetry/sessions/<run-id>.json`
 - imported external telemetry under `.cad/telemetry/sessions/*.json`
 - a task session under `.cad/task-sessions/`

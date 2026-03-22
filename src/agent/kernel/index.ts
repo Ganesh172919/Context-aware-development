@@ -189,6 +189,7 @@ function generateRunId(): string {
  */
 export async function runKernel(config: KernelRunConfig): Promise<KernelRunResult> {
   const runId = generateRunId();
+  const createdAt = new Date().toISOString();
   const startMs = performance.now();
   const profile = resolveProfile(config.profile);
   const artifactsDir = path.join(config.projectRoot, '.cad', 'runs', runId);
@@ -234,7 +235,7 @@ export async function runKernel(config: KernelRunConfig): Promise<KernelRunResul
         id: result.runId,
         status: result.ok ? 'completed' : 'failed',
         requirement: config.requirement,
-        created_at: new Date(startMs).toISOString(),
+        created_at: createdAt,
         completed_at: new Date().toISOString(),
         elapsed_ms: elapsedMs,
         mode: config.mode,
@@ -267,7 +268,7 @@ export async function runKernel(config: KernelRunConfig): Promise<KernelRunResul
         id: runId,
         status: 'failed',
         requirement: config.requirement,
-        created_at: new Date(startMs).toISOString(),
+        created_at: createdAt,
         completed_at: new Date().toISOString(),
         elapsed_ms: elapsedMs,
         mode: config.mode,

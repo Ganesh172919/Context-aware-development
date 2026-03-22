@@ -21,14 +21,15 @@ Use this path for roadmap clarity, risk visibility, governance, and release read
 ## Primary Path (max 10 links)
 
 1. `README.md`
-2. `docs/ROADMAP.md`
-3. `docs/QUALITY_REVIEW.md`
-4. `docs/DEPLOYMENT.md`
-5. `docs/RELEASE.md`
-6. `docs/CI_CD.md`
-7. `docs/DOCS_GOVERNANCE.md`
-8. `docs/ops/docs-health.md`
-9. `CHANGELOG.md`
+2. `docs/NEXT_GEN_PRODUCT_PLAN.md`
+3. `docs/ROADMAP.md`
+4. `docs/QUALITY_REVIEW.md`
+5. `docs/DEPLOYMENT.md`
+6. `docs/RELEASE.md`
+7. `docs/CI_CD.md`
+8. `docs/DOCS_GOVERNANCE.md`
+9. `docs/ops/docs-health.md`
+10. `CHANGELOG.md`
 
 ## Decision Signals
 
